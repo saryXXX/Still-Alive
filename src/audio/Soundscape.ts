@@ -55,7 +55,7 @@ export class Soundscape {
       bus.on('phone:call', () => { this.ring = 0; }),
       run.belongings.listen((place) => {
         // Values such as freshness change everywhere at once, without anyone touching anything.
-        if (place === null || this.handled > 0) return;
+        if (place === null || this.handled > 0 || run.belongings.unheard) return;
         this.handled = 0.12;
         const own = place === GROUND || run.belongings.carried.some((store) => store.id === place);
         speaker.play(own && place !== GROUND ? 'cloth' : 'putDown', { gain: 0.4, echo: 0.1 });
@@ -66,15 +66,15 @@ export class Soundscape {
   private random = (): number => (this.options.random ?? Math.random)();
 
   /** The room the player's ears are in. */
-  private get here(): Place { const { x, z } = this.run.player.position; return this.run.apartment.roomAt(x - O[0], z - O[2]); }
+  private get here(): Place { return this.run.here; }
 
   private hears(from: Place): { gain: number; hz: number; clear: number } {
-    const clear = clarity(from, this.here, this.run.apartment.passages);
+    const clear = clarity(from, this.here, this.run.passages);
     return { ...muffle(clear), clear };
   }
 
   /** How much the walls around the player give back. */
-  private get echo(): number { return { bathroom: 0.55, kitchen: 0.32, hall: 0.34, living: 0.2, bedroom: 0.16 }[this.here as string] ?? 0.2; }
+  private get echo(): number { return { bathroom: 0.55, kitchen: 0.32, hall: 0.34, living: 0.2, bedroom: 0.16, stairs: 0.62, street: 0.05, grocery: 0.3, pharmacy: 0.34, teo: 0.24 }[this.here as string] ?? 0.2; }
 
   /** A careful step is not only quieter but duller: the heel no longer knocks. Left and right are a little apart. */
   private step(floor: SoundName, { foot, force }: Footfall): void {
@@ -85,7 +85,7 @@ export class Soundscape {
   near(name: SoundName, at: Vec3 | null, gain = 1, seconds?: number): void {
     const { echo } = this;
     if (!at) return this.speaker.play(name, { gain, echo, ...(seconds ? { seconds } : {}) });
-    const { gain: through, hz } = this.hears(this.run.apartment.roomAt(at[0], at[2]));
+    const { gain: through, hz } = this.hears(this.run.placeAt(at));
     this.speaker.play(name, { at: world(at), gain: gain * through, hz, echo, ...(seconds ? { seconds } : {}) });
   }
 
@@ -98,8 +98,10 @@ export class Soundscape {
     const window = this.hears('outside');
     // The city comes through the glass, so it is dull everywhere and nearly gone in the hall.
     const outside = Math.min(1, window.clear / 0.2);
-    this.loops.city.set(city.city * (0.25 + 0.75 * outside), 260 + 640 * outside);
-    this.loops.wind.set(city.wind * (0.2 + 0.8 * outside), 300 + 1500 * outside);
+    // Under the open sky nothing dampens it.
+    const free = Math.max(0, (window.clear - 0.2) / 0.8);
+    this.loops.city.set(city.city * (0.25 + 0.75 * outside + 0.7 * free), 260 + 640 * outside + 5200 * free);
+    this.loops.wind.set(city.wind * (0.2 + 0.8 * outside + 0.9 * free), 300 + 1500 * outside + 3200 * free);
 
     const fridge = this.hears('kitchen');
     this.hum += ((run.utilities.power ? 1 : 0) - this.hum) * (1 - Math.exp(-seconds * 1.2));
@@ -111,14 +113,14 @@ export class Soundscape {
     if (city.sirenEvery !== null && (this.siren -= seconds) <= 0) {
       this.siren = city.sirenEvery * 60 * (0.5 + this.random());
       const side = this.random() * 60 - 30;
-      speaker.play('siren', { at: world([STREET[0] + side, STREET[1], STREET[2]]), gain: 3.2 * window.gain, hz: 500 + 500 * outside });
+      speaker.play('siren', { at: world([STREET[0] + side, STREET[1], STREET[2]]), gain: 3.2 * window.gain, hz: 500 + 500 * outside + 3500 * free });
     }
     if (city.coughEvery !== null && (this.cough -= seconds) <= 0) {
       this.cough = city.coughEvery * 60 * (0.6 + this.random() * 0.8);
       const wall = this.hears('neighbour');
       speaker.play('cough', { at: world(NEXT_DOOR), gain: 2.6 * wall.gain, hz: Math.max(420, wall.hz * 1.25) });
       // Told in words only where it can be heard.
-      if (wall.clear > 0.05) this.options.onCough?.();
+      if (wall.clear > 0.05 && run.at[1] > -4) this.options.onCough?.();
     }
     if (run.call.phase === 'ringing') {
       if ((this.ring -= seconds) <= 0) { this.ring = 2.6; this.pocket(); }

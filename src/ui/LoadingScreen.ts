@@ -5,7 +5,7 @@ import { el, type Screen } from './dom';
 /** Downloads fill this much of the bar. The rest is work on this computer. */
 const DOWNLOADS = 0.85;
 /** What is waited for, and the work on this computer that follows the last file. */
-export const LOADS = { news: ['signal'], rooms: ['rooms', 'light', 'hands'] } as const;
+export const LOADS = { news: ['signal'], rooms: ['street', 'rooms', 'light', 'hands'] } as const;
 export type Load = keyof typeof LOADS;
 export type Step = (typeof LOADS)[Load][number];
 

@@ -8,7 +8,7 @@ import { LAYER, type Physics, type Vec3 } from '../../physics/Physics';
 import type { Builder } from '../apartment/Builder';
 import type { Shelf } from '../apartment/Frame';
 import { Interactable, type Touch, type UseResult } from '../apartment/interactables';
-import { lit, type RoomLight } from '../apartment/materials';
+import { lit, type AnyLight } from '../apartment/materials';
 import { LOOKS, buildItem } from './looks';
 
 /** An item that can be seen and picked up. */
@@ -43,7 +43,9 @@ export class ItemViews {
 
   constructor(
     private readonly b: Builder, private readonly physics: Physics, private readonly belongings: Belongings,
-    private readonly light: RoomLight, private readonly moved: (at: Vec3) => void,
+    private readonly light: AnyLight, private readonly moved: (at: Vec3) => void,
+    /** Where things on the ground lie as seen from here. Null for those that lie somewhere else. */
+    private readonly ground: (at: Vec3) => Vec3 | null = (at) => at,
   ) {
     belongings.listen((place) => { if (place) this.sync(place); });
     this.sync(GROUND);
@@ -111,7 +113,10 @@ export class ItemViews {
     if (shelves) {
       const store = this.belongings.store(place);
       for (const stack of store.stacks) current.set(stack.uid, () => this.stand(stack, store, shelves));
-    } else for (const { stack, at, turn } of this.belongings.loose.values()) current.set(stack.uid, () => this.lay(stack, at, turn));
+    } else for (const { stack, at, turn } of this.belongings.loose.values()) {
+      const here = this.ground(at);
+      if (here) current.set(stack.uid, () => this.lay(stack, here, turn));
+    }
 
     for (const [uid, view] of known) {
       const stack = this.belongings.find(uid);

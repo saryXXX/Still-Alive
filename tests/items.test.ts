@@ -4,7 +4,7 @@ import { LEVELS, choicesFor, createProfile, type Level } from '../src/balance/di
 import { Belongings } from '../src/inventory/Belongings';
 import { Store, freshness } from '../src/inventory/Store';
 import { supply } from '../src/world/apartment/supplies';
-import { here, lookAt, run, thing, wait, walkTo } from './apartmentHelpers';
+import { atHome, here, lookAt, run, thing, wait, walkTo } from './apartmentHelpers';
 
 /** Supplies for one level, in containers shaped like the real ones. Building the whole apartment each time would be slow. */
 function home(level: Level, seed: number): Belongings {
@@ -56,12 +56,14 @@ describe('supplies', () => {
   });
 
   it('never come back', () => {
-    const count = () => [...run.belongings.all()].length;
-    const before = count();
+    const count = () => atHome().length, everywhere = () => [...run.belongings.all()].length;
+    const before = count(), all = everywhere();
     const [first] = run.belongings.loose.keys();
     run.belongings.drop(first!, [5, 0, 5], 0);
     for (let day = 0; day < 20; day++) run.clock.advanceMinutes(1440);
     expect(count()).toBe(before);
+    // Outside, others take what they find. Nothing is added there either.
+    expect(everywhere()).toBeLessThan(all);
   });
 });
 

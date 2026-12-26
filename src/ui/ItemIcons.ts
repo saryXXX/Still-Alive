@@ -58,6 +58,7 @@ export class ItemIcons {
       lamps.push({ lamp: child, intensity: child.intensity });
       child.intensity = 0;
     });
+    light.uAway.value.w = 0;
     // The room light is worked out again before the next frame, so it needs no restoring.
     light.uRoom.value.forEach((v) => v.set(0.75, 0.735, 0.71));
     light.uWindow.value.forEach((v) => v.set(1.7, 1.75, 1.85));

@@ -27,14 +27,24 @@ export class Physics {
   }
 
   /** Box between two corners. `owner` is returned when the player looks at it. */
-  addBox(min: Vec3, max: Vec3, layers: number, owner?: unknown, body = this.fixed): RAPIER.Collider {
+  addBox(min: Vec3, max: Vec3, layers: number, owner?: unknown, body = this.fixed, turn?: { x: number; y: number; z: number; w: number }): RAPIER.Collider {
     const half = [0, 1, 2].map((i) => Math.max((max[i]! - min[i]!) / 2, 0.002)) as [number, number, number];
     const desc = RAPIER.ColliderDesc.cuboid(...half)
       .setTranslation((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2)
       .setCollisionGroups(groups(layers));
+    if (turn) desc.setRotation(turn);
     const collider = this.world.createCollider(desc, body);
     if (owner !== undefined) this.owners.set(collider.handle, owner);
     return collider;
+  }
+
+  /** A sloping floor along X, `from` one end `to` the other, both at the middle of its width. Stairs are walked on this, so nobody bumps along the steps. */
+  addRamp(from: Vec3, to: Vec3, width: number, layers: number): void {
+    // Always from left to right, or the box would hang above the line instead of below it.
+    if (to[0] < from[0]) [from, to] = [to, from];
+    const dx = to[0] - from[0], dy = to[1] - from[1], long = Math.hypot(dx, dy), lean = Math.atan2(dy, dx), thick = 0.2;
+    const x = (from[0] + to[0]) / 2 + Math.sin(lean) * thick / 2, y = (from[1] + to[1]) / 2 - Math.cos(lean) * thick / 2;
+    this.addBox([x - long / 2, y - thick / 2, from[2] - width / 2], [x + long / 2, y + thick / 2, from[2] + width / 2], layers, undefined, this.fixed, { x: 0, y: 0, z: Math.sin(lean / 2), w: Math.cos(lean / 2) });
   }
 
   /** True when a box turned around the vertical axis touches nothing that blocks walking. */

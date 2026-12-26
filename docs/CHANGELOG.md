@@ -1,4 +1,14 @@
 # Changelog
+## 0.10.0 (2026-12-27)
+- The front door opens. Nine floors of stairs lead down to the lobby and the street, and back up.
+- One block of the city to walk: a street and the mouth of an avenue between barriers, with abandoned cars, notices, street lamps that go out with the city's power, and the painted city beyond.
+- Corner Market and Linden Pharmacy can be entered and searched. So can three cars, and flat 9B, once its key is found.
+- Supplies outside depend on the difficulty, never come back, and are slowly taken by other people. New setting on the new-game screen: "Others take supplies". Nothing is taken from home, or from the place where the player is.
+- Things left lying outside can be taken as well.
+- Saves remember where the player is outside, open doors, and everything found or left behind. Older saves keep running and get the city.
+- Someone who dies outside stays there, with everything they carried.
+- The street downloads behind the menu and the news, so the first start does not wait for it.
+- Rooms are built about twice as fast.
 ## 0.9.2 (2026-12-26)
 - The first start is much shorter on a slow connection. The news begins as soon as its own files are here, and the apartment downloads behind it.
 - About half as much to download before playing: 6.6 MB for the apartment and the news, and 0.3 MB instead of 1.9 MB of program before the title appears.

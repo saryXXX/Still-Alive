@@ -1,3 +1,4 @@
+import { SAVE_VERSION } from '../src/save/RunState';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BEDSIDE, OPENING_SECONDS, eyelids, openingPose } from '../src/core/Opening';
@@ -249,7 +250,7 @@ describe('saving the story', () => {
     const back = load({ ...old, version: 1 });
     expect(back.story.goal).toBeNull();
     expect(back.story.unread).toBe(4);
-    expect(back.save(LOOK).version).toBe(3);
+    expect(back.save(LOOK).version).toBe(SAVE_VERSION);
   });
 
   it('opens saves from the first version of the opening', () => {

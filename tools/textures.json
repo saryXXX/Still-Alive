@@ -664,5 +664,341 @@
   "to": "exterior_aircon_unit_rusted_02_r.webp",
   "size": 256,
   "kind": "r"
+ },
+ {
+  "from": "assets-source/covered_car/textures/covered_car_diff_1k.jpg",
+  "to": "covered_car_c.webp",
+  "size": 1024,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/covered_car/textures/covered_car_nor_gl_1k.jpg",
+  "to": "covered_car_n.webp",
+  "size": 1024,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/covered_car/textures/covered_car_arm_1k.jpg",
+  "to": "covered_car_r.webp",
+  "size": 1024,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/concrete_road_barrier/textures/concrete_road_barrier_diff_1k.jpg",
+  "to": "concrete_road_barrier_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/concrete_road_barrier/textures/concrete_road_barrier_nor_gl_1k.jpg",
+  "to": "concrete_road_barrier_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/concrete_road_barrier/textures/concrete_road_barrier_arm_1k.jpg",
+  "to": "concrete_road_barrier_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/metal_trash_can/textures/metal_trash_can_diff_1k.jpg",
+  "to": "metal_trash_can_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/metal_trash_can/textures/metal_trash_can_nor_gl_1k.jpg",
+  "to": "metal_trash_can_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/metal_trash_can/textures/metal_trash_can_arm_1k.jpg",
+  "to": "metal_trash_can_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/metal_trash_can/textures/metal_trash_can_rust_diff_1k.jpg",
+  "to": "metal_trash_can_rust_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/metal_trash_can/textures/metal_trash_can_rust_nor_gl_1k.jpg",
+  "to": "metal_trash_can_rust_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/metal_trash_can/textures/metal_trash_can_rust_arm_1k.jpg",
+  "to": "metal_trash_can_rust_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/street_lamp_01/textures/street_lamp_01_diff_1k.jpg",
+  "to": "street_lamp_01_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/street_lamp_01/textures/street_lamp_01_nor_gl_1k.jpg",
+  "to": "street_lamp_01_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/street_lamp_01/textures/street_lamp_01_arm_1k.jpg",
+  "to": "street_lamp_01_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/steel_frame_shelves_01/textures/steel_frame_shelves_01_diff_1k.jpg",
+  "to": "steel_frame_shelves_01_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/steel_frame_shelves_01/textures/steel_frame_shelves_01_nor_gl_1k.jpg",
+  "to": "steel_frame_shelves_01_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/steel_frame_shelves_01/textures/steel_frame_shelves_01_arm_1k.jpg",
+  "to": "steel_frame_shelves_01_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/worn_metal_rack/textures/worn_metal_rack_diff_1k.jpg",
+  "to": "worn_metal_rack_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/worn_metal_rack/textures/worn_metal_rack_nor_gl_1k.jpg",
+  "to": "worn_metal_rack_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/worn_metal_rack/textures/worn_metal_rack_arm_1k.jpg",
+  "to": "worn_metal_rack_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/CashRegister_01/textures/CashRegister_01_diff_1k.jpg",
+  "to": "CashRegister_01_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/CashRegister_01/textures/CashRegister_01_nor_gl_1k.jpg",
+  "to": "CashRegister_01_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/CashRegister_01/textures/CashRegister_01_arm_1k.jpg",
+  "to": "CashRegister_01_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/CashRegister_01/textures/CashRegister_01_glass_diff_1k.jpg",
+  "to": "CashRegister_01_glass_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/CashRegister_01/textures/CashRegister_01_glass_nor_gl_1k.jpg",
+  "to": "CashRegister_01_glass_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/CashRegister_01/textures/CashRegister_01_glass_arm_1k.jpg",
+  "to": "CashRegister_01_glass_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/plastic_crate_02/textures/plastic_crate_02_diff_1k.jpg",
+  "to": "plastic_crate_02_c.webp",
+  "size": 256,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/plastic_crate_02/textures/plastic_crate_02_nor_gl_1k.jpg",
+  "to": "plastic_crate_02_n.webp",
+  "size": 256,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/plastic_crate_02/textures/plastic_crate_02_arm_1k.jpg",
+  "to": "plastic_crate_02_r.webp",
+  "size": 256,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/utility_box_01/textures/utility_box_01_diff_1k.jpg",
+  "to": "utility_box_01_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/utility_box_01/textures/utility_box_01_nor_gl_1k.jpg",
+  "to": "utility_box_01_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/utility_box_01/textures/utility_box_01_arm_1k.jpg",
+  "to": "utility_box_01_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/old_tyre/textures/old_tyre_diff_1k.jpg",
+  "to": "old_tyre_c.webp",
+  "size": 256,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/old_tyre/textures/old_tyre_nor_gl_1k.jpg",
+  "to": "old_tyre_n.webp",
+  "size": 256,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/old_tyre/textures/old_tyre_arm_1k.jpg",
+  "to": "old_tyre_r.webp",
+  "size": 256,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/fire_hydrant/textures/fire_hydrant_aged_diff_1k.jpg",
+  "to": "fire_hydrant_aged_c.webp",
+  "size": 256,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/fire_hydrant/textures/fire_hydrant_aged_nor_gl_1k.jpg",
+  "to": "fire_hydrant_aged_n.webp",
+  "size": 256,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/fire_hydrant/textures/fire_hydrant_aged_arm_1k.jpg",
+  "to": "fire_hydrant_aged_r.webp",
+  "size": 256,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/water_manhole_cover/textures/water_manhole_cover_diff_1k.jpg",
+  "to": "water_manhole_cover_c.webp",
+  "size": 256,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/water_manhole_cover/textures/water_manhole_cover_nor_gl_1k.jpg",
+  "to": "water_manhole_cover_n.webp",
+  "size": 256,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/water_manhole_cover/textures/water_manhole_cover_arm_1k.jpg",
+  "to": "water_manhole_cover_r.webp",
+  "size": 256,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/rollershutter_door/textures/rollershutter_door_diff_1k.jpg",
+  "to": "rollershutter_door_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/rollershutter_door/textures/rollershutter_door_nor_gl_1k.jpg",
+  "to": "rollershutter_door_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/rollershutter_door/textures/rollershutter_door_arm_1k.jpg",
+  "to": "rollershutter_door_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/rollershutter_door/textures/rollershutter_door_graffiti_diff_1k.jpg",
+  "to": "rollershutter_door_graffiti_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/rollershutter_window_01/textures/rollershutter_window_01_diff_1k.jpg",
+  "to": "rollershutter_window_01_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/rollershutter_window_01/textures/rollershutter_window_01_nor_gl_1k.jpg",
+  "to": "rollershutter_window_01_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/rollershutter_window_01/textures/rollershutter_window_01_arm_1k.jpg",
+  "to": "rollershutter_window_01_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/rollershutter_window_01/textures/rollershutter_window_01_graffiti_diff_1k.jpg",
+  "to": "rollershutter_window_01_graffiti_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/medical_box/textures/medical_box_diff_1k.jpg",
+  "to": "medical_box_c.webp",
+  "size": 256,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/medical_box/textures/medical_box_nor_gl_1k.jpg",
+  "to": "medical_box_n.webp",
+  "size": 256,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/medical_box/textures/medical_box_arm_1k.jpg",
+  "to": "medical_box_r.webp",
+  "size": 256,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/wheelchair_01/textures/wheelchair_01_diff_1k.jpg",
+  "to": "lambert1_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/wheelchair_01/textures/wheelchair_01_nor_gl_1k.jpg",
+  "to": "lambert1_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/wheelchair_01/textures/wheelchair_01_arm_1k.jpg",
+  "to": "lambert1_r.webp",
+  "size": 512,
+  "kind": "r"
  }
 ]

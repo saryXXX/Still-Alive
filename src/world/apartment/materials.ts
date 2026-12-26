@@ -1,9 +1,11 @@
 import * as THREE from 'three';
-import { loadModels, loadTexture, type Models } from './models';
+import { placeLit, type PlaceLight } from '../district/light';
+import { fetchDistrict, laterTexture, loadModels, loadTexture, type ModelName, type Models } from './models';
 import * as paint from './textures';
 
-export type MaterialName = 'boards' | 'slate' | 'wood' | 'wall' | 'tile' | 'cloth' | 'wool' | 'carpet' | 'matte' | 'gloss' | 'metal' | 'glass' | 'skin';
-export type Materials = Record<MaterialName, THREE.Material> & { models: Models | null };
+const NAMES = ['boards', 'slate', 'wood', 'wall', 'tile', 'cloth', 'wool', 'carpet', 'matte', 'gloss', 'metal', 'glass', 'skin', 'asphalt', 'pavement', 'terrazzo', 'brick', 'concrete', 'paint'] as const;
+export type MaterialName = (typeof NAMES)[number];
+export type Materials = Record<MaterialName, THREE.Material> & { models: Models | null; /** The same surfaces for another place. */ under(light: PlaceLight): Materials; };
 
 export const ROOMS = ['bedroom', 'living', 'kitchen', 'bathroom', 'hall'] as const;
 export type RoomName = (typeof ROOMS)[number];
@@ -22,13 +24,17 @@ export interface RoomLight {
   uWindow: THREE.IUniform<THREE.Vector3[]>;
   uRoom: THREE.IUniform<THREE.Vector3[]>;
   uContact: THREE.IUniform<THREE.Texture | null>;
+  /** Light on the player's hands while they are away from the flat, and 1 when it counts. */
+  uAway: THREE.IUniform<THREE.Vector4>;
 }
+export type AnyLight = RoomLight | PlaceLight;
 
 export const createRoomLight = (origin: THREE.Vector3): RoomLight => ({
   uOrigin: { value: origin },
   uWindow: { value: [0, 1, 2].map(() => new THREE.Vector3()) },
   uRoom: { value: ROOMS.map(() => new THREE.Vector3()) },
   uContact: { value: null },
+  uAway: { value: new THREE.Vector4() },
 });
 
 const size = Object.values(WINDOWS).map(({ x, y }) =>
@@ -40,6 +46,7 @@ const LIGHT_FUNCTIONS = /* glsl */ `
   uniform vec3 uWindow[3];
   uniform vec3 uRoom[5];
   uniform sampler2D uContact;
+  uniform vec4 uAway;
 
   /** Soft light from a window of the given centre and size. */
   vec3 windowLight(vec3 p, vec3 n, vec4 w, vec3 sky) {
@@ -76,6 +83,7 @@ const LIGHT_FUNCTIONS = /* glsl */ `
   }
 
   vec3 roomLight(vec3 n) {
+    if (uAway.w > 0.5) return uAway.rgb * (0.8 + 0.3 * n.y);
     vec3 p = vApartment - uOrigin + n * 0.06;
     vec3 light;
     if (p.z < 4.25) {
@@ -101,6 +109,7 @@ const LIGHT_FUNCTIONS = /* glsl */ `
   vec3 roomReflection(vec3 r, float rough) {
     vec3 p = vApartment - uOrigin;
     vec3 seen = roomLight(r) * 0.24;
+    if (uAway.w > 0.5) return seen;
     if (p.z > 4.25 || p.z < 0.0) return seen;
     if (p.x < 3.85) return seen + uWindow[0] * 0.17 * pane(p, r, ${size[0]}, rough);
     return seen + uWindow[1] * 0.17 * pane(p, r, ${size[1]}, rough) + uWindow[2] * 0.17 * pane(p, r, ${size[2]}, rough);
@@ -111,7 +120,8 @@ const LIGHT_FUNCTIONS = /* glsl */ `
 const LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if ( directLight.visible ) RE_Direct( directLight,');
 
 /** Adds the shared room light to a standard material. */
-export function lit<T extends THREE.MeshStandardMaterial>(material: T, light: RoomLight): T {
+export function lit<T extends THREE.MeshStandardMaterial>(material: T, light: AnyLight): T {
+  if ('uMin' in light) return placeLit(material, light);
   // Shadows start at the near face, so light cannot creep around the far edge of a thin wall.
   material.shadowSide = material.side === THREE.DoubleSide ? THREE.DoubleSide : THREE.FrontSide;
   material.onBeforeCompile = (shader) => {
@@ -129,18 +139,23 @@ export function lit<T extends THREE.MeshStandardMaterial>(material: T, light: Ro
   return material;
 }
 
-export interface Library { tile: paint.Surface; surfaces: Record<Photo, SurfaceMaps>; models: Models; }
+export interface Library { tile: paint.Surface; surfaces: Record<Photo, SurfaceMaps>; models: Models; /** Done when the streets and shops have their pictures and models too. */ district: Promise<void>; }
 interface SurfaceMaps { map: THREE.Texture; normalMap: THREE.Texture; roughnessMap: THREE.Texture; }
 
 /** Photographed surfaces: width in metres of one tile, and whether the grain must be turned to follow the pieces. */
 const PHOTOS = {
   boards: { metres: 1.7, turned: true }, wall: { metres: 2, turned: false }, slate: { metres: 1.5, turned: false },
   wood: { metres: 1.6, turned: true }, cloth: { metres: 0.36, turned: false }, wool: { metres: 0.3, turned: false }, carpet: { metres: 0.6, turned: false },
+  asphalt: { metres: 3, turned: false }, pavement: { metres: 2.4, turned: false }, terrazzo: { metres: 1.2, turned: false }, brick: { metres: 1.9, turned: false }, concrete: { metres: 2.2, turned: false },
 } as const;
+/** Not needed inside the flat, so they arrive later. */
+const LATER: readonly string[] = ['asphalt', 'pavement', 'terrazzo', 'brick', 'concrete'];
 type Photo = keyof typeof PHOTOS;
 
 async function loadSurface(name: Photo): Promise<SurfaceMaps> {
-  const [map, normalMap, roughnessMap] = await Promise.all([loadTexture(`${name}_c`, true), loadTexture(`${name}_n`), loadTexture(`${name}_r`)]);
+  const [map, normalMap, roughnessMap] = LATER.includes(name)
+    ? [laterTexture(`${name}_c`, name === 'asphalt' ? [90, 90, 85] : [217, 212, 205], true), laterTexture(`${name}_n`, [128, 128, 255]), laterTexture(`${name}_r`, [255, 205, 0])]
+    : await Promise.all([loadTexture(`${name}_c`, true), loadTexture(`${name}_n`), loadTexture(`${name}_r`)]);
   const { metres, turned } = PHOTOS[name];
   for (const texture of [map, normalMap, roughnessMap]) {
     texture.repeat.set(1 / metres, 1 / metres);
@@ -153,15 +168,21 @@ async function loadSurface(name: Photo): Promise<SurfaceMaps> {
 export async function loadLibrary(): Promise<Library> {
   const names = Object.keys(PHOTOS) as Photo[];
   const [models, ...maps] = await Promise.all([loadModels(), ...names.map(loadSurface)]);
-  return { tile: paint.tiles(), models, surfaces: Object.fromEntries(names.map((name, i) => [name, maps[i]])) as Library['surfaces'] };
+  const district = fetchDistrict(models);
+  district.catch(() => {}); // Reported when somebody goes there.
+  return { tile: paint.tiles(), district, models, surfaces: Object.fromEntries(names.map((name, i) => [name, maps[i]])) as Library['surfaces'] };
 }
 
-export function createMaterials(light: RoomLight, { tile, surfaces, models }: Library): Materials {
+/** `light` decides where the materials belong: each place outside the flat has a set of its own. */
+export function createMaterials(light: AnyLight, library: Library): Materials {
+  const { tile, surfaces } = library;
+  let { models } = library;
   const make = (roughness: number, extra: THREE.MeshStandardMaterialParameters = {}) =>
     lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness, ...extra }), light);
   const photo = (name: Photo, roughness: number, relief: number, extra: THREE.MeshStandardMaterialParameters = {}) =>
     make(roughness, { ...surfaces[name], normalScale: new THREE.Vector2(relief, -relief), ...extra });
-  for (const part of Object.values(models).flat()) if (!part.material.userData.lit) {
+  if ('uMin' in light) models = relit(models, light);
+  else for (const part of Object.values(models).flat()) if (!part.material.userData.lit) {
     lit(part.material, light);
     part.material.userData.lit = true;
   }
@@ -174,13 +195,26 @@ export function createMaterials(light: RoomLight, { tile, surfaces, models }: Li
     matte: make(0.8), gloss: make(0.2),
     metal: make(0.3, { metalness: 0.75 }),
     skin: make(0.58),
+    asphalt: photo('asphalt', 1.2, 1), pavement: photo('pavement', 1.05, 0.8), terrazzo: photo('terrazzo', 0.9, 0.3), brick: photo('brick', 1, 1), concrete: photo('concrete', 1, 0.5),
+    paint: make(0.42),
     glass: new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.14, roughness: 0.05, depthWrite: false }),
-    models,
+    models, under: (place) => createMaterials(place, library),
   };
+}
+
+/** The same models for another place. Only materials that are used there are made. */
+function relit(models: Models, light: PlaceLight): Models {
+  const own = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+  return new Proxy(models, {
+    get: (all, name) => all[name as ModelName]?.map(({ geometry, material }) => {
+      let copy = own.get(material);
+      if (!copy) own.set(material, copy = placeLit(material.clone(), light));
+      return { geometry, material: copy };
+    }),
+  });
 }
 
 /** Plain stand-ins, so tests can build the apartment without a browser canvas. */
 export function plainMaterials(): Materials {
-  const names: MaterialName[] = ['boards', 'slate', 'wood', 'wall', 'tile', 'cloth', 'wool', 'carpet', 'matte', 'gloss', 'metal', 'glass', 'skin'];
-  return { ...Object.fromEntries(names.map((name) => [name, new THREE.MeshBasicMaterial({ name })])), models: null } as unknown as Materials;
+  return { ...Object.fromEntries(NAMES.map((name) => [name, new THREE.MeshBasicMaterial({ name })])), models: null, under: plainMaterials } as unknown as Materials;
 }

@@ -67,13 +67,15 @@ export const en = {
     },
     unpacking: 'Unpacking',
     first: 'Only the first start takes this long.',
-    steps: { signal: 'Tuning in', rooms: 'Building the rooms', light: 'Setting the light', hands: 'Laying out your things' },
+    steps: {
+      street: 'Fetching the street outside', signal: 'Tuning in', rooms: 'Building the rooms', light: 'Setting the light', hands: 'Laying out your things' },
   },
-  verbs: { open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', read: 'Read', try: 'Open', take: 'Take', drinkFrom: 'Drink from', sleepIn: 'Sleep in', search: 'Search', lookAt: 'Look at' },
+  verbs: { open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', read: 'Read', try: 'Open', take: 'Take', drinkFrom: 'Drink from', sleepIn: 'Sleep in', search: 'Search', lookAt: 'Look at', reachInto: 'Reach into' },
   things: {
     door: 'door', drawer: 'drawer', cupboard: 'cupboard', fridge: 'fridge', freezer: 'freezer', wardrobe: 'wardrobe',
     curtains: 'curtains', light: 'light', lamp: 'lamp', oven: 'oven', washer: 'washing machine', frontDoor: 'front door',
     postcard: 'postcard', list: 'shopping list', notice: 'notice', leaflet: 'leaflet', neighbour: 'folded note', backpack: 'backpack', item: 'item', tap: 'tap', bed: 'bed', body: 'body', tv: 'television',
+    houseDoor: 'house door', shopDoor: 'shop door', neighbourDoor: 'neighbour\u2019s door', letterbox: 'letterbox', shelf: 'shelves', counter: 'counter', cooler: 'cooler', medicine: 'medicine drawers', car: 'car', crate: 'crate', firstAid: 'first-aid box', barrier: 'barrier', sign: 'sign', letter: 'letter', lift: 'lift',
   },
   search: 'Search',
   fill: 'Fill bottles',
@@ -95,7 +97,7 @@ export const en = {
     eat: 'You are staying. Eat what will not keep, and save the tins.',
     sleep: 'Make the day last. When you are tired, sleep in your bed.',
     supplies: 'You are leaving. Pack two litres to drink and food for a day, and whatever people could trade for.',
-    door: 'You are packed. Try the front door.',
+    door: 'You are packed. Open the front door and take the stairs down.',
   } satisfies Record<GoalId, string>,
   coughing: 'Someone is coughing behind the wall. 9B is supposed to be empty.',
   newMessage: 'Your phone buzzes in your pocket. Press P.',
@@ -301,7 +303,19 @@ export const en = {
     candle: { name: 'candle', about: 'Half burned at a dinner you still remember.' },
     matches: { name: 'matches', about: 'A small box that rattles.' },
   } satisfies Record<ItemKind, { name: string; about: string }>,
-  frontDoorClosed: 'The stairwell is not built yet. For now, the apartment is everything.',
+  /** Painted and printed words of the district. */
+  signs: {
+    market: ['CORNER MARKET', 'fruit  \u00b7  bread  \u00b7  daily needs'], pharmacy: ['LINDEN PHARMACY', 'open all night'],
+    line: ['QUARANTINE LINE', 'NO ENTRY  \u00b7  NO EXIT'], sprayed: ['WE ARE', 'STILL HERE'], stayIn: ['ATTENTION', 'STAY IN', 'STAY APART', 'WASH YOUR HANDS', 'REPORT A COUGH'],
+    limit: ['ONE', 'PER HOUSEHOLD'], soldOut: ['NO MASKS', 'NO GLOVES', 'NO SYRUP'], fresh: 'FRESH EVERY DAY', cash: 'CASH ONLY',
+  },
+  neighbourDoors: ['Locked. You knock, and nobody answers.', 'Something heavy stands behind it. It does not move.', 'You listen for a while. Nothing.', 'Locked. The bell is dead too.'],
+  clothDoor: 'A cloth hangs on the handle. You leave this one closed.',
+  lift: 'The lift has not come for weeks.',
+  teoLocked: 'Locked. Teo\u2019s note said something about a spare key.',
+  foundKey: 'Your fingers find a key on the mat. The tag says 9B.',
+  letterboxEmpty: 'Dark, and a smell you do not want to know. Nothing else is in reach.',
+  barrier: 'Concrete, wire, and floodlights further on. Nobody gets through here on foot.',
   notes: {
     postcard: {
       heading: 'Postcard from the coast',
@@ -327,6 +341,31 @@ export const en = {
       heading: 'To whoever is still in 9C',
       body: 'We are leaving tonight, to my brother\u2019s farm. I put my spare key through the letterbox of 9A, but nobody has answered there since Sunday.\n\nIf you hear coughing through the wall, it is not us any more.\n\nWater the plant on the landing if you can. Silly, I know.',
       signature: 'Teo, 9B',
+    },
+    lobby: {
+      heading: 'Please read before you go out',
+      body: 'Go alone. Cover your nose and mouth. Stay away from anyone who coughs, and do not let them follow you in.\n\nThe market on our side of the street still had food on Friday. The pharmacy is across the road.\n\nWhat you leave out there will be gone when you come back. Other people are hungry too.',
+      signature: 'The house committee',
+    },
+    quarantine: {
+      heading: 'Quarantine line',
+      body: 'This street and the avenue are closed in both directions until further notice.\n\nResidents stay inside the line. Vehicles left on the road will not be collected.\n\nThe checkpoint is not staffed at night.',
+      signature: 'City health service',
+    },
+    market: {
+      heading: 'To our customers',
+      body: 'One of each per household. No exceptions, not even for friends.\n\nNo delivery came on Tuesday or Thursday. We do not know when the next one is.\n\nPlease stop shouting at Ines. She is nineteen.',
+      signature: 'Corner Market',
+    },
+    pharmacy: {
+      heading: 'Sold out',
+      body: 'Masks, gloves, fever syrup, thermometers.\n\nWe have nothing that cures it. Nobody does. Anyone who sells you something else is lying.\n\nPainkillers: one strip per person. Rest, fluids, a separate room.',
+      signature: 'Linden Pharmacy',
+    },
+    teoLetter: {
+      heading: 'If you got in, good',
+      body: 'Take what helps you. We could only carry two bags, and Mina packed one of them full of stuffed animals.\n\nIf the power is still on, the freezer had something in it. If not, do not open it.\n\nMy brother\u2019s farm is north, past the reservoir. If you ever get that far, there will be soup.',
+      signature: 'Teo',
     },
   },
   loadFailed: {

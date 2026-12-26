@@ -45,7 +45,7 @@ const ease = (t: number) => t * t * (3 - 2 * t);
 
 /** Sounds of opening and of falling shut. Sliding things sound the same both ways, and as soon as they move. */
 const NOISES: Partial<Record<ThingName, readonly [open: SoundName, shut: SoundName]>> = {
-  door: ['doorOpen', 'doorShut'], drawer: ['drawerOpen', 'drawerShut'], cupboard: ['cupboardOpen', 'cupboardShut'], wardrobe: ['slideOpen', 'slideOpen'],
+  door: ['doorOpen', 'doorShut'], frontDoor: ['doorOpen', 'doorShut'], houseDoor: ['doorOpen', 'doorShut'], shopDoor: ['doorOpen', 'doorShut'], drawer: ['drawerOpen', 'drawerShut'], cupboard: ['cupboardOpen', 'cupboardShut'], wardrobe: ['slideOpen', 'slideOpen'],
   fridge: ['fridgeOpen', 'fridgeShut'], freezer: ['fridgeOpen', 'fridgeShut'], oven: ['metalOpen', 'metalShut'], washer: ['metalOpen', 'metalShut'], curtains: ['curtain', 'curtain'],
 };
 
@@ -124,6 +124,8 @@ export class Hinge extends Openable {
     this.seconds = options.pushes ? 0.62 : 0.4;
     this.at = options.part.pivot;
   }
+
+  get leaf(): Part['group'] { return this.options.part.group; }
 
   override use(player: Walker): UseResult {
     if (this.options.bothWays && this.amount === 0) {
@@ -267,7 +269,7 @@ export class Note extends Interactable {
   use(): UseResult { this.noise('paper'); return { note: this.note }; }
 }
 
-/** Something that only answers, such as the front door before the stairwell exists. */
+/** Something that only answers, such as the locked door of a neighbour. */
 export class Reply extends Interactable {
   constructor(id: string, name: ThingName, private readonly text: string) { super(id, name); }
   get verb(): string { return en.verbs.try; }
@@ -307,6 +309,39 @@ export class Body extends Interactable {
     if (!this.pack || !this.wear()) return { search: true };
     this.pack = false;
     return { say: en.tookTheirPack };
+  }
+}
+
+/** Open shelves, a car or a crate: always open to anyone who looks. */
+export class Shelving extends Interactable {
+  constructor(id: string, name: ThingName) { super(id, name); this.storage = id; }
+  get verb(): string { return en.verbs.search; }
+  use(): UseResult { return { search: true }; }
+}
+
+/** The letterbox of 9A. Teo's spare key lies behind it. */
+export class Letterbox extends Interactable {
+  taken = false;
+  constructor(id: string) { super(id, 'letterbox'); }
+  get verb(): string { return this.taken ? en.verbs.lookAt : en.verbs.reachInto; }
+  use(): UseResult {
+    this.noise(this.taken ? 'paper' : 'locked');
+    const say = this.taken ? en.letterboxEmpty : en.foundKey;
+    this.taken = true;
+    return { say };
+  }
+  override get state(): number { return this.taken ? 1 : 0; }
+  override set state(value: number) { this.taken = value !== 0; }
+}
+
+/** A door that needs a key. Once open it is like any other. */
+export class Locked extends Hinge {
+  constructor(private readonly free: () => boolean, private readonly refusal: string, ...rest: ConstructorParameters<typeof Hinge>) { super(...rest); }
+  override get verb(): string { return this.free() ? super.verb : en.verbs.try; }
+  override use(player: Walker): UseResult {
+    if (this.free()) return super.use(player);
+    this.noise('locked');
+    return { say: this.refusal };
   }
 }
 

@@ -46,6 +46,28 @@ const MODELS = {
   aircon: ['exterior_aircon_unit', 520, 256, /unit$/],
   'aircon-rusted': ['exterior_aircon_unit', 520, 256, /rusted$/],
 };
+/** Things outside the flat. They have a file of their own, which arrives after the flat. */
+const DISTRICT = {
+  'covered-car': ['covered_car', 7000, 1024],
+  barrier: ['concrete_road_barrier', 700, 512],
+  'trash-can': ['metal_trash_can', 1800, 512, /^metal_trash_can(?!_rust)/],
+  'trash-can-rusted': ['metal_trash_can', 1600, 512, /rust$|rust_handle/],
+  'street-lamp': ['street_lamp_01', 3500, 512],
+  shelves: ['steel_frame_shelves_01', 900, 512],
+  rack: ['worn_metal_rack', 1500, 512],
+  register: ['CashRegister_01', 4500, 512],
+  crate: ['plastic_crate_02', 1300, 256],
+  'utility-box': ['utility_box_01', 1200, 512],
+  tyre: ['old_tyre', 800, 256],
+  hydrant: ['fire_hydrant', 3000, 256, /aged$/],
+  manhole: ['water_manhole_cover', 700, 256],
+  'shutter-door': ['rollershutter_door', 552, 512, /door$/],
+  'shutter-door-painted': ['rollershutter_door', 552, 512, /graffiti$/],
+  'shutter-window': ['rollershutter_window_01', 552, 512, /01$/],
+  'shutter-window-painted': ['rollershutter_window_01', 552, 512, /graffiti$/],
+  'medical-box': ['medical_box', 1500, 256],
+  wheelchair: ['wheelchair_01', 7000, 512],
+};
 
 const TYPES = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
 const WIDTH = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
@@ -76,7 +98,7 @@ function source(name) {
   return entry;
 }
 
-const chunks = [];
+let chunks = [];
 /** Neighbouring values are alike, so only differences are kept: one component after the other, low bytes before high bytes. */
 function store(array, width) {
   const count = array.length / width, size = array.BYTES_PER_ELEMENT, bytes = Buffer.alloc(array.length * size);
@@ -93,7 +115,10 @@ const models = {}, materials = {}, textures = [];
 /** Materials of one object often use the same picture. It is packed once. */
 const pictures = new Map();
 const round = (v) => Math.round(v * 1e4) / 1e4;
-for (const [name, [src, budget, size, filter]] of Object.entries(MODELS)) {
+const files = {};
+for (const [file, list] of [['models', MODELS], ['district', DISTRICT]]) {
+chunks = [];
+for (const [name, [src, budget, size, filter]] of Object.entries(list)) {
   const { json, read, world, folder } = source(src);
   /** One bucket per material. */
   const buckets = new Map();
@@ -114,6 +139,14 @@ for (const [name, [src, budget, size, filter]] of Object.entries(MODELS)) {
       buckets.set(key, bucket);
     }
   });
+  // Pictures repeat, so a whole island that lies beside its picture can be moved back onto it.
+  for (const b of buckets.values()) if (b.uv.some((v) => v < 0 || v > 1)) {
+    const parent = b.uv.map((_, i) => i).slice(0, b.uv.length / 2), find = (i) => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
+    for (let i = 0; i < b.index.length; i += 3) for (const j of [1, 2]) parent[find(b.index[i + j])] = find(b.index[i]);
+    const low = new Map();
+    for (let i = 0; i < parent.length; i++) for (const k of [0, 1]) { const id = find(i) * 2 + k; low.set(id, Math.min(low.get(id) ?? Infinity, b.uv[i * 2 + k])); }
+    b.moved = b.uv.map((_, i) => Math.floor(low.get(find(i >> 1) * 2 + (i & 1)) + 1e-4));
+  }
   const total = [...buckets.values()].reduce((n, b) => n + b.index.length / 3, 0);
   const share = Math.min(1, budget / total);
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
@@ -140,9 +173,9 @@ for (const [name, [src, budget, size, filter]] of Object.entries(MODELS)) {
         N[to * 3 + k] = Math.round(b.normal[from * 3 + k] * 127);
       }
       for (let k = 0; k < 2; k++) {
-        const at = b.uv[from * 2 + k];
-        if (at < 0 || at > 1) throw new Error(`${name}: a texture position lies outside the picture.`);
-        U[to * 2 + k] = Math.round(at * 65535);
+        const at = b.uv[from * 2 + k] - (b.moved?.[from * 2 + k] ?? 0);
+        if (at < -0.01 || at > 1.01) throw new Error(`${name}: a texture position lies outside the picture: ${at}`);
+        U[to * 2 + k] = Math.round(Math.min(1, Math.max(0, at)) * 65535);
       }
     });
     const id = `${src}/${key}`;
@@ -162,18 +195,19 @@ for (const [name, [src, budget, size, filter]] of Object.entries(MODELS)) {
       };
       materials[id] = {
         colour: image(pbr.baseColorTexture, 'c'), normal: image(m.normalTexture, 'n'), rough: image(pbr.metallicRoughnessTexture, 'r'),
-        ao: /_arm_/.test(json.images[json.textures[(pbr.metallicRoughnessTexture ?? m.normalTexture).index].source].uri) || undefined,
+        ao: /_arm_/.test(json.images[json.textures[(pbr.metallicRoughnessTexture ?? m.normalTexture)?.index]?.source]?.uri) || undefined,
         metal: pbr.metallicFactor ?? 1, glass: m.alphaMode === 'BLEND' && /glass/.test(key) || undefined, cut: m.alphaMode === 'MASK' || undefined,
       };
     }
   }
-  models[name] = { min: min.map((v, i) => round(v + shift[i])), max: max.map((v, i) => round(v + shift[i])), meshes };
+  models[name] = { ...(file === 'district' && { district: true }), min: min.map((v, i) => round(v + shift[i])), max: max.map((v, i) => round(v + shift[i])), meshes };
   console.log(name.padEnd(18), `${Math.round(total)} -> ${Math.round(kept)}`, models[name].min.join(' '), '|', models[name].max.join(' '));
+}
+files[file] = gzipSync(Buffer.concat(chunks), { level: 9 });
 }
 mkdirSync('public/world', { recursive: true });
 // Not named .bin: download managers such as IDM take those away from the browser, and the game gets an empty file.
-const packed = gzipSync(Buffer.concat(chunks), { level: 9 });
-writeFileSync('public/world/models.mesh', packed);
+for (const [file, packed] of Object.entries(files)) writeFileSync(`public/world/${file}.mesh`, packed);
 writeFileSync('src/world/apartment/models.json', JSON.stringify({ models, materials }));
 writeFileSync('tools/textures.json', JSON.stringify(textures, null, 1));
-console.log('bin', (packed.length / 1e6).toFixed(2), 'MB');
+for (const [file, packed] of Object.entries(files)) console.log(file, (packed.length / 1e6).toFixed(2), 'MB');

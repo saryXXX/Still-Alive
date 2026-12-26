@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { seeded } from '../core/random';
 import { loadTexture, type Models } from './apartment/models';
+import { AIR } from './air';
 import type { DayLight, Rgb } from './dayLight';
+import { FRONT, HOLES } from './district/layout';
 
 /** Small repeatable random generator: the same seed always builds the same city. */
 /** What the shader paints on a block. */
@@ -45,6 +47,24 @@ function layoutCity(): Block[] {
   return blocks;
 }
 
+/** The house of the player and its neighbours on the south side of the street. */
+const HOME_ROW: Block[] = [
+  [-0.5, 27, 36, 201], [-24.6, 21, 24, 57], [-49, 24, 30, 63], [-74, 24, 21, 47], [23.6, 21, 30, 52], [48, 24, 21, 185], [73, 24, 27, 191],
+].flatMap(([x, w, h, seed]) => [
+  { x: x!, y: h! / 2, z: FRONT + 7.5, w: w!, h: h!, d: 15, kind: WINDOWS, seed: seed! },
+  { x: x!, y: h! + 0.3, z: FRONT + 7.5, w: w! + 0.5, h: 0.6, d: 15.5, kind: LEDGE, seed: seed! },
+]);
+
+/** Many blocks in one drawing. */
+function stack(blocks: readonly Block[], material: THREE.Material): THREE.InstancedMesh {
+  const geometry = new THREE.BoxGeometry(1, 1, 1), mesh = new THREE.InstancedMesh(geometry, material, blocks.length), matrix = new THREE.Matrix4();
+  blocks.forEach((b, i) => mesh.setMatrixAt(i, matrix.makeScale(b.w, b.h, b.d).setPosition(b.x, b.y, b.z)));
+  geometry.setAttribute('aSize', new THREE.InstancedBufferAttribute(new Float32Array(blocks.flatMap((b) => [b.w, b.h, b.d])), 3));
+  geometry.setAttribute('aInfo', new THREE.InstancedBufferAttribute(new Float32Array(blocks.flatMap((b) => [b.seed, b.kind])), 2));
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
 const VERTEX = /* glsl */ `
   attribute vec3 aSize;
   attribute vec2 aInfo; // x: seed, y: kind
@@ -62,35 +82,6 @@ const VERTEX = /* glsl */ `
     vNormalW = normal;
     vWorld = world.xyz;
     gl_Position = projectionMatrix * viewMatrix * world;
-  }
-`;
-
-/** Light and haze shared by the buildings and the things fixed to them. */
-const AIR = /* glsl */ `
-  uniform vec3 uHorizon, uSun, uAmbient;
-  uniform float uGain, uReady;
-  varying vec3 vWorld;
-
-  float hash(vec2 p) {
-    vec3 q = fract(vec3(p.xyx) * 0.1031);
-    q += dot(q, q.yzx + 33.33);
-    return fract((q.x + q.y) * q.z);
-  }
-
-  vec3 shine(vec3 n) {
-    float side = max(dot(n, normalize(vec3(-0.62, 0.42, 0.5))), 0.0);
-    // Streets are darker near the ground.
-    float occlusion = mix(0.4, 1.0, smoothstep(0.0, 24.0, vWorld.y));
-    return (uAmbient * (1.45 + 0.35 * n.y) + uSun * side) * occlusion;
-  }
-
-  vec3 throughAir(vec3 color) {
-    float haze = 1.0 - exp(-pow(length(vWorld - cameraPosition) * 0.0043, 1.35));
-    float low = exp(-max(vWorld.y, 0.0) * 0.022);
-    color = mix(color, uHorizon * 0.92, clamp(max(haze * (0.62 + 0.5 * low), 1.0 - uReady), 0.0, 1.0));
-    color *= uGain;
-    // One step of noise hides banding in the dark sky and haze.
-    return color + (hash(gl_FragCoord.xy) - 0.5) / 160.0;
   }
 `;
 
@@ -128,7 +119,11 @@ const FRAGMENT = /* glsl */ `
     return top ? 4.0 : (column == 0.0 ? 6.0 : 1.0);
   }
 
+  /** Places that are built in detail are left out here. */
+  uniform vec3 uHoleMin[4], uHoleMax[4];
+
   void main() {
+    if (vWorld.y < 5.0) for (int i = 0; i < 4; i++) if (all(greaterThan(vWorld, uHoleMin[i])) && all(lessThan(vWorld, uHoleMax[i]))) discard;
     float seed = vInfo.x, kind = vInfo.y;
     bool wall = kind == 1.0 && abs(vNormalW.y) < 0.5;
     vec3 color = paint(seed);
@@ -269,6 +264,7 @@ export class CityBackdrop {
   private readonly uniforms = {
     uHorizon: colour(), uZenith: colour(), uSun: colour(), uAmbient: colour(),
     uReady: { value: 0 }, uColour: { value: null as THREE.Texture | null }, uRelief: { value: null as THREE.Texture | null }, uMask: { value: null as THREE.Texture | null },
+    uHoleMin: { value: HOLES.map(() => new THREE.Vector3()) }, uHoleMax: { value: HOLES.map(() => new THREE.Vector3()) },
     uPower: { value: 0.3 }, uDark: { value: 1 }, uGain: { value: 1 }, uClouds: { value: 0 }, uTime: { value: 0 },
   };
   private readonly sky: THREE.Mesh;
@@ -280,24 +276,21 @@ export class CityBackdrop {
 
   private readonly blocks = layoutCity();
   private readonly city: THREE.InstancedMesh;
+  private readonly home: THREE.InstancedMesh;
+
+  /** Makes room for the streets a player can walk, and adds the buildings on their side. */
+  open(on: boolean): void {
+    this.home.visible = on;
+    HOLES.forEach(([min, max], i) => { this.uniforms.uHoleMin.value[i]!.set(...(on ? min : [0, 0, 0] as const)); this.uniforms.uHoleMax.value[i]!.set(...(on ? max : [0, 0, 0] as const)); });
+  }
 
   constructor() {
-    const { blocks } = this;
-    const geometry = new THREE.BoxGeometry(1, 1, 1);
-    const sizes = new Float32Array(blocks.length * 3);
-    const info = new Float32Array(blocks.length * 2);
     const material = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: this.uniforms });
-    const city = this.city = new THREE.InstancedMesh(geometry, material, blocks.length);
+    const city = this.city = stack(this.blocks, material);
+    // The player's own side of the street. Only there while somebody could walk outside.
+    this.home = stack(HOME_ROW, material);
+    this.home.visible = false;
     const matrix = new THREE.Matrix4();
-    blocks.forEach((b, i) => {
-      matrix.makeScale(b.w, b.h, b.d).setPosition(b.x, b.y, b.z);
-      city.setMatrixAt(i, matrix);
-      sizes.set([b.w, b.h, b.d], i * 3);
-      info.set([b.seed, b.kind], i * 2);
-    });
-    geometry.setAttribute('aSize', new THREE.InstancedBufferAttribute(sizes, 3));
-    geometry.setAttribute('aInfo', new THREE.InstancedBufferAttribute(info, 2));
-    city.frustumCulled = false;
 
     const groundGeometry = new THREE.BoxGeometry(1, 1, 1);
     groundGeometry.setAttribute('aSize', new THREE.InstancedBufferAttribute(new Float32Array([1200, 1, 1200]), 3));
@@ -316,9 +309,9 @@ export class CityBackdrop {
     // Drawn last, so it costs nothing where walls cover it.
     sky.frustumCulled = false;
     // Drawn after the rooms, so only the part seen through windows costs time.
-    city.renderOrder = ground.renderOrder = 1;
+    city.renderOrder = ground.renderOrder = this.home.renderOrder = 1;
     sky.renderOrder = 2;
-    this.scene.add(sky, city, ground);
+    this.scene.add(sky, city, ground, this.home);
     this.ready = this.loadWalls();
   }
 

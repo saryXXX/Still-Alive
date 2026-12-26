@@ -1,0 +1,120 @@
+import * as THREE from 'three';
+import type { Passage } from '../../audio/hearing';
+import type { SoundName } from '../../audio/synth';
+import type { Belongings } from '../../inventory/Belongings';
+import type { Physics, Vec3 } from '../../physics/Physics';
+import type { DayLight } from '../dayLight';
+import type { Hinge, Interactable, Walker } from '../apartment/interactables';
+import type { Materials } from '../apartment/materials';
+import type { Site } from '../apartment/Site';
+import { Grocery } from './Grocery';
+import { HOME, KERB, districtAt, type Outside } from './layout';
+import { lightAt } from './light';
+import type { DistrictPlace, PlaceParts } from './Place';
+import { Pharmacy } from './Pharmacy';
+import { Stairwell } from './Stairwell';
+import { Street } from './Street';
+import { TeoFlat } from './Teo';
+
+/** Everything outside the front door: which place is where, what can be seen from here, and what is left in it. */
+export class District {
+  readonly root = new THREE.Group();
+  readonly stairs: Stairwell;
+  private readonly places: Record<Outside, DistrictPlace>;
+  readonly sites: readonly DistrictPlace[];
+  private readonly byId = new Map<string, Interactable>();
+  /** Doors between two places. They are seen from both sides, also while one of the places is not drawn. */
+  private readonly between = new THREE.Group();
+  private readonly blinds: THREE.Mesh[];
+
+  constructor(physics: Physics, materials: Materials, belongings: Belongings) {
+    const parts = (place: Outside, origin: Vec3): PlaceParts => ({
+      physics, belongings, materials: (light) => materials.under(light),
+      ground: (at) => (districtAt(at) === place ? [at[0] + HOME[0] - origin[0], at[1] + HOME[1] - origin[1], at[2] + HOME[2] - origin[2]] : null),
+    });
+    this.stairs = new Stairwell(parts('stairs', HOME));
+    this.places = {
+      stairs: this.stairs, teo: new TeoFlat(parts('teo', HOME)), street: new Street(parts('street', [0, 0, 0])),
+      grocery: new Grocery(parts('grocery', [0, KERB, 0])), pharmacy: new Pharmacy(parts('pharmacy', [0, KERB, 0])),
+    };
+    this.sites = Object.values(this.places);
+    for (const site of this.sites) {
+      this.root.add(site.root);
+      for (const thing of site.things) {
+        if (this.byId.has(thing.id)) throw new Error(`Two things share the id ${thing.id}`);
+        this.byId.set(thing.id, thing);
+      }
+    }
+    this.between.position.set(...HOME);
+    this.root.add(this.between);
+    for (const id of ['teo-door', 'house-door']) this.share(this.door(id));
+    // While a flat behind a closed door is not drawn, the gaps around the door have to be dark.
+    const dark = new THREE.MeshBasicMaterial({ color: '#050505' });
+    this.blinds = [[[10.4, 0, 5.08], [0.01, 3, 1.5]], [[11.65, 0, 4.3], [1.5, 3, 0.01]]].map(([at, size]) => {
+      const blind = new THREE.Mesh(new THREE.BoxGeometry(size![0], size![1], size![2]), dark);
+      blind.position.set(at![0]!, 0.75, at![2]!);
+      this.between.add(blind);
+      return blind;
+    });
+  }
+
+  /** Keeps this door of the flat or the house in sight from both sides. */
+  share(door: Hinge): void { this.between.add(door.leaf); }
+
+  onNoise(heard: (name: SoundName, at: Vec3, seconds?: number) => void): void { for (const site of this.sites) site.onNoise = heard; }
+
+  /** Bodies come later, so they are looked for as well. */
+  thing(id: string): Interactable | undefined { return this.byId.get(id) ?? this.bodies.find(({ thing }) => thing.id === id)?.thing; }
+  siteAt(at: Vec3): DistrictPlace | null { const place = districtAt(at); return place && this.places[place]; }
+  get passages(): Passage[] { return this.sites.flatMap((site) => site.passages); }
+  get bodies(): Site['bodies'] { return this.sites.flatMap((site) => site.bodies); }
+  /** Teo's key has been found, so his door no longer keeps anyone out. */
+  get teoOpened(): boolean { return this.stairs.letterbox.taken && (this.door('teo-door').open || this.door('teo-door').openness > 0); }
+  private door(id: string): Hinge { return this.byId.get(id) as Hinge; }
+
+  /** What the feet land on, or null inside the flat. */
+  floorAt(at: Vec3): 'stepWood' | 'stepStone' | 'stepSoft' | null {
+    const place = districtAt(at);
+    if (place !== 'teo') return place && 'stepStone';
+    return at[0] > 12 && at[0] < 14.2 && at[2] > 0.75 && at[2] < 2.5 ? 'stepSoft' : 'stepWood';
+  }
+
+  update(seconds: number, player: Walker): void { for (const site of this.sites) site.update(seconds, player); }
+
+  cutPower(): void { for (const site of this.sites) site.cutPower(); }
+  save(): Record<string, number> { return Object.assign({}, ...this.sites.map((site) => site.save())) as Record<string, number>; }
+  restore(states: Record<string, number>): void { for (const site of this.sites) site.restore(states); }
+
+  /** Draws only what can be seen from `at`, in apartment coordinates. Returns whether that includes the flat. */
+  look(at: Vec3, frontDoor: number): boolean {
+    const here = districtAt(at), high = at[1] > -3.4, low = at[1] < 3.4 - HOME[1];
+    const { stairs, teo, street, grocery, pharmacy } = this.places;
+    const outdoors = here === 'street' || here === 'grocery' || here === 'pharmacy', next = this.door('teo-door').openness > 0;
+    const flat = !here || (here === 'stairs' && high && frontDoor > 0) || (here === 'teo' && next && frontDoor > 0);
+    stairs.visible = here === 'stairs' || (!here && frontDoor > 0) || (here === 'teo' && next) || outdoors;
+    teo.visible = here === 'teo' || (next && (here === 'stairs' ? high : !here && frontDoor > 0));
+    // The street lies below the windows, so it can be seen from the flats as well.
+    street.visible = here !== 'stairs' || low || (high && (flat || teo.visible));
+    pharmacy.visible = street.visible;
+    this.blinds[0]!.visible = stairs.visible && !flat;
+    this.blinds[1]!.visible = stairs.visible && !teo.visible;
+    grocery.visible = outdoors || (here === 'stairs' && low);
+    return flat;
+  }
+
+  /** How bright the outside is drawn, as for the city behind it. */
+  brighten(gain: number): void { this.places.street.light.uGain.value = gain; }
+
+  relight(day: DayLight): void { for (const site of this.sites) if (site.visible) site.relight(day); }
+
+  /** Light on the hands at this point in the world, or null inside the flat. */
+  shineOn(at: Vec3, eyes: THREE.Vector3): THREE.Vector3 | null {
+    const site = this.siteAt(at);
+    return site && lightAt(site.light, eyes);
+  }
+
+  dispose(): void {
+    for (const site of this.sites) site.dispose();
+    this.between.traverse((object) => { if (object instanceof THREE.Mesh && !object.userData.shared) object.geometry.dispose(); });
+  }
+}

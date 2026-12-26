@@ -1,9 +1,9 @@
-import { ITEMS, type ItemKind } from '../../balance/items';
+import { AGEING, ITEMS, type ItemKind } from '../../balance/items';
 import { seeded } from '../../core/random';
 import type { Belongings } from '../../inventory/Belongings';
 import type { Vec3 } from '../../physics/Physics';
 
-interface Supply {
+export interface Supply {
   kind: ItemKind;
   count?: number;
   /** A container, or a place in apartment coordinates. */
@@ -50,15 +50,19 @@ const PERHAPS: readonly Supply[] = [
 const MOST_LOOT = 1.5;
 
 /** Places the starting supplies once. Nothing ever comes back. */
-export function supply(belongings: Belongings, { startingLoot, itemCondition }: { startingLoot: number; itemCondition: number }, seed: number): void {
+export function supply(belongings: Belongings, values: Found, seed: number): void { share(belongings, values, seed, CERTAIN, PERHAPS); }
+
+export interface Found { startingLoot: number; itemCondition: number; }
+/** Places what is certain, and a share of what is not. `older` are hours that already went by. */
+export function share(belongings: Belongings, { startingLoot, itemCondition }: Found, seed: number, certain: readonly Supply[], perhaps: readonly Supply[], older = 0): void {
   const random = seeded(seed);
   // An exact share, in random order, so bad luck cannot make a level much harder than intended.
-  const shuffled = PERHAPS.map((item) => ({ item, order: random() })).sort((a, b) => a.order - b.order).map(({ item }) => item);
-  const chosen = new Set(shuffled.slice(0, Math.round(PERHAPS.length * Math.min(1, startingLoot / MOST_LOOT))));
-  for (const { kind, count = 1, in: place, at, turn = 0 } of [...CERTAIN, ...PERHAPS.filter((item) => chosen.has(item))]) {
+  const shuffled = perhaps.map((item) => ({ item, order: random() })).sort((a, b) => a.order - b.order).map(({ item }) => item);
+  const chosen = new Set(shuffled.slice(0, Math.round(perhaps.length * Math.min(1, startingLoot / MOST_LOOT))));
+  for (const { kind, count = 1, in: place, at, turn = 0 } of [...certain, ...perhaps.filter((item) => chosen.has(item))]) {
     const { keeps } = ITEMS[kind];
     const fresh = Math.min(0.97, Math.max(0.12, itemCondition + (random() - 0.5) * 0.3));
-    const age = keeps ? keeps * (1 - fresh) : 0;
+    const age = keeps ? keeps * (1 - fresh) + older * AGEING[place ? belongings.store(place).climate : 'room'] : 0;
     if (at) belongings.lay(kind, at, turn, count, age);
     else if (!belongings.stock(place!, kind, count, age)) throw new Error(`${kind} does not fit in ${place}`);
   }

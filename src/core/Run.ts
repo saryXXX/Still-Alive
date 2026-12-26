@@ -9,7 +9,13 @@ import { Gait } from '../player/Gait';
 import { PlayerController, type MoveInput } from '../player/PlayerController';
 import { SAVE_VERSION, SaveError, readState, type RunState } from '../save/RunState';
 import { APARTMENT_ORIGIN, ARRIVAL, Apartment, START } from '../world/apartment/Apartment';
-import { Bed, Openable, Tap, type Interactable, type UseResult } from '../world/apartment/interactables';
+import { District } from '../world/district/District';
+import { districtAt } from '../world/district/layout';
+import { stockDistrict, takenByOthers } from '../world/district/loot';
+import type { Passage, Place } from '../audio/hearing';
+import type { SoundName } from '../audio/synth';
+import { Bed, type Hinge, Openable, Tap, type Interactable, type UseResult } from '../world/apartment/interactables';
+import type { Site } from '../world/apartment/Site';
 import type { Materials, RoomLight } from '../world/apartment/materials';
 import { supply } from '../world/apartment/supplies';
 import { Call } from '../story/Call';
@@ -28,6 +34,8 @@ export class Run {
   readonly physics = new Physics();
   readonly belongings = new Belongings();
   readonly apartment: Apartment;
+  /** Everything outside the front door. */
+  readonly district: District;
   readonly player: PlayerController;
   readonly utilities: Utilities;
   readonly needs: Needs;
@@ -56,19 +64,24 @@ export class Run {
   constructor(readonly difficulty: DifficultyProfile, materials: Materials, light: RoomLight, readonly seed = 1, saved?: RunState) {
     this.id = saved?.run ?? crypto.randomUUID();
     this.needs = new Needs(difficulty.values.needsRate, this.bus);
-    this.apartment = new Apartment(this.physics, materials, light, this.belongings);
-    if (!saved) supply(this.belongings, difficulty.values, seed);
+    this.apartment = new Apartment(this.physics, materials, light, this.belongings, (at) => (districtAt(at) ? null : at));
+    this.district = new District(this.physics, materials, this.belongings);
+    this.district.share(this.thing('front-door') as Hinge);
+    if (!saved) { supply(this.belongings, difficulty.values, seed); stockDistrict(this.belongings, difficulty.values, seed); }
     this.story = new Story(this.clock, this.bus, this.belongings);
     this.call = new Call(this.story, this.bus);
-    this.apartment.onNoise = (name, at, seconds) => this.bus.emit('sound', { name, at, ...(seconds ? { seconds } : {}) });
+    const noise = (name: SoundName, at: Vec3, seconds?: number) => this.bus.emit('sound', { name, at, ...(seconds ? { seconds } : {}) });
+    this.apartment.onNoise = noise;
+    this.district.onNoise(noise);
     // Before food ages, so the hour after a cut already counts as warm.
     this.utilities = new Utilities(this.clock, this.bus, difficulty.values);
     this.bus.on('city:cut', ({ what }) => {
       if (what === 'water') return this.apartment.cutWater();
       this.apartment.cutPower();
+      this.district.cutPower();
       this.belongings.cutPower();
     });
-    this.bus.on('clock:hour', () => this.belongings.pass(1));
+    this.bus.on('clock:hour', () => { this.belongings.pass(1); takenByOthers(this.belongings, difficulty.values.lootTaken, seed, Math.floor(this.clock.totalMinutes / 60), this.here, this.district.teoOpened); });
     this.bus.on('clock:day', () => { this.today = { kcal: 0, ml: 0 }; });
     this.player = new PlayerController(this.physics, [0, 1, 2].map((i) => APARTMENT_ORIGIN[i]! + START[i]!) as unknown as Vec3);
     if (saved) {
@@ -95,9 +108,9 @@ export class Run {
       needs: { health, food, water, rest, stamina, winded }, sleeping: this.sleeping,
       player: { at: [x, y, z], yaw: look.yaw, pitch: look.pitch, crouch: look.crouch },
       city: { power: this.utilities.power, water: this.utilities.water },
-      belongings: this.belongings.save(), things: this.apartment.save(),
+      belongings: this.belongings.save(), things: { ...this.apartment.save(), ...this.district.save() }, stocked: true,
       story: this.story.state,
-      bodies: this.apartment.bodies.map(({ thing, at, turn }) => ({ id: thing.id, pack: thing.pack, at, turn })),
+      bodies: this.bodies.map(({ thing, at, turn }) => ({ id: thing.id, pack: thing.pack, at, turn })),
     } satisfies RunState);
   }
 
@@ -105,14 +118,46 @@ export class Run {
     this.clock.restore(saved.minutes);
     Object.assign(this, { startedAt: saved.startedAt, survivor: saved.survivor, today: { ...saved.today }, sleeping: saved.sleeping });
     Object.assign(this.needs, saved.needs);
-    for (const body of saved.bodies) this.apartment.addBody(body);
+    for (const body of saved.bodies) this.siteAt(body.at).addBody(body);
     this.belongings.restore(saved.belongings);
     this.apartment.restore(saved.things);
+    this.district.restore(saved.things);
+    if (!saved.stocked) this.fillDistrict();
     Object.assign(this.utilities, saved.city);
-    if (!saved.city.power) this.apartment.cutPower();
+    if (!saved.city.power) { this.apartment.cutPower(); this.district.cutPower(); }
     if (!saved.city.water) this.apartment.cutWater();
     this.story.restore(saved.story);
     this.player.stand(saved.player.at, saved.player.crouch);
+  }
+
+  /** A run from before there was a city outside: things are there now, less what others took meanwhile. */
+  private fillDistrict(): void {
+    const { belongings, difficulty: { values }, seed, clock } = this, now = Math.floor(clock.totalMinutes / 60);
+    stockDistrict(belongings, values, seed, now);
+    for (let hour = 1; hour <= now; hour++) takenByOthers(belongings, values.lootTaken, seed, hour, 'bedroom', false);
+  }
+
+  /** Everything that can be used, inside and outside. */
+  thing(id: string): Interactable | undefined { return this.apartment.things.find((t) => t.id === id) ?? this.district.thing(id); }
+  /** Which room or place this is, in apartment coordinates. */
+  placeAt(at: Vec3): Place { return districtAt(at) ?? this.apartment.roomAt(at[0], at[2]); }
+  /** Where the player is, in apartment coordinates. */
+  get at(): Vec3 { const { x, y, z } = this.player.position, [a, b, c] = APARTMENT_ORIGIN; return [x - a, y - b, z - c]; }
+  /** 0 closed to 1 open. */
+  get frontDoor(): number { return (this.thing('front-door') as Openable).openness; }
+  get here(): Place { return this.placeAt(this.at); }
+  /** Ways that sound can take. */
+  get passages(): Passage[] { return [...this.apartment.passages, ...this.district.passages]; }
+  /** Everyone the player used to be, in the order they died. */
+  get bodies(): Site['bodies'] {
+    const number = (id: string) => Number(id.split('-')[1]);
+    return [...this.apartment.bodies, ...this.district.bodies].sort((a, b) => number(a.thing.id) - number(b.thing.id));
+  }
+  private siteAt(at: Vec3): Site { return this.district.siteAt(at) ?? this.apartment; }
+  /** The pile of an item, wherever it lies. Hides one piece while it is in the hand. */
+  hold(uid: number): () => void {
+    const back = [this.apartment, ...this.district.sites].map((site) => site.items.hold(uid));
+    return () => { for (const one of back) one(); };
   }
 
   /**
@@ -120,8 +165,8 @@ export class Run {
    * and someone new comes in through the front door on a later morning.
    */
   succeed(): void {
-    const { clock, needs, apartment, belongings, player } = this;
-    const store = apartment.addBody({ id: `body-${apartment.bodies.length + 1}`, pack: belongings.pack !== null, ...this.restingPlace() });
+    const { clock, needs, belongings, player } = this, rest = this.restingPlace();
+    const store = this.siteAt(rest.at).addBody({ id: `body-${this.bodies.length + 1}`, pack: belongings.pack !== null, ...rest });
     belongings.layDown(store);
     this.sleeping = null;
     this.survivor++;
@@ -138,18 +183,20 @@ export class Run {
 
   /** Free floor for someone lying down, as close as possible to where they fell. */
   private restingPlace(): { at: Vec3; turn: number } {
-    const { x, z } = this.player.position;
-    const floor = APARTMENT_ORIGIN[1];
+    // Nobody can lie on a flight of stairs, so there it is the nearest landing.
+    const [ox, oy, oz] = APARTMENT_ORIGIN, start = this.here === 'stairs' ? this.district.stairs.levelNear(this.at) : this.at;
+    const x = start[0] + ox, z = start[2] + oz, below = this.physics.look([x, start[1] + oy + 0.5, z], [0, -1, 0], 1.5);
+    const floor = this.district.siteAt(start) ? start[1] + oy + 0.5 - (below?.distance ?? 0.5) : oy;
     for (const far of [0, 0.25, 0.5, 0.8, 1.1, 1.5, 2]) for (let way = 0; way < (far ? 12 : 1); way++) {
       const a = (way * Math.PI) / 6;
       const spot: Vec3 = [x + Math.cos(a) * far, floor + 0.3, z + Math.sin(a) * far];
       if (!this.physics.isOpen([x, floor + 0.3, z], spot)) continue;
       for (let i = 0; i < 8; i++) {
         const turn = (i * Math.PI) / 8;
-        if (this.physics.isClear(spot, [0.72, 0.4, 1.86], turn)) return { at: [spot[0] - APARTMENT_ORIGIN[0], 0, spot[2] - APARTMENT_ORIGIN[2]], turn };
+        if (this.physics.isClear(spot, [0.72, 0.4, 1.86], turn)) return { at: [spot[0] - ox, floor - oy, spot[2] - oz], turn };
       }
     }
-    return { at: [x - APARTMENT_ORIGIN[0], 0, z - APARTMENT_ORIGIN[2]], turn: 0 };
+    return { at: [x - ox, floor - oy, z - oz], turn: 0 };
   }
 
   update(step: number, input: MoveInput, yaw: number, pitch: number): void {
@@ -163,6 +210,7 @@ export class Run {
     needs.breathe(step, running);
     this.physics.step(step);
     this.apartment.update(step, player);
+    this.district.update(step, player);
     const { overloaded, pace } = this.belongings;
     player.update(overloaded || needs.winded ? { ...input, run: false } : input, yaw, step, pace * needs.pace);
     this.footsteps(step, yaw);
@@ -171,22 +219,21 @@ export class Run {
   }
 
   private footsteps(step: number, yaw: number): void {
-    const { player, apartment, needs } = this;
+    const { player, needs } = this;
     const { x: vx, z: vz } = player.moving;
     const landed = this.gait.update({
       speed: player.speed, side: vx * Math.cos(yaw) - vz * Math.sin(yaw), forward: -vx * Math.sin(yaw) - vz * Math.cos(yaw), yaw, crouching: player.crouching,
       strain: Math.max(needs.winded ? 1 : Math.max(0, 1 - needs.stamina / 0.6), this.belongings.overloaded ? 0.5 : 0),
     }, step);
     if (!landed) return;
-    const { x, z } = player.position;
-    this.bus.emit('step', { floor: apartment.floorAt(x - APARTMENT_ORIGIN[0], z - APARTMENT_ORIGIN[2]), fall: landed });
+    const { at } = this;
+    this.bus.emit('step', { floor: this.district.floorAt(at) ?? this.apartment.floorAt(at[0], at[2]), fall: landed });
   }
 
   /** In the same space as a running broadcast. */
   get hearsTelevision(): boolean {
-    const { x, z } = this.player.position;
-    const room = this.apartment.roomAt(x - APARTMENT_ORIGIN[0], z - APARTMENT_ORIGIN[2]);
-    return this.apartment.tv.on && (room === 'living' || room === 'kitchen');
+    const { here } = this;
+    return this.apartment.tv.on && (here === 'living' || here === 'kitchen');
   }
 
   /** Television, phone and messages. */
@@ -321,6 +368,7 @@ export class Run {
 
   dispose(): void {
     this.apartment.dispose();
+    this.district.dispose();
     this.physics.dispose();
   }
 }

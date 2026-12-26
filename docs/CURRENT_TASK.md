@@ -1,9 +1,14 @@
-# Current task: playtest B
-Status: phase 8 finished. Version 0.9.2 (shorter first start, loading bar) is online.
+# Current task: playtest of the city district
+Status: phase 9 finished. Version 0.10.0 (city district) is online.
 
 To see a later day in the development build: open `/?day=60`. The run starts on that day at 07:00, with food aged as if the days had passed.
 
 ## To judge while playing (start a new game, with headphones if possible)
+- Is it clear that the front door opens now, and how to find the key to 9B?
+- Do the stairs feel too long? Nine floors take about a minute each way.
+- Is there too much or too little to find in the market, the pharmacy and the cars?
+- Does the street feel like the same city as from the window?
+- Does the game stay smooth in the street on the RTX 4060? It was not measured there.
 - Does walking feel natural, or does the view move too much? The pause menu can switch it off.
 - Does the reaching hand help, or does it get in the way?
 - Is walking smooth now, and do the footsteps sound real and not too loud?
@@ -25,5 +30,8 @@ To see a later day in the development build: open `/?day=60`. The run starts on 
 - A new thing to hold needs a grip in `src/world/meals/grasps.ts`; then run `node tools/solve-hands.mjs <name>`. A test checks that fingers touch it and do not sink in.
 - Never imitate real emergency alert tones.
 
-## Phase 9, city district (Planned, see MILESTONE_1_PLAN.md)
+- Every place outside belongs to `world/district/layout.ts` (`districtAt`). A new place needs its box there, its links in `audio/hearing.ts` and its visibility in `District.look`.
+- Stop and restart the dev server after adding files to `public/`: the list of files is made when it starts.
+
+## Phase 10, weather and seasons (Planned, see MILESTONE_1_PLAN.md)
 Start only when the user says so.

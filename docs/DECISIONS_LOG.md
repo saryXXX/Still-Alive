@@ -74,3 +74,9 @@
 | 2026-12-26 | The news plays while the apartment downloads; the rooms are built after it | It needs 0.5 MB of the 6.6 MB, and lasts longer than most downloads | Waiting for everything before the news |
 | 2026-12-26 | The physics program is taken out of its library during the build (`tools/files.js`) | As text inside the code it was a third larger and held up the title | The other Rapier package, which needs more build tools |
 | 2026-12-26 | Fabrics at 512 pixels, roughness at half size | Compared side by side from close up: no visible difference, 2 MB less | Stronger compression of everything |
+| 2026-12-27 | Places outside bring their own light in the shader, without lamps of the 3D engine | The street then costs no more to draw than the living room | More lights and shadows for everything |
+| 2026-12-27 | Only places that can be seen from here are drawn; doors between two places are drawn from both sides | Nine floors, two shops and a street would be too much at once | Drawing everything, loading screens between places |
+| 2026-12-27 | Others take one thing at a time, decided by seed and hour, never where the player is | The same run always gives the same result, and nothing vanishes before the player's eyes | Emptying places at fixed days |
+| 2026-12-27 | Nothing is taken from home | Losing the safe place without a warning would feel unfair; raids come with other people | Taking from everywhere |
+| 2026-12-27 | Open cars are built by code | Poly Haven only has a covered one | Paid car models |
+| 2026-12-27 | A save outside waits for the street, one at home does not | Nobody should wait for what cannot be seen yet | Waiting for everything |

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from './handFile';
 import { afterEach, expect, it, vi } from 'vitest';
 import { FILES, download, progressOf, unzip } from '../src/core/download';
-import { boundsOf, reader } from '../src/world/apartment/models';
+import { DISTRICT_FILES, boundsOf, reader } from '../src/world/apartment/models';
 import data from '../src/world/apartment/models.json';
 
 const HAND = 'world/hand.mesh', size = FILES[HAND]!;
@@ -50,11 +50,11 @@ it('reports a file that arrives empty, cut, too long or missing', async () => {
   expect(progressOf([HAND]).done).toBe(0);
 });
 
-it('unpacks every model completely', async () => {
-  const bytes = await unzip(new Uint8Array(readFileSync('public/world/models.mesh')));
+it.each(['models', 'district'])('unpacks every model completely: %s', async (file) => {
+  const bytes = await unzip(new Uint8Array(readFileSync(`public/world/${file}.mesh`)));
   const read = reader(bytes);
   let used = 0;
-  for (const [name, { meshes }] of Object.entries(data.models)) for (const { vertices, count } of meshes) {
+  for (const [name, model] of Object.entries(data.models)) if ('district' in model === (file === 'district')) for (const { vertices, count } of model.meshes) {
     const position = read(new Int16Array(vertices * 3), 3), normal = read(new Int8Array(vertices * 4), 3, 4);
     read(new Uint16Array(vertices * 2), 2);
     const index = read(new Uint16Array(count), 1);
@@ -75,7 +75,15 @@ it('unpacks every model completely', async () => {
 it('finds every picture the models name, and packs none that is not used', () => {
   const named = new Set(Object.values(data.materials).flatMap((m) => ['colour', 'normal', 'rough'].flatMap((key) => (m as Record<string, unknown>)[key] as string ?? [])));
   for (const file of named) expect(existsSync(`public/world/${file}.webp`), file).toBe(true);
-  const other = /^world\/(boards|wall|slate|wood|cloth|wool|carpet|city)_[cnmr]\.webp$/;
+  const other = /^world\/(boards|wall|slate|wood|cloth|wool|carpet|city|asphalt|pavement|terrazzo|brick|concrete)_[cnmr]\.webp$/;
   const spare = Object.keys(FILES).filter((file) => file.endsWith('.webp') && file.startsWith('world/') && !other.test(file) && !named.has(file.slice(6, -5)));
   expect(spare).toEqual([]);
+});
+
+it('keeps what the street needs out of the wait before playing', () => {
+  expect(DISTRICT_FILES).toContain('world/district.mesh');
+  expect(DISTRICT_FILES).toContain('world/asphalt_c.webp');
+  for (const file of ['world/models.mesh', 'world/boards_c.webp', 'world/city_c.webp', 'world/hand.mesh', 'world/cardboard_box_01_c.webp', 'world/modular_fire_escape_01_c.webp']) expect(DISTRICT_FILES).not.toContain(file);
+  const size = (files: readonly string[]) => files.reduce((sum, file) => sum + FILES[file]!, 0);
+  expect(size(DISTRICT_FILES)).toBeGreaterThan(1e6);
 });

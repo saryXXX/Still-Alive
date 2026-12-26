@@ -39,7 +39,34 @@ Page of an item: `https://polyhaven.com/a/<name>`.
 - `wooden_cutting_board`
 - `wooden_table_02`
 
-**Originals:** `assets-source/` (160 MB, not in Git). Needed only to pack again.
+### City district (21 items, downloaded on 2026-12-26 with approval)
+Same source and licence (CC0).
+
+- `asphalt_02`
+- `brick_wall_006`
+- `CashRegister_01`
+- `concrete_pavement`
+- `concrete_road_barrier`
+- `covered_car`
+- `fire_hydrant`
+- `medical_box`
+- `metal_trash_can`
+- `old_tyre`
+- `painted_concrete`
+- `plastic_crate_02`
+- `rollershutter_door`
+- `rollershutter_window_01`
+- `steel_frame_shelves_01`
+- `street_lamp_01`
+- `terrazzo_tiles`
+- `utility_box_01`
+- `water_manhole_cover`
+- `wheelchair_01`
+- `worn_metal_rack`
+
+Packed into `public/world/district.mesh` and pictures beside it. The cars that are not covered, doors, signs, counters and coolers are made by code.
+
+**Originals:** `assets-source/` (212 MB, not in Git). Needed only to pack again.
 **In the game:** `public/world/` (10 MB) and `src/world/apartment/models.json`.
 
 Packing, only after changing an original:

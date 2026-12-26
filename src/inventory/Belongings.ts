@@ -78,6 +78,9 @@ export class Belongings {
     for (const { stack } of this.loose.values()) yield stack;
   }
 
+  /** Every container with what is in it. */
+  *byPlace(): Generator<[string, readonly Stack[]]> { for (const { id, stacks } of this.stores.values()) yield [id, stacks]; }
+
   // ---------------------------------------------------------------- creating, only while the world is set up
 
   /** Puts a new item in a store. Returns false when it does not fit. */
@@ -204,6 +207,18 @@ export class Belongings {
   private liftable(stack: Stack, from: string, to: string): number {
     if (!this.isCarried(to) || this.isCarried(from)) return stack.count;
     return Math.min(stack.count, Math.floor((CARRY.most - this.weight + 1e-9) / weightOf(stack, 1)));
+  }
+
+  /** True while somebody else takes things, which the player does not hear. */
+  unheard = false;
+
+  /** One of a stack is gone for good, because somebody else took it. */
+  lose(uid: number): void {
+    const found = this.find(uid);
+    if (!found) return;
+    this.unheard = true;
+    this.reduce(found.stack, found.place, 1);
+    this.unheard = false;
   }
 
   // ---------------------------------------------------------------- using

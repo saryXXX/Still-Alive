@@ -45,7 +45,7 @@ export const SETTINGS = {
   /** Multiplier on loot placed when the world is created. Loot never respawns. */
   startingLoot: setting('active', [1.5, 1, 0.7, 0.5]),
   /** Multiplier on how fast other people empty unsearched places. */
-  lootTaken: setting('next', [0.4, 1, 1.8, 2.6]),
+  lootTaken: setting('active', [0.4, 1, 1.8, 2.6]),
   /** Average freshness of found food, 0 to 1. */
   itemCondition: setting('active', [0.8, 0.6, 0.45, 0.3]),
   /** Day on which the city's electricity stops for good. */

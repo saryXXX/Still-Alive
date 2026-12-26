@@ -39,5 +39,8 @@
 | What is heard where | `audio/Soundscape.ts`, `audio/hearing.ts`, `balance/ambience.ts` | Tested and measured in browser | run events, doors, power, days |
 | Opening | `core/Opening.ts`, `Game.wakeFirst` | Tested and verified in browser | game |
 | Story, messages, goals | `story/`, `ui/PhoneScreen.ts`, `world/meals/phone.ts` | Tested and verified in browser | run, saves, phone, television |
+| City district | `world/district/` (`District`, `layout`, one file for each place, `cars`) | Tested and verified in browser | run, game |
+| Light outside the flat | `world/district/light.ts`, `world/air.ts` | Verified in browser | district, city |
+| Supplies outside, others who take them | `world/district/loot.ts`, `balance/district.ts` | Tested | run, clock, difficulty |
 
 Planned systems and their order: `MILESTONE_1_PLAN.md`.

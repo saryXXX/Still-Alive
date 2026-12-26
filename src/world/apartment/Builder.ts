@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { LAYER, type Physics, type Vec3 } from '../../physics/Physics';
@@ -27,6 +26,30 @@ export interface Part { group: THREE.Group; body: RAPIER.RigidBody; pivot: Vec3;
 
 interface Target { group: THREE.Group; buckets: Map<MaterialName, THREE.BufferGeometry[]>; part: Part | null; owner: unknown; }
 
+/** Directions and corner signs of a box with rounded edges. They are the same for every size, so they are worked out once. */
+const ROUND = (() => {
+  const segments = 7, sphere = new THREE.BoxGeometry(1, 1, 1, segments, segments, segments).toNonIndexed(), position = sphere.getAttribute('position').array;
+  const normal = new Float32Array(position.length), sign = new Float32Array(position.length), n = new THREE.Vector3();
+  for (let i = 0; i < position.length; i += 3) {
+    n.fromArray(position, i);
+    for (const axis of ['x', 'y', 'z'] as const) n[axis] -= Math.sign(n[axis]) * (0.5 / segments);
+    n.normalize().toArray(normal, i);
+    for (let k = 0; k < 3; k++) sign[i + k] = Math.sign(position[i + k]!);
+  }
+  return { normal, sign };
+})();
+
+function roundedBox(size: readonly [number, number, number], radius: number): THREE.BufferGeometry {
+  const { normal, sign } = ROUND, position = new Float32Array(normal.length), flat = size.map((s) => s / 2 - radius);
+  for (let i = 0; i < position.length; i++) position[i] = flat[i % 3]! * sign[i]! + normal[i]! * radius;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normal.slice(), 3));
+  // Filled in metres by the builder.
+  geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((position.length / 3) * 2), 2));
+  return geometry;
+}
+
 /** Open-topped round wall with an inside, such as a cup or basket. */
 export function hollow(top: number, bottom: number, height: number, segments: number, wall = Math.min(0.006, top * 0.12)): THREE.BufferGeometry {
   const h = height / 2;
@@ -52,7 +75,7 @@ export class Builder {
     const size = [0, 1, 2].map((i) => max[i]! - min[i]!) as [number, number, number];
     const centre = [0, 1, 2].map((i) => (max[i]! + min[i]!) / 2) as [number, number, number];
     const geometry = options.round
-      ? new RoundedBoxGeometry(...size, 3, Math.min(options.round, ...size.map((s) => s / 2.01)))
+      ? roundedBox(size, Math.min(options.round, ...size.map((s) => s / 2.01)))
       : new THREE.BoxGeometry(...size);
     const longest = size.indexOf(Math.max(...size)) as Axis;
     this.add(material, colour, geometry, centre, options.turn, options.grain ?? longest, options.sides);
@@ -84,6 +107,29 @@ export class Builder {
   solid(min: Vec3, max: Vec3): void {
     this.physics.addBox(this.world(min), this.world(max), LAYER.walk);
     if (min[1] < 0.5) this.footprints.push({ min, max });
+  }
+
+  /** Something heavy standing at an angle, such as a car: `size` around the middle of its base. It can be touched and stops the player. */
+  block([x, y, z]: Vec3, [w, h, d]: Vec3, turn: number, owner?: unknown): void {
+    const p = this.world([x, y, z]), q = { x: 0, y: Math.sin(turn / 2), z: 0, w: Math.cos(turn / 2) };
+    this.physics.addBox([p[0] - w / 2, p[1], p[2] - d / 2], [p[0] + w / 2, p[1] + h, p[2] + d / 2], LAYER.walk | LAYER.touch, owner, undefined, q);
+    // The shadow below it, in short pieces along the longer side.
+    const long = Math.max(w, d), wide = Math.min(w, d) * 0.92, along = d > w ? [Math.sin(turn), Math.cos(turn)] : [Math.cos(turn), -Math.sin(turn)], n = Math.max(1, Math.round((long / wide) * 2.5));
+    for (let i = 0; i < n; i++) {
+      const u = n > 1 ? (i / (n - 1) - 0.5) * (long - wide) : 0, X = x + along[0]! * u, Z = z + along[1]! * u;
+      this.footprints.push({ min: [X - wide / 2, y, Z - wide / 2], max: [X + wide / 2, y, Z + wide / 2] });
+    }
+  }
+
+  /** The same model in many places, drawn at once. */
+  many(name: ModelName, places: readonly { at: Vec3; turn?: number; scale?: number }[]): void {
+    for (const { geometry, material } of this.materials.models?.[name] ?? []) {
+      const mesh = new THREE.InstancedMesh(geometry, material, places.length), matrix = new THREE.Matrix4();
+      places.forEach(({ at, turn = 0, scale = 1 }, i) => mesh.setMatrixAt(i, matrix.makeRotationY(turn).scale(new THREE.Vector3(scale, scale, scale)).setPosition(...at)));
+      mesh.frustumCulled = false;
+      mesh.userData.shared = true;
+      this.target.group.add(mesh);
+    }
   }
 
   /** Area hands can reach, for things without a box of their own. */
@@ -188,8 +234,8 @@ export class Builder {
     const negative = sides && new THREE.Color(sides.negative);
     const positive = sides && new THREE.Color(sides.positive);
     for (let i = 0; i < normal.count; i++) {
-      const facing = sides ? normal.getComponent(i, sides.axis) : 0;
-      (facing < -0.5 ? negative! : facing > 0.5 ? positive! : main).toArray(colours, i * 3);
+      const facing = sides ? normal.getComponent(i, sides.axis) : 0, { r, g, b } = facing < -0.5 ? negative! : facing > 0.5 ? positive! : main;
+      colours[i * 3] = r; colours[i * 3 + 1] = g; colours[i * 3 + 2] = b;
     }
     geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
 
@@ -207,12 +253,13 @@ export class Builder {
     const uv = geometry.getAttribute('uv');
     // A different offset per piece, so neighbouring boards never show the same grain.
     const shift = (++this.count * 0.377) % 7;
-    for (let i = 0; i < position.count; i += 3) {
-      const sum = [0, 1, 2].map((axis) => Math.abs(normal.getComponent(i, axis) + normal.getComponent(i + 1, axis) + normal.getComponent(i + 2, axis)));
-      const facing = sum.indexOf(Math.max(...sum));
-      let [a, b] = facing === 0 ? [2, 1] : facing === 1 ? [0, 2] : [0, 1];
+    const p = position.array, n = normal.array, to = uv.array;
+    for (let i = 0; i < position.count * 3; i += 9) {
+      const x = Math.abs(n[i]! + n[i + 3]! + n[i + 6]!), y = Math.abs(n[i + 1]! + n[i + 4]! + n[i + 7]!), z = Math.abs(n[i + 2]! + n[i + 5]! + n[i + 8]!);
+      const facing = x >= y && x >= z ? 0 : y >= z ? 1 : 2;
+      let a = facing === 0 ? 2 : 0, b = facing === 1 ? 2 : 1;
       if (a === grain) [a, b] = [b, a];
-      for (let j = i; j < i + 3; j++) uv.setXY(j, position.getComponent(j, a!) + shift, position.getComponent(j, b!) + shift);
+      for (let j = i; j < i + 9; j += 3) { to[(j / 3) * 2] = p[j + a]! + shift; to[(j / 3) * 2 + 1] = p[j + b]! + shift; }
     }
   }
 

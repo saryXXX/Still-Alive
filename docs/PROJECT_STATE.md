@@ -1,16 +1,19 @@
 # Project state
-Updated 2026-12-26
+Updated 2026-12-27
 
 - **Milestone:** 1, playable survival prototype
-- **Phases done:** 1 foundation, 2 difficulty core, 3 movement, 4 apartment and look rework, 5 items and inventory, plus eating animations, taps, power and water cuts, expiry dates, 6 needs, sleep and death, 7 saving and death rules, 8 opening and sound
-- **Now:** playtest B: does the opening pull you in, and are the needs fair?
-- **Next:** phase 9, city district, only when the user says so
+- **Phases done:** 1 foundation, 2 difficulty core, 3 movement, 4 apartment and look rework, 5 items and inventory, plus eating animations, taps, power and water cuts, expiry dates, 6 needs, sleep and death, 7 saving and death rules, 8 opening and sound, 9 city district
+- **Now:** playtest of the city district (version 0.10.0)
+- **Next:** phase 10, weather and seasons, only when the user says so
 
 ## Works
 - Title, difficulty choice with icons and arrows in front of a rainy window with a burning lamp, game clock, day and night light, pause with mouse sensitivity, quit and restart.
-- Walking, running, crouching, collisions, stairs (stairs tested in code only, the apartment has none).
+- Walking, running, crouching, collisions, stairs.
 - Five furnished rooms with photographed surfaces and real furniture models, brick city outside. Doors, drawers, cupboards, wardrobe, curtains, fridge, oven and washing machine open and close. Lamps switch on and off. Five notes can be read.
-- 34 kinds of items in 20 containers and on tables. Furniture shows exactly what it holds. Take, store, move, turn, split, drop, eat, drink.
+- The way out: front door, nine floors of stairs, lobby, street. The street ends at barriers.
+- Corner Market, Linden Pharmacy, three cars and flat 9B can be searched. The key to 9B lies behind the letterbox of 9A.
+- Finite supplies outside, fewer on harder levels, slowly taken by others, also when dropped outside. Never at home, never where the player is, and 9B only after its door was opened.
+- 34 kinds of items at home in 20 containers and on tables. Furniture shows exactly what it holds. Take, store, move, turn, split, drop, eat, drink.
 - Pockets from the start, a backpack in the hall, a weight limit that slows walking and stops running. Food ages, more slowly in the fridge, and shows until which day it keeps. Tins, jerky and dried fruit never go bad.
 - Jointed hands with real proportions animate every meal and drink, close around whatever is used, and swing while running. The view follows each step; this can be switched off. Two taps give water and refill bottles.
 - Power stops on day 90, 60, 30 or 10 and water on day 100, 70, 40 or 10, by difficulty. Lamps, the alarm clock and the city windows go dark. A fridge stays cold 5 more hours, a freezer 36.
@@ -30,20 +33,22 @@ Updated 2026-12-26
 - The menu has its own storm, room and music.
 - One click moves items between bag and container, Shift takes the whole stack.
 - Gauges, breath, state of the body and time can be hidden with H. Dangers still show.
-- Seven difficulty settings now act in the game and are shown to players: supplies you find, freshness of food, speed of needs, and the days on which electricity and water stop.
+- Eight difficulty settings now act in the game and are shown to players: supplies you find, how fast others take supplies, freshness of food, speed of needs, and the days on which electricity and water stop.
 
 ## Partial
 - Difficulty: the other settings wait for their systems and are shown in development builds only.
-- A new survivor starts at the front door of the same apartment, because no other place exists yet.
+- A new survivor starts at the front door of the same apartment, although the district exists now.
 - Lowering the difficulty during a run (game.md 30.3) has no menu yet.
 - Painkillers, bandages, soap, candles, matches and batteries can be carried but not used yet.
 - Spoiled food is refused; illness from it comes with diseases.
 - Dishes, pots, clothes on hangers and shoes are still scenery. The oven, washing machine, TV cupboard and first shoe cupboard hold no items.
-- The front door only answers until phase 9, also after deciding to leave. Staying or leaving changes messages and suggestions, not yet the world.
+- Staying or leaving changes messages and suggestions, not yet the world. Leaving the district is not possible yet.
+- Others are never seen: only what they took is missing. Neighbours' doors, the lift and the back door of the market only answer.
+- No light to carry yet: the stairwell is almost black at night once the power is gone.
 - The state of the body has no diseases yet, because diseases are not in the game yet.
 - The news shows no presenter: the reporter speaks by telephone, because a drawn or generated face would look false.
 - The news and Nadia are recordings of a computer voice (Kokoro). The other messages are text only. The phone is not an item: it cannot be dropped, and someone new after a death on Harsh has none.
-- Rain, generator, radio and other people come with weather, the city and the first survivors.
+- Rain, generator, radio and other people come with weather, the first survivors.
 
 ## Known issues
 - On the Intel GPU a full-resolution frame takes 12 to 21 ms by day and up to 27 ms with every lamp on, so the game lowers its resolution by itself. Not measured on the RTX 4060.

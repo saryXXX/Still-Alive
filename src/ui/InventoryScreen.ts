@@ -72,7 +72,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
     const high = (stores: Store[], more = 0) => `(100vh - var(--around) - ${rest(stores) + more}px) / ${rows(stores)}`;
     element.style.setProperty('--fit', `min(${[high(own, belongings.pack ? 0 : 120), ...(open.length ? [high(open)] : [])].join()}, 104px)`);
     panels.replaceChildren(
-      ...(storage ? [panel(capital(run.apartment.things.find((t) => t.id === storage)!.label), belongings.store(storage), 'door')] : []),
+      ...(storage ? [panel(capital(run.thing(storage)!.label), belongings.store(storage), 'door')] : []),
       el('div', { className: 'bag-own' },
         ...(belongings.pack ? [panel(en.bag.pack, belongings.pack, 'backpack')] : []),
         panel(en.bag.pockets, belongings.pockets, 'pocket'),
@@ -216,7 +216,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
     message = '';
     const result = belongings.send(uid, to, count);
     if (typeof result !== 'number') {
-      say(result === 'tooHeavy' ? en.refusals.tooHeavy : taking ? (belongings.pack ? en.refusals.noRoom : en.refusals.noRoomPockets) : en.bag.full(run.apartment.things.find((t) => t.id === storage)!.label));
+      say(result === 'tooHeavy' ? en.refusals.tooHeavy : taking ? (belongings.pack ? en.refusals.noRoom : en.refusals.noRoomPockets) : en.bag.full(run.thing(storage)!.label));
       shake(uid);
       return;
     }

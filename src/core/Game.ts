@@ -38,6 +38,8 @@ import { darkScreen, sleepScreen } from '../ui/SleepScreen';
 import { RunScreen, noteScreen, pauseScreen } from '../ui/RunScreen';
 import { loadSettings } from '../ui/settings';
 import { titleScreen } from '../ui/TitleScreen';
+import { DISTRICT_FILES } from '../world/apartment/models';
+import { districtAt } from '../world/district/layout';
 import { createMaterials, createRoomLight, loadLibrary, type Library, type Materials } from '../world/apartment/materials';
 import { APARTMENT_ORIGIN, ARRIVAL } from '../world/apartment/Apartment';
 import { CityBackdrop } from '../world/CityBackdrop';
@@ -57,7 +59,7 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
   }`);
 
 /** Everything the rooms need, and nothing that can come later. */
-const ROOM_FILES = Object.keys(FILES).filter((file) => file.startsWith('world/'));
+const ROOM_FILES = Object.keys(FILES).filter((file) => file.startsWith('world/') && !DISTRICT_FILES.includes(file));
 const NEWS_FILES = [...ROOM_FILES.filter((file) => file.startsWith('world/city_')), ...NEWS_VOICES];
 /** Share of city windows still lit during a run. */
 const CITY_POWER = 0.2;
@@ -87,6 +89,8 @@ export class Game {
   private readonly hand = this.broadcast.then(loadHand);
   private waiting: THREE.Texture[] = [];
   private loading = false;
+  /** Why the streets could not be loaded. Told when the player steps out, because the flat does not need them. */
+  private missing: unknown = null;
   private readonly resolution = new AdaptiveResolution();
   private screen: Screen | null = null;
   private runView: RunScreen | null = null;
@@ -215,7 +219,9 @@ export class Game {
     this.input.active = false;
     this.input.release();
     if (this.run) {
-      this.backdrop.scene.remove(this.run.apartment.root);
+      this.backdrop.scene.remove(this.run.apartment.root, this.run.district.root);
+      this.backdrop.open(false);
+      this.roomLight.uAway.value.w = 0;
       this.meal?.dispose();
       this.run.dispose();
     }
@@ -255,8 +261,14 @@ export class Game {
   private load(entry: Entry): void { this.continueFrom(() => this.saves.load(entry.id)); }
 
   private continueFrom(read: () => Promise<RunState>): void {
-    void this.launch(async (materials) => {
-      const state = await read();
+    void this.launch(async (materials, progress) => {
+      const state = await read(), { at } = state.player;
+      // Whoever stopped outside must not come back to a street without its pictures.
+      if (districtAt([at[0] - APARTMENT_ORIGIN[0], at[1] - APARTMENT_ORIGIN[1], at[2] - APARTMENT_ORIGIN[2]])) {
+        await progress.begin('street');
+        await (await this.library).district;
+        await progress.begin('rooms');
+      }
       const run = Run.from(state, materials, this.roomLight);
       const { yaw, pitch, crouch } = state.player;
       this.input.reset(yaw, pitch, crouch);
@@ -265,7 +277,7 @@ export class Game {
   }
 
   /** Loads what is needed, puts a run on the stage and saves it into these slots. */
-  private async launch(make: (materials: Materials) => Promise<Run>, slots: Slot[], wakesUp = false): Promise<void> {
+  private async launch(make: (materials: Materials, progress: LoadingScreen) => Promise<Run>, slots: Slot[], wakesUp = false): Promise<void> {
     if (this.loading) return;
     try { await this.stage(make, slots, wakesUp); } catch (error) {
       this.loading = false;
@@ -275,7 +287,7 @@ export class Game {
     }
   }
 
-  private async stage(make: (materials: Materials) => Promise<Run>, slots: Slot[], wakesUp: boolean): Promise<void> {
+  private async stage(make: (materials: Materials, progress: LoadingScreen) => Promise<Run>, slots: Slot[], wakesUp: boolean): Promise<void> {
     this.loading = true;
     this.storm.leave();
     // Asked for now, because browsers only allow it right after a click or key press.
@@ -289,15 +301,16 @@ export class Game {
     void this.save(...slots);
   }
 
-  private async build(progress: LoadingScreen, make: (materials: Materials) => Promise<Run>): Promise<void> {
+  private async build(progress: LoadingScreen, make: (materials: Materials, progress: LoadingScreen) => Promise<Run>): Promise<void> {
     const [library, shapes, hand] = await Promise.all([this.library, this.shapes, this.hand, this.physics]);
     await progress.begin('rooms');
     this.prepare(library);
     if (this.run) this.leaveRun();
-    this.run = await make(this.materials!);
+    this.run = await make(this.materials!, progress);
     this.run.apartment.items.prepare();
     this.menuRoom.rest();
-    this.backdrop.scene.add(this.run.apartment.root);
+    this.backdrop.scene.add(this.run.apartment.root, this.run.district.root);
+    this.backdrop.open(true);
     this.now.set(...this.run.eye);
     this.before.copy(this.now);
     this.runView = new RunScreen(this.run, this.settings, () => this.pause());
@@ -305,6 +318,8 @@ export class Game {
     this.cityPower = this.run.utilities.power ? CITY_POWER : 0;
     this.backdrop.relight(day, this.cityPower, CITY_GAIN);
     this.run.apartment.relight(day, this.run.clock.label);
+    this.run.district.brighten(CITY_GAIN);
+    this.run.district.relight(day);
     const { runView, run } = this;
     run.bus.on('city:cut', ({ what }) => { if (run.sleeping) this.lostInSleep = what; else runView.say(en.cuts[what]); });
     run.bus.on('player:need', ({ need, state }) => {
@@ -403,6 +418,7 @@ export class Game {
   /** Builds the shared materials once, and lines up their textures for the graphics card. */
   private prepare(library: Library): void {
     if (this.materials) return;
+    library.district.catch((error: unknown) => { this.missing = error; });
     this.materials = createMaterials(this.roomLight, library);
     this.backdrop.addFixtures(library.models);
     this.menuRoom.furnish(library.surfaces.wood, library.surfaces.wall);
@@ -622,7 +638,7 @@ export class Game {
     if (refusal) return Promise.resolve(refusal);
     if (meal!.busy) return Promise.resolve(null);
     return new Promise((resolve) => {
-      const putBack = run!.apartment.items.hold(uid);
+      const putBack = run!.hold(uid);
       meal!.play(run!.belongings.find(uid)!.stack.kind, () => {
         const result = run!.consume(uid);
         // Gives the hands time to go down before the inventory returns.
@@ -719,6 +735,12 @@ export class Game {
       this.menuRoom.render(renderer, backdrop, seconds, this.reducedMotion.matches);
       return;
     }
+    if (this.missing && districtAt(run.at)) {
+      const error = this.missing;
+      this.missing = null;
+      void this.save('current').finally(() => { this.leaveRun(); this.showFailure(error); });
+      return;
+    }
     if (!this.paused && this.resolution.frame(seconds)) this.resize();
     run.apartment.refreshShadows();
     this.bag?.needs.refresh();
@@ -727,7 +749,11 @@ export class Game {
     const day = dayLightAt(run.clock.hours);
     this.cityPower += ((run.utilities.power ? CITY_POWER : 0) - this.cityPower) * (1 - Math.exp(-seconds * 1.4));
     backdrop.relight(day, this.cityPower, CITY_GAIN);
+    run.apartment.visible = run.district.look(run.at, run.frontDoor);
     run.apartment.relight(day, run.clock.label);
+    run.district.relight(day);
+    const away = run.district.shineOn(run.at, this.eyes.position);
+    if (away) this.roomLight.uAway.value.set(away.x, away.y, away.z, 1); else this.roomLight.uAway.value.w = 0;
 
     // Between two simulation steps, draw the point in between.
     if (!this.paused) this.blend = this.loop.between;

@@ -5,7 +5,7 @@ import type { Vec3 } from '../physics/Physics';
 import { GOAL_IDS, type StoryState } from '../story/Story';
 
 /** Raise this when the shape of `RunState` changes, and add the step from the old version to MIGRATIONS. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export interface BelongingsState {
   nextUid: number;
@@ -37,6 +37,8 @@ export interface RunState {
   /** Doors, drawers, lamps and so on, by id. */
   things: Record<string, number>;
   bodies: BodyState[];
+  /** False for a run from before there was a city outside. It is filled when the run continues. */
+  stocked: boolean;
   story: StoryState;
 }
 
@@ -50,6 +52,8 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
   1: (old) => ({ ...old, version: 2, story: { read: 0, plan: null, plannedAt: 0, reached: [], guided: false } }),
   // Version 2 had the phone beside the bed, and Nadia did not call.
   2: (old) => ({ ...old, version: 3, story: { ...(old.story as object), calledAt: null, phone: true } }),
+  // Version 3 ended at the front door.
+  3: (old) => ({ ...old, version: 4, stocked: false }),
 };
 
 type Check = (value: unknown, path: string) => void;
@@ -90,7 +94,7 @@ const state = shape({
   player: shape({ at: point, yaw: number(), pitch: number(-1.6, 1.6), crouch: flag }),
   city: shape({ power: flag, water: flag }),
   belongings: shape({ nextUid: whole(1), unpowered: maybe(number(0)), pack: flag, stores: each(list(stack)), loose: list(shape({ stack, at: point, turn: number() })) }),
-  things: each(number()),
+  things: each(number()), stocked: flag,
   story: shape({ read: whole(), plan: maybe(oneOf(['stay', 'leave'])), plannedAt: number(0), calledAt: maybe(number(0)), phone: flag, reached: list(oneOf(GOAL_IDS)), guided: flag }),
   bodies: list(shape({ id: text, at: point, turn: number(), pack: flag })),
 });

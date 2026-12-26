@@ -20,24 +20,35 @@ def prop(t):
 SURFACES = {
     'boards': ('laminate_floor_02', None), 'wall': ('painted_plaster_wall', 0.55), 'slate': ('tiled_floor_001', None),
     'cloth': ('rough_linen', 1.2), 'wool': ('poly_wool_herringbone', 1), 'wood': ('dark_wood', 0.42), 'carpet': ('dirty_carpet', 0.6),
+    # Outside the flat.
+    'asphalt': ('asphalt_02', None), 'pavement': ('concrete_pavement', None), 'terrazzo': ('terrazzo_tiles', 1), 'brick': ('brick_wall_006', 0.8), 'concrete': ('painted_concrete', 0.7),
 }
 
 # These repeat every 30 to 60 cm, so 512 pixels are already finer than the screen.
 SMALL = ('cloth', 'wool', 'carpet')
 
+def original(source, kind):
+    # Some surfaces come as three pictures, others as a small model with its textures.
+    plain = f'assets-source/{source}/{kind}.jpg'
+    if os.path.exists(plain):
+        return Image.open(plain).convert('RGB')
+    folder = f'assets-source/{source}/textures/'
+    tag = {'Diffuse': '_diff_', 'nor_gl': '_nor_gl_', 'arm': ('_arm_', '_rough_')}[kind]
+    return Image.open(folder + next(f for f in sorted(os.listdir(folder)) if any(t in f for t in ((tag,) if isinstance(tag, str) else tag)))).convert('RGB')
+
 def surface(item):
     name, (source, contrast) = item
     side = 512 if name in SMALL else 1024
     size = (side, side)
-    colour = np.asarray(Image.open(f'assets-source/{source}/Diffuse.jpg').convert('RGB').resize(size, Image.LANCZOS)).astype(float) / 255
+    colour = np.asarray(original(source, 'Diffuse').resize(size, Image.LANCZOS)).astype(float) / 255
     if contrast:
         linear = colour ** 2.2
         light = linear @ [0.2126, 0.7152, 0.0722]
         light = (1 + (light / light.mean() - 1) * contrast) * 0.8
         colour = np.repeat(np.clip(light, 0, 1)[..., None], 3, 2) ** (1 / 2.2)
     save(Image.fromarray((colour * 255).astype('uint8')), f'{name}_c.webp', 82)
-    save(Image.open(f'assets-source/{source}/nor_gl.jpg').convert('RGB').resize(size, Image.LANCZOS), f'{name}_n.webp', 86)
-    arm = np.asarray(Image.open(f'assets-source/{source}/arm.jpg').convert('RGB').resize((512, 512), Image.LANCZOS))
+    save(original(source, 'nor_gl').resize(size, Image.LANCZOS), f'{name}_n.webp', 86)
+    arm = np.asarray(original(source, 'arm').resize((512, 512), Image.LANCZOS))
     print(name, 'roughness', round(arm[..., 1].mean() / 255, 2), 'colour', (colour.reshape(-1, 3).mean(0) * 255).round())
     save(Image.fromarray(arm), f'{name}_r.webp', 78)
 

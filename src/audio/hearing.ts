@@ -1,6 +1,7 @@
 import type { RoomName } from '../world/apartment/materials';
 
-export type Place = RoomName | 'outside' | 'neighbour';
+/** `outside` is the city heard through glass, `neighbour` the flat behind the hall wall, and `teo` flat 9B. */
+export type Place = RoomName | 'outside' | 'neighbour' | 'stairs' | 'street' | 'grocery' | 'pharmacy' | 'teo';
 export interface Passage { rooms: readonly [Place, Place]; /** 0 closed to 1 open. */ open: number; }
 
 /** How much of a sound gets through a closed and an open door. The living room and kitchen are one space. */
@@ -10,12 +11,12 @@ export const doorway = (openness: number): number => THROUGH.closed + (THROUGH.o
 /** The clearest way from one room to another, 1 for the same room. */
 export function clarity(from: Place, to: Place, passages: readonly Passage[]): number {
   const links: [Place, Place, number][] = passages.map(({ rooms: [a, b], open }) => [a, b, doorway(open)]);
-  links.push(['living', 'kitchen', 0.95]);
+  links.push(['living', 'kitchen', 0.95], ['outside', 'street', 1], ['outside', 'teo', THROUGH.window], ['outside', 'stairs', 0.05], ['neighbour', 'stairs', 0.22]);
   for (const room of ['bedroom', 'living', 'kitchen'] as const) links.push(['outside', room, THROUGH.window]);
   for (const room of ['hall', 'bathroom'] as const) links.push(['neighbour', room, THROUGH.wall]);
   const best = new Map<Place, number>([[from, 1]]);
   // As many rounds as there are rooms is always enough.
-  for (let i = 0; i < 6; i++) for (const [a, b, k] of links) for (const [x, y] of [[a, b], [b, a]] as const) {
+  for (let i = 0; i < 9; i++) for (const [a, b, k] of links) for (const [x, y] of [[a, b], [b, a]] as const) {
     // Sound does not travel through the flat by going outside or next door.
     if ((x === 'outside' || x === 'neighbour') && x !== from) continue;
     const via = (best.get(x) ?? 0) * k;

@@ -8,7 +8,7 @@ import { SaveError, type RunState } from '../src/save/RunState';
 import { Lamp } from '../src/world/apartment/interactables';
 import { APARTMENT_ORIGIN as O } from '../src/world/apartment/Apartment';
 import { createRoomLight, plainMaterials } from '../src/world/apartment/materials';
-import { here, lookAt, run, thing, wait, walkTo } from './apartmentHelpers';
+import { atHome, here, lookAt, run, thing, wait, walkTo } from './apartmentHelpers';
 
 const LOOK = { yaw: 0.7, pitch: -0.2, crouch: false };
 const made: Run[] = [];
@@ -151,7 +151,7 @@ describe('the next survivor', () => {
   it('finds the body, everything that was carried, and the world as it was', () => {
     live();
     const { belongings } = run;
-    const all = [...belongings.all()].map((s) => s.uid).sort((a, b) => a - b);
+    const all = atHome().map((s) => s.uid).sort((a, b) => a - b);
     const carried = belongings.carried.flatMap((s) => s.stacks.map((x) => x.uid)).sort((a, b) => a - b);
     expect(carried.length).toBeGreaterThan(0);
     const before = run.clock.totalMinutes, open = thing('fridge-door').state;
@@ -164,7 +164,7 @@ describe('the next survivor', () => {
     expect(run.clock.hours).toBeCloseTo(7);
     expect(run.clock.totalMinutes - before).toBeGreaterThanOrEqual(12 * 60);
     expect(run.clock.totalMinutes - before).toBeLessThan(37 * 60);
-    expect([...belongings.all()].map((s) => s.uid).sort((a, b) => a - b)).toEqual(all);
+    expect(atHome().map((s) => s.uid).sort((a, b) => a - b)).toEqual(all);
     expect(belongings.store('body-1').stacks.map((s) => s.uid).sort((a, b) => a - b)).toEqual(carried);
     expect([belongings.pack, belongings.pockets.stacks.length]).toEqual([null, 0]);
     expect(thing('fridge-door').state).toBe(open);

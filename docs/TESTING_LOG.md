@@ -1,4 +1,25 @@
 # Testing log
+## 2026-12-27, version 0.10.0: city district
+| Check | Result |
+|---|---|
+| Type check, production build | Pass |
+| Unit tests | 246 of 246 pass |
+| On foot in code: hall, nine floors down, lobby, street, and back up; both shops; 9B with the key | Pass |
+| Running against everything on the landing (40 directions) and in the street (60) | Nobody falls, leaves or climbs out |
+| Supplies: fewer on each harder level, same for the same seed; taken faster on harder levels, never at home or where the player is | Pass |
+| Survivor, day 63 | The market is empty |
+| Saved in the market, page reloaded, Continue | Same place, doors, time and items; 4.6 s |
+| Saves of version 3 | Get the city, with less in it on a later day |
+| Death in the street, on the stairs and in 9B | Body lies on the ground there and survives a reload |
+| Browser, looked at: landing, stairs, lobby, street by day, by night, without power, market, pharmacy, 9B, view from the window, dropped items | Pass after fixes below |
+| Built game: all files arrive, no console errors | Pass |
+| Drawing one picture, 1280x960, Intel UHD | Living room 21 ms, landing 8, street 17 to 23, market 12, pharmacy 13 |
+| One step of the simulation | 0.5 to 1 ms |
+
+Fixed on the way: gaps in the stairwell through which the sky was seen, black metal outdoors, things blocking the way on three landings, a ramp that hung too high on every second flight.
+
+**Not tested:** the RTX 4060 (the test browser uses the Intel GPU), playing it through by hand with a real mouse, listening to the new sounds, Firefox, Safari.
+
 ## 2026-12-26, version 0.9.2: first start
 | Check | Result |
 |---|---|
