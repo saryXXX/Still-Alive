@@ -1,0 +1,220 @@
+import * as THREE from 'three';
+import type RAPIER from '@dimforge/rapier3d-compat';
+import { MOVEMENT } from '../../balance/movement';
+import type { Vec3 } from '../../physics/Physics';
+import { en } from '../../i18n/en';
+import type { Part } from './Builder';
+
+export type ThingName = keyof typeof en.things;
+export type NoteName = keyof typeof en.notes;
+
+/** The parts of the player that moving doors need. */
+export interface Walker {
+  readonly position: { readonly x: number; readonly z: number };
+  nudge(x: number, z: number): void;
+}
+
+/** What using something asks the interface to do. */
+export type UseResult = { note: NoteName } | { say: string } | null;
+
+export abstract class Interactable {
+  constructor(readonly id: string, readonly name: ThingName) {}
+  abstract get verb(): string;
+  abstract use(player: Walker): UseResult;
+  /** Returns true while something moves, so shadows can follow. */
+  update(_seconds: number, _player: Walker): boolean { return false; }
+  /** Where it is, in apartment coordinates. */
+  at: Vec3 = [0, 0, 0];
+}
+
+const ease = (t: number) => t * t * (3 - 2 * t);
+
+/** Anything that opens and closes. */
+export abstract class Openable extends Interactable {
+  open = false;
+  protected amount = 0;
+  protected seconds = 0.5;
+  private stuck = 0;
+
+  get verb(): string { return this.open ? en.verbs.close : en.verbs.open; }
+  get openness(): number { return ease(this.amount); }
+
+  use(_player: Walker): UseResult {
+    this.open = !this.open;
+    return null;
+  }
+
+  update(seconds: number, player: Walker): boolean {
+    const target = this.open ? 1 : 0;
+    if (this.amount === target) return false;
+    const before = this.amount;
+    const step = seconds / this.seconds;
+    this.amount = target > before ? Math.min(1, before + step) : Math.max(0, before - step);
+    this.pose();
+    if (!this.makeRoom(player)) {
+      this.amount = before;
+      this.pose();
+      // Someone is wedged behind it: swing back instead of holding them there.
+      if ((this.stuck += seconds) > 0.3) {
+        this.open = !this.open;
+        this.stuck = 0;
+      }
+    } else this.stuck = 0;
+    return true;
+  }
+
+  protected abstract pose(): void;
+  /** Moves the player out of the way. False when they cannot move, so the leaf must wait. */
+  protected makeRoom(_player: Walker): boolean { return true; }
+}
+
+interface HingeOptions {
+  part: Part;
+  origin: Vec3;
+  /** Horizontal direction and length from hinge to handle when closed. */
+  leaf: readonly [number, number];
+  /** Open angle in radians. */
+  angle: number;
+  /** Swings away from whoever opens it. */
+  bothWays?: boolean;
+  /** True for tall leaves, which push the player instead of passing through. */
+  pushes?: boolean;
+}
+
+export class Hinge extends Openable {
+  private angle: number;
+
+  constructor(id: string, name: ThingName, private readonly options: HingeOptions) {
+    super(id, name);
+    this.angle = options.angle;
+    this.seconds = options.pushes ? 0.62 : 0.4;
+    this.at = options.part.pivot;
+  }
+
+  override use(player: Walker): UseResult {
+    if (this.options.bothWays && this.amount === 0) {
+      const { leaf, origin, part, angle } = this.options;
+      const side = leaf[1] * (player.position.x - origin[0] - part.pivot[0]) - leaf[0] * (player.position.z - origin[2] - part.pivot[2]);
+      this.angle = side > 0 ? -angle : angle;
+    }
+    return super.use(player);
+  }
+
+  protected pose(): void {
+    const turn = this.angle * this.openness;
+    const { group, body } = this.options.part;
+    group.rotation.y = turn;
+    body.setRotation({ x: 0, y: Math.sin(turn / 2), z: 0, w: Math.cos(turn / 2) }, true);
+  }
+
+  private overlap(player: Walker): { x: number; z: number; depth: number } {
+    const { leaf, origin, part } = this.options;
+    const turn = this.angle * this.openness;
+    const dx = leaf[0] * Math.cos(turn) + leaf[1] * Math.sin(turn);
+    const dz = -leaf[0] * Math.sin(turn) + leaf[1] * Math.cos(turn);
+    const px = player.position.x - origin[0] - part.pivot[0];
+    const pz = player.position.z - origin[2] - part.pivot[2];
+    const along = Math.max(0, Math.min(1, (px * dx + pz * dz) / (dx * dx + dz * dz)));
+    const x = px - dx * along, z = pz - dz * along;
+    const distance = Math.hypot(x, z) || 1e-6;
+    return { x: x / distance, z: z / distance, depth: MOVEMENT.radius + 0.05 - distance };
+  }
+
+  protected override makeRoom(player: Walker): boolean {
+    if (!this.options.pushes) return true;
+    const hit = this.overlap(player);
+    if (hit.depth <= 0) return true;
+    player.nudge(hit.x * hit.depth, hit.z * hit.depth);
+    return this.overlap(player).depth < 0.02;
+  }
+}
+
+/** Drawers and sliding doors. */
+export class Slide extends Openable {
+  constructor(id: string, name: ThingName, private readonly part: Part, private readonly origin: Vec3, private readonly travel: Vec3) {
+    super(id, name);
+    this.at = part.pivot;
+  }
+
+  protected pose(): void {
+    const p = [0, 1, 2].map((i) => this.part.pivot[i]! + this.travel[i]! * this.openness) as [number, number, number];
+    this.part.group.position.set(...p);
+    this.part.body.setTranslation({ x: p[0] + this.origin[0], y: p[1] + this.origin[1], z: p[2] + this.origin[2] }, true);
+  }
+}
+
+/** A pair of curtains that gather at the sides of a window. */
+export class Curtains extends Openable {
+  /** Covers the window while closed. */
+  cover: RAPIER.Collider | null = null;
+
+  constructor(id: string, private readonly panels: THREE.Object3D[], private readonly sheet: THREE.MeshStandardMaterial, startOpen: boolean) {
+    super(id, 'curtains');
+    this.seconds = 0.9;
+    this.open = startOpen;
+    this.amount = startOpen ? 1 : 0;
+  }
+
+  /** Daylight shining through the cloth. */
+  glow(outside: THREE.Vector3): void { this.sheet.emissive.setRGB(outside.x, outside.y, outside.z).multiply(this.sheet.color).multiplyScalar(0.5); }
+
+  /** Call once the panels and cover exist. */
+  settle(): void { this.pose(); }
+
+  protected pose(): void {
+    for (const panel of this.panels) panel.scale.x = 1 - 0.78 * this.openness;
+    this.cover?.setEnabled(this.openness < 0.5);
+  }
+}
+
+export class Lamp extends Interactable {
+  constructor(
+    id: string, name: ThingName, readonly light: THREE.PointLight, private readonly shade: THREE.MeshStandardMaterial,
+    readonly power: number, public on: boolean,
+  ) {
+    super(id, name);
+    this.apply();
+  }
+
+  get verb(): string { return this.on ? en.verbs.turnOff : en.verbs.turnOn; }
+
+  use(): UseResult {
+    this.on = !this.on;
+    this.apply();
+    return null;
+  }
+
+  private apply(): void {
+    this.light.intensity = this.on ? this.power : 0;
+    this.light.shadow.needsUpdate = this.on;
+    this.shade.emissiveIntensity = this.on ? 2.4 : 0;
+  }
+}
+
+export class Note extends Interactable {
+  constructor(id: string, name: ThingName, private readonly note: NoteName) { super(id, name); }
+  get verb(): string { return en.verbs.read; }
+  use(): UseResult { return { note: this.note }; }
+}
+
+/** Something that only answers, such as the front door before the stairwell exists. */
+export class Reply extends Interactable {
+  constructor(id: string, name: ThingName, private readonly text: string) { super(id, name); }
+  get verb(): string { return en.verbs.try; }
+  use(): UseResult { return { say: this.text }; }
+}
+
+/** A door hinged along its bottom edge, like an oven. */
+export class Flap extends Openable {
+  constructor(id: string, name: ThingName, private readonly part: Part, private readonly outward: readonly [number, number]) {
+    super(id, name);
+    this.at = part.pivot;
+  }
+
+  protected pose(): void {
+    const half = (1.45 * this.openness) / 2;
+    const q = { x: this.outward[1] * Math.sin(half), y: 0, z: -this.outward[0] * Math.sin(half), w: Math.cos(half) };
+    this.part.group.quaternion.set(q.x, q.y, q.z, q.w);
+    this.part.body.setRotation(q, true);
+  }
+}

@@ -1,0 +1,26 @@
+/** Every event in the game and its payload. Add new events here so listeners stay typed. */
+export interface GameEvents {
+  'clock:hour': { day: number; hour: number };
+  'clock:day': { day: number };
+}
+
+type Listener<T> = (payload: T) => void;
+
+export class EventBus<E extends object = GameEvents> {
+  private listeners = new Map<keyof E, Set<Listener<never>>>();
+
+  /** Returns a function that removes the listener. */
+  on<K extends keyof E>(event: K, listener: Listener<E[K]>): () => void {
+    const set = this.listeners.get(event) ?? new Set<Listener<never>>();
+    set.add(listener);
+    this.listeners.set(event, set);
+    return () => set.delete(listener);
+  }
+
+  emit<K extends keyof E>(event: K, payload: E[K]): void {
+    // Copied so a listener may remove itself while the event is being sent.
+    for (const listener of [...(this.listeners.get(event) ?? [])]) {
+      (listener as Listener<E[K]>)(payload);
+    }
+  }
+}

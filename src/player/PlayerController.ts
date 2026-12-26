@@ -1,0 +1,107 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { MOVEMENT as M } from '../balance/movement';
+import { LAYER, WALK_QUERY, type Physics, type Vec3 } from '../physics/Physics';
+
+export interface MoveInput {
+  /** -1 left to 1 right. */
+  side: number;
+  /** -1 back to 1 forward. */
+  forward: number;
+  run: boolean;
+  crouch: boolean;
+}
+
+export const NO_INPUT: MoveInput = { side: 0, forward: 0, run: false, crouch: false };
+const SKIN = 0.02;
+
+/** Walks a capsule through the world. Knows nothing about keys or cameras. */
+export class PlayerController {
+  /** Point between the feet. */
+  readonly position: { x: number; y: number; z: number };
+  crouching = false;
+  /** Height of the eyes above the feet, eased when crouching or climbing. */
+  eyeHeight = M.standHeight - M.eyeDrop;
+  /** Horizontal speed actually reached, after collisions. */
+  speed = 0;
+  private velocity = { x: 0, y: 0, z: 0 };
+  private readonly body: RAPIER.RigidBody;
+  private readonly collider: RAPIER.Collider;
+  private readonly controller: RAPIER.KinematicCharacterController;
+
+  constructor(private readonly physics: Physics, start: Vec3) {
+    this.position = { x: start[0], y: start[1] + SKIN, z: start[2] };
+    this.body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
+    this.collider = physics.world.createCollider(
+      RAPIER.ColliderDesc.capsule(this.halfHeight(M.standHeight), M.radius)
+        .setCollisionGroups(((LAYER.player << 16) | 0) >>> 0),
+      this.body,
+    );
+    this.controller = physics.world.createCharacterController(SKIN);
+    this.controller.enableAutostep(M.stepHeight, 0.12, false);
+    this.controller.enableSnapToGround(M.stepHeight);
+    this.controller.setMaxSlopeClimbAngle(0.85);
+    this.place();
+    physics.step(1 / 60);
+  }
+
+  /** `yaw` is the direction faced, in radians. 0 looks toward negative Z. */
+  update(input: MoveInput, yaw: number, seconds: number): void {
+    this.setCrouch(input.crouch);
+    const length = Math.max(1, Math.hypot(input.side, input.forward));
+    const side = input.side / length;
+    const forward = input.forward / length;
+    // Running only makes sense forwards.
+    const top = this.crouching ? M.crouch : input.run && forward > 0.1 ? M.run : M.walk;
+    const targetX = (side * Math.cos(yaw) - forward * Math.sin(yaw)) * top;
+    const targetZ = (-side * Math.sin(yaw) - forward * Math.cos(yaw)) * top;
+    const blend = 1 - Math.exp(-M.response * seconds);
+    this.velocity.x += (targetX - this.velocity.x) * blend;
+    this.velocity.z += (targetZ - this.velocity.z) * blend;
+    this.velocity.y = Math.max(this.velocity.y - 9.81 * seconds, -25);
+
+    const moved = this.move(this.velocity.x * seconds, this.velocity.y * seconds, this.velocity.z * seconds);
+    if (this.controller.computedGrounded()) this.velocity.y = 0;
+    this.speed = Math.hypot(moved.x, moved.z) / seconds;
+
+    const eye = (this.crouching ? M.crouchHeight : M.standHeight) - M.eyeDrop;
+    // Steps lift the feet at once. Hiding that jump in the eye height keeps stairs smooth.
+    if (Math.abs(moved.y) > 0.03 && Math.abs(moved.y) <= M.stepHeight + SKIN) this.eyeHeight -= moved.y;
+    this.eyeHeight += (eye - this.eyeHeight) * (1 - Math.exp(-11 * seconds));
+  }
+
+  /** Pushes the player sideways, for example by a swinging door. Walls still stop them. */
+  nudge(x: number, z: number): void { this.move(x, 0, z); }
+
+  private move(x: number, y: number, z: number): RAPIER.Vector {
+    this.controller.computeColliderMovement(this.collider, { x, y, z }, undefined, WALK_QUERY);
+    const moved = this.controller.computedMovement();
+    this.position.x += moved.x;
+    this.position.y += moved.y;
+    this.position.z += moved.z;
+    this.place();
+    return moved;
+  }
+
+  private setCrouch(wanted: boolean): void {
+    if (wanted === this.crouching || (!wanted && !this.canStand())) return;
+    this.crouching = wanted;
+    this.collider.setHalfHeight(this.halfHeight(this.height));
+    this.place();
+  }
+
+  private canStand(): boolean {
+    const centre = { x: this.position.x, y: this.position.y + M.standHeight / 2 + SKIN, z: this.position.z };
+    const shape = new RAPIER.Capsule(this.halfHeight(M.standHeight), M.radius);
+    return !this.physics.world.intersectionWithShape(centre, { x: 0, y: 0, z: 0, w: 1 }, shape, undefined, WALK_QUERY);
+  }
+
+  private get height(): number { return this.crouching ? M.crouchHeight : M.standHeight; }
+  private halfHeight(height: number): number { return height / 2 - M.radius; }
+
+  private place(): void {
+    const { x, y, z } = this.position;
+    this.body.setTranslation({ x, y: y + this.height / 2, z }, true);
+    // Setting the body alone reaches its collider only on the next physics step.
+    this.physics.world.propagateModifiedBodyPositionsToColliders();
+  }
+}
