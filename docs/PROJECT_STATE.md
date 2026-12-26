@@ -2,9 +2,9 @@
 Updated 2026-12-26
 
 - **Milestone:** 1, playable survival prototype
-- **Phases done:** 1 foundation, 2 difficulty core, 3 movement, 4 apartment and look rework, 5 items and inventory, plus eating animations, taps, power and water cuts, expiry dates, 6 needs, sleep and death
-- **Now:** the user tries phase 6
-- **Next:** phase 7, saving, only when the user says so
+- **Phases done:** 1 foundation, 2 difficulty core, 3 movement, 4 apartment and look rework, 5 items and inventory, plus eating animations, taps, power and water cuts, expiry dates, 6 needs, sleep and death, 7 saving and death rules
+- **Now:** the user tries phase 7
+- **Next:** phase 8, opening and sound, only when the user says so
 
 ## Works
 - Title, difficulty choice, game clock, day and night light, pause with mouse sensitivity, quit and restart.
@@ -17,16 +17,20 @@ Updated 2026-12-26
 - Health, food, water, rest and breath. They fall with time, faster on harder levels and when running. Low needs warn, shorten breath and slow walking. No water kills in about 3 days, no food in about 8.
 - Sleep in the bed for 1 to 12 hours: time really passes. Thirst or hunger can wake the player. Too tired: they fall asleep on the floor.
 - Death screen with the cause and the time survived.
-- Five difficulty settings now act in the game and are shown to players: supplies you find, freshness of food, speed of needs, and the days on which electricity and water stop.
+- Runs are saved in the browser and continue exactly where they stopped: person, items, cupboards, doors, lamps, clock, power and water. Leaving or closing the page saves.
+- Continue, load and delete on the title screen. A damaged save shows a message and leaves the others alone.
+- Death rules: Story loads any save, Survivor returns to the last waking, Harsh goes on as someone new who can find the body and its belongings, Still Alive deletes the save.
+- Seven difficulty settings now act in the game and are shown to players: supplies you find, freshness of food, speed of needs, and the days on which electricity and water stop.
 
 ## Partial
 - Difficulty: the other settings wait for their systems and are shown in development builds only.
-- Death always ends the run until saving exists (phase 7). The new-game and death screens say so.
+- A new survivor starts at the front door of the same apartment, because no other place exists yet.
+- Lowering the difficulty during a run (game.md 30.3) has no menu yet.
 - Painkillers, bandages, soap, candles, matches and batteries can be carried but not used yet.
 - Spoiled food is refused; illness from it comes with diseases.
 - Dishes, pots, clothes on hangers and shoes are still scenery. The oven, washing machine, TV cupboard and first shoe cupboard hold no items.
 - The television is off until phase 8. The front door only answers until phase 9.
-- No sound until phase 8. Nothing is saved until phase 7.
+- No sound until phase 8.
 
 ## Known issues
 - On the Intel GPU a full-resolution frame takes 12 to 21 ms by day and up to 27 ms with every lamp on, so the game lowers its resolution by itself. Not measured on the RTX 4060.

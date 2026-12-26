@@ -1,17 +1,18 @@
 import { TIME } from '../balance/time';
-import type { DifficultyProfile } from '../balance/difficulty';
+import { createProfile, type DifficultyProfile } from '../balance/difficulty';
 import { MOVEMENT } from '../balance/movement';
-import { SLEEP } from '../balance/needs';
+import { SLEEP, SUCCESSOR } from '../balance/needs';
 import { Belongings, type Meal, type MealRefusal } from '../inventory/Belongings';
 import { Physics, type Vec3 } from '../physics/Physics';
 import { Needs } from '../player/Needs';
 import { PlayerController, type MoveInput } from '../player/PlayerController';
-import { APARTMENT_ORIGIN, Apartment, START } from '../world/apartment/Apartment';
+import { SAVE_VERSION, SaveError, readState, type RunState } from '../save/RunState';
+import { APARTMENT_ORIGIN, ARRIVAL, Apartment, START } from '../world/apartment/Apartment';
 import { Bed, Openable, Tap, type Interactable, type UseResult } from '../world/apartment/interactables';
 import type { Materials, RoomLight } from '../world/apartment/materials';
 import { supply } from '../world/apartment/supplies';
 import { EventBus } from './EventBus';
-import { GameClock } from './GameClock';
+import { GameClock, MINUTES_PER_DAY } from './GameClock';
 import { Utilities } from './Utilities';
 
 /** Ends of a sleep. `woken` means the body would not let the player sleep on. */
@@ -37,11 +38,17 @@ export class Run {
   /** What was eaten and drunk since midnight. Only for the inventory; `needs` holds the body. */
   today = { kcal: 0, ml: 0 };
 
+  /** Names this run among the saves. */
+  readonly id: string;
+  /** 1 for the first person, one more for each who came after. */
+  survivor = 1;
+
   /** `seed` decides which supplies are found. The same seed gives the same home. */
-  constructor(readonly difficulty: DifficultyProfile, materials: Materials, light: RoomLight, readonly seed = 1) {
+  constructor(readonly difficulty: DifficultyProfile, materials: Materials, light: RoomLight, readonly seed = 1, saved?: RunState) {
+    this.id = saved?.run ?? crypto.randomUUID();
     this.needs = new Needs(difficulty.values.needsRate, this.bus);
     this.apartment = new Apartment(this.physics, materials, light, this.belongings);
-    supply(this.belongings, difficulty.values, seed);
+    if (!saved) supply(this.belongings, difficulty.values, seed);
     // Before food ages, so the hour after a cut already counts as warm.
     this.utilities = new Utilities(this.clock, this.bus, difficulty.values);
     this.bus.on('city:cut', ({ what }) => {
@@ -52,6 +59,82 @@ export class Run {
     this.bus.on('clock:hour', () => this.belongings.pass(1));
     this.bus.on('clock:day', () => { this.today = { kcal: 0, ml: 0 }; });
     this.player = new PlayerController(this.physics, [0, 1, 2].map((i) => APARTMENT_ORIGIN[i]! + START[i]!) as unknown as Vec3);
+    if (saved) {
+      try { this.restore(saved); } catch (error) {
+        this.dispose();
+        throw error instanceof SaveError ? error : new SaveError('damaged', String(error));
+      }
+    }
+  }
+
+  /** Continues a saved run. Throws a SaveError when the save cannot be used. */
+  static from(saved: unknown, materials: Materials, light: RoomLight): Run {
+    const state = readState(saved);
+    return new Run(createProfile(state.choices), materials, light, state.seed, state);
+  }
+
+  /** Everything needed to continue from exactly here. */
+  save(look: { yaw: number; pitch: number; crouch: boolean }): RunState {
+    const { health, food, water, rest, stamina, winded } = this.needs;
+    const { x, y, z } = this.player.position;
+    return structuredClone({
+      version: SAVE_VERSION, run: this.id, choices: this.difficulty.choices, seed: this.seed,
+      minutes: this.clock.totalMinutes, startedAt: this.startedAt, survivor: this.survivor, today: this.today,
+      needs: { health, food, water, rest, stamina, winded }, sleeping: this.sleeping,
+      player: { at: [x, y, z], yaw: look.yaw, pitch: look.pitch, crouch: look.crouch },
+      city: { power: this.utilities.power, water: this.utilities.water },
+      belongings: this.belongings.save(), things: this.apartment.save(),
+      bodies: this.apartment.bodies.map(({ thing, at, turn }) => ({ id: thing.id, pack: thing.pack, at, turn })),
+    } satisfies RunState);
+  }
+
+  private restore(saved: RunState): void {
+    this.clock.restore(saved.minutes);
+    Object.assign(this, { startedAt: saved.startedAt, survivor: saved.survivor, today: { ...saved.today }, sleeping: saved.sleeping });
+    Object.assign(this.needs, saved.needs);
+    for (const body of saved.bodies) this.apartment.addBody(body);
+    this.belongings.restore(saved.belongings);
+    this.apartment.restore(saved.things);
+    Object.assign(this.utilities, saved.city);
+    if (!saved.city.power) this.apartment.cutPower();
+    if (!saved.city.water) this.apartment.cutWater();
+    this.player.stand(saved.player.at, saved.player.crouch);
+  }
+
+  /**
+   * The person is gone, the world stays. Their body and everything they carried remain where they fell,
+   * and someone new comes in through the front door on a later morning.
+   */
+  succeed(): void {
+    const { clock, needs, apartment, belongings, player } = this;
+    const store = apartment.addBody({ id: `body-${apartment.bodies.length + 1}`, pack: belongings.pack !== null, ...this.restingPlace() });
+    belongings.layDown(store);
+    this.sleeping = null;
+    this.survivor++;
+    const earliest = clock.totalMinutes + SUCCESSOR.afterHours * 60;
+    const morning = (Math.ceil((earliest - SUCCESSOR.atHour * 60) / MINUTES_PER_DAY) * 24 + SUCCESSOR.atHour) * 60;
+    clock.advanceMinutes(morning - clock.totalMinutes);
+    needs.renew();
+    this.today = { kcal: 0, ml: 0 };
+    this.startedAt = clock.totalMinutes;
+    const [x, y, z] = ARRIVAL.at;
+    player.stand([x + APARTMENT_ORIGIN[0], y + APARTMENT_ORIGIN[1] + 0.02, z + APARTMENT_ORIGIN[2]]);
+  }
+
+  /** Free floor for someone lying down, as close as possible to where they fell. */
+  private restingPlace(): { at: Vec3; turn: number } {
+    const { x, z } = this.player.position;
+    const floor = APARTMENT_ORIGIN[1];
+    for (const far of [0, 0.25, 0.5, 0.8, 1.1, 1.5, 2]) for (let way = 0; way < (far ? 12 : 1); way++) {
+      const a = (way * Math.PI) / 6;
+      const spot: Vec3 = [x + Math.cos(a) * far, floor + 0.3, z + Math.sin(a) * far];
+      if (!this.physics.isOpen([x, floor + 0.3, z], spot)) continue;
+      for (let i = 0; i < 8; i++) {
+        const turn = (i * Math.PI) / 8;
+        if (this.physics.isClear(spot, [0.72, 0.4, 1.86], turn)) return { at: [spot[0] - APARTMENT_ORIGIN[0], 0, spot[2] - APARTMENT_ORIGIN[2]], turn };
+      }
+    }
+    return { at: [x - APARTMENT_ORIGIN[0], 0, z - APARTMENT_ORIGIN[2]], turn: 0 };
   }
 
   update(step: number, input: MoveInput, yaw: number, pitch: number): void {

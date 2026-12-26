@@ -27,6 +27,19 @@ export class Physics {
     return collider;
   }
 
+  /** True when a box turned around the vertical axis touches nothing that blocks walking. */
+  isClear([x, y, z]: Vec3, [w, h, d]: Vec3, turn: number): boolean {
+    const shape = new RAPIER.Cuboid(w / 2, h / 2, d / 2);
+    return !this.world.intersectionWithShape({ x, y, z }, { x: 0, y: Math.sin(turn / 2), z: 0, w: Math.cos(turn / 2) }, shape, undefined, WALK_QUERY);
+  }
+
+  /** True when someone could walk straight from one point to the other. */
+  isOpen(from: Vec3, to: Vec3): boolean {
+    const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]] as const;
+    const far = Math.hypot(...d);
+    return far < 0.01 || !this.world.castRay(new RAPIER.Ray({ x: from[0], y: from[1], z: from[2] }, { x: d[0] / far, y: d[1] / far, z: d[2] / far }), far, true, undefined, WALK_QUERY);
+  }
+
   removeBox(collider: RAPIER.Collider): void {
     this.owners.delete(collider.handle);
     this.world.removeCollider(collider, false);

@@ -58,10 +58,12 @@ export class Input {
     if (this.locked) document.exitPointerLock();
   }
 
-  reset(yaw: number): void {
+  get crouching(): boolean { return this.crouch; }
+
+  reset(yaw: number, pitch = 0, crouch = false): void {
     this.yaw = yaw;
-    this.pitch = 0;
-    this.crouch = false;
+    this.pitch = pitch;
+    this.crouch = crouch;
     this.down.clear();
   }
 

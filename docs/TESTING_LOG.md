@@ -1,4 +1,21 @@
 # Testing log
+## 2026-12-26, phase 7
+| Check | Result |
+|---|---|
+| Type check, production build | Pass |
+| Unit tests | 112 of 112 pass, 20 new |
+| Save and load | Equal in every value, and both runs stay equal through the next 6 hours of sleep |
+| Damaged saves | 20 kinds of damage refused with a reason; a newer version says so |
+| Death rules | Each of the four, with several runs side by side, a late write and a custom difficulty |
+| Next survivor | No item lost or copied, body on free floor and in reach in 5 places, survives a reload |
+| Browser: leave the page, close the tab, reload | Continues where it stopped |
+| Browser: all four deaths, search the body, take its backpack | Pass |
+| Browser: damaged save and unreadable record | Message shown, other saves still listed |
+
+Fixed on the way: closing the page did not save, because the browser dropped a write that was still open.
+
+**Not tested:** a full disk or private mode in a real browser (only simulated), a crash of the computer, two tabs playing the same run at once, Firefox, Safari, the RTX 4060, several days played by hand.
+
 ## 2026-12-26, phase 6
 | Check | Result |
 |---|---|

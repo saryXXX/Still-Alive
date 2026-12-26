@@ -1,9 +1,30 @@
 import { en } from '../i18n/en';
 import { el, type Screen } from './dom';
+import type { Entry } from '../save/SaveBook';
+import { describe } from './SavesScreen';
 import { sickAir } from './SickAir';
 
-export function titleScreen(onNewGame: () => void): Screen {
+interface Options {
+  onNewGame: () => void;
+  /** Saves that exist, once they are known. */
+  entries: Promise<Entry[]>;
+  onContinue: (entry: Entry) => void;
+  onLoad: (entries: Entry[]) => void;
+}
+
+export function titleScreen({ onNewGame, entries, onContinue, onLoad }: Options): Screen {
   const start = el('button', { type: 'button', className: 'button primary', onclick: onNewGame }, en.newGame);
+  const actions = el('div', { className: 'title-actions' }, start);
+  // Without readable saves the title simply offers a new game.
+  entries.then((list) => {
+    const [newest] = list;
+    if (!newest) return;
+    const resume = el('button', { type: 'button', className: 'button primary', onclick: () => onContinue(newest) }, en.continueGame);
+    start.classList.remove('primary');
+    actions.replaceChildren(resume, start, el('button', { type: 'button', className: 'button', onclick: () => onLoad(list) }, en.saves.title),
+      el('p', { className: 'title-save' }, describe(newest)));
+    if (actions.isConnected) resume.focus({ preventScroll: true });
+  }, () => {});
   const air = el('canvas', { ariaHidden: 'true' });
   // The picture is complete without it, so nothing is lost with reduced motion.
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) sickAir(air);
@@ -11,7 +32,7 @@ export function titleScreen(onNewGame: () => void): Screen {
     el('div', { className: 'title-scrim' }),
     el('h1', { className: 'logo' }, el('img', { src: `${import.meta.env.BASE_URL}logo.webp`, width: 1488, height: 1320, alt: en.logo }), air),
     el('p', { className: 'tagline' }, en.tagline),
-    start,
+    actions,
   );
   return { element, focus: start };
 }

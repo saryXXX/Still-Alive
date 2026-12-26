@@ -31,6 +31,7 @@ export function newGameScreen({ initial, development, onBack, onBegin }: Options
   const summary = el('p', { className: 'summary' });
   const death = el('p', { className: 'death' });
   const rule = el('p', { className: 'rule' });
+  const saving = el('p', { className: 'rule' });
 
   const selects = new Map<SettingKey, HTMLSelectElement>();
   const settingRow = (key: SettingKey) => {
@@ -49,11 +50,13 @@ export function newGameScreen({ initial, development, onBack, onBegin }: Options
     radios.get(selected)!.checked = true;
     summary.textContent = en.levels[selected].summary;
     death.textContent = en.death[choices.death]!;
-    rule.textContent = SETTINGS.death.options[choices.death] === 'permadeath' ? en.lockedRule : en.loweringRule;
-    const saving = allowedSaving(choices.death);
+    rule.textContent = SETTINGS.death.options[choices.death] === 'permadeath' ? en.lockedRule : '';
+    rule.hidden = !rule.textContent;
+    saving.textContent = en.savingRules[choices.saving]!;
+    const allowed = allowedSaving(choices.death);
     for (const [key, select] of selects) {
       select.value = String(choices[key]);
-      if (key === 'saving') [...select.options].forEach((option, i) => { option.disabled = !saving.includes(i); });
+      if (key === 'saving') [...select.options].forEach((option, i) => { option.disabled = !allowed.includes(i); });
     }
   }
 
@@ -73,7 +76,7 @@ export function newGameScreen({ initial, development, onBack, onBegin }: Options
         el('h2', {}, en.ifYouDie),
         death,
         rule,
-        el('p', { className: 'rule' }, en.noSavesYet)),
+        saving),
       keys.length ? el('p', { className: 'hint' }, en.customize) : null,
       working.length ? group(working) : null,
       unfinished.length ? el('p', { className: 'preview-note' }, en.notWorkingYet) : null,

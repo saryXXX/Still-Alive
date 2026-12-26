@@ -39,3 +39,9 @@
 | 2026-12-26 | Exhaustion makes the player fall asleep on the floor, it does not kill | A clear consequence that fits the theme | Health loss from tiredness |
 | 2026-12-26 | Every death ends the run for now, and the screens say so | The death rules need saves (phase 7) | Pretending the rules work |
 | 2026-12-26 | Cooking gets its own skill tree, recipes, remedies and strengthening meals (game.md section 32, asked for by the user). First cooking in Milestone 2 | Needs a stove, fuel, skills and the disease to mean something | Adding it to Milestone 1 |
+| 2026-12-26 | Quitting and sleeping are saved separately | Quitting must not move the point a death returns to | One save |
+| 2026-12-26 | The death rule is written at once, before any button is pressed | Closing the page on the death screen must not undo a death | On the button |
+| 2026-12-26 | Returning to the last sleep gives at least 40% health, 20% food, 25% water and 40% rest | Sleeping while nearly dead would otherwise be a dead end | Exact old values |
+| 2026-12-26 | A new survivor arrives at 07:00, at least 12 hours after the death, at the front door of the same apartment | Only this place exists; game.md wants somewhere else, which comes with the city | Same moment, same bed |
+| 2026-12-26 | The dead are covered with a blanket | Respectful, and clear at a glance | A visible body |
+| 2026-12-26 | A save that breaks any rule is refused as a whole | Half a loaded run is worse than a clear message | Repairing silently |

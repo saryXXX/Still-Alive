@@ -15,7 +15,7 @@ export interface Walker {
 }
 
 /** What using something asks the interface to do. */
-export type UseResult = { note: NoteName } | { say: string } | { sip: Tap } | { sleep: true } | null;
+export type UseResult = { note: NoteName } | { say: string } | { sip: Tap } | { sleep: true } | { search: true } | null;
 
 export abstract class Interactable {
   constructor(readonly id: string, readonly name: ThingName) {}
@@ -26,6 +26,9 @@ export abstract class Interactable {
   abstract use(player: Walker): UseResult;
   /** Returns true while something moves, so shadows can follow. */
   update(_seconds: number, _player: Walker): boolean { return false; }
+  /** What a save has to remember about it, or null when nothing changes. */
+  get state(): number | null { return null; }
+  set state(_value: number | null) { /* Nothing to restore. */ }
   /** Where it is, in apartment coordinates. */
   at: Vec3 = [0, 0, 0];
 }
@@ -66,6 +69,14 @@ export abstract class Openable extends Interactable {
     return true;
   }
 
+  override get state(): number { return this.open ? 1 : 0; }
+  /** Opens or closes at once, for a loaded run. */
+  override set state(value: number) {
+    this.open = value !== 0;
+    this.amount = this.open ? 1 : 0;
+    this.pose();
+  }
+
   protected abstract pose(): void;
   /** Moves the player out of the way. False when they cannot move, so the leaf must wait. */
   protected makeRoom(_player: Walker): boolean { return true; }
@@ -101,6 +112,13 @@ export class Hinge extends Openable {
       this.angle = side > 0 ? -angle : angle;
     }
     return super.use(player);
+  }
+
+  /** Room doors swing both ways, so the side is part of it. */
+  override get state(): number { return this.open ? Math.sign(this.angle) : 0; }
+  override set state(value: number) {
+    if (this.options.bothWays && value) this.angle = Math.sign(value) * Math.abs(this.angle);
+    super.state = value;
   }
 
   protected pose(): void {
@@ -197,6 +215,9 @@ export class Lamp extends Interactable {
     this.apply();
   }
 
+  override get state(): number { return this.wanted ? 1 : 0; }
+  override set state(value: number) { this.wanted = value !== 0; this.apply(); }
+
   get on(): boolean { return this.wanted && this.powered; }
   get verb(): string { return this.on ? en.verbs.turnOff : en.verbs.turnOn; }
 
@@ -248,9 +269,23 @@ export class Flap extends Openable {
 
 /** The backpack on its hook. Once worn it stays on. */
 export class Bag extends Interactable {
-  constructor(id: string, private readonly wear: () => void) { super(id, 'backpack'); }
+  private taken = false;
+  constructor(id: string, private readonly wear: () => void, private readonly hide: () => void) { super(id, 'backpack'); }
   get verb(): string { return en.verbs.take; }
-  use(): UseResult { this.wear(); return { say: en.worePack }; }
+  use(): UseResult { this.wear(); this.state = 1; return { say: en.worePack }; }
+  override get state(): number { return this.taken ? 1 : 0; }
+  override set state(value: number) { this.taken = value !== 0; if (this.taken) this.hide(); }
+}
+
+/** Someone who died here. What they carried is still with them. */
+export class Body extends Interactable {
+  constructor(id: string, public pack: boolean, private readonly wear: () => boolean) { super(id, 'body'); this.storage = id; }
+  get verb(): string { return en.verbs.search; }
+  use(): UseResult {
+    if (!this.pack || !this.wear()) return { search: true };
+    this.pack = false;
+    return { say: en.tookTheirPack };
+  }
 }
 
 /** Asks how long to sleep. */

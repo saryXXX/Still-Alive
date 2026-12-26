@@ -46,3 +46,9 @@ export const STAMINA = {
   weakest: 0.35,
   slowest: 0.65,
 } as const;
+
+/** Least strength after dying and waking up where the player last slept, so no save is a dead end. */
+export const SECOND_CHANCE = { health: 0.4, food: 0.2, water: 0.25, rest: 0.4 } as const;
+
+/** Where a death hands the world to someone new: they arrive in the morning, at least this many hours later. */
+export const SUCCESSOR = { afterHours: 12, atHour: 7 } as const;

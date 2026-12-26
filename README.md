@@ -9,7 +9,7 @@ A first-person survival game in the browser. The world didn't end with an explos
 ## What works
 Your apartment on day 1: search it, take and store things, eat and drink, use the taps, switch lamps. Food goes bad, and one day the power and the water stop. Four difficulty levels.
 
-There is no saving, no sound and no way outside yet.
+Runs are saved in your browser. There is no sound and no way outside yet.
 
 | Key | Does |
 |---|---|

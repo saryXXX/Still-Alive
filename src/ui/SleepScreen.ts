@@ -2,7 +2,6 @@ import { NEEDS } from '../balance/needs';
 import { MINUTES_PER_DAY } from '../core/GameClock';
 import type { Run } from '../core/Run';
 import { en } from '../i18n/en';
-import type { Cause } from '../player/Needs';
 import { el, type Screen } from './dom';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -41,17 +40,4 @@ export function darkScreen(run: Run, onWake: () => void, canWake: boolean): Scre
   refresh();
   const element = el('main', { className: 'screen dark-screen' }, time, el('p', { className: 'dark-hint' }, canWake ? en.sleep.wake : en.sleep.collapsed));
   return { element, refresh, onEscape: canWake ? onWake : () => {} };
-}
-
-export function deathScreen(run: Run, cause: Cause, onAgain: () => void, onQuit: () => void): Screen {
-  const { title, causes, lasted, again } = en.died;
-  const lived = run.clock.totalMinutes - run.startedAt;
-  const button = el('button', { type: 'button', className: 'button primary', onclick: onAgain }, again);
-  return {
-    element: el('main', { className: 'screen death-screen' }, el('h1', {}, title), el('p', {}, causes[cause]),
-      el('p', {}, lasted(Math.floor(lived / MINUTES_PER_DAY), Math.floor((lived % MINUTES_PER_DAY) / 60))),
-      el('p', { className: 'rule' }, en.noSavesYet),
-      el('div', { className: 'actions' }, button, el('button', { type: 'button', className: 'button', onclick: onQuit }, en.quit))),
-    focus: button,
-  };
 }

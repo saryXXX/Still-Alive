@@ -1,6 +1,6 @@
 # Milestone 1: playable survival prototype
 
-Status: approved 2026-12-26. Phases 1 to 6 done, phase 7 waits for the user. Current state: PROJECT_STATE.md.
+Status: approved 2026-12-26. Phases 1 to 7 done, phase 8 waits for the user. Current state: PROJECT_STATE.md.
 Source: game.md sections 24, 30 and 31. Each phase ends with a build that launches, tests that ran,
 and updated project notes (game.md section 25.2). A phase starts only when the one before it is verified.
 

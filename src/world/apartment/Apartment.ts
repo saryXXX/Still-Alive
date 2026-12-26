@@ -1,20 +1,23 @@
 import * as THREE from 'three';
 import { LAYER, type Physics, type Vec3 } from '../../physics/Physics';
 import { en } from '../../i18n/en';
-import type { Climate } from '../../balance/items';
+import { CARRY, type Climate } from '../../balance/items';
 import { Belongings } from '../../inventory/Belongings';
 import { Store } from '../../inventory/Store';
+import type { BodyState } from '../../save/RunState';
 import type { DayLight } from '../dayLight';
 import { ItemViews } from '../items/ItemViews';
 import { Builder, hollow, type Colour } from './Builder';
-import { cushion, drape, duvet, garment, heap, piping, sleeve } from './shapes';
+import { cushion, drape, duvet, garment, heap, piping, shroud, sleeve } from './shapes';
 import { BESIDE_WALL, Frame, type Facing, type Finish, type Shelf } from './Frame';
-import { Bag, Bed, Curtains, Flap, Hinge, Interactable, Lamp, Note, Openable, Reply, Shutter, Slide, Tap, type NoteName, type ThingName, type Walker } from './interactables';
+import { Bag, Bed, Body, Curtains, Flap, Hinge, Interactable, Lamp, Note, Openable, Reply, Shutter, Slide, Tap, type NoteName, type ThingName, type Walker } from './interactables';
 import { ROOMS, WINDOWS, lit, type Materials, type RoomLight, type RoomName } from './materials';
 import { picture } from './textures';
 
 /** Ninth floor. The street is at Y = 0. */
 export const APARTMENT_ORIGIN: Vec3 = [-5.2, 29.4, 0];
+/** Just inside the front door, facing the hall. For someone who comes in from outside. */
+export const ARRIVAL = { at: [9.75, 0, 5.02] as Vec3, yaw: Math.PI / 2 };
 /** Beside the bed, in apartment coordinates. */
 export const START: Vec3 = [2.62, 0, 2.5];
 const CEILING = 2.7;
@@ -123,6 +126,56 @@ export class Apartment {
   cutPower(): void {
     this.powered = false;
     for (const thing of this.things) if (thing instanceof Lamp) thing.cutPower();
+  }
+
+  /** Every door, drawer and lamp, by id. */
+  save(): Record<string, number> {
+    return Object.fromEntries(this.things.flatMap(({ id, state }) => (state === null ? [] : [[id, state]])));
+  }
+
+  /** Things added to the game after the save was made keep their starting state. */
+  restore(states: Record<string, number>): void {
+    for (const thing of this.things) {
+      const state = states[thing.id];
+      if (state === undefined) continue;
+      thing.state = state;
+      this.disturb(thing.at);
+    }
+  }
+
+  readonly bodies: { readonly thing: Body; readonly at: Vec3; readonly turn: number }[] = [];
+
+  /** A person under a blanket. Returns the store with their belongings. */
+  addBody({ id, at, turn, pack }: BodyState): Store {
+    const { b } = this;
+    const store = this.belongings.addStore(new Store(id, CARRY.pack[0], CARRY.pack[1] + CARRY.pockets[1]));
+    const set = (group: THREE.Group) => {
+      group.position.set(...at);
+      group.rotation.y = turn;
+      this.root.add(group);
+      return group;
+    };
+    set(b.detached(() => b.shape('wool', '#6d6a63', shroud(), [0, 0, 0])));
+    const canvas = '#4d5a4a';
+    const bag = set(b.detached(() => {
+      b.box('wool', canvas, [0.3, 0.005, -0.62], [0.56, 0.2, -0.2], { round: 0.07, touch: false });
+      b.box('wool', '#44503f', [0.29, 0.03, -0.66], [0.57, 0.21, -0.48], { round: 0.06, touch: false });
+      b.box('matte', '#6b4a30', [0.42, 0.2, -0.6], [0.445, 0.208, -0.28], { round: 0.003, touch: false });
+    }));
+    bag.visible = pack;
+    const thing = this.add(new Body(id, pack, () => {
+      if (this.belongings.pack) return false;
+      this.belongings.wearPack();
+      bag.visible = false;
+      this.disturb(at);
+      return true;
+    }));
+    thing.at = at;
+    const c = Math.abs(Math.cos(turn)), s = Math.abs(Math.sin(turn)), w = 0.36 * c + 0.9 * s, d = 0.36 * s + 0.9 * c;
+    b.owned({ thing }, () => b.touch([at[0] - w, at[1], at[2] - d], [at[0] + w, at[1] + 0.24, at[2] + d]));
+    this.bodies.push({ thing, at, turn });
+    this.disturb(at);
+    return store;
   }
 
   cutWater(): void { for (const thing of this.things) if (thing instanceof Tap) thing.dry = true; }
@@ -1028,8 +1081,7 @@ export class Apartment {
       }
       b.shape('matte', strap, new THREE.TorusGeometry(0.035, 0.007, 8, 20, Math.PI), [x, y - 0.062, z - 0.06]);
     });
-    const bag = this.add(new Bag('backpack', () => {
-      this.belongings.wearPack();
+    const bag = this.add(new Bag('backpack', () => this.belongings.wearPack(), () => {
       part.group.visible = false;
       for (let i = 0; i < part.body.numColliders(); i++) part.body.collider(i).setEnabled(false);
       this.disturb(bag.at);

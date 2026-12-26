@@ -29,9 +29,9 @@ const setting = <const T>(status: SettingStatus, options: readonly T[], levels: 
 
 export const SETTINGS = {
   /** What happens when the character dies. */
-  death: setting('next', ['reload', 'lastSleep', 'newSurvivor', 'permadeath']),
+  death: setting('active', ['reload', 'lastSleep', 'newSurvivor', 'permadeath']),
   /** When the game can be saved. */
-  saving: setting('next', ['anytime', 'onSleep', 'autoOnly'], [0, 1, 1, 2]),
+  saving: setting('active', ['anytime', 'onSleep', 'autoOnly'], [0, 1, 1, 2]),
   /** Multiplier on hunger, thirst and fatigue. */
   needsRate: setting('active', [0.6, 1, 1.25, 1.5]),
   /** Multiplier on the chance that exposure becomes infection. */

@@ -1,4 +1,11 @@
 # Changelog
+## 0.7.0 (2026-12-26)
+- Your run is saved in the browser. Continue brings back everything exactly as it was.
+- Each difficulty saves in its own way: whenever you like, when you sleep and quit, or only by itself.
+- Each difficulty has its own death: load a save, wake up where you last slept, go on as someone else, or lose the run.
+- After a death on Harsh, the body stays in the apartment with everything that person carried.
+- A list of saves to load or delete. A damaged save shows a message.
+- Messages no longer cover the gauges in a narrow window.
 ## 0.6.0 (2026-12-26)
 - Hunger, thirst and tiredness, with health and small gauges on screen and in the inventory.
 - Sleep in the bed, for as long as you choose. Food ages and the city changes while you do.

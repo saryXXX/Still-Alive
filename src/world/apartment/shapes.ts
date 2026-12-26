@@ -155,3 +155,27 @@ export function duvet(length: number, width: number, flat: number, drop: number)
   }
   return smooth(sheet);
 }
+
+/** A blanket over someone lying on their back, head toward negative Z. */
+export function shroud(): THREE.BufferGeometry {
+  const width = 0.86, length = 1.98;
+  const sheet = new THREE.PlaneGeometry(width, length, 64, 130).rotateX(-Math.PI / 2);
+  const p = sheet.getAttribute('position');
+  // Middle x and z, half width and length, height.
+  const forms = [[0, -0.76, 0.115, 0.14, 0.2], [0, -0.4, 0.23, 0.26, 0.2], [0, -0.02, 0.19, 0.34, 0.185], [-0.1, 0.42, 0.09, 0.5, 0.13], [0.1, 0.42, 0.09, 0.5, 0.13], [-0.1, 0.83, 0.075, 0.1, 0.215], [0.1, 0.83, 0.075, 0.1, 0.215], [-0.27, -0.12, 0.07, 0.38, 0.11], [0.27, -0.12, 0.07, 0.38, 0.11]] as const;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i);
+    let sum = 0;
+    // Cloth bridges the gaps between limbs, so the heights are blended, not cut.
+    for (const [cx, cz, w, l, h] of forms) {
+      const r = Math.hypot((x - cx) / (w * 1.55), (z - cz) / (l * 1.3));
+      sum += Math.pow(h * Math.max(0, 1 - r * r) ** 0.6, 5);
+    }
+    const body = Math.pow(sum, 0.2);
+    const edge = Math.min(1, (width / 2 - Math.abs(x)) * 14, (length / 2 - Math.abs(z)) * 14);
+    const folds = (crease(x * 3, z * 3, 7) + 1) * 0.009 + Math.abs(Math.sin(x * 21 + Math.sin(z * 5) * 1.4)) * 0.008 * (1 - body * 3);
+    const wander = Math.sin(z * 9 + x * 3) * 0.018 * (1 - edge);
+    p.setXYZ(i, x + wander, 0.004 + body + folds * (0.35 + 0.65 * edge), z + Math.sin(x * 11) * 0.02 * (1 - edge));
+  }
+  return smooth(sheet);
+}

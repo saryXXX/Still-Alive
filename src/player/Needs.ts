@@ -59,6 +59,9 @@ export class Needs {
     }
   }
 
+  /** A new person, as strong as on the first morning. */
+  renew(): void { Object.assign(this, NEEDS.start, { stamina: 1, winded: false, died: null }); }
+
   take({ kcal, ml }: { kcal: number; ml: number }): void {
     this.food = Math.min(1, this.food + kcal / NEEDS.reserve.food);
     this.water = Math.min(1, this.water + ml / NEEDS.reserve.water);

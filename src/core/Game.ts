@@ -13,12 +13,16 @@ import { MealView } from '../world/meals/MealView';
 import { loadShapes } from '../world/meals/shapes';
 import { ItemIcons } from '../ui/ItemIcons';
 import { newGameScreen } from '../ui/NewGameScreen';
-import { darkScreen, deathScreen, sleepScreen } from '../ui/SleepScreen';
+import { browserFiles } from '../save/browserFiles';
+import { SaveError, type RunState } from '../save/RunState';
+import { SaveBook, type Entry, type Slot } from '../save/SaveBook';
+import { brokenSaveScreen, deathScreen, loadScreen } from '../ui/SavesScreen';
+import { darkScreen, sleepScreen } from '../ui/SleepScreen';
 import { RunScreen, noteScreen, pauseScreen } from '../ui/RunScreen';
 import { loadSettings } from '../ui/settings';
 import { titleScreen } from '../ui/TitleScreen';
 import { createMaterials, createRoomLight, loadLibrary, type Library, type Materials } from '../world/apartment/materials';
-import { APARTMENT_ORIGIN } from '../world/apartment/Apartment';
+import { APARTMENT_ORIGIN, ARRIVAL } from '../world/apartment/Apartment';
 import { CityBackdrop } from '../world/CityBackdrop';
 import { dayLightAt } from '../world/dayLight';
 import { AdaptiveResolution } from './AdaptiveResolution';
@@ -66,6 +70,9 @@ export class Game {
   /** The sleep question or the dark screen, whose clock has to keep up. */
   private night: { element: HTMLElement; onEscape?: () => void; refresh(): void } | null = null;
   /** What the city lost while the player slept. */
+  private readonly saves = new SaveBook(browserFiles());
+  /** An hour passed and the difficulty saves by itself. Written between two steps, never in the middle of one. */
+  private saveDue = false;
   private lostInSleep: 'power' | 'water' | null = null;
   private readonly icons: ItemIcons;
   private meal: MealView | null = null;
@@ -129,6 +136,22 @@ export class Game {
   }
 
   private showTitle(): void {
+    this.leaveRun();
+    this.titleSeconds = 0;
+    this.show(titleScreen({
+      onNewGame: () => this.showNewGame(),
+      entries: this.saves.entries(),
+      onContinue: (entry) => this.load(entry),
+      onLoad: (entries) => this.showSaves(entries),
+    }));
+  }
+
+  private showSaves(entries: Entry[]): void {
+    this.show(loadScreen(entries, (entry) => this.load(entry), (entry) => this.saves.remove(entry), () => this.showTitle()));
+  }
+
+  /** Takes the current run off the stage. Its saves stay. */
+  private leaveRun(): void {
     this.input.active = false;
     this.input.release();
     if (this.run) {
@@ -141,9 +164,8 @@ export class Game {
     this.runView = null;
     this.lostInSleep = null;
     this.clearOverlay();
+    this.saveDue = false;
     this.paused = false;
-    this.titleSeconds = 0;
-    this.show(titleScreen(() => this.showNewGame()));
   }
 
   private showNewGame(): void {
@@ -151,14 +173,48 @@ export class Game {
       initial: this.lastChoices,
       development: import.meta.env.DEV,
       onBack: () => this.showTitle(),
-      onBegin: (profile) => { this.begin(profile).catch((error: unknown) => this.showFailure(error)); },
+      onBegin: (profile) => this.begin(profile),
     }));
   }
 
-  private async begin(profile: DifficultyProfile): Promise<void> {
-    if (this.loading) return;
-    this.loading = true;
+  private begin(profile: DifficultyProfile): void {
     this.lastChoices = { ...profile.choices };
+    void this.launch(async (materials) => {
+      const run = new Run(profile, materials, this.roomLight, Math.floor(Math.random() * 2 ** 32));
+      // For trying out later days: /?day=60. Development only.
+      const day = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('day')) : 0;
+      if (day > 1) run.clock.advanceMinutes((day - 1) * MINUTES_PER_DAY);
+      run.startedAt = run.clock.totalMinutes;
+      this.input.reset(0);
+      return run;
+    }, 'current', 'sleep');
+  }
+
+  private load(entry: Entry): void { this.continueFrom(() => this.saves.load(entry.id)); }
+
+  private continueFrom(read: () => Promise<RunState>): void {
+    void this.launch(async (materials) => {
+      const state = await read();
+      const run = Run.from(state, materials, this.roomLight);
+      const { yaw, pitch, crouch } = state.player;
+      this.input.reset(yaw, pitch, crouch);
+      return run;
+    }, 'current');
+  }
+
+  /** Loads what is needed, puts a run on the stage and saves it into these slots. */
+  private async launch(make: (materials: Materials) => Promise<Run>, ...slots: Slot[]): Promise<void> {
+    if (this.loading) return;
+    try { await this.stage(make, slots); } catch (error) {
+      this.loading = false;
+      this.leaveRun();
+      if (error instanceof SaveError) this.show(brokenSaveScreen(error.reason, error.message, () => this.showTitle()));
+      else this.showFailure(error);
+    }
+  }
+
+  private async stage(make: (materials: Materials) => Promise<Run>, slots: Slot[]): Promise<void> {
+    this.loading = true;
     // Asked for now, because browsers only allow it right after a click or key press.
     this.input.lock();
     this.show({ element: el('main', { className: 'screen loading-screen', role: 'status' }, el('p', {}, en.loading)) });
@@ -166,15 +222,10 @@ export class Game {
     // Lets the browser draw the loading text before the heavy work.
     await new Promise((resolve) => setTimeout(resolve, 60));
     this.prepare(library);
-    if (!this.materials) return;
-    this.run = new Run(profile, this.materials, this.roomLight, Math.floor(Math.random() * 2 ** 32));
-    // For trying out later days: /?day=60. Development only.
-    const day0 = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('day')) : 0;
-    if (day0 > 1) this.run.clock.advanceMinutes((day0 - 1) * MINUTES_PER_DAY);
-    this.run.startedAt = this.run.clock.totalMinutes;
+    this.leaveRun();
+    this.run = await make(this.materials!);
     this.run.apartment.items.prepare();
     this.backdrop.scene.add(this.run.apartment.root);
-    this.input.reset(0);
     this.now.set(...this.run.eye);
     this.before.copy(this.now);
     this.stride = this.sway = 0;
@@ -189,14 +240,15 @@ export class Game {
       const text = en.needs[need][state];
       if (text && !run.sleeping) runView.say(text);
     });
-    run.bus.on('player:died', ({ cause }) => this.die(cause));
-    const { skin, matte: food } = this.materials;
+    run.bus.on('clock:hour', () => { this.saveDue ||= run.difficulty.values.saving === 'autoOnly'; });
+    const { skin, matte: food } = this.materials!;
     this.meal = new MealView(this.backdrop.scene, this.run.apartment.items, shapes, { skin, food }, () => this.reducedMotion.matches);
     await this.renderer.compileAsync(this.backdrop.scene, this.eyes);
     this.meal.prepare(this.renderer, this.eyes);
     for (const kind of ITEM_KINDS) this.icon(kind);
     this.loading = false;
     this.resume();
+    void this.save(...slots);
   }
 
   /** Loading stopped. Says so and offers a fresh start, which fetches everything again. */
@@ -234,13 +286,42 @@ export class Game {
     this.clearOverlay();
     this.pausedAt = performance.now();
     this.input.release();
-    this.show(pauseScreen(this.settings, () => this.resume(), () => this.showTitle()));
+    // Also covers closing the page: the browser reports it hidden first, and that pauses the game.
+    void this.save('current');
+    const leave = () => this.showTitle();
+    this.show(pauseScreen({
+      settings: this.settings,
+      onResume: () => this.resume(),
+      onSave: this.run!.difficulty.values.saving === 'anytime' ? () => this.save('manual') : null,
+      onQuit: async () => {
+        const saved = await this.save('current');
+        if (saved) leave();
+        return saved;
+      },
+      onLeave: leave,
+    }));
+  }
+
+  /** Writes this moment. Resolves to false when the browser refused. */
+  private async save(...slots: Slot[]): Promise<boolean> {
+    const { run, input } = this;
+    if (!run || run.needs.died) return false;
+    this.saveDue = false;
+    const state = run.save({ yaw: input.yaw, pitch: input.pitch, crouch: input.crouching });
+    try {
+      await this.saves.keep(state, ...slots);
+      return true;
+    } catch (error) {
+      console.error(error);
+      this.runView?.say(en.saves.failed);
+      return false;
+    }
   }
 
   private resume(): void {
     this.paused = false;
     this.input.sensitivity = this.settings.sensitivity;
-    if (this.run?.sleeping && this.night) {
+    if (this.run?.sleeping) {
       this.goDark();
       return;
     }
@@ -254,6 +335,7 @@ export class Game {
     if (!result) return;
     if ('say' in result) return this.runView?.say(result.say);
     if ('sleep' in result) return this.askSleep();
+    if ('search' in result) return this.openBag();
     if ('sip' in result) {
       const { run, meal } = this;
       if (meal?.play('tap', () => run!.sip())) result.sip.run(1.3);
@@ -292,6 +374,7 @@ export class Game {
     // The body's own alarm matters more than the lights.
     this.runView?.say(how === 'rested' && cut ? en.sleep.cuts[cut] : en.sleep.outcome[how]);
     this.resume();
+    void this.save('current', 'sleep');
   }
 
   private die(cause: Cause): void {
@@ -299,7 +382,30 @@ export class Game {
     this.paused = true;
     this.clearOverlay();
     this.input.release();
-    this.show(deathScreen(this.run!, cause, () => { this.showTitle(); this.showNewGame(); }, () => this.showTitle()));
+    const run = this.run!;
+    const { death: rule } = run.difficulty.values;
+    const lived = run.clock.totalMinutes - run.startedAt;
+    let successor: RunState | null = null;
+    if (rule === 'newSurvivor') {
+      run.succeed();
+      this.lostInSleep = null;
+      this.saveDue = false;
+      this.input.reset(ARRIVAL.yaw);
+      this.now.set(...run.eye);
+      this.before.copy(this.now);
+      successor = run.save({ yaw: ARRIVAL.yaw, pitch: 0, crouch: false });
+    }
+    const settled = this.saves.died(run.id, run.difficulty, successor).then(() => true, (error: unknown) => { console.error(error); return false; });
+    this.show(deathScreen({
+      cause, rule, settled,
+      days: Math.floor(lived / MINUTES_PER_DAY), hours: Math.floor((lived % MINUTES_PER_DAY) / 60),
+      entries: this.saves.entries().then((all) => all.filter((entry) => entry.run === run.id)),
+      onLoad: (entry) => this.load(entry),
+      onSleep: () => this.continueFrom(() => this.saves.lastSleep(run.id)),
+      onSuccessor: () => { this.runView?.say(en.arrivedBody); this.resume(); },
+      onAgain: () => { this.showTitle(); this.showNewGame(); },
+      onQuit: () => this.showTitle(),
+    }));
   }
 
   private openBag(): void {
@@ -363,7 +469,8 @@ export class Game {
     if (run.sleeping) {
       const { hours } = run.sleeping;
       const how = run.sleepOn((step * hours * 60) / (SLEEP.screenSeconds.base + SLEEP.screenSeconds.perHour * hours));
-      if (how) this.wakeUp(how);
+      if (run.needs.died) this.die(run.needs.died);
+      else if (how) this.wakeUp(how);
       return;
     }
     // A meal in the hands is finished first.
@@ -374,6 +481,8 @@ export class Game {
     }
     this.before.copy(this.now);
     run.update(step, input.active ? input.move : NO_INPUT, input.yaw, input.pitch);
+    if (run.needs.died) return this.die(run.needs.died);
+    if (this.saveDue) void this.save('current');
     this.meal?.update(step);
     this.now.set(...run.eye);
     this.blend = 0;

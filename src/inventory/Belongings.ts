@@ -1,5 +1,6 @@
 import { AGEING, CARRY, ITEMS, STAYS_COLD, type Climate, type ItemKind } from '../balance/items';
 import type { Vec3 } from '../physics/Physics';
+import { SaveError, type BelongingsState } from '../save/RunState';
 import { Store, freshness, infoOf, roomOnStack, weightOf, type Spot, type Stack } from './Store';
 
 /** An item lying somewhere outside any container. */
@@ -284,6 +285,49 @@ export class Belongings {
     for (const store of this.stores.values()) for (const stack of store.stacks) grow(stack, rate(store.climate));
     for (const { stack } of this.loose.values()) grow(stack, AGEING.room);
     if (this.unpowered !== null) this.unpowered += hours;
+    this.tell(null);
+  }
+
+  // ---------------------------------------------------------------- saving
+
+  save(): BelongingsState {
+    return {
+      nextUid: this.nextUid, unpowered: this.unpowered, pack: this.pack !== null,
+      stores: Object.fromEntries([...this.stores.values()].filter((s) => s.stacks.length).map((s) => [s.id, s.stacks.map((one) => ({ ...one }))])),
+      loose: [...this.loose.values()].map(({ stack, at, turn }) => ({ stack: { ...stack }, at, turn })),
+    };
+  }
+
+  /** Fills an empty world from a save. Anything that does not fit the rules is refused as damaged. */
+  restore({ nextUid, unpowered, pack, stores, loose }: BelongingsState): void {
+    if (pack) this.wearPack();
+    const seen = new Set<number>();
+    const claim = ({ uid, kind }: Stack) => {
+      if (seen.has(uid) || uid >= nextUid) throw new SaveError('damaged', `Item ${uid} (${kind}) is there twice`);
+      seen.add(uid);
+    };
+    for (const [id, stacks] of Object.entries(stores)) {
+      const store = this.stores.get(id);
+      if (!store) throw new SaveError('damaged', `No place called ${id}`);
+      for (const stack of stacks) {
+        claim(stack);
+        if (!store.isFree(stack.kind, stack)) throw new SaveError('damaged', `${stack.kind} does not fit in ${id}`);
+        store.stacks.push({ ...stack });
+      }
+    }
+    for (const { stack, at, turn } of loose) { claim(stack); this.loose.set(stack.uid, { stack: { ...stack }, at, turn }); }
+    this.nextUid = nextUid;
+    this.unpowered = unpowered;
+    for (const id of [...this.stores.keys(), GROUND]) this.tell(id);
+  }
+
+  /** Everything carried goes into this store: the backpack's grid first, the pockets below it. The backpack comes off. */
+  layDown(to: Store): void {
+    const { pack, pockets } = this;
+    const below = CARRY.pack[1];
+    for (const [from, down] of [[pack, 0], [pockets, below]] as const) for (const stack of from?.stacks.splice(0) ?? []) to.stacks.push(Object.assign(stack, { y: stack.y + down }));
+    if (pack) this.stores.delete(pack.id);
+    this.pack = null;
     this.tell(null);
   }
 

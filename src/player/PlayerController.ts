@@ -77,6 +77,17 @@ export class PlayerController {
   /** Gets up slowly from lying at this eye height. */
   rise(from: number): void { this.eyeHeight = from; this.rising = 2.4; }
 
+  /** Puts the player somewhere else at once. */
+  stand([x, y, z]: Vec3, crouch = false): void {
+    Object.assign(this.position, { x, y, z });
+    this.velocity = { x: 0, y: 0, z: 0 };
+    this.crouching = crouch;
+    this.collider.setHalfHeight(this.halfHeight(this.height));
+    this.eyeHeight = this.height - M.eyeDrop;
+    this.rising = 0;
+    this.place();
+  }
+
   /** Pushes the player sideways, for example by a swinging door. Walls still stop them. */
   nudge(x: number, z: number): void { this.move(x, 0, z); }
 

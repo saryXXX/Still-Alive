@@ -89,7 +89,17 @@ export function noteScreen(note: NoteName, onClose: () => void): Screen {
   return { element, focus: close, onEscape: onClose };
 }
 
-export function pauseScreen(settings: Settings, onResume: () => void, onQuit: () => void): Screen {
+interface PauseOptions {
+  settings: Settings;
+  onResume: () => void;
+  /** Given only where the difficulty allows saving at any time. */
+  onSave: (() => Promise<boolean>) | null;
+  /** Saves, then leaves. Resolves to false when saving failed and the player is still here. */
+  onQuit: () => Promise<boolean>;
+  onLeave: () => void;
+}
+
+export function pauseScreen({ settings, onResume, onSave, onQuit, onLeave }: PauseOptions): Screen {
   const resume = el('button', { type: 'button', className: 'button primary', onclick: onResume }, en.resume);
   const slider = el('input', { type: 'range', id: 'sensitivity', min: '0.2', max: '3', step: '0.1' });
   slider.value = String(settings.sensitivity);
@@ -99,13 +109,33 @@ export function pauseScreen(settings: Settings, onResume: () => void, onQuit: ()
     value.textContent = settings.sensitivity.toFixed(1);
     storeSettings(settings);
   });
+  const status = el('p', { className: 'pause-status', role: 'status' });
+  const save = onSave && el('button', { type: 'button', className: 'button' }, en.saves.save);
+  save?.addEventListener('click', () => {
+    save.disabled = true;
+    status.textContent = '';
+    void onSave!().then((ok) => { save.disabled = false; status.textContent = ok ? en.saves.saved : en.saves.failed; save.focus(); });
+  });
+  const quit = el('button', { type: 'button', className: 'button' }, en.quit);
+  let failed = false;
+  quit.addEventListener('click', () => {
+    if (failed) return onLeave();
+    quit.disabled = true;
+    void onQuit().then((ok) => {
+      if (ok) return;
+      failed = true;
+      quit.disabled = false;
+      quit.textContent = en.saves.quitAnyway;
+      status.textContent = en.saves.failed;
+    });
+  });
   const element = el('main', { className: 'screen pause-screen' },
     el('h1', {}, en.paused),
     el('div', { className: 'slider' }, el('label', { htmlFor: slider.id }, en.sensitivity), slider, value),
     el('h2', {}, en.controls),
     controls('list'),
-    el('p', {}, en.quitWarning),
-    el('div', { className: 'actions' }, resume,
-      el('button', { type: 'button', className: 'button', onclick: onQuit }, en.quit)));
+    el('p', {}, en.savedOnQuit),
+    el('div', { className: 'actions' }, resume, save, quit),
+    status);
   return { element, focus: resume, onEscape: onResume };
 }

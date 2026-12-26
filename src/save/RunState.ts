@@ -1,0 +1,104 @@
+import { SETTING_KEYS, createProfile, type Choices } from '../balance/difficulty';
+import { ITEMS } from '../balance/items';
+import type { Stack } from '../inventory/Store';
+import type { Vec3 } from '../physics/Physics';
+
+/** Raise this when the shape of `RunState` changes, and add the step from the old version to MIGRATIONS. */
+export const SAVE_VERSION = 1;
+
+export interface BelongingsState {
+  nextUid: number;
+  unpowered: number | null;
+  pack: boolean;
+  stores: Record<string, Stack[]>;
+  loose: { stack: Stack; at: Vec3; turn: number }[];
+}
+
+/** Someone the player used to be. */
+export interface BodyState { id: string; at: Vec3; turn: number; pack: boolean; }
+
+/** Everything that changes during a run, as plain data. Nothing here depends on how the game draws or simulates it. */
+export interface RunState {
+  version: typeof SAVE_VERSION;
+  run: string;
+  choices: Choices;
+  seed: number;
+  minutes: number;
+  startedAt: number;
+  survivor: number;
+  today: { kcal: number; ml: number };
+  needs: { health: number; food: number; water: number; rest: number; stamina: number; winded: boolean };
+  sleeping: { hours: number; until: number; quality: number } | null;
+  /** Feet in world coordinates, and where the player looks. */
+  player: { at: Vec3; yaw: number; pitch: number; crouch: boolean };
+  city: { power: boolean; water: boolean };
+  belongings: BelongingsState;
+  /** Doors, drawers, lamps and so on, by id. */
+  things: Record<string, number>;
+  bodies: BodyState[];
+}
+
+export class SaveError extends Error {
+  constructor(readonly reason: 'damaged' | 'newer', detail: string) { super(detail); }
+}
+
+/** Steps that turn a save of version N into version N + 1. Empty while only version 1 exists. */
+const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {};
+
+type Check = (value: unknown, path: string) => void;
+const bad = (path: string): never => { throw new SaveError('damaged', `Unexpected value at ${path}`); };
+const number = (min = -Infinity, max = Infinity): Check => (v, path) => { if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) bad(path); };
+const whole = (min = 0, max = Number.MAX_SAFE_INTEGER): Check => (v, path) => { number(min, max)(v, path); if (!Number.isInteger(v)) bad(path); };
+const flag: Check = (v, path) => { if (typeof v !== 'boolean') bad(path); };
+const text: Check = (v, path) => { if (typeof v !== 'string' || !v) bad(path); };
+const maybe = (check: Check): Check => (v, path) => { if (v !== null) check(v, path); };
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const shape = (fields: Record<string, Check>): Check => (v, path) => {
+  if (!isObject(v)) return bad(path);
+  for (const [key, check] of Object.entries(fields)) check(v[key], `${path}.${key}`);
+};
+const list = (check: Check): Check => (v, path) => { if (!Array.isArray(v)) return bad(path); v.forEach((one, i) => check(one, `${path}[${i}]`)); };
+const each = (check: Check): Check => (v, path) => { if (!isObject(v)) return bad(path); for (const [key, one] of Object.entries(v)) check(one, `${path}.${key}`); };
+const point: Check = (v, path) => { list(number(-1000, 1000))(v, path); if ((v as unknown[]).length !== 3) bad(path); };
+const share = number(0, 1);
+
+const stack: Check = (v, path) => {
+  shape({ uid: whole(1), kind: text, count: whole(1), x: whole(), y: whole(), turned: flag })(v, path);
+  const one = v as Stack;
+  if (!Object.hasOwn(ITEMS, one.kind)) bad(`${path}.kind`);
+  const { portions, stack: most = 1, keeps } = ITEMS[one.kind] as { portions?: number; stack?: number; keeps?: number };
+  if (one.count > most) bad(`${path}.count`);
+  if (portions) whole(0, portions)(one.left, `${path}.left`); else if (one.left !== undefined) bad(`${path}.left`);
+  if (keeps) number(0)(one.age, `${path}.age`); else if (one.age !== undefined) bad(`${path}.age`);
+};
+
+const state = shape({
+  run: text,
+  choices: shape(Object.fromEntries(SETTING_KEYS.map((key) => [key, whole()]))),
+  seed: whole(), minutes: number(0), startedAt: number(0), survivor: whole(1),
+  today: shape({ kcal: number(0), ml: number(0) }),
+  needs: shape({ health: number(Number.MIN_VALUE, 1), food: share, water: share, rest: share, stamina: share, winded: flag }),
+  sleeping: maybe(shape({ hours: number(0), until: number(0), quality: share })),
+  player: shape({ at: point, yaw: number(), pitch: number(-1.6, 1.6), crouch: flag }),
+  city: shape({ power: flag, water: flag }),
+  belongings: shape({ nextUid: whole(1), unpowered: maybe(number(0)), pack: flag, stores: each(list(stack)), loose: list(shape({ stack, at: point, turn: number() })) }),
+  things: each(number()),
+  bodies: list(shape({ id: text, at: point, turn: number(), pack: flag })),
+});
+
+/** Checks saved data and brings it up to date. Throws a SaveError instead of letting broken data into the game. */
+export function readState(raw: unknown): RunState {
+  if (!isObject(raw)) throw new SaveError('damaged', 'Not a save');
+  let data = structuredClone(raw);
+  whole(1)(data.version, 'save.version');
+  if ((data.version as number) > SAVE_VERSION) throw new SaveError('newer', `Version ${String(data.version)}`);
+  while ((data.version as number) < SAVE_VERSION) {
+    const step = MIGRATIONS[data.version as number];
+    if (!step) throw new SaveError('damaged', `No way up from version ${String(data.version)}`);
+    data = step(data);
+  }
+  state(data, 'save');
+  const read = data as unknown as RunState;
+  try { createProfile(read.choices); } catch { bad('save.choices'); }
+  return read;
+}
