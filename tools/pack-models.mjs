@@ -157,7 +157,9 @@ for (const [name, [src, budget, size, filter]] of Object.entries(MODELS)) {
   console.log(name.padEnd(18), `${Math.round(total)} -> ${Math.round(kept)}`, models[name].min.join(' '), '|', models[name].max.join(' '));
 }
 mkdirSync('public/world', { recursive: true });
-writeFileSync('public/world/models.bin', Buffer.concat(chunks));
-writeFileSync('src/world/apartment/models.json', JSON.stringify({ models, materials }));
+// Not named .bin: download managers such as IDM take those away from the browser, and the game gets an empty file.
+const packed = Buffer.concat(chunks);
+writeFileSync('public/world/models.mesh', packed);
+writeFileSync('src/world/apartment/models.json', JSON.stringify({ size: packed.length, models, materials }));
 writeFileSync('tools/textures.json', JSON.stringify(textures, null, 1));
 console.log('bin', (length / 1e6).toFixed(2), 'MB');

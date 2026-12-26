@@ -20,3 +20,17 @@
 | 2026-12-26 | Bed, sofa, fridge, cupboards and clothes stay made in code | They must open, or no free model fitted | More downloads |
 | 2026-12-26 | City walls are flat pictures drawn once from a detailed building kit | Brick and window frames on every building at almost no cost | Real geometry for each building |
 | 2026-12-26 | Lamps that are off are skipped in the shader | They cost almost half of each frame | Fewer lamps |
+| 2026-12-26 | Every item is in one place, and only `Belongings` moves it | Nothing can be copied or lost, and saving is simple | Each container handling its own items |
+| 2026-12-26 | Furniture shows its real contents in 3D, and icons are pictures of the same objects | What you see is what there is | Drawn icons, hidden contents |
+| 2026-12-26 | Difficulty removes an exact share of the optional supplies; essentials always stay | Bad luck cannot make a level unfair | A chance for each item |
+| 2026-12-26 | Opened or ageing items never stack | Their portions and age would get mixed | Averages |
+| 2026-12-26 | Spoiled food is refused for now | Eating it without illness would be a fake risk | No spoiling yet |
+| 2026-12-26 | The model file is `models.mesh`, never `.bin` | Download managers (IDM on the user's PC) take `.bin` files and the game gets nothing | Asking players to change IDM |
+| 2026-12-26 | Power stops on day 90/60/30/10 at 20:00, water on day 100/70/40/10 at 22:00 (days set by the user) | Evening makes the dark felt at once; on Still alive power goes first, water two hours later | Cuts at midnight |
+| 2026-12-26 | Fridge stays cold 5 h and freezer 36 h after the cut | Close to reality, gives time to eat the best first | Warm at once |
+| 2026-12-26 | Hands and bitten food are sculpted in code, in two background threads during the title screen | Fits every item, bites really remove food, no download, no waiting | Free hand model, baked file |
+| 2026-12-26 | Hands are drawn after the room | They never sink into walls or worktops | Same pass |
+| 2026-12-26 | The portion is used when the swallowing is over | Quitting halfway costs nothing, pressing twice cannot eat twice | At the button press |
+| 2026-12-26 | Logo: the user's first concept, version "4-last-light" in the game | One light that holds the sick air back says what the game is about | Airborne, Rooted, Consumed (all in `brand/`) |
+| 2026-12-26 | Published with GitHub Pages after types, tests and build pass | Free, one link that always shows the newest version | itch.io |
+| 2026-12-26 | Time keeps running while the inventory is open | Searching costs time, like reading | Pausing |

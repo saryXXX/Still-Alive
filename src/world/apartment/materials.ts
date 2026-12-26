@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { loadModels, loadTexture, type Models } from './models';
 import * as paint from './textures';
 
-export type MaterialName = 'boards' | 'slate' | 'wood' | 'wall' | 'tile' | 'cloth' | 'wool' | 'carpet' | 'matte' | 'gloss' | 'metal' | 'glass';
+export type MaterialName = 'boards' | 'slate' | 'wood' | 'wall' | 'tile' | 'cloth' | 'wool' | 'carpet' | 'matte' | 'gloss' | 'metal' | 'glass' | 'skin';
 export type Materials = Record<MaterialName, THREE.Material> & { models: Models | null };
 
 export const ROOMS = ['bedroom', 'living', 'kitchen', 'bathroom', 'hall'] as const;
@@ -171,6 +171,7 @@ export function createMaterials(light: RoomLight, { tile, surfaces, models }: Li
     tile: make(0.22, { map: tile.map, bumpMap: tile.bump, bumpScale: 0.8 }),
     matte: make(0.8), gloss: make(0.2),
     metal: make(0.3, { metalness: 0.75 }),
+    skin: make(0.58),
     glass: new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.14, roughness: 0.05, depthWrite: false }),
     models,
   };
@@ -178,6 +179,6 @@ export function createMaterials(light: RoomLight, { tile, surfaces, models }: Li
 
 /** Plain stand-ins, so tests can build the apartment without a browser canvas. */
 export function plainMaterials(): Materials {
-  const names: MaterialName[] = ['boards', 'slate', 'wood', 'wall', 'tile', 'cloth', 'wool', 'carpet', 'matte', 'gloss', 'metal', 'glass'];
+  const names: MaterialName[] = ['boards', 'slate', 'wood', 'wall', 'tile', 'cloth', 'wool', 'carpet', 'matte', 'gloss', 'metal', 'glass', 'skin'];
   return { ...Object.fromEntries(names.map((name) => [name, new THREE.MeshBasicMaterial({ name })])), models: null } as unknown as Materials;
 }

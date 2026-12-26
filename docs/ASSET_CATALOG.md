@@ -57,3 +57,7 @@ Everything else (walls, bed, sofa, fridge, cupboards, clothes, curtains, city la
 | vite, vitest | MIT | Development and tests only |
 | typescript | Apache-2.0 | Development only |
 | @types/three | MIT | Development only |
+
+## Logo
+Concept images supplied by the user (`brand/source/`). `tools/build-logo.py` makes every file in `brand/` and the logo, icons and link preview in `public/` from them.
+Each version in `brand/` has: full logo, full logo and emblem on transparent, square icon, one colour.

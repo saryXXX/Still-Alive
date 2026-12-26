@@ -4,6 +4,13 @@ import { Input } from '../player/Input';
 import { NO_INPUT } from '../player/PlayerController';
 import { en } from '../i18n/en';
 import { el, type Screen } from '../ui/dom';
+import type { MealRefusal } from '../inventory/Belongings';
+import { MINUTES_PER_DAY } from './GameClock';
+import { ITEM_KINDS, type ItemKind } from '../balance/items';
+import { inventoryScreen, type InventoryView } from '../ui/InventoryScreen';
+import { MealView } from '../world/meals/MealView';
+import { loadShapes } from '../world/meals/shapes';
+import { ItemIcons } from '../ui/ItemIcons';
 import { newGameScreen } from '../ui/NewGameScreen';
 import { RunScreen, noteScreen, pauseScreen } from '../ui/RunScreen';
 import { loadSettings } from '../ui/settings';
@@ -43,12 +50,19 @@ export class Game {
   private readonly roomLight = createRoomLight(new THREE.Vector3(...APARTMENT_ORIGIN));
   private materials: Materials | null = null;
   private readonly library = loadLibrary();
+  /** Sculpted in the background while the title is on screen. */
+  private readonly shapes = loadShapes();
   private waiting: THREE.Texture[] = [];
   private loading = false;
   private readonly resolution = new AdaptiveResolution();
   private screen: Screen | null = null;
   private runView: RunScreen | null = null;
-  private reading = false;
+  /** Closes the note or inventory on screen. Game time keeps running behind it. */
+  private overlay: { keys: readonly string[]; close: () => void } | null = null;
+  private bag: InventoryView | null = null;
+  private readonly icons: ItemIcons;
+  private meal: MealView | null = null;
+  private cityPower = CITY_POWER;
   private lastChoices: Choices = choicesFor(DEFAULT_LEVEL);
   /** Seconds on the title screen. Windows across the city slowly go dark. */
   private titleSeconds = 0;
@@ -66,17 +80,29 @@ export class Game {
     this.renderer.toneMappingExposure = 1.55;
     this.eyes.rotation.order = 'YXZ';
     this.input = new Input(ui);
+    this.icons = new ItemIcons(this.renderer, this.roomLight);
     this.input.onUse = () => this.use();
+    this.input.onBag = () => this.openBag();
+    this.input.onFill = () => {
+      const ml = this.run?.fill();
+      if (ml) this.runView?.say(en.filled((ml / 1000).toFixed(2)));
+    };
     this.input.onLockChange = (locked) => {
       // Releasing the mouse with Esc means the player wants out.
       if (!locked && this.run && !this.paused && this.input.active) this.pause();
     };
-    void this.library.then((library) => this.prepare(library));
+    // A failure is shown when a run starts, see `begin`.
+    this.library.then((library) => this.prepare(library)).catch(console.error);
+    // Reported when the player starts; until then it only must not count as unhandled.
+    this.shapes.catch(() => {});
     this.resize();
     addEventListener('resize', () => this.resize());
     addEventListener('keydown', (event) => {
       if (event.repeat) return;
-      if (this.reading && event.code === 'KeyE') this.closeNote();
+      if (this.overlay?.keys.includes(event.code)) {
+        event.preventDefault();
+        this.overlay.close();
+      }
       // One Esc can both release the mouse and arrive as a key. It must not undo its own pause.
       else if (event.key === 'Escape' && performance.now() - this.pausedAt > 300) this.screen?.onEscape?.();
     });
@@ -100,11 +126,13 @@ export class Game {
     this.input.release();
     if (this.run) {
       this.backdrop.scene.remove(this.run.apartment.root);
+      this.meal?.dispose();
       this.run.dispose();
     }
+    this.meal = null;
     this.run = null;
     this.runView = null;
-    this.reading = false;
+    this.clearOverlay();
     this.paused = false;
     this.titleSeconds = 0;
     this.show(titleScreen(() => this.showNewGame()));
@@ -115,7 +143,7 @@ export class Game {
       initial: this.lastChoices,
       development: import.meta.env.DEV,
       onBack: () => this.showTitle(),
-      onBegin: (profile) => { void this.begin(profile); },
+      onBegin: (profile) => { this.begin(profile).catch((error: unknown) => this.showFailure(error)); },
     }));
   }
 
@@ -126,12 +154,16 @@ export class Game {
     // Asked for now, because browsers only allow it right after a click or key press.
     this.input.lock();
     this.show({ element: el('main', { className: 'screen loading-screen', role: 'status' }, el('p', {}, en.loading)) });
-    const library = await this.library;
+    const [library, shapes] = await Promise.all([this.library, this.shapes]);
     // Lets the browser draw the loading text before the heavy work.
     await new Promise((resolve) => setTimeout(resolve, 60));
     this.prepare(library);
     if (!this.materials) return;
-    this.run = new Run(profile, this.materials, this.roomLight);
+    this.run = new Run(profile, this.materials, this.roomLight, Math.floor(Math.random() * 2 ** 32));
+    // For trying out later days: /?day=60. Development only.
+    const day0 = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('day')) : 0;
+    if (day0 > 1) this.run.clock.advanceMinutes((day0 - 1) * MINUTES_PER_DAY);
+    this.run.apartment.items.prepare();
     this.backdrop.scene.add(this.run.apartment.root);
     this.input.reset(0);
     this.now.set(...this.run.eye);
@@ -139,11 +171,31 @@ export class Game {
     this.stride = this.sway = 0;
     this.runView = new RunScreen(this.run, () => this.pause());
     const day = dayLightAt(this.run.clock.hours);
-    this.backdrop.relight(day, CITY_POWER, CITY_GAIN);
+    this.cityPower = this.run.utilities.power ? CITY_POWER : 0;
+    this.backdrop.relight(day, this.cityPower, CITY_GAIN);
     this.run.apartment.relight(day, this.run.clock.label);
+    const { runView } = this;
+    this.run.bus.on('city:cut', ({ what }) => runView.say(en.cuts[what]));
+    const { skin, matte: food } = this.materials;
+    this.meal = new MealView(this.backdrop.scene, this.run.apartment.items, shapes, { skin, food }, () => this.reducedMotion.matches);
     await this.renderer.compileAsync(this.backdrop.scene, this.eyes);
+    this.meal.prepare(this.renderer, this.eyes);
+    for (const kind of ITEM_KINDS) this.icon(kind);
     this.loading = false;
     this.resume();
+  }
+
+  /** Loading stopped. Says so and offers a fresh start, which fetches everything again. */
+  private showFailure(error: unknown): void {
+    console.error(error);
+    this.input.release();
+    const { title, text, retry } = en.loadFailed;
+    const again = el('button', { type: 'button', className: 'button primary', onclick: () => location.reload() }, retry);
+    this.show({
+      element: el('main', { className: 'screen failed-screen', role: 'alert' }, el('h1', {}, title), el('p', {}, text),
+        el('p', { className: 'detail' }, error instanceof Error ? error.message : String(error)), again),
+      focus: again,
+    });
   }
 
   /** Builds the shared materials once, and lines up their textures for the graphics card. */
@@ -165,7 +217,7 @@ export class Game {
   private pause(): void {
     this.input.active = false;
     this.paused = true;
-    this.reading = false;
+    this.clearOverlay();
     this.pausedAt = performance.now();
     this.input.release();
     this.show(pauseScreen(this.settings, () => this.resume(), () => this.showTitle()));
@@ -183,15 +235,64 @@ export class Game {
     const result = this.run?.use();
     if (!result) return;
     if ('say' in result) return this.runView?.say(result.say);
-    this.input.active = false;
-    this.input.release();
-    // Set on the next tick, so the key press that opened the note does not close it.
-    setTimeout(() => { this.reading = true; });
-    this.show(noteScreen(result.note, () => this.closeNote()));
+    if ('sip' in result) {
+      const { run, meal } = this;
+      if (meal?.play('tap', () => run!.sip())) result.sip.run(1.3);
+      return;
+    }
+    this.showOver(noteScreen(result.note, () => this.closeOverlay()), ['KeyE']);
   }
 
-  private closeNote(): void {
-    this.reading = false;
+  private openBag(): void {
+    const { run } = this;
+    if (!run) return;
+    this.bag = inventoryScreen({
+      run, storage: run.search(),
+      icon: (kind) => this.icon(kind),
+      consume: (uid) => this.eat(uid),
+      drop: (uid) => { run.drop(uid, this.input.yaw, this.input.pitch); },
+      onClose: () => this.closeOverlay(),
+    });
+    this.showOver(this.bag, ['Tab', 'KeyI']);
+  }
+
+  private icon(kind: ItemKind): string {
+    return this.icons.get(kind, this.backdrop.scene, () => this.run!.apartment.items.shape(kind));
+  }
+
+  /** Plays the movement, then uses up the portion. */
+  private eat(uid: number): Promise<MealRefusal | null> {
+    const { run, meal } = this;
+    const refusal = run!.belongings.mealRefusal(uid);
+    if (refusal) return Promise.resolve(refusal);
+    if (meal!.busy) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const putBack = run!.apartment.items.hold(uid);
+      meal!.play(run!.belongings.find(uid)!.stack.kind, () => {
+        const result = run!.consume(uid);
+        // Gives the hands time to go down before the inventory returns.
+        setTimeout(() => { putBack(); resolve(typeof result === 'string' ? result : null); }, 320);
+      });
+    });
+  }
+
+  /** Shows a screen on top of the running game. */
+  private showOver(screen: Screen, keys: readonly string[]): void {
+    this.input.active = false;
+    this.input.release();
+    // Set on the next tick, so the key press that opened it does not close it.
+    setTimeout(() => { if (this.screen === screen) this.overlay = { keys, close: () => this.closeOverlay() }; });
+    this.show(screen);
+  }
+
+  private clearOverlay(): void {
+    this.overlay = null;
+    this.bag?.dispose();
+    this.bag = null;
+  }
+
+  private closeOverlay(): void {
+    this.clearOverlay();
     setTimeout(() => { if (this.run && !this.paused) this.resume(); });
   }
 
@@ -201,6 +302,7 @@ export class Game {
     if (this.paused || this.loading) return;
     this.before.copy(this.now);
     run.update(step, input.active ? input.move : NO_INPUT, input.yaw, input.pitch);
+    this.meal?.update(step);
     this.now.set(...run.eye);
     this.blend = 0;
     // A step is about 75 cm, longer when running.
@@ -224,7 +326,8 @@ export class Game {
     run.apartment.refreshShadows();
     this.runView?.refresh(this.paused ? 0 : seconds, this.input.locked);
     const day = dayLightAt(run.clock.hours);
-    backdrop.relight(day, CITY_POWER, CITY_GAIN);
+    this.cityPower += ((run.utilities.power ? CITY_POWER : 0) - this.cityPower) * (1 - Math.exp(-seconds * 1.4));
+    backdrop.relight(day, this.cityPower, CITY_GAIN);
     run.apartment.relight(day, run.clock.label);
 
     // Between two simulation steps, draw the point in between.
@@ -234,9 +337,10 @@ export class Game {
     const side = Math.sin(this.stride) * 0.012 * this.sway;
     eyes.position.x += Math.cos(this.input.yaw) * side;
     eyes.position.z -= Math.sin(this.input.yaw) * side;
-    eyes.rotation.set(this.input.pitch, this.input.yaw, 0);
+    eyes.rotation.set(this.input.pitch + (this.meal?.headTilt ?? 0), this.input.yaw, 0);
     backdrop.follow(eyes, seconds);
     renderer.render(backdrop.scene, eyes);
+    this.meal?.render(renderer, eyes);
   }
 
   private resize(): void {

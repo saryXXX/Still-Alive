@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 import { LAYER, type Physics, type Vec3 } from '../../physics/Physics';
 import { en } from '../../i18n/en';
+import type { Climate } from '../../balance/items';
+import { Belongings } from '../../inventory/Belongings';
+import { Store } from '../../inventory/Store';
 import type { DayLight } from '../dayLight';
+import { ItemViews } from '../items/ItemViews';
 import { Builder, hollow, type Colour } from './Builder';
 import { cushion, drape, duvet, garment, heap, piping, sleeve } from './shapes';
-import { Frame, type Facing, type Finish } from './Frame';
-import { Curtains, Flap, Hinge, Interactable, Lamp, Note, Openable, Reply, Shutter, Slide, type NoteName, type ThingName, type Walker } from './interactables';
+import { Frame, type Facing, type Finish, type Shelf } from './Frame';
+import { Bag, Curtains, Flap, Hinge, Interactable, Lamp, Note, Openable, Reply, Shutter, Slide, Tap, type NoteName, type ThingName, type Walker } from './interactables';
 import { ROOMS, WINDOWS, lit, type Materials, type RoomLight, type RoomName } from './materials';
 import { picture } from './textures';
 
@@ -40,8 +44,11 @@ export class Apartment {
   private readonly curtains: Partial<Record<keyof typeof WINDOWS, Curtains>> = {};
   private clockFace: { texture: THREE.CanvasTexture; context: CanvasRenderingContext2D; label: string } | null = null;
 
-  constructor(physics: Physics, private readonly materials: Materials, private readonly light: RoomLight) {
+  readonly items: ItemViews;
+
+  constructor(physics: Physics, private readonly materials: Materials, private readonly light: RoomLight, private readonly belongings = new Belongings()) {
     this.b = new Builder(physics, materials, APARTMENT_ORIGIN);
+    this.items = new ItemViews(this.b, physics, belongings, light, (at) => this.disturb(at));
     this.shell();
     this.bedroom();
     this.living();
@@ -56,12 +63,16 @@ export class Apartment {
   /** Moves doors and drawers. */
   update(seconds: number, player: Walker): void {
     for (const thing of this.things) {
-      if (!thing.update(seconds, player)) continue;
-      this.staleShadows.add(this.sky);
-      for (const { lamp } of this.lamps) {
-        const p = lamp.light.position;
-        if (lamp.on && Math.hypot(p.x - thing.at[0], p.z - thing.at[2]) < 5.5) this.staleShadows.add(lamp.light);
-      }
+      if (thing.update(seconds, player)) this.disturb(thing.at);
+    }
+  }
+
+  /** Something moved here, so the shadows around it are out of date. */
+  private disturb(at: Vec3): void {
+    this.staleShadows.add(this.sky);
+    for (const { lamp } of this.lamps) {
+      const p = lamp.light.position;
+      if (lamp.on && lamp.light.castShadow && Math.hypot(p.x - at[0], p.z - at[2]) < 5.5) this.staleShadows.add(lamp.light);
     }
   }
 
@@ -103,14 +114,25 @@ export class Apartment {
     share('living', 'kitchen', 0.35);
     for (const { door, rooms } of this.doors) share(...rooms, 0.015 + 0.16 * door.openness);
     ROOMS.forEach((room, i) => this.light.uRoom.value[i]!.copy(total[room]));
-    this.drawClock(time);
+    this.drawClock(this.powered ? time : '');
   }
+
+  private powered = true;
+
+  /** The city's electricity stops: lamps and the alarm clock go dark. */
+  cutPower(): void {
+    this.powered = false;
+    for (const thing of this.things) if (thing instanceof Lamp) thing.cutPower();
+  }
+
+  cutWater(): void { for (const thing of this.things) if (thing instanceof Tap) thing.dry = true; }
 
   dispose(): void {
     this.root.traverse((object) => {
       if (object instanceof THREE.Mesh && !object.userData.shared) object.geometry.dispose();
       if (object instanceof THREE.Light) object.dispose();
     });
+    this.items.dispose();
     this.light.uContact.value?.dispose();
   }
 
@@ -121,6 +143,27 @@ export class Apartment {
     this.things.push(thing);
     return thing;
   };
+
+  /** Makes the inside of an opening thing hold items. `columns` by `rows` cells on every shelf. */
+  private storage(thing: Interactable, columns: number, rows: number, shelves: Shelf[], climate: Climate = 'room'): void {
+    thing.storage = thing.id;
+    this.belongings.addStore(new Store(thing.id, columns, rows * shelves.length, { shelfRows: rows, climate }));
+    this.items.addShelves(thing.id, shelves);
+    // Looking at an empty shelf still means looking at the cupboard, and nothing can be put down there without
+    // being stored. Drawers are owned as a whole already.
+    this.b.owned({ thing }, () => {
+      for (const { corner: [x, y, z], across, forward, clear, part } of shelves) {
+        if (part) continue;
+        // A little wider than the cells, to cover the board right up to its edges.
+        const wider = 1 + 0.03 / Math.hypot(...across), deeper = 1 + 0.07 / Math.hypot(...forward);
+        const xs = [x + across[0] * (1 - wider), x + across[0] * wider + forward[0] * deeper];
+        const zs = [z + across[1] * (1 - wider), z + across[1] * wider + forward[1] * deeper];
+        this.b.touch([Math.min(...xs), y - 0.004, Math.min(...zs)], [Math.max(...xs), y + 0.003, Math.max(...zs)]);
+        const back = [x, x + across[0]], side = [z, z + across[1]];
+        this.b.touch([Math.min(...back) - 0.001, y, Math.min(...side) - 0.001], [Math.max(...back) + 0.001, y + clear, Math.max(...side) + 0.001]);
+      }
+    });
+  }
 
   private frame(x: number, z: number, facing: Facing): Frame { return new Frame(this.b, x, z, facing, this.add); }
 
@@ -371,12 +414,6 @@ export class Apartment {
     this.b.shape(material, colour, cushion(w, h, d, 0.12, Math.round(centre[2] * 10)), centre, turn);
   }
 
-  private bottle(x: number, y: number, z: number, colour: Colour, h = 0.24, r = 0.034): void {
-    this.b.tube('gloss', colour, [x, y + h * 0.35, z], h * 0.7, r, r, { touch: false });
-    this.b.tube('gloss', colour, [x, y + h * 0.77, z], h * 0.14, r * 0.4, r, { touch: false });
-    this.b.tube('matte', '#dcdad2', [x, y + h * 0.92, z], h * 0.16, r * 0.42, r * 0.42, { touch: false });
-  }
-
   private mug(x: number, y: number, z: number, colour: Colour): void {
     this.b.tube('gloss', colour, [x, y + 0.045, z], 0.09, 0.04, 0.037, { open: true, touch: false });
     this.b.tube('gloss', colour, [x, y + 0.004, z], 0.008, 0.037, 0.037, { touch: false });
@@ -461,12 +498,8 @@ export class Apartment {
     n.carcass(wood(WALNUT), [0, 0.12], [0.46, 0.5], 0.4);
     for (const u of [0.02, 0.4]) for (const w of [0.02, 0.34]) n.box(wood(WALNUT), [u, 0, w], [u + 0.04, 0.12, w + 0.04]);
     n.solid([0, 0, 0], [0.46, 0.5, 0.42]);
-    n.drawer('bedside-drawer', wood(WALNUT), wood(PINE), [0.02, 0.3], [0.44, 0.48], 0.4, {
-      travel: 0.26, contents: (y) => {
-        n.box(matte('#b0423a'), [0.1, y, 0.22], [0.19, y + 0.022, 0.35], { round: 0.004 });
-        n.box(matte('#e6e2d6'), [0.25, y, 0.18], [0.35, y + 0.012, 0.32]);
-      },
-    });
+    const bedside = n.drawer('bedside-drawer', wood(WALNUT), wood(PINE), [0.02, 0.3], [0.44, 0.48], 0.4, { travel: 0.26 });
+    this.storage(bedside, 4, 2, [n.shelf([0.065, 0.336, 0.075], [0.395, 0.39], 0.1, bedside.part)]);
     this.books(n, 0.05, 0.3, 0.14, 0.14, 4);
     b.tube('gloss', '#7f9390', [0.17, 0.515, 1.16], 0.03, 0.06, 0.065, { touch: false });
     b.ball('gloss', '#7f9390', [0.17, 0.6, 1.16], [0.055, 0.075, 0.055]);
@@ -503,8 +536,8 @@ export class Apartment {
       const [x, z] = w.direction(travel, 0);
       return new Slide(id, 'wardrobe', part, b.origin, [x, 0, z]);
     });
-    slide('wardrobe-left', 0.01, 0.96, 0.584, 0.93);
-    slide('wardrobe-right', 0.94, 1.89, 0.606, -0.93);
+    this.storage(slide('wardrobe-left', 0.01, 0.96, 0.584, 0.93), 8, 3, [w.shelf([0.05, 1.868, 0.05], [0.91, 0.52], 0.3)]);
+    this.storage(slide('wardrobe-right', 0.94, 1.89, 0.606, -0.93), 8, 3, [w.shelf([0.99, 0.02, 0.05], [1.85, 0.52], 0.42)]);
 
     // Chest of drawers on the south wall.
     const d = this.frame(0.45, 4.2, 'north');
@@ -512,15 +545,16 @@ export class Apartment {
     d.box(wood(OAK), [-0.015, 0.84, 0], [1.115, 0.865, 0.475], { round: 0.006 });
     for (const u of [0.02, 1.03]) for (const q of [0.02, 0.38]) d.box(wood(WALNUT), [u, 0, q], [u + 0.05, 0.08, q + 0.05]);
     d.solid([0, 0, 0], [1.1, 0.87, 0.46]);
-    [0, 1, 2].forEach((i) => d.drawer(`dresser-drawer-${i + 1}`, wood(OAK), wood(PINE), [0.02, 0.1 + i * 0.242], [1.08, 0.34 + i * 0.242], 0.44, {
+    [0, 1, 2].forEach((i) => {
+      const drawer = d.drawer(`dresser-drawer-${i + 1}`, wood(OAK), wood(PINE), [0.02, 0.1 + i * 0.242], [1.08, 0.34 + i * 0.242], 0.44, {
       contents: (y) => {
         const shades = [['#4a5561', '#7d8a86'], ['#a59a84', '#5d4a45'], ['#d8d4c8', '#97a4a8']][i]!;
-        shades.forEach((colour, k) => {
-          d.box(wool(colour), [0.08 + k * 0.45, y, 0.14], [0.44 + k * 0.45, y + 0.06, 0.38], { round: 0.025, touch: false });
-          d.box(cloth(shades[1 - k]!), [0.1 + k * 0.45, y + 0.058, 0.15], [0.42 + k * 0.45, y + 0.105, 0.37], { round: 0.022, touch: false });
-        });
+        d.box(wool(shades[0]!), [0.08, y, 0.14], [0.44, y + 0.06, 0.38], { round: 0.025, touch: false });
+        d.box(cloth(shades[1]!), [0.1, y + 0.058, 0.15], [0.42, y + 0.105, 0.37], { round: 0.022, touch: false });
       },
-    }));
+      });
+      this.storage(drawer, 5, 3, [d.shelf([0.5, 0.136 + i * 0.242, 0.075], [1.03, 0.43], 0.17, drawer.part)]);
+    });
     b.model('vase', [0.66, 0.865, 4.0], 0, { scale: 0.85 });
     b.model('photo-stand', [1.42, 0.865, 4.02], Math.PI / 2 - 0.3);
     // Packed, and never picked up.
@@ -548,6 +582,20 @@ export class Apartment {
       c.fillStyle = '#39474a'; c.beginPath(); c.moveTo(cw * 0.62, ch * 0.585); c.lineTo(cw * 0.75, ch * 0.45); c.lineTo(cw * 0.9, ch * 0.5); c.lineTo(cw, ch * 0.44); c.lineTo(cw, ch * 0.585); c.fill();
     });
     this.ceilingLamp('bedroom', [1.9, 2.3, 2.2], 7, false, 'drum', [{ at: [2.62, 1.12, 4.2], facing: 'north' }]);
+  }
+
+  /** Water comes out at `spout` and falls `drop` metres. `reach` is the part hands can touch. */
+  private tap(id: string, spout: Vec3, drop: number, reach: [Vec3, Vec3]): void {
+    const { b } = this;
+    const stream = b.detached(() => {
+      b.tube('gloss', '#b7d0d4', [spout[0], spout[1] - drop / 2, spout[2]], drop, 0.0052, 0.0036, { touch: false, segments: 12 });
+      b.tube('gloss', '#c3d8db', [spout[0], spout[1] - drop + 0.001, spout[2]], 0.002, 0.018, 0.026, { touch: false, segments: 20 });
+    });
+    stream.traverse((child) => { child.castShadow = false; });
+    b.root.add(stream);
+    const tap = this.add(new Tap(id, stream));
+    tap.at = spout;
+    b.owned({ thing: tap }, () => { b.touch(...reach); });
   }
 
   private alarmClock([x, y, z]: Vec3): void {
@@ -637,7 +685,6 @@ export class Apartment {
     b.model('side-table', [4.29, 0, 0.66]);
     b.solid([4.01, 0, 0.43], [4.57, 0.55, 0.89]);
     this.mug(4.42, 0.551, 0.78, '#50707a');
-    b.model('beans', [4.2, 0.551, 0.62], 0.7);
     b.model('armchair', [4.55, 0, 3.5], 2.45);
     b.solid([4.2, 0, 3.12], [4.92, 0.9, 3.9]);
     this.paper('leaflet', 'leaflet', 'leaflet', [5.68, 0.393, 1.98], [-Math.PI / 2, 0, -0.2], 0.15, 0.21, '#d7dfdc');
@@ -700,21 +747,19 @@ export class Apartment {
     };
     base(0, 0.6, [0.46]); base(0.6, 1.2); base(1.2, 1.8); base(1.8, 2.4);
     n.solid([0, 0, 0], [2.4, 0.9, 0.6]);
-    n.door('kitchen-cupboard-1', 'cupboard', door, [0.002, 0.1], [0.598, 0.86], 0.56, { hinge: 'start' });
+    this.storage(n.door('kitchen-cupboard-1', 'cupboard', door, [0.002, 0.1], [0.598, 0.86], 0.56, { hinge: 'start' }), 5, 3, [n.shelf([0.03, 0.477, 0.04], [0.57, 0.5], 0.35)]);
     for (let i = 0; i < 4; i++) b.tube('gloss', '#e4e0d4', [8.2, 0.125 + i * 0.012, 0.3], 0.01, 0.12, 0.08, { touch: false });
     b.tube('metal', '#6d6e6c', [8.4, 0.17, 0.36], 0.1, 0.1, 0.095, { touch: false });
-    b.model('tomatoes', [8.14, 0.476, 0.4], 0.3); b.model('tomatoes', [8.27, 0.476, 0.36], -0.5); b.model('sardines', [8.45, 0.476, 0.4], 0.2);
-    [0, 1, 2].forEach((i) => n.drawer(`kitchen-drawer-${i + 1}`, door, inside, [0.602, [0.1, 0.4, 0.68][i]!], [1.198, [0.4, 0.68, 0.86][i]!], 0.56, {
-      travel: 0.38, contents: (y) => {
-        if (i === 2) for (let j = 0; j < 9; j++) n.box(metal('#c6c6c0'), [0.68 + j * 0.05, y, 0.24], [0.69 + j * 0.05, y + 0.004, 0.43], { touch: false });
-        if (i === 1) for (const u of [0.7, 0.92]) n.box(cloth(u < 0.8 ? '#b8773f' : '#d5d0c2'), [u, y, 0.2], [u + 0.18, y + 0.05, 0.44], { round: 0.015, touch: false });
-        if (i === 0) { b.tube('metal', '#3a3b3b', [8.88, y + 0.05, 0.32], 0.09, 0.14, 0.12, { touch: false }); }
-      },
-    }));
-    n.door('sink-cupboard', 'cupboard', door, [1.202, 0.1], [1.798, 0.86], 0.56, { hinge: 'end' });
+    ([[0.1, 0.4], [0.4, 0.68], [0.68, 0.86]] as const).forEach(([y0, y1], i) => {
+      const cutlery = i === 2;
+      const drawer = n.drawer(`kitchen-drawer-${i + 1}`, door, inside, [0.602, y0], [1.198, y1], 0.56, {
+        // Spoons and forks on the left.
+        travel: 0.38, contents: (y) => { if (cutlery) for (let j = 0; j < 6; j++) n.box(metal('#c6c6c0'), [0.655 + j * 0.028, y, 0.24], [0.665 + j * 0.028, y + 0.004, 0.43], { touch: false }); },
+      });
+      this.storage(drawer, cutlery ? 3 : 5, 3, [n.shelf([cutlery ? 0.84 : 0.65, y0 + 0.037, 0.075], [1.15, 0.54], (y1 - y0) * 0.75 - 0.03, drawer.part)]);
+    });
+    this.storage(n.door('sink-cupboard', 'cupboard', door, [1.202, 0.1], [1.798, 0.86], 0.56, { hinge: 'end' }), 5, 2, [n.shelf([1.23, 0.119, 0.29], [1.77, 0.53], 0.5)]);
     b.tube('gloss', '#d8d6cc', [9.5, 0.5, 0.25], 0.72, 0.03, 0.03, { touch: false });
-    b.model('cleaner', [9.31, 0.118, 0.4], 0.2); b.model('bleach', [9.42, 0.118, 0.34], -0.4);
-    b.model('canister', [9.65, 0.118, 0.36], 0.3);
     n.box(door, [1.802, 0.1, 0.56], [2.398, 0.86, 0.58], { round: 0.003 });
     // Worktop around the sink.
     const y0 = 0.86, y1 = 0.9;
@@ -727,6 +772,7 @@ export class Apartment {
     b.tube('metal', '#c4c5c2', [9.5, 1.03, 0.07], 0.26, 0.014, 0.018, { touch: false });
     b.shape('metal', '#c4c5c2', new THREE.TorusGeometry(0.075, 0.011, 10, 20, Math.PI), [9.5, 1.16, 0.145], [0, Math.PI / 2, 0]);
     b.tube('metal', '#c4c5c2', [9.5, 1.13, 0.22], 0.06, 0.011, 0.011, { touch: false });
+    this.tap('kitchen-tap', [9.5, 1.1, 0.22], 0.37, [[9.44, 0.9, 0.04], [9.56, 1.27, 0.26]]);
     b.tube('gloss', '#dcd7ca', [9.42, 0.745, 0.33], 0.02, 0.11, 0.07, { touch: false });
     b.tube('gloss', '#8fa3a3', [9.6, 0.76, 0.28], 0.06, 0.075, 0.05, { touch: false, open: true });
     n.box({ material: 'tile', colour: '#d9d6cb' }, [0, 0.9, 0], [2.4, 1.09, 0.008], { touch: false });
@@ -734,7 +780,6 @@ export class Apartment {
     n.box(gloss('#b9b6ac'), [0.16, 0.9, 0.16], [0.44, 1.09, 0.34], { round: 0.035 });
     b.tube('gloss', '#3c4b4e', [8.72, 0.995, 0.24], 0.19, 0.07, 0.085);
     b.model('cutting-board', [9.0, 0.9, 0.36], 0.22, { scale: 0.9 });
-    b.shape('matte', '#a87642', heap(0.12, 0.055, 0.07, 6), [9.03, 0.965, 0.35], [0, 0.4, 0]);
     b.model('microwave', [10.08, 0.9, 0.23], 0, { scale: 0.47 });
 
     // East wall: stove, cupboard and fridge.
@@ -744,16 +789,12 @@ export class Apartment {
     e.solid([0, 0, 0], [1.2, 0.9, 0.62]);
     e.mover([0, 0.372, 0.638], () => b.model('stove-door', cooker, -Math.PI / 2, { scale: fit }),
       (part) => new Flap('oven-door', 'oven', part, e.direction(0, 1)));
-    // The pan from the last meal cooked here.
-    b.model('pan', [9.98, 0.9, 1.0], 1.9);
 
     e.carcass(inside, [0.6, 0.1], [1.2, 0.86], 0.56, [0.46]);
     e.box(matte('#2b2f2d'), [0.6, 0, 0.02], [1.2, 0.1, 0.5]);
-    e.door('kitchen-cupboard-2', 'cupboard', door, [0.602, 0.1], [1.198, 0.86], 0.56, { hinge: 'end' });
+    this.storage(e.door('kitchen-cupboard-2', 'cupboard', door, [0.602, 0.1], [1.198, 0.86], 0.56, { hinge: 'end' }), 5, 3, [0.477, 0.119].map((y) => e.shelf([0.63, y, 0.04], [1.17, 0.52], 0.33)));
     e.box(wood(top), [0.6, 0.86, 0], [1.2, 0.9, 0.61], { grain: 2 });
     e.box({ material: 'tile', colour: '#d9d6cb' }, [0, 0.9, 0], [1.2, 1.45, 0.008], { touch: false });
-    b.model('canister', e.at(0.75, 0.118, 0.3), 0.2); b.model('canister', e.at(0.98, 0.118, 0.32), 1.4);
-    for (const u of [0.72, 0.84, 1.02]) this.bottle(...e.at(u, 0.476, 0.32), '#7a8f55', 0.26, 0.032);
     const kettle = e.at(0.8, 1, 0.3);
     b.tube('metal', '#b4b4ae', kettle, 0.19, 0.065, 0.085);
     b.shape('matte', '#22242a', new THREE.TorusGeometry(0.06, 0.01, 8, 18, Math.PI), [kettle[0], 1.095, kettle[2]], [0, Math.PI / 2, 0]);
@@ -762,15 +803,12 @@ export class Apartment {
     e.box(metal('#a6a7a4'), [0.02, 1.5, 0], [0.58, 1.58, 0.45], { round: 0.006 });
     e.box(metal('#a6a7a4'), [0.18, 1.58, 0], [0.42, CEILING, 0.24]);
     e.carcass(inside, [0.6, 1.45], [1.2, 2.2], 0.32, [1.82]);
-    e.door('wall-cupboard-2', 'cupboard', door, [0.602, 1.45], [1.198, 2.2], 0.32, { hinge: 'end' });
+    this.storage(e.door('wall-cupboard-2', 'cupboard', door, [0.602, 1.45], [1.198, 2.2], 0.32, { hinge: 'end' }), 5, 2, [e.shelf([0.63, 1.837, 0.03], [1.17, 0.28], 0.33)]);
     for (const [u, c] of [[0.7, '#b5533c'], [0.8, '#dcd7ca'], [0.92, '#50707a']] as const) this.mug(...e.at(u, 1.468, 0.2), c);
-    e.box(matte('#c9a13c'), [0.68, 1.836, 0.1], [0.82, 2.08, 0.17]);
-    e.box(matte('#8f3f35'), [0.86, 1.836, 0.1], [0.98, 2.03, 0.18]);
     n.carcass(inside, [0, 1.45], [0.6, 2.2], 0.32, [1.82]);
-    n.door('wall-cupboard-1', 'cupboard', door, [0.002, 1.45], [0.598, 2.2], 0.32, { hinge: 'start' });
+    this.storage(n.door('wall-cupboard-1', 'cupboard', door, [0.002, 1.45], [0.598, 2.2], 0.32, { hinge: 'start' }), 5, 2, [n.shelf([0.03, 1.837, 0.03], [0.57, 0.28], 0.33)]);
     for (let i = 0; i < 6; i++) b.tube('gloss', '#e4e0d4', [8.2, 1.473 + i * 0.011, 0.17], 0.009, 0.105, 0.07, { touch: false });
     for (const x of [8.38, 8.47]) b.tube('gloss', '#b8ccd0', [x, 1.525, 0.19], 0.11, 0.033, 0.028, { open: true, touch: false });
-    b.model('beans', [8.14, 1.836, 0.19], 0.4); b.model('beans', [8.25, 1.836, 0.16], -0.2); b.model('tomatoes', [8.45, 1.836, 0.18], 0.1);
 
     // Fridge and freezer.
     const f = this.frame(10.4, 1.84, 'west');
@@ -778,21 +816,14 @@ export class Apartment {
     f.carcass(white, [0, 0.04], [0.6, 0.58], 0.56, [0.3]);
     f.carcass(white, [0, 0.58], [0.6, 1.78], 0.56, [0.86, 1.14, 1.42]);
     f.solid([0, 0, 0], [0.6, 1.8, 0.62]);
-    f.door('fridge-door', 'fridge', white, [0, 0.59], [0.6, 1.78], 0.56, {
+    const fridge = f.door('fridge-door', 'fridge', white, [0, 0.59], [0.6, 1.78], 0.56, {
       hinge: 'end', thick: 0.055, pushes: true, angle: 1.65, round: 0.014, extra: () => {
         for (const y of [0.7, 1.05, 1.4]) f.box(gloss('#c9d2d2'), [0.06, y, 0.5], [0.54, y + 0.07, 0.558], { touch: false });
-        this.bottle(...f.at(0.42, 0.72, 0.525), '#dfe4e2', 0.26, 0.026);
       },
     });
-    f.door('freezer-door', 'freezer', white, [0, 0.04], [0.6, 0.58], 0.56, { hinge: 'end', thick: 0.055, pushes: true, angle: 1.65, round: 0.014 });
-    // Not much left.
-    b.model('milk', f.at(0.14, 1.158, 0.28), -1.4);
-    b.tube('gloss', '#9c4b33', f.at(0.36, 1.21, 0.24), 0.1, 0.036, 0.036, { touch: false });
-    b.tube('metal', '#c3a24c', f.at(0.36, 1.268, 0.24), 0.016, 0.037, 0.037, { touch: false });
-    b.ball('matte', '#6f7a3e', f.at(0.2, 0.92, 0.3), [0.055, 0.045, 0.075]);
-    f.box(matte('#c9bf9f'), [0.32, 0.876, 0.2], [0.5, 0.93, 0.32], { round: 0.006 });
-    b.tube('gloss', '#dcd7ca', f.at(0.3, 1.465, 0.28), 0.06, 0.085, 0.05, { touch: false });
-    for (const u of [0.12, 0.34]) f.box(matte(u < 0.2 ? '#5d7f5a' : '#7f96a6'), [u, 0.316, 0.15], [u + 0.18, 0.37, 0.4], { round: 0.006 });
+    const freezer = f.door('freezer-door', 'freezer', white, [0, 0.04], [0.6, 0.58], 0.56, { hinge: 'end', thick: 0.055, pushes: true, angle: 1.65, round: 0.014 });
+    this.storage(fridge, 5, 2, [1.437, 1.157, 0.877, 0.599].map((y) => f.shelf([0.04, y, 0.05], [0.56, 0.46], 0.255)), 'fridge');
+    this.storage(freezer, 5, 2, [0.317, 0.059].map((y) => f.shelf([0.04, y, 0.05], [0.56, 0.5], 0.23)), 'freezer');
     // The list hangs on the side that faces the room.
     this.paper('shopping-list', 'list', 'list', [10.02, 1.35, 2.443], [0, 0, 0.05], 0.1, 0.17);
     b.box('gloss', '#b0423a', [10.005, 1.425, 2.443], [10.035, 1.455, 2.453], { round: 0.004, touch: false });
@@ -808,9 +839,7 @@ export class Apartment {
     b.ball('matte', '#7d8646', [9.29, 0.768, 3.63], [0.03, 0.01, 0.03]);
     b.box('metal', '#c6c6c0', [9.42, 0.75, 3.56], [9.432, 0.753, 3.75], { touch: false, turn: [0, 0.3, 0] });
     b.tube('gloss', '#b8ccd0', [9.45, 0.81, 3.9], 0.12, 0.034, 0.028, { open: true, touch: false });
-    this.bottle(9.65, 0.75, 4.02, '#a9c4cc', 0.3, 0.04);
     b.tube('gloss', '#8fa3a3', [8.98, 0.79, 3.95], 0.075, 0.12, 0.06, { open: true, touch: false });
-    for (const [x, z, c] of [[8.95, 3.93, '#a34a35'], [9.02, 3.99, '#b58a3a']] as const) b.ball('matte', c, [x, 0.8, z], [0.036, 0.034, 0.036]);
     this.chair(9.2, 3.12, Math.PI + 0.35, PINE);
     this.ceilingLamp('kitchen', [9.2, 2.25, 2.2], 8, false, 'drum', [{ at: [8, 1.12, 3.85], facing: 'east' }]);
     this.print([10.4, 1.65, 3.4], 'west', 0.32, 0.45, PINE, (c, cw, ch) => {
@@ -844,7 +873,7 @@ export class Apartment {
     t.box(gloss(w), [0, 0.1, 0], [1.7, 0.56, 0.06], { round: 0.02 });
     t.box(gloss(w), [0, 0.1, 0.04], [0.1, 0.56, 0.68], { round: 0.02 });
     t.box(gloss(w), [1.6, 0.1, 0.04], [1.7, 0.56, 0.68], { round: 0.02 });
-    // Filled while the taps still ran.
+    // Filled when the queues began, just in case.
     b.box('gloss', '#7f9a9a', [0.1, 0.36, 6.32], [1.62, 0.365, 6.94], { touch: false });
     t.solid([0, 0, 0], [1.7, 0.57, 0.73]);
     b.tube('metal', '#c4c5c2', [0.07, 0.72, 6.63], 0.05, 0.012, 0.012, { turn: [0, 0, Math.PI / 2], touch: false });
@@ -867,17 +896,13 @@ export class Apartment {
     b.shape('gloss', '#d9d8d0', new THREE.CylinderGeometry(0.14, 0.14, 0.006, 32).scale(1.2, 1, 0.8), [1.1, 0.826, 4.54]);
     b.tube('metal', '#c4c5c2', [1.1, 0.91, 4.355], 0.18, 0.012, 0.015, { touch: false });
     b.box('metal', '#c4c5c2', [1.09, 0.985, 4.35], [1.11, 1.0, 4.47], { round: 0.005, touch: false });
+    this.tap('bathroom-tap', [1.1, 0.985, 4.46], 0.15, [[1.05, 0.83, 4.33], [1.15, 1.03, 4.5]]);
     v.solid([0, 0, 0], [0.7, 0.82, 0.44]);
-    v.door('basin-cupboard-1', 'cupboard', wood(OAK), [0.002, 0.12], [0.349, 0.78], 0.4, { hinge: 'start' });
-    v.door('basin-cupboard-2', 'cupboard', wood(OAK), [0.351, 0.12], [0.698, 0.78], 0.4, { hinge: 'end' });
-    b.model('bleach', [0.9, 0.14, 4.52], 0.5); this.bottle(1.02, 0.14, 4.48, '#d9b8a5', 0.2, 0.03);
-    for (const x of [0.88, 1.0, 1.12]) b.tube('matte', '#ece9e0', [x, 0.506, 4.5], 0.1, 0.055, 0.055, { touch: false });
-    v.box(cloth('#8fa3a3'), [0.46, 0.14, 0.08], [0.66, 0.24, 0.34], { round: 0.03, touch: false });
+    const inBasin = (u0: number, u1: number) => [0.457, 0.139].map((y) => v.shelf([u0, y, 0.03], [u1, 0.36], 0.28));
+    this.storage(v.door('basin-cupboard-1', 'cupboard', wood(OAK), [0.002, 0.12], [0.349, 0.78], 0.4, { hinge: 'start' }), 3, 2, inBasin(0.025, 0.345));
+    this.storage(v.door('basin-cupboard-2', 'cupboard', wood(OAK), [0.351, 0.12], [0.698, 0.78], 0.4, { hinge: 'end' }), 3, 2, inBasin(0.355, 0.675));
     v.carcass(matte(CARCASS), [0.05, 1.3], [0.65, 1.9], 0.13, [1.58]);
-    v.door('mirror-cabinet', 'cupboard', gloss('#aebcbd'), [0.052, 1.3], [0.648, 1.9], 0.13, { hinge: 'start', thick: 0.012 });
-    b.tube('matte', '#c77f3a', [0.92, 1.36, 4.37], 0.075, 0.024, 0.024, { touch: false });
-    b.tube('matte', '#e9e6dc', [0.92, 1.405, 4.37], 0.018, 0.025, 0.025, { touch: false });
-    v.box(matte('#dfe3df'), [0.3, 1.32, 0.03], [0.42, 1.37, 0.09]);
+    this.storage(v.door('mirror-cabinet', 'cupboard', gloss('#aebcbd'), [0.052, 1.3], [0.648, 1.9], 0.13, { hinge: 'start', thick: 0.012 }), 5, 1, [1.597, 1.319].map((y) => v.shelf([0.08, y, 0.014], [0.62, 0.118], 0.25)));
     b.tube('gloss', '#8fa3a3', [1.36, 0.87, 4.5], 0.1, 0.034, 0.03, { open: true, touch: false });
     for (const [dx, c] of [[-0.01, '#b0423a'], [0.012, '#3f6f8c']] as const) b.box('matte', c, [1.356 + dx, 0.84, 4.497], [1.364 + dx, 1.0, 4.505], { turn: [0.12, 0, dx * 12], touch: false });
 
@@ -906,8 +931,6 @@ export class Apartment {
     b.box('carpet', '#a9b5ad', [0.75, 0.001, 5.62], [1.5, 0.02, 6.14], { round: 0.008, touch: false });
     b.tube('metal', '#c4c5c2', [2.55, 1.3, 6.2], 0.6, 0.01, 0.01, { turn: [Math.PI / 2, 0, 0], touch: false });
     b.shape('wool', '#c07f55', drape([[2.522, 0.72], [2.526, 1.0], [2.53, 1.28], [2.55, 1.318], [2.572, 1.28], [2.576, 0.95]], 0.4, 0.01, 4), [0, 0, 6.17]);
-    // Water, kept while there was some.
-    b.model('canister', [2.06, 0.852, 6.72], 0.5); b.model('canister', [2.3, 0.852, 6.76], -0.3);
     b.model('plunger', [0.13, 0, 5.86]);
     this.ceilingLamp('bathroom', [1.3, 2.55, 5.6], 6, false, 'globe', [{ at: [2.7, 1.12, 4.52], facing: 'east' }]);
   }
@@ -942,7 +965,7 @@ export class Apartment {
     s.box(matte('#2b2f2d'), [0.03, 0, 0.02], [0.87, 0.08, 0.26]);
     s.solid([0, 0, 0], [0.9, 0.83, 0.33]);
     s.door('shoe-cupboard-1', 'cupboard', wood(OAK), [0.002, 0.08], [0.449, 0.8], 0.3, { hinge: 'start' });
-    s.door('shoe-cupboard-2', 'cupboard', wood(OAK), [0.451, 0.08], [0.898, 0.8], 0.3, { hinge: 'end' });
+    this.storage(s.door('shoe-cupboard-2', 'cupboard', wood(OAK), [0.451, 0.08], [0.898, 0.8], 0.3, { hinge: 'end' }), 4, 2, [s.shelf([0.46, 0.437, 0.03], [0.87, 0.25], 0.33)]);
     const shoes = (f: Frame, u: number, y: number, w: number, colour: Colour) => {
       for (const du of [0, 0.105]) {
         f.box(matte(colour), [u + du, y + 0.012, w], [u + du + 0.085, y + 0.06, w + 0.24], { round: 0.028, touch: false });
@@ -965,6 +988,7 @@ export class Apartment {
       for (const side of [-1, 1]) b.shape('wool', colour, sleeve(0.14, long * 0.74, u * 10 + side), [at[0] + side * 0.185, at[1] - 0.02, at[2]], [side * 0.05, Math.PI / 2, 0]);
     };
     coat(0.12, '#3d4a45', 0.98); coat(0.64, '#8a6a3f', 0.8);
+    this.backpack(k.at(0.888, 1.655, 0));
     b.model('boots', [8.72, 0, 5.72], Math.PI + 0.1, { scale: 0.92 });
     b.model('box', [8.12, 0, 5.64], 0.06, { scale: 0.92 });
     b.solid([7.92, 0, 5.4], [8.32, 0.7, 5.9]);
@@ -981,6 +1005,31 @@ export class Apartment {
       c.strokeStyle = '#6d8b93'; c.lineWidth = 26; c.beginPath(); c.moveTo(0, ch * 0.75); c.bezierCurveTo(cw * 0.3, ch * 0.4, cw * 0.6, ch * 0.95, cw, ch * 0.3); c.stroke();
     });
     this.ceilingLamp('hall', [6.4, 2.55, 5.1], 7, true, 'globe', [{ at: [4.55, 1.12, 4.3], facing: 'south' }, { at: [10.4, 1.12, 5.72], facing: 'west' }]);
+  }
+
+  /** Hangs from its hook until the player puts it on. `at` is the hook on the wall. */
+  private backpack([x, y, z]: Vec3): void {
+    const { b } = this;
+    const canvas = '#4d5a4a', strap = '#6b4a30';
+    const owner: { thing?: Interactable } = {};
+    const part = b.part([x, y, z], owner, () => {
+      b.box('wool', canvas, [x - 0.155, y - 0.53, z - 0.2], [x + 0.155, y - 0.07, z - 0.03], { round: 0.06 });
+      b.box('wool', canvas, [x - 0.115, y - 0.49, z - 0.265], [x + 0.115, y - 0.26, z - 0.18], { round: 0.035 });
+      b.box('wool', '#44503f', [x - 0.16, y - 0.2, z - 0.235], [x + 0.16, y - 0.06, z - 0.025], { round: 0.045 });
+      for (const dx of [-0.07, 0.07]) {
+        b.box('matte', strap, [x + dx - 0.011, y - 0.3, z - 0.243], [x + dx + 0.011, y - 0.11, z - 0.236], { round: 0.003, touch: false });
+        b.box('metal', '#b9a679', [x + dx - 0.015, y - 0.27, z - 0.275], [x + dx + 0.015, y - 0.24, z - 0.262], { round: 0.004, touch: false });
+      }
+      b.shape('matte', strap, new THREE.TorusGeometry(0.035, 0.007, 8, 20, Math.PI), [x, y - 0.062, z - 0.06]);
+    });
+    const bag = this.add(new Bag('backpack', () => {
+      this.belongings.wearPack();
+      part.group.visible = false;
+      for (let i = 0; i < part.body.numColliders(); i++) part.body.collider(i).setEnabled(false);
+      this.disturb(bag.at);
+    }));
+    bag.at = [x, y, z];
+    owner.thing = bag;
   }
 
   // ---------------------------------------------------------------- light

@@ -32,21 +32,23 @@ export class RunScreen implements Screen {
 
   refresh(seconds: number, locked: boolean): void {
     const { focus, clock } = this.run;
-    const prompt = !locked ? en.clickToLook : focus ? `E  ${focus.verb} ${en.things[focus.name]}` : '';
+    const prompt = !locked ? en.clickToLook : focus ? `E  ${focus.verb} ${focus.label}` : '';
+    const search = !locked ? '' : focus?.storage ? `Tab  ${en.search}` : this.run.canFill ? `F  ${en.fill}` : '';
     const time = `${en.day} ${clock.day}, ${clock.label}`;
-    if (this.messageLeft > 0 && (this.messageLeft -= seconds) <= 0) this.message.textContent = '';
+    // A message that arrives behind the inventory waits until it can be read.
+    if (this.messageLeft > 0 && this.element.isConnected && (this.messageLeft -= seconds) <= 0) this.message.textContent = '';
     if (this.hintLeft > 0 && locked && (this.hintLeft -= seconds) <= 0) this.hint.remove();
-    if (this.shown === prompt + time) return;
-    this.shown = prompt + time;
-    this.prompt.textContent = prompt;
+    if (this.shown === prompt + search + time) return;
+    this.shown = prompt + search + time;
+    this.prompt.textContent = search ? `${prompt}\n${search}` : prompt;
     this.dot.classList.toggle('active', locked && focus !== null);
     this.time.textContent = time;
   }
 }
 
 function controls(className: string): HTMLElement {
-  const { move, look, use, run, crouch, pause } = en.controlList;
-  const rows = [[moveKeys, move], [en.mouse, look], [`E ${en.orClick}`, use], ['Shift', run], ['C', crouch], ['Esc', pause]];
+  const { move, look, use, run, crouch, bag, pause } = en.controlList;
+  const rows = [[moveKeys, move], [en.mouse, look], [`E ${en.orClick}`, use], ['Shift', run], ['C', crouch], ['Tab', bag], ['Esc', pause]];
   return el('dl', { className: `controls ${className}` }, ...rows.map(([key, text]) => el('div', {}, el('dt', {}, key!), el('dd', {}, text!))));
 }
 

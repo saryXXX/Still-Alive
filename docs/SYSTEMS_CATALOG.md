@@ -3,8 +3,8 @@
 |---|---|---|---|
 | Game loop | `core/GameLoop.ts` | Tested | everything |
 | Game clock | `core/GameClock.ts`, `balance/time.ts` | Tested | day light; later needs, disease, climate |
-| Events | `core/EventBus.ts` | Tested | hour and day events, no listeners yet |
-| Difficulty | `balance/difficulty.ts` | Tested, not used by gameplay yet | every later system |
+| Events | `core/EventBus.ts` | Tested | hour, day and meal events; ageing of food |
+| Difficulty | `balance/difficulty.ts` | Tested, supplies and freshness used | supplies; every later system |
 | City backdrop and day light | `world/CityBackdrop.ts`, `world/dayLight.ts` | Verified in browser | title, apartment windows |
 | Screens | `ui/` | Verified in browser | title, new game, run, note, pause |
 | Physics | `physics/Physics.ts` | Tested | player, doors, looking at things |
@@ -12,6 +12,12 @@
 | Keyboard and mouse | `player/Input.ts` | Keys verified in browser, mouse capture not | game |
 | Apartment | `world/apartment/` | Tested and verified in browser | run |
 | Usable things | `world/apartment/interactables.ts` | Tested | apartment; later items and saves (stable ids) |
+| Items and inventory | `balance/items.ts`, `inventory/` | Tested | run, item views, inventory screen; later needs, saves |
+| Supplies | `world/apartment/supplies.ts`, `core/random.ts` | Tested | run |
+| Items in 3D | `world/items/`, `Frame.shelf`, `Apartment.storage` | Tested and verified in browser | apartment, icons |
+| Inventory screen | `ui/InventoryScreen.ts`, `ui/ItemIcons.ts` | Verified in browser | game |
+| City power and water | `core/Utilities.ts`, `balance/difficulty.ts`, `balance/time.ts` | Tested and verified in browser | lamps, taps, clock, fridge, city windows |
+| Eating and drinking movements | `world/meals/` | Tested and verified in browser | inventory, taps |
 | Room light | `world/apartment/materials.ts`, `Apartment.relight` | Verified in browser | apartment |
 | Models and soft shapes | `world/apartment/models.ts`, `shapes.ts`, `tools/` | Verified in browser | apartment, city |
 | Automatic resolution | `core/AdaptiveResolution.ts` | Tested | game |

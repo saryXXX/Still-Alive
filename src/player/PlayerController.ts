@@ -44,14 +44,14 @@ export class PlayerController {
     physics.step(1 / 60);
   }
 
-  /** `yaw` is the direction faced, in radians. 0 looks toward negative Z. */
-  update(input: MoveInput, yaw: number, seconds: number): void {
+  /** `yaw` is the direction faced, in radians. 0 looks toward negative Z. `pace` slows a loaded player. */
+  update(input: MoveInput, yaw: number, seconds: number, pace = 1): void {
     this.setCrouch(input.crouch);
     const length = Math.max(1, Math.hypot(input.side, input.forward));
     const side = input.side / length;
     const forward = input.forward / length;
     // Running only makes sense forwards.
-    const top = this.crouching ? M.crouch : input.run && forward > 0.1 ? M.run : M.walk;
+    const top = (this.crouching ? M.crouch : input.run && forward > 0.1 ? M.run : M.walk) * pace;
     const targetX = (side * Math.cos(yaw) - forward * Math.sin(yaw)) * top;
     const targetZ = (-side * Math.sin(yaw) - forward * Math.cos(yaw)) * top;
     const blend = 1 - Math.exp(-M.response * seconds);

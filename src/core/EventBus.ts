@@ -1,7 +1,13 @@
+import type { Meal } from '../inventory/Belongings';
+
 /** Every event in the game and its payload. Add new events here so listeners stay typed. */
 export interface GameEvents {
   'clock:hour': { day: number; hour: number };
   'clock:day': { day: number };
+  /** City power or running water stopped for good. */
+  'city:cut': { what: 'power' | 'water' };
+  /** One portion was eaten or drunk. */
+  'player:meal': Meal;
 }
 
 type Listener<T> = (payload: T) => void;

@@ -1,0 +1,27 @@
+import { CUT_HOUR } from '../balance/time';
+import type { EventBus } from './EventBus';
+import type { GameClock } from './GameClock';
+
+/** City power and running water. Each stops for good on a day set by the difficulty. */
+export class Utilities {
+  power = true;
+  water = true;
+
+  constructor(private readonly clock: GameClock, private readonly bus: EventBus, private readonly days: { powerOff: number; waterOff: number }) {
+    bus.on('clock:hour', () => this.check());
+  }
+
+  private check(): void {
+    const { powerOff, waterOff } = this.days;
+    if (this.power && this.reached(powerOff, CUT_HOUR.power)) {
+      this.power = false;
+      this.bus.emit('city:cut', { what: 'power' });
+    }
+    if (this.water && this.reached(waterOff, CUT_HOUR.water)) {
+      this.water = false;
+      this.bus.emit('city:cut', { what: 'water' });
+    }
+  }
+
+  private reached(day: number, hour: number): boolean { return this.clock.totalMinutes >= ((day - 1) * 24 + hour) * 60; }
+}

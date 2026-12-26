@@ -1,9 +1,14 @@
-# Current task: judge the new look and playtest A, then phase 5
-Status: look rework finished on 2026-12-26, not committed. Waiting for the user's feedback on look, movement and touch.
+# Current task: the user tries eating, taps, power cuts and expiry dates, then phase 6
+Status: finished and tested on 2026-12-26, committed and online.
 
-## Phase 5, items and inventory (Planned)
-- **Build:** item data, grid inventory, weight limit, containers, take, drop, eat, drink, inspect.
-- **Files:** new `src/inventory/`, `src/balance/items.ts`, `src/ui/InventoryScreen.ts`; containers attach to the `Openable` ids in `world/apartment/`.
-- **Depends on:** interaction and openable containers (done).
-- **Done when:** loot is finite, moving items never copies or loses them, and the scenery food in the kitchen becomes real items.
-- **Tests:** moves between every pair of places, full grid, overweight, partial stacks, difficulty multipliers for loot and condition.
+To see a later day in the development build: open `/?day=60`. The run starts on that day at 07:00, with food aged as if the days had passed.
+
+## To judge while playing
+- Do the hands look right, and are the movements too slow or too fast (about 3 to 4 seconds)?
+- One day lasts 60 real minutes, so day 60 is 59 hours of play. Shorter days, or sleep that skips time (phase 7), or earlier cuts?
+- Is it clear where to find things, and is Tab on a cupboard natural?
+- Are 14 kg comfortable and 28 kg at most right? Is there too much or too little food?
+
+## Phase 6, needs (Planned, see MILESTONE_1_PLAN.md)
+- **Builds on:** `Run.today`, the `player:meal` event and `Belongings.consume`.
+- **Start only** when the user says so.

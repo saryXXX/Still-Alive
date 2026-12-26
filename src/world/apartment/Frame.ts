@@ -8,6 +8,18 @@ export interface Finish { material: MaterialName; colour: Colour; }
 
 /** Which way the front of a piece of furniture points. South is positive Z. */
 export type Facing = 'north' | 'south' | 'east' | 'west';
+
+/** A flat place inside furniture where items stand. Seen from the front, columns run left to right and rows back to front. */
+export interface Shelf {
+  /** Back left corner. */
+  corner: Vec3;
+  /** From the left side to the right, and from the back to the front. */
+  across: readonly [number, number];
+  forward: readonly [number, number];
+  /** Free height above it. */
+  clear: number;
+  part: Part | null;
+}
 const AXES: Record<Facing, { u: readonly [number, number]; w: readonly [number, number] }> = {
   south: { u: [1, 0], w: [0, 1] },
   north: { u: [1, 0], w: [0, -1] },
@@ -38,6 +50,13 @@ export class Frame {
   }
 
   box(finish: Finish, p: Vec3, q: Vec3, options?: BoxOptions): void { this.b.box(finish.material, finish.colour, ...this.corners(p, q), options); }
+  shelf([u0, y, w0]: Vec3, [u1, w1]: readonly [number, number], clear: number, part: Part | null = null): Shelf {
+    // Seen from the front, u runs to the left on north and east fronts.
+    const { u: U, w: W } = this.axes;
+    const flipped = U[0] * W[1] - U[1] * W[0] < 0;
+    const [left, right] = flipped ? [u1, u0] : [u0, u1];
+    return { corner: this.at(left, y, w0), across: [U[0] * (right - left), U[1] * (right - left)], forward: [W[0] * (w1 - w0), W[1] * (w1 - w0)], clear, part };
+  }
   touch(p: Vec3, q: Vec3): ReturnType<Builder['touch']> { return this.b.touch(...this.corners(p, q)); }
   solid(p: Vec3, q: Vec3): void { this.b.solid(...this.corners(p, q)); }
 

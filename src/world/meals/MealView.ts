@@ -1,0 +1,390 @@
+import * as THREE from 'three';
+import { ITEMS, type ItemKind } from '../../balance/items';
+import type { Vec3 } from '../../physics/Physics';
+import type { Builder } from '../apartment/Builder';
+import { boundsOf, type ModelName } from '../apartment/models';
+import type { ItemViews } from '../items/ItemViews';
+import { MORSELS, type HandFood } from './bites';
+import { GRIPS, PINCHES, type Shapes } from './shapes';
+
+/** Drawn after the room, so hands never sink into a wall or a worktop. */
+const LAYER = 6;
+/** Where food goes: just below the eyes, out of sight. */
+const MOUTH: Vec3 = [0, -0.1, -0.062];
+/** Closer than the room needs, because a bottle comes right up to the face. */
+const NEAR = 0.008;
+const ELBOW: Vec3 = [0.3, -0.4, -0.06];
+
+type Key = readonly [seconds: number, at: Vec3, turn: Vec3];
+interface Prop { object: THREE.Object3D; from?: number; until?: number; level?: (seconds: number) => number; }
+interface Arm { left?: boolean; hand: string; keys: Key[]; props: Prop[]; }
+interface Act {
+  seconds: number;
+  arms: Arm[];
+  /** Moments when the head moves with a bite or a gulp. */
+  nods: readonly number[];
+  /** Leans the head back while drinking, in radians. */
+  lean?: readonly [from: number, until: number, angle: number];
+}
+export type Meal = ItemKind | 'tap';
+type Contents = 'beans' | 'tomatoes' | 'jam' | 'sardines';
+
+const euler = (turn: Vec3) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn));
+/** Position that brings a point of the held thing to `target`. */
+function bring(local: Vec3, turn: Vec3, target: Vec3): Vec3 {
+  const p = new THREE.Vector3(...local).applyQuaternion(euler(turn));
+  return [target[0] - p.x, target[1] - p.y, target[2] - p.z];
+}
+const nearest = (list: readonly number[], value: number) => list.reduce((a, b) => (Math.abs(b - value) < Math.abs(a - value) ? b : a));
+const smooth = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
+
+const SPOON_LENGTH = 0.118;
+/** Food that is held and tipped into the mouth: height of the hand, thickness there, and how far the hand is from the middle. */
+const TIPPED: Partial<Record<ItemKind, { hand: number; radius: number; aside: number; top?: Vec3 }>> = {
+  water: { hand: 0.095, radius: 0.037, aside: 0 },
+  milk: { hand: 0.1, radius: 0.037, aside: 0.012 },
+  canister: { hand: 0.13, radius: 0.044, aside: 0.036, top: [0.036, 0.27, 0] },
+  cereal: { hand: 0.12, radius: 0.031, aside: 0.055 },
+  peas: { hand: 0.09, radius: 0.031, aside: 0.04 },
+};
+const SPOONED = ['beans', 'tomatoes', 'jam', 'sardines'] as const;
+
+/** Everything that can be eaten or drunk must be playable. */
+export const canPlay = (kind: ItemKind) => kind in TIPPED || kind in MORSELS || (SPOONED as readonly string[]).includes(kind);
+
+/** The player's own hands while eating and drinking. */
+export class MealView {
+  private readonly rig = new THREE.Group();
+  private act: Act | null = null;
+  private arms: { arm: Arm; group: THREE.Group; forearm: THREE.Group; wrist: THREE.Vector3 }[] = [];
+  private time = 0;
+  private finish: (() => void) | null = null;
+  private readonly skin: THREE.Material;
+
+  constructor(
+    private readonly scene: THREE.Scene, private readonly items: ItemViews, private readonly shapes: Shapes,
+    private readonly materials: { skin: THREE.Material; food: THREE.Material },
+    private readonly calm: () => boolean,
+  ) {
+    this.skin = materials.skin;
+    this.rig.visible = false;
+    this.rig.matrixAutoUpdate = false;
+    scene.add(this.rig);
+  }
+
+  get busy(): boolean { return this.act !== null; }
+
+  /** Sends every shape to the graphics card ahead of time, so the first bite never causes a stutter. */
+  prepare(renderer: THREE.WebGLRenderer, eyes: THREE.PerspectiveCamera): void {
+    for (const meal of [...EDIBLE, 'tap' as const]) {
+      this.play(meal, () => {});
+      this.rig.traverse((child) => { child.visible = true; child.frustumCulled = false; });
+      this.render(renderer, eyes, false);
+      this.stop();
+    }
+  }
+
+  /** Starts the movement. `done` runs when the last bite or gulp is taken. */
+  play(meal: Meal, done: () => void): boolean {
+    if (this.act) return false;
+    this.act = this.plan(meal);
+    this.finish = done;
+    this.time = 0;
+    for (const arm of this.act.arms) this.arms.push(this.build(arm));
+    this.rig.traverse((child) => child.layers.set(LAYER));
+    this.rig.visible = true;
+    this.pose();
+    return true;
+  }
+
+  stop(): void {
+    this.act = null;
+    this.finish = null;
+    this.rig.clear();
+    this.arms = [];
+    this.rig.visible = false;
+  }
+
+  update(seconds: number): void {
+    if (!this.act) return;
+    this.time += seconds;
+    // Swallowed: what follows is only lowering the hands.
+    if (this.finish && this.time >= this.act.seconds - 0.4) {
+      const { finish } = this;
+      this.finish = null;
+      finish();
+    }
+    if (this.time >= this.act.seconds) this.stop();
+  }
+
+  /** How far the head tips back now, in radians. */
+  get headTilt(): number {
+    if (!this.act || this.calm()) return 0;
+    const { nods, lean } = this.act;
+    let tilt = 0;
+    for (const at of nods) {
+      const t = (this.time - at) / 0.34;
+      if (t > 0 && t < 1) tilt -= Math.sin(t * Math.PI) * 0.016;
+    }
+    if (lean) tilt += lean[2] * smooth(Math.max(0, Math.min(1, (this.time - lean[0]) / 0.45))) * (1 - smooth(Math.max(0, Math.min(1, (this.time - lean[1]) / 0.45))));
+    return tilt;
+  }
+
+  render(renderer: THREE.WebGLRenderer, eyes: THREE.PerspectiveCamera, pose = true): void {
+    if (!this.act) return;
+    if (pose) this.pose();
+    eyes.updateMatrixWorld();
+    this.rig.matrix.copy(eyes.matrixWorld);
+    this.rig.matrixWorldNeedsUpdate = true;
+    this.scene.traverse((child) => { if (child instanceof THREE.Light) child.layers.enable(LAYER); });
+    const { mask } = eyes.layers;
+    const { near } = eyes;
+    const { background } = this.scene;
+    const { autoClear, shadowMap } = renderer;
+    const { autoUpdate, needsUpdate } = shadowMap;
+    eyes.layers.set(LAYER);
+    eyes.near = NEAR;
+    eyes.updateProjectionMatrix();
+    this.scene.background = null;
+    renderer.autoClear = false;
+    Object.assign(shadowMap, { autoUpdate: false, needsUpdate: false });
+    renderer.clearDepth();
+    renderer.render(this.scene, eyes);
+    Object.assign(shadowMap, { autoUpdate, needsUpdate });
+    renderer.autoClear = autoClear;
+    this.scene.background = background;
+    eyes.layers.mask = mask;
+    eyes.near = near;
+    eyes.updateProjectionMatrix();
+  }
+
+  dispose(): void {
+    this.stop();
+    this.scene.remove(this.rig);
+  }
+
+  // ---------------------------------------------------------------- posing
+
+  private pose(): void {
+    const t = this.time;
+    for (const { arm, group, forearm: lower, wrist } of this.arms) {
+      const { keys } = arm;
+      const next = Math.max(1, keys.findIndex(([at]) => at >= t));
+      const a = keys[next - 1]!, b = t >= keys.at(-1)![0] ? keys.at(-1)! : keys[next]!;
+      const s = b === a ? 1 : smooth(Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0] || 1))));
+      group.position.set(...a[1]).lerp(new THREE.Vector3(...b[1]), s);
+      group.quaternion.copy(euler(a[2])).slerp(euler(b[2]), s);
+      for (const { object, from = -1, until = 99, level } of arm.props) {
+        object.visible = t >= from && t < until;
+        if (level) object.scale.y = Math.max(0.01, level(t));
+      }
+      // The forearm always comes from the elbow beside the body.
+      const joint = wrist.clone().applyQuaternion(group.quaternion).add(group.position);
+      const side = arm.left ? -1 : 1;
+      lower.position.copy(joint);
+      const elbow = new THREE.Vector3(ELBOW[0] * side, ELBOW[1], ELBOW[2]);
+      lower.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), elbow.sub(joint).normalize());
+    }
+  }
+
+  private build(arm: Arm): (typeof this.arms)[number] {
+    const hand = this.shapes.get(arm.hand)!;
+    const group = new THREE.Group();
+    const palm = new THREE.Mesh(hand.geometry, this.skin);
+    const wrist = new THREE.Vector3(...hand.wrist);
+    if (arm.left) { palm.scale.x = -1; wrist.x *= -1; }
+    group.add(palm, ...arm.props.map(({ object }) => object));
+    const lower = new THREE.Group();
+    lower.add(new THREE.Mesh(this.shapes.get('forearm')!.geometry, this.skin), new THREE.Mesh(this.shapes.get('sleeve')!.geometry, this.materials.food));
+    this.rig.add(group, lower);
+    return { arm, group, forearm: lower, wrist };
+  }
+
+  // ---------------------------------------------------------------- choreography
+
+  private plan(meal: Meal): Act {
+    if (meal === 'tap') return this.fromTap();
+    if (meal in TIPPED) return this.tip(meal);
+    if (meal in MORSELS) return this.bite(meal as HandFood);
+    return this.spoon(meal as Contents);
+  }
+
+  private gripping(size: number): Pick<Arm, 'hand'> { return { hand: `grip ${nearest(GRIPS, size)}` }; }
+  private pinching(size: number): Pick<Arm, 'hand'> { return { hand: `pinch ${nearest(PINCHES, size)}` }; }
+
+  private tip(kind: ItemKind): Act {
+    const { hand, radius, aside, top } = TIPPED[kind]!;
+    const height = kind === 'water' ? 0.24 : kind === 'cereal' ? 0.27 : kind === 'peas' ? 0.2 : boundsOf(kind as ModelName).max[1]!;
+    const local: Vec3 = top ? [top[0] - aside, top[1] - hand, top[2]] : [-aside, height - hand, 0];
+    const object = this.items.special(`held ${kind}`, kind === 'water' ? 'open' : kind);
+    object.position.set(-aside, -hand, 0);
+    const at = (seconds: number, angle: number): Key => [seconds, bring(local, [angle, 0, 0], MOUTH), [angle, 0, 0]];
+    const gulps = [1.15, 1.55, 1.95];
+    return {
+      seconds: 3.1,
+      arms: [{
+        ...this.gripping(radius), props: [{ object }],
+        keys: [
+          [0, [0.17, -0.55, -0.3], [-0.3, 0, -0.1]], [0.5, [0.075 + aside * 0.5, -0.17, -0.36], [0.12, 0, 0.05]], [0.62, [0.075 + aside * 0.5, -0.165, -0.36], [0.14, 0, 0.05]],
+          at(1.05, 1.22), at(1.25, 1.3), at(1.4, 1.28), at(1.65, 1.4), at(1.8, 1.38), at(2.1, 1.52), at(2.25, 1.5),
+          [2.65, [0.08 + aside * 0.5, -0.18, -0.35], [0.15, 0, 0.04]], [3.1, [0.17, -0.55, -0.3], [-0.3, 0, -0.1]],
+        ],
+      }],
+      nods: gulps, lean: [0.7, 2.25, 0.11],
+    };
+  }
+
+  private fromTap(): Act {
+    const tumbler = this.items.special('glass', glass), water = this.items.special('glass water', (b) => b.tube('gloss', '#a9c6cc', [0, 0.05, 0], 0.1, 0.0312, 0.0268, { touch: false, segments: 32 }));
+    tumbler.position.set(0, -0.055, 0);
+    water.position.set(0, -0.047, 0);
+    // Fills under the tap, then goes down with every gulp.
+    const level = (t: number) => (t < 1.4 ? smooth(Math.max(0, Math.min(1, (t - 0.5) / 0.6))) : 1 - Math.max(0, Math.min(1, (t - 1.7) / 0.95)));
+    const local: Vec3 = [0, 0.063, 0.02];
+    const at = (seconds: number, angle: number): Key => [seconds, bring(local, [angle, 0, 0], MOUTH), [angle, 0, 0]];
+    return {
+      seconds: 3.6,
+      arms: [{
+        ...this.gripping(0.034), props: [{ object: water, from: 0.52, until: 2.65, level }, { object: tumbler }],
+        keys: [
+          [0, [0.17, -0.5, -0.3], [-0.2, 0, -0.1]], [0.5, [0.012, -0.085, -0.43], [0.02, 0, 0]], [1.15, [0.012, -0.088, -0.43], [0.02, 0, 0]],
+          at(1.6, 0.75), at(1.85, 0.95), at(2.2, 1.15), at(2.6, 1.4), at(2.75, 1.4), [3.15, [0.08, -0.2, -0.36], [0.1, 0, 0]], [3.6, [0.17, -0.55, -0.3], [-0.2, 0, -0.1]],
+        ],
+      }],
+      nods: [1.75, 2.1, 2.45], lean: [1.25, 2.75, 0.09],
+    };
+  }
+
+  private bite(kind: HandFood): Act {
+    const morsel = MORSELS[kind];
+    const { hold, bites } = morsel;
+    const wraps = 'grip' in hold;
+    const count = bites.length;
+    const first = 0.95, every = 0.85;
+    const rest: Vec3 = wraps ? [0.055, -0.145, -0.31] : [0.085, -0.13, -0.31];
+    const restTurn: Vec3 = wraps ? [0.42, 0.1, 0.08] : [0.1, 0.22, -0.04];
+    const biteTurn: Vec3 = wraps ? [0.95, 0, 0.05] : [0.12, 1.02, 0];
+    const props: Prop[] = [];
+    for (let i = 0; i <= count; i++) {
+      const { geometry } = this.shapes.get(`${kind} ${i}`)!;
+      // The last piece of thin food is eaten whole. A core stays in the hand.
+      props.push({ object: new THREE.Mesh(geometry, this.materials.food), from: i ? first + every * (i - 1) : -1, until: i < count ? first + every * i : wraps ? 99 : first + every * count });
+    }
+    const keys: Key[] = [[0, [0.18, -0.52, -0.28], [0, 0, -0.2]], [0.5, rest, restTurn]];
+    const mouthful = (i: number): Vec3 => (i < count ? bites[i]!.slice(0, 3) as unknown as Vec3 : [-0.012, 0.012, 0]);
+    const total = wraps ? count : count + 1;
+    for (let i = 0; i < total; i++) {
+      const at = first + every * i, target = bring(mouthful(i), biteTurn, MOUTH);
+      keys.push([at - 0.05, target, biteTurn], [at + 0.08, [target[0], target[1] - 0.004, target[2] - 0.006], biteTurn]);
+      if (i < total - 1) keys.push([at + 0.42, rest, restTurn], [at + 0.48, rest, restTurn]);
+    }
+    const end = first + every * (total - 1) + 0.75;
+    keys.push([end, [0.18, -0.55, -0.28], [0, 0, -0.2]]);
+    return {
+      seconds: end, nods: Array.from({ length: total }, (_, i) => first + every * i),
+      arms: [{ ...('grip' in hold ? this.gripping(hold.grip) : this.pinching(hold.pinch)), props, keys }],
+    };
+  }
+
+  private spoon(kind: Contents): Act {
+    const open = this.items.special(`open ${kind}`, (b) => opened(b, kind));
+    const { max } = kind === 'jam' ? { max: [0.036, 0.094, 0.036] } : boundsOf(kind);
+    const height = max[1]!, flat = kind === 'sardines';
+    const hand = flat ? height / 2 : height * 0.5;
+    const radius = flat ? 0.044 : Math.min(0.044, max[0]!);
+    open.position.set(0, -hand, 0);
+    const tilt: Vec3 = [0.5, 0, -0.1];
+    const tin: Vec3 = [-0.075, flat ? -0.17 : -0.2, -0.32];
+    const surface = new THREE.Vector3(flat ? 0.01 : 0.006, height - hand, 0).applyQuaternion(euler(tilt)).add(new THREE.Vector3(...tin));
+    const spoon = this.items.special('spoon', spoonShape);
+    const load = this.items.special(`spoonful ${kind}`, (b) => heapOf(b, kind, 0.011, [-SPOON_LENGTH, 0.003, 0], 9));
+    const load2 = load.clone(), load3 = load.clone();
+    const bowl: Vec3 = [-SPOON_LENGTH, 0, 0];
+    const dip = (seconds: number, down: number, turn: Vec3): Key => [seconds, bring(bowl, turn, [surface.x, surface.y - down, surface.z]), turn];
+    const into: Vec3 = [0, 0.3, 0.72], lift: Vec3 = [0, 0.3, 0.12], eat: Vec3 = [0.02, 1.18, 0.05];
+    const keys: Key[] = [[0, [0.24, -0.5, -0.26], [0, 0.2, 0.3]]];
+    const times = [0.62, 1.72, 2.82];
+    for (const t of times) {
+      keys.push(dip(t, -0.03, into), dip(t + 0.14, 0.014, into), dip(t + 0.32, -0.045, lift), [t + 0.66, bring(bowl, eat, MOUTH), eat], [t + 0.76, bring(bowl, eat, MOUTH), eat]);
+    }
+    const end = 4.15;
+    keys.push([end, [0.24, -0.5, -0.26], [0, 0.3, 0.2]]);
+    const carried = (object: THREE.Object3D, i: number): Prop => ({ object, from: times[i]! + 0.14, until: times[i]! + 0.72 });
+    return {
+      seconds: end, nods: times.map((t) => t + 0.68),
+      arms: [
+        { left: true, ...this.gripping(radius), props: [{ object: open }], keys: [[0, [-0.2, -0.56, -0.28], [0, 0, 0.2]], [0.5, tin, tilt], [3.6, tin, tilt], [end, [-0.2, -0.56, -0.28], [0, 0, 0.2]]] },
+        { ...this.pinching(0.005), props: [{ object: spoon }, carried(load, 0), carried(load2, 1), carried(load3, 2)], keys },
+      ],
+    };
+  }
+}
+
+function glass(b: Builder): void {
+  const wall = [[0, 0], [0.028, 0], [0.034, 0.118], [0.0325, 0.118], [0.0268, 0.008], [0, 0.008]].map(([x, y]) => new THREE.Vector2(x, y));
+  b.shape('glass', '#ffffff', new THREE.LatheGeometry(wall, 36), [0, 0, 0]);
+  b.shape('gloss', '#c9d8d9', new THREE.TorusGeometry(0.0333, 0.0009, 8, 40), [0, 0.118, 0], [Math.PI / 2, 0, 0]);
+}
+
+function spoonShape(b: Builder): void {
+  const steel = '#c9cac7';
+  const bowl = new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(0.021, 0.0085, 0.0145);
+  b.shape('metal', steel, bowl, [-SPOON_LENGTH, 0.003, 0]);
+  // The inside of the bowl, a little smaller and facing up.
+  const inner = bowl.clone().scale(0.94, 0.86, 0.93);
+  inner.scale(1, 1, -1);
+  b.shape('metal', '#b4b5b2', inner, [-SPOON_LENGTH, 0.0032, 0]);
+  const path = new THREE.CatmullRomCurve3([[-0.098, 0.002, 0], [-0.085, 0.006, 0], [-0.04, 0.004, 0], [0.01, 0, 0], [0.055, 0.004, 0]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+  b.shape('metal', steel, new THREE.TubeGeometry(path, 30, 0.0026, 10).scale(1, 0.7, 1.25), [0, 0, 0]);
+}
+
+const FOOD: Record<Contents, readonly [colour: string, sauce: string]> = {
+  beans: ['#c08a55', '#a4481d'], tomatoes: ['#b5301c', '#a02a16'], jam: ['#b55f1c', '#a5531f'], sardines: ['#a9aaa2', '#8a7a3c'],
+};
+
+/** A loose pile of whatever is in the tin. */
+function heapOf(b: Builder, kind: Contents, radius: number, [x, y, z]: Vec3, count: number): void {
+  const [colour, sauce] = FOOD[kind];
+  b.ball('gloss', sauce, [x, y, z], [radius * 1.25, radius * 0.36, radius]);
+  if (kind === 'jam') { b.ball('gloss', colour, [x, y + 0.002, z], [radius * 0.8, radius * 0.5, radius * 0.7]); return; }
+  for (let i = 0; i < count; i++) {
+    const a = i * 2.4, r = radius * 0.85 * Math.sqrt((i + 0.3) / count);
+    const size = kind === 'beans' ? [0.0058, 0.0036, 0.0038] : kind === 'tomatoes' ? [0.0075, 0.004, 0.0065] : [0.012, 0.0032, 0.0045];
+    b.ball('gloss', colour, [x + Math.cos(a) * r * 1.1, y + radius * 0.2 + (i % 3) * 0.0012, z + Math.sin(a) * r * 0.8], size as unknown as Vec3, [0, a * 1.7, 0]);
+  }
+}
+
+/** The tin or jar without its lid. */
+function opened(b: Builder, kind: Contents): void {
+  if (kind === 'jam') {
+    b.tube('gloss', '#a5531f', [0, 0.045, 0], 0.09, 0.036, 0.036, { touch: false, segments: 28 });
+    b.shape('gloss', '#d8dcd8', new THREE.TorusGeometry(0.0345, 0.0022, 8, 32), [0, 0.092, 0], [Math.PI / 2, 0, 0]);
+    heapOf(b, kind, 0.02, [0, 0.09, 0], 1);
+    b.box('matte', '#efe6d0', [-0.02, 0.025, 0.0355], [0.02, 0.062, 0.0365], { touch: false });
+    return;
+  }
+  const { max } = boundsOf(kind);
+  b.model(kind, [0, 0, 0], 0, { touch: false });
+  const top = max[1]!;
+  if (kind === 'sardines') {
+    b.box('gloss', FOOD.sardines[1], [-max[0]! * 0.84, top - 0.004, -max[2]! * 0.8], [max[0]! * 0.84, top + 0.0012, max[2]! * 0.8], { round: 0.002, touch: false });
+    for (let i = 0; i < 4; i++) {
+      const z = (i - 1.5) * 0.0148;
+      b.ball('gloss', i % 2 ? '#b9bab2' : '#a3a69f', [0.002 * (i % 2), top + 0.002, z], [0.048, 0.0055, 0.0068]);
+      b.ball('gloss', '#5f6a72', [0.002 * (i % 2), top + 0.0052, z], [0.042, 0.0028, 0.0032]);
+    }
+    return;
+  }
+  const r = max[0]! * 0.9;
+  b.tube('gloss', FOOD[kind][1], [0, top - 0.001, 0], 0.004, r, r, { touch: false, segments: 36 });
+  b.shape('metal', '#c9c9c4', new THREE.TorusGeometry(r + 0.001, 0.0017, 8, 40), [0, top + 0.0012, 0], [Math.PI / 2, 0, 0]);
+  const [colour] = FOOD[kind];
+  for (let i = 0; i < 46; i++) {
+    const a = i * 2.4, d = r * 0.9 * Math.sqrt((i + 0.5) / 46);
+    const size: Vec3 = kind === 'beans' ? [0.0066, 0.0034, 0.0042] : [0.0105, 0.0036, 0.0085];
+    if (kind === 'tomatoes' && i > 24) break;
+    b.ball('gloss', colour, [Math.cos(a) * d, top + 0.0016, Math.sin(a) * d], size, [0, a * 1.7, 0]);
+  }
+}
+
+export const EDIBLE = (Object.keys(ITEMS) as ItemKind[]).filter((kind) => ITEMS[kind].food ?? ITEMS[kind].drink);

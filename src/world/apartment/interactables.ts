@@ -15,10 +15,13 @@ export interface Walker {
 }
 
 /** What using something asks the interface to do. */
-export type UseResult = { note: NoteName } | { say: string } | null;
+export type UseResult = { note: NoteName } | { say: string } | { sip: Tap } | null;
 
 export abstract class Interactable {
   constructor(readonly id: string, readonly name: ThingName) {}
+  /** Container behind this door or in this drawer. */
+  storage: string | null = null;
+  get label(): string { return en.things[this.name]; }
   abstract get verb(): string;
   abstract use(player: Walker): UseResult;
   /** Returns true while something moves, so shadows can follow. */
@@ -131,7 +134,7 @@ export class Hinge extends Openable {
 
 /** Drawers and sliding doors. */
 export class Slide extends Openable {
-  constructor(id: string, name: ThingName, private readonly part: Part, private readonly origin: Vec3, private readonly travel: Vec3) {
+  constructor(id: string, name: ThingName, readonly part: Part, private readonly origin: Vec3, private readonly travel: Vec3) {
     super(id, name);
     this.at = part.pivot;
   }
@@ -184,20 +187,28 @@ export class Shutter extends Openable {
 }
 
 export class Lamp extends Interactable {
+  private powered = true;
+
   constructor(
     id: string, name: ThingName, readonly light: THREE.PointLight, private readonly shade: THREE.MeshStandardMaterial,
-    readonly power: number, public on: boolean,
+    readonly power: number, private wanted: boolean,
   ) {
     super(id, name);
     this.apply();
   }
 
+  get on(): boolean { return this.wanted && this.powered; }
   get verb(): string { return this.on ? en.verbs.turnOff : en.verbs.turnOn; }
 
   use(): UseResult {
-    this.on = !this.on;
+    this.wanted = !this.wanted;
     this.apply();
-    return null;
+    return this.powered ? null : { say: en.noPower };
+  }
+
+  cutPower(): void {
+    this.powered = false;
+    this.apply();
   }
 
   private apply(): void {
@@ -232,5 +243,32 @@ export class Flap extends Openable {
     const q = { x: this.outward[1] * Math.sin(half), y: 0, z: -this.outward[0] * Math.sin(half), w: Math.cos(half) };
     this.part.group.quaternion.set(q.x, q.y, q.z, q.w);
     this.part.body.setRotation(q, true);
+  }
+}
+
+/** The backpack on its hook. Once worn it stays on. */
+export class Bag extends Interactable {
+  constructor(id: string, private readonly wear: () => void) { super(id, 'backpack'); }
+  get verb(): string { return en.verbs.take; }
+  use(): UseResult { this.wear(); return { say: en.worePack }; }
+}
+
+/** Running water, until the city's supply stops. */
+export class Tap extends Interactable {
+  dry = false;
+  private left = 0;
+  constructor(id: string, private readonly stream: THREE.Object3D) {
+    super(id, 'tap');
+    stream.visible = false;
+  }
+  get verb(): string { return en.verbs.drinkFrom; }
+  use(): UseResult { return this.dry ? { say: en.tapDry } : { sip: this }; }
+
+  /** Lets the water run for a moment. */
+  run(seconds: number): void { this.left = Math.max(this.left, seconds); this.stream.visible = true; }
+
+  override update(seconds: number): boolean {
+    if (this.left > 0 && (this.left -= seconds) <= 0) this.stream.visible = false;
+    return false;
   }
 }

@@ -1,6 +1,6 @@
 # Milestone 1: playable survival prototype
 
-Status: approved 2026-12-26. Phases 1 to 4 done, playtest A is next. Current state: PROJECT_STATE.md.
+Status: approved 2026-12-26. Phases 1 to 5 done, phase 6 waits for the user. Current state: PROJECT_STATE.md.
 Source: game.md sections 24, 30 and 31. Each phase ends with a build that launches, tests that ran,
 and updated project notes (game.md section 25.2). A phase starts only when the one before it is verified.
 
@@ -73,7 +73,7 @@ and updated project notes (game.md section 25.2). A phase starts only when the o
 | Assets | CC0 models, textures and sounds, recorded in ASSET_CATALOG.md | Free, no attribution problems |
 
 ## Not in Milestone 1
-Farming, clans and power cuts: their climate and difficulty rules are designed (game.md 31.8) but built with those systems.
+Farming and clans: their climate and difficulty rules are designed (game.md 31.8) but built with those systems.
 Base building, crafting, recruiting, factions, vehicles, skills, rarity tiers, weapons, other illnesses, map and journal screens.
 
 ## Main risks

@@ -157,6 +157,17 @@ export class Builder {
     return part;
   }
 
+  /** Builds something around its own origin that is not part of any room, such as an item. */
+  detached(build: () => void): THREE.Group {
+    const group = new THREE.Group();
+    const before = this.target;
+    this.target = { group, buckets: new Map(), part: null, owner: undefined };
+    build();
+    this.flush();
+    this.target = before;
+    return group;
+  }
+
   finish(): THREE.Group {
     this.flush();
     return this.root;

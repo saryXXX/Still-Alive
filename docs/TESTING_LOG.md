@@ -1,4 +1,36 @@
 # Testing log
+## 2026-12-26, eating, taps, cuts, expiry
+| Check | Result |
+|---|---|
+| Type check, production build | Pass |
+| Unit tests | 71 of 71 pass |
+| Cuts | Exact day on all four levels, once, for good; lamps, taps, clock, city windows and cooling follow |
+| Expiry | The shown time matches hour by hour ageing in room, fridge and freezer, before and after a cut; tins, jerky, dried fruit still good after a year |
+| Meals | Every edible item has a movement of 2 to 5 seconds and uses exactly one portion, also when pressed twice; every bite leaves one solid piece |
+| Browser | Drinking milk from the open fridge, kitchen and bathroom tap, filling a bottle, evening power cut with its message, dry tap, expiry texts: no console errors |
+| Start of a run | 1.6 s after pressing Start (21 s before moving the sculpting to background threads); shapes ready 3.4 s after opening the page |
+| Frame with hands, 808x842, Intel UHD | 13 to 16 ms, no stutter on the first bite |
+
+Fixed on the way: bottle neck cut off near the eyes, crumbs floating after a bite, the item staying on the shelf while in the hand.
+
+**Not tested:** playing in the user's own browser with a captured mouse, the RTX 4060, the reduced-motion setting, Firefox, Safari.
+
+## 2026-12-26, phase 5
+| Check | Result |
+|---|---|
+| Type check, production build | Pass |
+| Unit tests | 62 of 62 pass |
+| Moving items | Every pair of places, full grid, overweight, partial stacks, turning, shelf edges; 6000 random moves lose or copy nothing |
+| Supplies | Fit for 100 seeds on every level; average of 40 seeds falls with each level; never come back in 20 days |
+| Browser: drag, double-click, drink, turn, refuse, drop outside, take with E, close | Pass, no console errors |
+| Layout | 1440x810, and 646 px wide without scrolling |
+| Two restarts | Stable: 143 and 144 geometries, 162 textures |
+| Frame, 807x842, Intel UHD, by day | kitchen 14 ms, living room 13 ms (95th percentile 18 and 16) |
+
+Fixed on the way: things put down inside an open fridge were not cooled, the back of a fridge shelf was not recognised, an inventory too tall for a narrow window.
+
+**Not tested:** real mouse look with a captured pointer, the RTX 4060, Firefox, Safari, long play for balance.
+
 ## 2026-12-26, look rework
 | Check | Result |
 |---|---|

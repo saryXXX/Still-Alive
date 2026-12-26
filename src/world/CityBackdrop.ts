@@ -1,18 +1,9 @@
 import * as THREE from 'three';
+import { seeded } from '../core/random';
 import { loadTexture, type Models } from './apartment/models';
 import type { DayLight, Rgb } from './dayLight';
 
 /** Small repeatable random generator: the same seed always builds the same city. */
-function seeded(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /** What the shader paints on a block. */
 const PLAIN = 0, WINDOWS = 1, STREET = 2, LEDGE = 3;
 interface Block { x: number; y: number; z: number; w: number; h: number; d: number; kind: number; seed: number; }

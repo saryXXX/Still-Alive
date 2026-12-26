@@ -43,11 +43,15 @@ export const SETTINGS = {
   /** Multiplier on the number of infected people. */
   infectedPeople: setting('next', [0.5, 1, 1.6], [0, 1, 2, 2]),
   /** Multiplier on loot placed when the world is created. Loot never respawns. */
-  startingLoot: setting('next', [1.5, 1, 0.7, 0.5]),
+  startingLoot: setting('active', [1.5, 1, 0.7, 0.5]),
   /** Multiplier on how fast other people empty unsearched places. */
   lootTaken: setting('next', [0.4, 1, 1.8, 2.6]),
-  /** Average condition of found items, 0 to 1. */
-  itemCondition: setting('next', [0.8, 0.6, 0.45, 0.3]),
+  /** Average freshness of found food, 0 to 1. */
+  itemCondition: setting('active', [0.8, 0.6, 0.45, 0.3]),
+  /** Day on which the city's electricity stops for good. */
+  powerOff: setting('active', [90, 60, 30, 10]),
+  /** Day on which running water stops for good. */
+  waterOff: setting('active', [100, 70, 40, 10]),
   /** Multiplier on how often severe weather happens. */
   severeWeather: setting('next', [0.5, 1, 1.6], [0, 1, 2, 2]),
   /** Game hours of warning before severe weather. */

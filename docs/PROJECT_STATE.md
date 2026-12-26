@@ -2,18 +2,25 @@
 Updated 2026-12-26
 
 - **Milestone:** 1, playable survival prototype
-- **Phases done:** 1 foundation, 2 difficulty core, 3 movement, 4 apartment
-- **Now:** look rework done, waiting for the user's opinion and playtest A
-- **Next:** phase 5, items and inventory
+- **Phases done:** 1 foundation, 2 difficulty core, 3 movement, 4 apartment and look rework, 5 items and inventory, plus eating animations, taps, power and water cuts, expiry dates
+- **Now:** the user tries the additions to phase 5
+- **Next:** phase 6, needs, only when the user says so
 
 ## Works
 - Title, difficulty choice, game clock, day and night light, pause with mouse sensitivity, quit and restart.
 - Walking, running, crouching, collisions, stairs (stairs tested in code only, the apartment has none).
 - Five furnished rooms with photographed surfaces and real furniture models, brick city outside. Doors, drawers, cupboards, wardrobe, curtains, fridge, oven and washing machine open and close. Lamps switch on and off. Five notes can be read.
+- 34 kinds of items in 20 containers and on tables. Furniture shows exactly what it holds. Take, store, move, turn, split, drop, eat, drink.
+- Pockets from the start, a backpack in the hall, a weight limit that slows walking and stops running. Food ages, more slowly in the fridge, and shows until which day it keeps. Tins, jerky and dried fruit never go bad.
+- Hands animate every meal and drink. Two taps give water and refill bottles.
+- Power stops on day 90, 60, 30 or 10 and water on day 100, 70, 40 or 10, by difficulty. Lamps, the alarm clock and the city windows go dark. A fridge stays cold 5 more hours, a freezer 36.
+- Four difficulty settings now act in the game and are shown to players: supplies you find, freshness of food, and the days on which electricity and water stop.
 
 ## Partial
-- Difficulty: rules are tested, but no gameplay system uses the values yet. Shown in development builds only.
-- Things inside cupboards are scenery. They cannot be taken until phase 5.
+- Difficulty: the other settings wait for their systems and are shown in development builds only.
+- Eating and drinking only adds to the day's total until phase 6. Painkillers, bandages, soap, candles, matches and batteries can be carried but not used yet.
+- Spoiled food is refused; illness from it comes with diseases.
+- Dishes, pots, clothes on hangers and shoes are still scenery. The oven, washing machine, TV cupboard and first shoe cupboard hold no items.
 - The television is off until phase 8. The front door only answers until phase 9.
 - No sound until phase 8. Nothing is saved until phase 7.
 
@@ -21,4 +28,4 @@ Updated 2026-12-26
 - On the Intel GPU a full-resolution frame takes 12 to 21 ms by day and up to 27 ms with every lamp on, so the game lowers its resolution by itself. Not measured on the RTX 4060.
 - Smaller moving parts (drawers, cupboard doors) pass through the player. Room and fridge doors push the player.
 - The first start after an update takes about 8 s while the graphics driver prepares; later starts take about 1.5 s.
-- Git history is local only. No remote, nothing uploaded.
+- Code is public at https://github.com/saryXXX/Still-Alive. Every push to `main` that passes the checks replaces the online version.

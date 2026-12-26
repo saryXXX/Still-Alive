@@ -14,6 +14,8 @@ export class Input {
   sensitivity = 1;
   active = false;
   onUse: () => void = () => {};
+  onBag: () => void = () => {};
+  onFill: () => void = () => {};
   /** Called when the mouse is caught or released. */
   onLockChange: (locked: boolean) => void = () => {};
   private readonly down = new Set<string>();
@@ -22,11 +24,13 @@ export class Input {
   constructor(private readonly view: HTMLElement) {
     addEventListener('keydown', (event) => {
       if (!this.active || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.code.startsWith('Arrow') || event.code === 'Space') event.preventDefault();
+      if (event.code.startsWith('Arrow') || event.code === 'Space' || event.code === 'Tab') event.preventDefault();
       this.down.add(event.code);
       if (event.repeat) return;
       if (event.code === 'KeyC') this.crouch = !this.crouch;
       if (event.code === 'KeyE') this.onUse();
+      if (event.code === 'KeyF') this.onFill();
+      if (event.code === 'Tab' || event.code === 'KeyI') this.onBag();
     });
     addEventListener('keyup', (event) => this.down.delete(event.code));
     addEventListener('blur', () => this.down.clear());

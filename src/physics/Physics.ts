@@ -27,6 +27,11 @@ export class Physics {
     return collider;
   }
 
+  removeBox(collider: RAPIER.Collider): void {
+    this.owners.delete(collider.handle);
+    this.world.removeCollider(collider, false);
+  }
+
   addMovingBody(position: Vec3): RAPIER.RigidBody {
     return this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(...position));
   }

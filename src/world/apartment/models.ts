@@ -40,10 +40,18 @@ async function loadMaterial(id: string): Promise<THREE.MeshStandardMaterial> {
   });
 }
 
+/** Checks that the whole file arrived. Extensions and download managers can empty or cut it. */
+export async function readModels(response: Response): Promise<ArrayBuffer> {
+  if (!response.ok) throw new Error(`Models: status ${response.status}`);
+  const bytes = await response.arrayBuffer();
+  if (bytes.byteLength !== data.size) throw new Error(`Models: ${bytes.byteLength} of ${data.size} bytes arrived`);
+  return bytes;
+}
+
 export async function loadModels(): Promise<Models> {
   const ids = [...new Set(Object.values(MODELS).flatMap((m) => m.meshes.map((mesh) => mesh.material)))];
   const [bin, ...loaded] = await Promise.all([
-    fetch(`${FOLDER}models.bin`).then((r) => { if (!r.ok) throw new Error(`Models: ${r.status}`); return r.arrayBuffer(); }),
+    fetch(`${FOLDER}models.mesh`).then(readModels),
     ...ids.map(loadMaterial),
   ]);
   const materials = new Map(ids.map((id, i) => [id, loaded[i]!]));

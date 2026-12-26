@@ -1,0 +1,90 @@
+import * as THREE from 'three';
+import { ITEMS, type ItemKind } from '../balance/items';
+import type { RoomLight } from '../world/apartment/materials';
+import { LOOKS } from '../world/items/looks';
+
+const LAYER = 5;
+/** Pixels per grid cell. */
+const CELL = 112;
+
+/** Photographs the real 3D items for the inventory, once each. */
+export class ItemIcons {
+  private readonly pictures = new Map<ItemKind, string>();
+  private readonly camera = new THREE.OrthographicCamera();
+
+  constructor(private readonly renderer: THREE.WebGLRenderer, private readonly light: RoomLight) { this.camera.layers.set(LAYER); }
+
+  /** `scene` is the running game: using its lights avoids building every material a second time. */
+  get(kind: ItemKind, scene: THREE.Scene, shape: () => THREE.Group): string {
+    const known = this.pictures.get(kind);
+    if (known) return known;
+    const picture = this.take(kind, scene, shape().clone());
+    this.pictures.set(kind, picture);
+    return picture;
+  }
+
+  private take(kind: ItemKind, scene: THREE.Scene, object: THREE.Group): string {
+    const { renderer, camera, light } = this;
+    const { size: [w, h, d], above } = LOOKS[kind];
+    const [columns, rows] = ITEMS[kind].size;
+    const width = columns * CELL, height = rows * CELL;
+
+    // Held up in the middle of the living room, lit from the window side.
+    const middle = light.uOrigin.value.clone().add(new THREE.Vector3(5.7, 1.4, 2));
+    object.position.copy(middle).sub(new THREE.Vector3(0, h / 2, 0));
+    object.rotation.y = Math.PI;
+    object.traverse((child) => child.layers.set(LAYER));
+    scene.add(object);
+
+    const view = above ? new THREE.Vector3(0, 1, -0.0001) : new THREE.Vector3(-0.3, 0.32, -1);
+    camera.up.set(0, above ? 0 : 1, above ? 1 : 0);
+    camera.position.copy(middle).addScaledVector(view.normalize(), 2);
+    camera.lookAt(middle);
+    camera.updateMatrixWorld();
+    // Fits the box around the item into the picture.
+    let x = 0, y = 0;
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+      const corner = middle.clone().add(new THREE.Vector3((sx * w) / 2, (sy * h) / 2, (sz * d) / 2)).applyMatrix4(camera.matrixWorldInverse);
+      x = Math.max(x, Math.abs(corner.x)); y = Math.max(y, Math.abs(corner.y));
+    }
+    const half = Math.max(y, (x * height) / width) * 1.14;
+    Object.assign(camera, { left: (-half * width) / height, right: (half * width) / height, top: half, bottom: -half, near: 0.1, far: 4 });
+    camera.updateProjectionMatrix();
+
+    const lamps: { lamp: THREE.Light; intensity: number }[] = [];
+    scene.traverse((child) => {
+      if (!(child instanceof THREE.Light)) return;
+      child.layers.enable(LAYER);
+      lamps.push({ lamp: child, intensity: child.intensity });
+      child.intensity = 0;
+    });
+    // The room light is worked out again before the next frame, so it needs no restoring.
+    light.uRoom.value.forEach((v) => v.set(0.75, 0.735, 0.71));
+    light.uWindow.value.forEach((v) => v.set(1.7, 1.75, 1.85));
+
+    const ratio = renderer.getPixelRatio();
+    const full = renderer.getSize(new THREE.Vector2());
+    const clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
+    const background = scene.background;
+    scene.background = null;
+    renderer.setClearColor('#1a242e', 1);
+    renderer.setScissorTest(true);
+    renderer.setViewport(0, 0, width / ratio, height / ratio);
+    renderer.setScissor(0, 0, width / ratio, height / ratio);
+    // This camera sees only the item, so the shadows of the room must not be redrawn now.
+    const { autoUpdate, needsUpdate } = renderer.shadowMap;
+    Object.assign(renderer.shadowMap, { autoUpdate: false, needsUpdate: false });
+    renderer.render(scene, camera);
+    Object.assign(renderer.shadowMap, { autoUpdate, needsUpdate });
+    const canvas = Object.assign(document.createElement('canvas'), { width, height });
+    canvas.getContext('2d')!.drawImage(renderer.domElement, 0, renderer.domElement.height - height, width, height, 0, 0, width, height);
+
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, full.x, full.y);
+    renderer.setClearColor(clear, alpha);
+    scene.background = background;
+    lamps.forEach(({ lamp, intensity }) => { lamp.intensity = intensity; });
+    scene.remove(object);
+    return canvas.toDataURL('image/webp', 0.9);
+  }
+}

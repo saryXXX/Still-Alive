@@ -1,0 +1,199 @@
+import * as THREE from 'three';
+import type RAPIER from '@dimforge/rapier3d-compat';
+import { ITEM_KINDS, type ItemKind } from '../../balance/items';
+import { en } from '../../i18n/en';
+import { GROUND, type Belongings } from '../../inventory/Belongings';
+import { sizeOf, type Stack, type Store } from '../../inventory/Store';
+import { LAYER, type Physics, type Vec3 } from '../../physics/Physics';
+import type { Builder } from '../apartment/Builder';
+import type { Shelf } from '../apartment/Frame';
+import { Interactable, type UseResult } from '../apartment/interactables';
+import { lit, type RoomLight } from '../apartment/materials';
+import { LOOKS, buildItem } from './looks';
+
+/** An item that can be seen and picked up. */
+export class ItemThing extends Interactable {
+  constructor(private readonly stack: Stack, place: string, private readonly belongings: Belongings) {
+    super(`item-${stack.uid}`, 'item');
+    this.storage = place === GROUND ? null : place;
+  }
+
+  override get label(): string { return en.items[this.stack.kind].name + (this.stack.count > 1 ? ` (${this.stack.count})` : ''); }
+  get verb(): string { return en.verbs.take; }
+
+  use(): UseResult {
+    const { belongings, stack } = this;
+    const { name } = en.items[stack.kind];
+    const result = belongings.take(stack.uid);
+    if (typeof result === 'number') return { say: `${en.took} ${name}${result > 1 ? ` (${result})` : ''}` };
+    return { say: result === 'noRoom' && !belongings.pack ? en.refusals.noRoomPockets : en.refusals[result] };
+  }
+}
+
+interface View { key: string; group: THREE.Group; pile: THREE.Group; collider: RAPIER.Collider; at: Vec3; }
+
+/** Shows every item lying around or standing in furniture, exactly as the inventory has it. */
+export class ItemViews {
+  private readonly shapes = new Map<ItemKind, THREE.Group>();
+  private readonly views = new Map<string, Map<number, View>>();
+  private readonly shelves = new Map<string, Shelf[]>();
+  private readonly labels = new Map<THREE.Texture, THREE.Material>();
+
+  constructor(
+    private readonly b: Builder, private readonly physics: Physics, private readonly belongings: Belongings,
+    private readonly light: RoomLight, private readonly moved: (at: Vec3) => void,
+  ) {
+    belongings.listen((place) => { if (place) this.sync(place); });
+    this.sync(GROUND);
+  }
+
+  addShelves(place: string, shelves: Shelf[]): void {
+    this.shelves.set(place, shelves);
+    this.sync(place);
+  }
+
+  /** The shape of one item. Clone it before use. */
+  shape(kind: ItemKind): THREE.Group {
+    let shape = this.shapes.get(kind);
+    if (!shape) {
+      shape = buildItem(this.b, kind, (map) => this.label(map));
+      this.shapes.set(kind, shape);
+    }
+    return shape;
+  }
+
+  private readonly specials = new Map<string, THREE.Group>();
+
+  /** Something held in the hand: an item, an item without its cap, or a shape of its own. Built once, returned as a copy. */
+  special(name: string, what: ItemKind | 'open' | ((b: Builder) => void)): THREE.Group {
+    let group = this.specials.get(name);
+    if (!group) {
+      group = new THREE.Group();
+      if (what === 'open') group.add(buildItem(this.b, 'water', (map) => this.label(map), true));
+      else if (typeof what === 'string') group.add(this.shape(what).clone());
+      else group.add(this.b.detached(() => what(this.b)));
+      this.specials.set(name, group);
+    }
+    return group.clone();
+  }
+
+  private label(map: THREE.Texture): THREE.Material {
+    const material = this.labels.get(map) ?? lit(new THREE.MeshStandardMaterial({ map, roughness: 0.75 }), this.light);
+    this.labels.set(map, material);
+    return material;
+  }
+
+  /** Builds every shape now, so finding a new item never causes a stutter. */
+  prepare(): void { for (const kind of ITEM_KINDS) this.shape(kind); }
+
+  /** Hides one piece of this item while it is in the hand. Returns the way to put it back. */
+  hold(uid: number): () => void {
+    for (const known of this.views.values()) {
+      const view = known.get(uid);
+      if (!view) continue;
+      // Shelves wrap the pile in one more group, for laying tall things down.
+      const pile = view.pile, one = pile.children.length > 1 ? pile.children.at(-1)! : pile;
+      const show = (visible: boolean) => { one.visible = visible; this.moved(view.at); };
+      show(false);
+      return () => show(true);
+    }
+    return () => {};
+  }
+
+  private sync(place: string): void {
+    const shelves = this.shelves.get(place);
+    if (!shelves && place !== GROUND) return;
+    const known = this.views.get(place) ?? new Map<number, View>();
+    this.views.set(place, known);
+    const current = new Map<number, () => View>();
+    if (shelves) {
+      const store = this.belongings.store(place);
+      for (const stack of store.stacks) current.set(stack.uid, () => this.stand(stack, store, shelves));
+    } else for (const { stack, at, turn } of this.belongings.loose.values()) current.set(stack.uid, () => this.lay(stack, at, turn));
+
+    for (const [uid, view] of known) {
+      const stack = this.belongings.find(uid);
+      if (stack && current.has(uid) && view.key === keyOf(stack.stack)) { current.delete(uid); continue; }
+      view.group.removeFromParent();
+      this.physics.removeBox(view.collider);
+      known.delete(uid);
+      this.moved(view.at);
+    }
+    for (const [uid, build] of current) {
+      const view = build();
+      known.set(uid, view);
+      this.moved(view.at);
+    }
+  }
+
+  private lay(stack: Stack, at: Vec3, turn: number): View {
+    const [w, h, d] = LOOKS[stack.kind].size;
+    const group = this.pile(stack.kind, stack.count);
+    group.position.set(...at);
+    group.rotation.y = turn;
+    this.b.root.add(group);
+    // A generous box, so small things are easy to point at.
+    const c = Math.abs(Math.cos(turn)), s = Math.abs(Math.sin(turn));
+    return this.view(stack, GROUND, group, group, at, [w * c + d * s, h * stack.count, w * s + d * c], null);
+  }
+
+  private stand(stack: Stack, store: Store, shelves: Shelf[]): View {
+    const shelf = shelves[Math.floor(stack.y / store.shelfRows)]!;
+    const [gw, gh] = sizeOf(stack.kind, stack.turned);
+    const u = (stack.x + gw / 2) / store.width, v = ((stack.y % store.shelfRows) + gh / 2) / store.shelfRows;
+    const at: Vec3 = [
+      shelf.corner[0] + shelf.across[0] * u + shelf.forward[0] * v,
+      shelf.corner[1],
+      shelf.corner[2] + shelf.across[1] * u + shelf.forward[1] * v,
+    ];
+    let [w, h, d] = LOOKS[stack.kind].size;
+    const flat = h > shelf.clear;
+    const count = flat ? 1 : Math.max(1, Math.min(stack.count, Math.floor(shelf.clear / h)));
+    const pile = this.pile(stack.kind, count);
+    const group = new THREE.Group();
+    group.add(pile);
+    if (flat) {
+      // Too tall for this shelf: laid down with its top toward the front.
+      pile.rotation.x = Math.PI / 2;
+      pile.position.set(0, d / 2, -h / 2);
+      [h, d] = [d, h];
+    }
+    const front = Math.atan2(shelf.forward[0], shelf.forward[1]);
+    group.rotation.y = front + (stack.turned ? Math.PI / 2 : 0);
+    const pivot = shelf.part?.pivot ?? [0, 0, 0];
+    group.position.set(at[0] - pivot[0], at[1] - pivot[1], at[2] - pivot[2]);
+    (shelf.part?.group ?? this.b.root).add(group);
+    if (stack.turned !== Math.abs(shelf.forward[0]) > Math.abs(shelf.forward[1])) [w, d] = [d, w];
+    return this.view(stack, store.id, group, pile, at, [w, h * count, d], shelf);
+  }
+
+  private view(stack: Stack, place: string, group: THREE.Group, pile: THREE.Group, at: Vec3, [w, h, d]: Vec3, shelf: Shelf | null): View {
+    const p = [0, 1, 2].map((i) => at[i]! - (shelf?.part ? shelf.part.pivot[i]! : -this.b.origin[i]!));
+    const grow = shelf ? 0.004 : 0.012;
+    const collider = this.physics.addBox(
+      [p[0]! - w / 2 - grow, p[1]!, p[2]! - d / 2 - grow], [p[0]! + w / 2 + grow, p[1]! + h + grow, p[2]! + d / 2 + grow],
+      LAYER.touch, { thing: new ItemThing(stack, place, this.belongings) }, shelf?.part?.body,
+    );
+    return { key: keyOf(stack), group, pile, collider, at };
+  }
+
+  private pile(kind: ItemKind, count: number): THREE.Group {
+    const group = new THREE.Group();
+    for (let i = 0; i < count; i++) {
+      const one = this.shape(kind).clone();
+      one.position.y = i * LOOKS[kind].size[1];
+      one.rotation.y = i * 0.5 * (LOOKS[kind].size[0] === LOOKS[kind].size[2] ? 1 : 0.1);
+      group.add(one);
+    }
+    return group;
+  }
+
+  dispose(): void {
+    for (const shape of [...this.shapes.values(), ...this.specials.values()]) shape.traverse((object) => {
+      if (object instanceof THREE.Mesh && !object.userData.shared) object.geometry.dispose();
+    });
+    for (const material of this.labels.values()) material.dispose();
+  }
+}
+
+const keyOf = ({ x, y, turned, count }: Stack) => `${x},${y},${turned},${count}`;

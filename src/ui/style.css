@@ -42,10 +42,13 @@ p { text-wrap: pretty; }
 }
 
 /* Shade only the corner behind the title. It sits beside the text, not on it. */
-.title-scrim { position: absolute; inset: 25% 25% 0 0; z-index: -1; background: radial-gradient(ellipse 100% 100% at 0% 100%, rgb(8 12 18 / 0.88) 20%, transparent 72%); }
+.title-scrim { position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse 80% 80% at 10% 88%, rgb(8 12 16 / 0.95) 38%, rgb(8 12 16 / 0.6) 66%, transparent 100%); }
 .title-screen { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; }
-.title-screen h1 { font-size: clamp(3.75rem, 13vw, 10.5rem); line-height: 0.86; text-transform: uppercase; letter-spacing: -0.025em; }
-.title-screen .tagline { max-width: 34ch; margin: 20px 0 32px; font-size: 1.25rem; line-height: 1.4; }
+/* The picture has room around the letters. The negative margin lines them up with the text below. */
+.logo { --wide: min(86vw, 44rem, 74vh); position: relative; width: var(--wide); margin-left: calc(var(--wide) * -0.077); }
+.logo img { display: block; width: 100%; height: auto; }
+.logo canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.title-screen .tagline { max-width: 34ch; margin: 12px 0 24px; font-size: 1.25rem; line-height: 1.4; }
 
 .new-game-screen { background: var(--surface); }
 .new-game-screen h1 { font-size: clamp(2rem, 4vw, 3rem); margin-bottom: 32px; }
@@ -75,7 +78,7 @@ p { text-wrap: pretty; }
 .run-screen::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse at center, transparent 52%, rgb(4 6 9 / 0.42) 100%); }
 .dot { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: var(--ink); opacity: 0.6; box-shadow: 0 1px 3px rgb(6 9 13 / 0.8); transition: transform 140ms var(--ease-out), opacity 140ms; }
 .dot.active { transform: scale(2); opacity: 1; background: var(--accent); }
-.prompt { position: absolute; left: 0; right: 0; top: calc(50% + 36px); text-align: center; font-size: 1.1875rem; }
+.prompt { white-space: pre-line; position: absolute; left: 0; right: 0; top: calc(50% + 36px); text-align: center; font-size: 1.1875rem; }
 .message { position: absolute; left: 50%; bottom: 18%; width: min(48ch, 88vw); transform: translateX(-50%); text-align: center; font-size: 1.25rem; line-height: 1.4; }
 .time { position: absolute; left: 28px; bottom: 22px; font-variant-numeric: tabular-nums; }
 .controls div { display: flex; gap: 14px; }
@@ -83,6 +86,68 @@ p { text-wrap: pretty; }
 .controls dd { margin: 0; color: var(--ink-soft); }
 .controls.hint { position: absolute; right: 28px; bottom: 22px; }
 .controls.hint dd { color: var(--ink); }
+
+/* Inventory. Every grid shares one cell size, so items look the same everywhere. */
+.bag-screen { --cell: clamp(38px, min(4.1vw, 7.2vh), 60px); display: grid; align-content: safe center; justify-content: center; gap: 14px; background: rgb(8 11 15 / 0.42); padding: 16px; user-select: none; }
+/* Out of the way while the player eats, so the hands can be seen. */
+.bag-screen { transition: opacity 180ms cubic-bezier(0.23, 1, 0.32, 1); }
+.bag-screen.aside { opacity: 0; }
+.bag { display: grid; grid-template-columns: auto minmax(250px, 300px); gap: 20px 32px; padding: 20px 24px 24px; border-radius: var(--radius); background: var(--surface); box-shadow: 0 24px 60px rgb(4 6 9 / 0.55); }
+.bag header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
+.bag h1 { font-size: 2rem; }
+.bag h2 { margin-bottom: 8px; font-size: 1.0625rem; font-weight: 600; line-height: 1.2; }
+.bag-panels { display: flex; flex-wrap: wrap; gap: 24px 32px; align-items: flex-start; }
+.bag-panel { display: grid; gap: 8px; justify-content: start; align-content: start; }
+.bag-panel h2 { margin: 0; }
+.bag-own { display: grid; gap: 20px; }
+.grid {
+  position: relative; width: calc(var(--columns) * var(--cell)); height: calc(var(--rows) * var(--cell)); background-color: #10171e;
+  background-image: linear-gradient(to right, #2a3641 1px, transparent 1px), linear-gradient(to bottom, #2a3641 1px, transparent 1px);
+  background-size: var(--cell) var(--cell); box-shadow: inset -1px -1px #2a3641;
+}
+.tile, .aim { position: absolute; left: calc(var(--x) * var(--cell) + 1px); top: calc(var(--y) * var(--cell) + 1px); width: calc(var(--w) * var(--cell) - 1px); height: calc(var(--h) * var(--cell) - 1px); }
+.tile { padding: 0; border: 0; overflow: hidden; background: #1a242e; cursor: grab; touch-action: none; }
+.tile img, .ghost img { position: absolute; left: 50%; top: 50%; width: calc(var(--w) * var(--cell)); height: calc(var(--h) * var(--cell)); max-width: none; transform: translate(-50%, -50%); pointer-events: none; }
+.tile img.turned, .ghost img.turned { transform: translate(-50%, -50%) rotate(90deg); }
+.tile::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 1px #40505e; pointer-events: none; }
+.tile[aria-pressed='true']::after { box-shadow: inset 0 0 0 2px var(--accent); }
+.tile:focus-visible { outline-offset: 1px; z-index: 2; }
+.tile:active { cursor: grabbing; }
+.tile.lifted { opacity: 0.35; }
+.count { position: absolute; right: 5px; bottom: 1px; font-size: 0.9375rem; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #0b1016, 0 0 5px #0b1016; }
+.portions { position: absolute; left: 4px; right: 4px; bottom: 4px; height: 3px; background: #0b1016; }
+.portions::after { content: ''; position: absolute; inset: 0; background: var(--ink-soft); transform-origin: left; transform: scaleX(var(--left)); }
+.state { position: absolute; left: 6px; top: 6px; width: 9px; height: 9px; border-radius: 50%; background: #d9b44a; box-shadow: 0 0 0 2px #1a242e; }
+.state.spoiled { border-radius: 0; background: #e0604c; }
+.aim { background: rgb(122 178 120 / 0.38); box-shadow: inset 0 0 0 2px #8cc98a; pointer-events: none; }
+.aim.refused { background: rgb(224 96 76 / 0.32); box-shadow: inset 0 0 0 2px #e0604c; }
+.ghost { position: fixed; left: 0; top: 0; z-index: 10; width: calc(var(--w) * var(--cell)); height: calc(var(--h) * var(--cell)); overflow: hidden; opacity: 0.88; pointer-events: none; box-shadow: 0 10px 24px rgb(4 6 9 / 0.55); }
+.ghost.outside { opacity: 0.6; }
+.dragging, .dragging * { cursor: grabbing; }
+.bag-side { display: flex; flex-direction: column; gap: 14px; }
+.bag-detail { flex: 1; min-height: 330px; }
+.bag-detail h2 { margin: 0; font-size: 1.375rem; }
+.bag-detail p { line-height: 1.4; }
+.quality { margin-bottom: 8px; font-size: 0.9375rem; }
+.quality.trashy { color: #a7adb3; } .quality.common { color: #8cc98a; } .quality.uncommon { color: #c4a1f2; } .quality.legendary { color: #e9c04f; } .quality.mythical { color: #ff8a78; }
+.facts { margin: 10px 0 16px; padding: 0; list-style: none; line-height: 1.45; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.facts .stale { color: #e4c263; } .facts .spoiled { color: #ff8a78; }
+.bag-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.bag-actions .button { min-height: 42px; padding: 6px 16px; }
+.bag-status { min-height: 1.4em; line-height: 1.4; color: var(--accent); }
+.bag-note { max-width: 32ch; line-height: 1.4; color: var(--ink-soft); }
+.bag-load { font-size: 0.9375rem; line-height: 1.45; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.bag-load .heavy { color: var(--accent); }
+.bar { position: relative; height: 6px; margin-bottom: 8px; overflow: hidden; background: #26323d; }
+.bar::before { content: ''; position: absolute; inset: 0; background: var(--ink-soft); transform-origin: left; transform: scaleX(var(--load)); }
+.bar.heavy::before { background: var(--accent); }
+.bar::after { content: ''; position: absolute; top: 0; bottom: 0; left: calc(var(--comfortable) * 100%); width: 2px; background: var(--ink); }
+.bag-help { text-align: center; font-size: 0.9375rem; color: var(--ink); text-shadow: 0 1px 3px rgb(6 9 13 / 0.9); }
+
+.failed-screen { display: grid; align-content: center; justify-items: start; justify-content: center; gap: 16px; padding: 24px; background: #05070a; }
+.failed-screen h1 { font-size: 2rem; }
+.failed-screen p { max-width: 52ch; line-height: 1.5; }
+.failed-screen .detail { color: var(--ink-soft); font-size: 0.9375rem; }
 
 .loading-screen { display: grid; place-items: center; background: #05070a; font-size: 1.25rem; }
 
@@ -102,5 +167,19 @@ p { text-wrap: pretty; }
 
 @media (max-width: 760px) {
   .new-game { grid-template-columns: minmax(0, 1fr); }
+  .bag-screen { --cell: clamp(26px, min(4.9vw, 6.4vh), 38px); padding: 8px; }
+  .bag { grid-template-columns: auto minmax(150px, 210px); gap: 12px 16px; padding: 12px 14px 14px; font-size: 0.9375rem; }
+  .bag h1 { font-size: 1.5rem; }
+  .bag header .button, .bag-actions .button { min-height: 36px; padding: 4px 12px; font-size: 0.9375rem; }
+  .bag-panels { flex-wrap: nowrap; gap: 14px; }
+  .bag-own { gap: 12px; }
+  .bag-note { max-width: 24ch; }
+  .bag-detail { min-height: 290px; }
+  .bag-detail h2 { font-size: 1.125rem; }
+}
+@media (max-width: 540px) {
+  .bag { grid-template-columns: minmax(0, 1fr); }
+  .bag-panels { flex-wrap: wrap; }
+  .bag-detail { min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .button:active { transform: none; } }
