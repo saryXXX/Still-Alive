@@ -1,9 +1,10 @@
 import type { Run } from '../core/Run';
 import { en } from '../i18n/en';
 import type { NoteName } from '../world/apartment/interactables';
-import { el, type Screen } from './dom';
+import { el, keycap, type Screen } from './dom';
 import { icon } from './icons';
-import { NeedsPanel } from './NeedsPanel';
+import { ConditionPanel } from './ConditionPanel';
+import { soundSliders } from './SoundPanel';
 import { moveKeys, storeSettings, type Settings } from './settings';
 
 const HINT_SECONDS = 14;
@@ -15,13 +16,12 @@ export class RunScreen implements Screen {
   onEscape: () => void;
   private readonly prompt = el('p', { className: 'prompt' });
   private readonly dot = el('div', { className: 'dot' });
-  private readonly time = el('p', { className: 'time' });
   private readonly message = el('p', { className: 'message', role: 'status' });
   private readonly hint = controls('hint');
   private readonly goal = el('p', { className: 'goal', role: 'status' });
   private readonly caption = el('p', { className: 'caption' });
   private readonly breath = el('div', { className: 'breath', role: 'meter', ariaLabel: en.breath, ariaValueMin: '0', ariaValueMax: '100' });
-  private readonly needs: NeedsPanel;
+  private readonly condition: ConditionPanel;
   private shownBreath = -1;
   private shownWeak = -1;
   private messageLeft = 0;
@@ -30,9 +30,15 @@ export class RunScreen implements Screen {
 
   constructor(private readonly run: Run, private readonly settings: Settings, onPause: () => void) {
     this.onEscape = onPause;
-    this.needs = new NeedsPanel(run.needs);
+    this.condition = new ConditionPanel(run, () => this.toggleGauges());
     this.element = el('main', { className: 'screen run-screen' }, this.goal, this.dot, this.breath, this.prompt, this.message, this.caption,
-      el('div', { className: 'condition' }, this.needs.element, this.time), this.hint);
+      this.condition.element, this.hint);
+  }
+
+  /** H, or the button. The choice is kept. */
+  toggleGauges(): void {
+    this.settings.gauges = !this.settings.gauges;
+    storeSettings(this.settings);
   }
 
   say(text: string): void {
@@ -40,30 +46,39 @@ export class RunScreen implements Screen {
     this.messageLeft = MESSAGE_SECONDS;
   }
 
+  /** Answers a press of the key at once, while the hand is still on its way. */
+  press(): void {
+    this.dot.animate([{ scale: 1 }, { scale: 1.7 }, { scale: 1 }], { duration: 240, easing: 'ease-out' });
+    // The words make room for the hand.
+    this.prompt.animate([{ opacity: 1, scale: 1 }, { opacity: 0.15, scale: 0.96, offset: 0.3 }, { opacity: 0.15, offset: 0.65 }, { opacity: 1, scale: 1 }], { duration: 620, easing: 'ease-out' });
+  }
+
   refresh(seconds: number, locked: boolean): void {
-    const { focus, clock } = this.run;
+    const { focus } = this.run;
     this.refreshCondition();
+    this.element.classList.toggle('free', !locked);
     const { call, story } = this.run, next = this.settings.goals ? story.goal : null;
     const goal = call.phase === 'ringing' ? en.call.ringing : call.active ? en.call.talking : next ? en.goals[next] : '';
     if (this.goal.textContent !== goal) this.goal.textContent = goal;
     const nadia = call.speaking;
     const caption = nadia ? `${en.call.name}: ${nadia.text}` : call.active ? '' : this.run.hearsTelevision ? this.run.apartment.tv.text ?? '' : '';
     if (this.caption.textContent !== caption) this.caption.textContent = caption;
-    const prompt = !locked ? en.clickToLook : focus ? `E  ${focus.verb} ${focus.label}` : '';
-    const search = !locked ? '' : focus?.storage ? `Tab  ${en.search}` : this.run.canFill ? `F  ${en.fill}` : '';
-    const time = `${en.day} ${clock.day}, ${clock.label}`;
+    const prompt = !locked ? en.clickToLook : focus ? `${focus.verb} ${focus.label}` : '';
+    const more = !locked ? null : focus?.storage ? ['Tab', en.search] as const : this.run.canFill ? ['F', en.fill] as const : null;
     // A message that arrives behind the inventory waits until it can be read.
     if (this.messageLeft > 0 && this.element.isConnected && (this.messageLeft -= seconds) <= 0) this.message.textContent = '';
     if (this.hintLeft > 0 && locked && (this.hintLeft -= seconds) <= 0) this.hint.remove();
-    if (this.shown === prompt + search + time) return;
-    this.shown = prompt + search + time;
-    this.prompt.textContent = search ? `${prompt}\n${search}` : prompt;
+    const key = `${locked} ${prompt} ${more?.[1]}`;
+    if (this.shown === key) return;
+    this.shown = key;
+    this.prompt.replaceChildren(
+      ...(prompt ? [el('span', {}, ...(locked ? [keycap('E')] : []), prompt)] : []),
+      ...(more ? [el('span', {}, keycap(more[0]), more[1])] : []));
     this.dot.classList.toggle('active', locked && focus !== null);
-    this.time.textContent = time;
   }
 
   private refreshCondition(): void {
-    this.needs.refresh();
+    this.condition.refresh(this.settings.gauges);
     const { stamina, winded, mostStamina, health } = this.run.needs;
     const breath = Math.round(stamina * 100);
     if (breath !== this.shownBreath) {
@@ -72,7 +87,7 @@ export class RunScreen implements Screen {
       this.breath.ariaValueNow = String(breath);
     }
     // Shown only while there is something to see.
-    this.breath.classList.toggle('shown', stamina < mostStamina - 0.01);
+    this.breath.classList.toggle('shown', !this.settings.gauges && stamina < mostStamina - 0.01);
     this.breath.classList.toggle('winded', winded);
     // The edges of the view close in as health runs out.
     const weak = Math.round(Math.max(0, 1 - health / 0.5) * 50) / 50;
@@ -80,15 +95,18 @@ export class RunScreen implements Screen {
   }
 }
 
+/** `W A S D` becomes four keys, `E or click` one key and words. */
+const keysOf = (text: string): (Node | string)[] => (text === en.mouse ? [text] : text.split(' ').map((part) => (/^[a-z]/.test(part) ? ` ${part}` : keycap(part))));
+
 function controls(className: string): HTMLElement {
-  const { move, look, use, run, crouch, bag, phone, pause } = en.controlList;
-  const rows = [[moveKeys, move], [en.mouse, look], [`E ${en.orClick}`, use], ['Shift', run], ['C', crouch], ['Tab', bag], ['P', phone], ['Esc', pause]];
-  return el('dl', { className: `controls ${className}` }, ...rows.map(([key, text]) => el('div', {}, el('dt', {}, key!), el('dd', {}, text!))));
+  const { move, look, use, run, crouch, bag, phone, gauges, pause } = en.controlList;
+  const rows = [[moveKeys, move], [en.mouse, look], [`E ${en.orClick}`, use], ['Shift', run], ['C', crouch], ['Tab', bag], ['P', phone], ['H', gauges], ['Esc', pause]];
+  return el('dl', { className: `controls ${className}` }, ...rows.map(([key, text]) => el('div', {}, el('dt', {}, ...keysOf(key!)), el('dd', {}, text!))));
 }
 
 export function noteScreen(note: NoteName, onClose: () => void): Screen {
   const { heading, body, signature } = en.notes[note];
-  const close = el('button', { type: 'button', className: 'button', onclick: onClose }, `${en.putBack} (E)`);
+  const close = el('button', { type: 'button', className: 'button', onclick: onClose }, en.putBack, keycap('E'));
   const element = el('main', { className: 'screen note-screen' },
     el('article', { className: 'note' },
       el('h1', {}, heading),
@@ -119,14 +137,12 @@ export function pauseScreen({ settings, onResume, onVolume, onSave, onQuit, onLe
     value.textContent = settings.sensitivity.toFixed(1);
     storeSettings(settings);
   });
-  const volume = el('input', { type: 'range', id: 'volume', min: '0', max: '1', step: '0.05' });
-  volume.value = String(settings.volume);
-  const loudness = el('output', {});
-  const showLoudness = () => { loudness.textContent = settings.volume ? `${Math.round(settings.volume * 100)}%` : en.soundOff; };
-  showLoudness();
-  volume.addEventListener('input', () => { settings.volume = Number(volume.value); showLoudness(); onVolume(); storeSettings(settings); });
   const goals = el('input', { type: 'checkbox', id: 'goals', checked: settings.goals });
   goals.addEventListener('change', () => { settings.goals = goals.checked; storeSettings(settings); });
+  const steps = el('input', { type: 'checkbox', id: 'head-movement', checked: settings.headMovement });
+  steps.addEventListener('change', () => { settings.headMovement = steps.checked; storeSettings(settings); });
+  const gauges = el('input', { type: 'checkbox', id: 'gauges', checked: settings.gauges });
+  gauges.addEventListener('change', () => { settings.gauges = gauges.checked; storeSettings(settings); });
   const status = el('p', { className: 'pause-status', role: 'status' });
   const save = onSave && el('button', { type: 'button', className: 'button' }, icon('disk'), en.saves.save);
   save?.addEventListener('click', () => {
@@ -151,9 +167,8 @@ export function pauseScreen({ settings, onResume, onVolume, onSave, onQuit, onLe
   const element = el('main', { className: 'screen pause-screen' },
     el('h1', {}, en.paused),
     el('div', { className: 'panel' },
-    el('div', { className: 'slider' }, icon('mouse'), el('label', { htmlFor: slider.id }, en.sensitivity), slider, value),
-    el('div', { className: 'slider' }, icon('sound'), el('label', { htmlFor: volume.id }, en.volume), volume, loudness),
-    el('label', { className: 'check', htmlFor: goals.id }, goals, en.showGoals),
+    el('div', { className: 'sliders' }, el('div', { className: 'slider' }, icon('mouse'), el('label', { htmlFor: slider.id }, en.sensitivity), slider, value), ...soundSliders(settings, onVolume)),
+    el('div', { className: 'checks' }, el('label', { className: 'check', htmlFor: goals.id }, goals, en.showGoals), el('label', { className: 'check', htmlFor: steps.id }, steps, en.headMovement), el('label', { className: 'check', htmlFor: gauges.id }, gauges, en.condition.setting)),
     el('h2', {}, en.controls),
     controls('list'),
     el('p', { className: 'rule' }, en.savedOnQuit)),

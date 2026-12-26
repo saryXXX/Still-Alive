@@ -29,7 +29,7 @@ const GLASS = /* glsl */ `
   uniform sampler2D uView;
   uniform vec2 uScreen;
   uniform vec3 uLamp;
-  uniform float uTime, uGlow;
+  uniform float uTime, uGlow, uFlash;
   varying vec3 vWorld;
   ${NOISE}
 
@@ -101,6 +101,8 @@ const GLASS = /* glsl */ `
       bent += vec3(1.0, 0.5, 0.17) * near * (0.12 + 1.3 * smoothstep(0.35, 0.95, dot(wet.xy, normalize(to))));
       color = mix(color, bent, wet.z);
     }
+    // Lightning behind the clouds: the sky first, and every drop on the glass.
+    color += uFlash * vec3(0.52, 0.6, 0.86) * (0.1 + 0.34 * smoothstep(0.25, 1.0, uv.y) + color * 1.6 + 0.25 * wet.z);
     // The lamp mirrored in the glass.
     vec2 mirrored = (p - uLamp.xy - vec2(-0.05, 0.02)) * vec2(1.0, 0.75);
     color += vec3(1.0, 0.46, 0.15) * uGlow * (0.1 * exp(-dot(mirrored, mirrored) * 26.0) + 0.05 * exp(-dot(mirrored, mirrored) * 4.0));
@@ -242,7 +244,7 @@ export class MenuRoom {
   private readonly camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 20);
   private readonly view = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: 4 });
   private readonly uniforms = {
-    uView: { value: this.view.texture }, uScreen: { value: new THREE.Vector2(1, 1) }, uLamp: { value: new THREE.Vector3() }, uTime: { value: 40 }, uGlow: { value: 0 },
+    uView: { value: this.view.texture }, uScreen: { value: new THREE.Vector2(1, 1) }, uLamp: { value: new THREE.Vector3() }, uTime: { value: 40 }, uGlow: { value: 0 }, uFlash: { value: 0 },
   };
   private readonly wood = new THREE.MeshStandardMaterial({ color: '#4a3524', roughness: 0.9 });
   private readonly plaster = new THREE.MeshStandardMaterial({ color: '#6d8ba8', roughness: 0.95 });
@@ -258,6 +260,9 @@ export class MenuRoom {
   /** Where the pointer is, -1 to 1. */
   private readonly pointer = new THREE.Vector2();
   private readonly globe: THREE.MeshStandardMaterial;
+  private readonly sky = new THREE.DirectionalLight('#8a86b0', 0.28);
+  /** Seconds since the last lightning, and how strong it was. */
+  private flashed = { ago: 99, strength: 0 };
   private lit = false;
   /** 0 to 1 while the lamp is being lit. */
   private warmth = 0;
@@ -301,7 +306,7 @@ export class MenuRoom {
     scene.add(lamp, this.sheet);
 
     // Cold light from the window, and a trace of the lamp coming back from the room.
-    const sky = new THREE.DirectionalLight('#8a86b0', 0.28);
+    const { sky } = this;
     sky.position.set(-0.4, 0.8, -1);
     scene.add(sky, new THREE.HemisphereLight('#5a7090', '#3a2a1c', 0.75));
 
@@ -330,6 +335,9 @@ export class MenuRoom {
     scene.add(this.motes);
     addEventListener('pointermove', (event) => this.pointer.set((event.clientX / innerWidth) * 2 - 1, (event.clientY / innerHeight) * 2 - 1));
   }
+
+  /** Lightning far away, 0 to 1. Soft, and never more than two pulses: quick flashes can harm people. */
+  flash(strength: number): void { this.flashed = { ago: 0, strength }; }
 
   /** The wood arrives with the textures of the apartment. The lamp is lit once it is there. */
   furnish(wood: Maps, plaster: Maps): void {
@@ -390,6 +398,10 @@ export class MenuRoom {
     const { uTime, uGlow } = this.uniforms, { camera } = this;
     const step = Math.min(seconds, 0.1);
     if (!still) uTime.value += step;
+    const { flashed } = this, ago = (flashed.ago += step);
+    const pulse = (at: number, fall: number) => (ago < at ? 0 : Math.min(1, (ago - at) / 0.05) * Math.exp(-(ago - at) * fall));
+    this.uniforms.uFlash.value = still ? 0 : flashed.strength * (0.75 * pulse(0, 7) + 0.6 * pulse(0.38, 3.6));
+    this.sky.intensity = 0.28 + 1.9 * this.uniforms.uFlash.value;
     if (this.lit) this.warmth = still ? 1 : Math.min(1, this.warmth + step / 1.6);
     const t = uTime.value, unsteady = still ? 1 : 0.93 + 0.05 * Math.sin(t * 7.3 + 2 * Math.sin(t * 1.9)) + 0.04 * Math.sin(t * 13.1 + 3 * Math.sin(t * 0.7));
     uGlow.value = this.warmth * this.warmth * (3 - 2 * this.warmth) * unsteady;

@@ -1,0 +1,64 @@
+import type { Run } from '../core/Run';
+import { en } from '../i18n/en';
+import { stateOf } from '../player/Needs';
+import { el, keycap } from './dom';
+import { icon } from './icons';
+import { NeedsPanel } from './NeedsPanel';
+
+export type BodyState = keyof typeof en.condition.states;
+
+/** What matters most about the body right now. Only things the game really simulates. */
+export function bodyState({ needs, belongings }: Pick<Run, 'needs' | 'belongings'>): BodyState {
+  if (needs.health < 0.35) return 'failing';
+  if (needs.water <= 0) return 'dehydrated';
+  if (needs.food <= 0) return 'starving';
+  if (stateOf(needs.water) === 'critical') return 'thirsty';
+  if (stateOf(needs.food) === 'critical') return 'hungry';
+  if (needs.winded) return 'winded';
+  if (stateOf(needs.rest) === 'critical') return 'exhausted';
+  if (belongings.overloaded) return 'overloaded';
+  if (needs.health < 0.75) return 'weak';
+  return [needs.food, needs.water, needs.rest].some((value) => stateOf(value) !== 'fine') ? 'worn' : 'fine';
+}
+
+/** Gauges, the state of the body and the time, in the corner of the view. They can be put away; dangers still show. */
+export class ConditionPanel {
+  readonly element: HTMLElement;
+  private readonly needs: NeedsPanel;
+  /** The same gauges once more. Only those in danger show, and only while the panel is away. */
+  private readonly dangers: NeedsPanel;
+  private readonly state = el('p', { className: 'body-state' });
+  private readonly time = el('p', { className: 'time' });
+  private readonly panel: HTMLElement;
+  private readonly toggle: HTMLButtonElement;
+  private readonly label = el('span', {});
+  private shown = '';
+
+  constructor(private readonly run: Run, onToggle: () => void) {
+    this.needs = new NeedsPanel(run.needs, true);
+    this.dangers = new NeedsPanel(run.needs);
+    this.dangers.element.classList.add('dangers');
+    this.panel = el('div', { className: 'condition-panel' }, this.needs.element, this.state, this.time);
+    this.toggle = el('button', { type: 'button', className: 'condition-toggle', onclick: onToggle }, icon('eye'), this.label, keycap('H'));
+    // A click on the button must not catch the mouse as a click on the view does.
+    this.toggle.addEventListener('mousedown', (event) => event.stopPropagation());
+    this.element = el('div', { className: 'condition' }, this.panel, this.dangers.element, this.toggle);
+  }
+
+  /** `visible` is what the player chose. The body goes on in either case. */
+  refresh(visible: boolean): void {
+    this.needs.refresh();
+    this.dangers.refresh();
+    const { clock } = this.run, state = bodyState(this.run), time = `${en.day} ${clock.day}, ${clock.label}`;
+    const key = `${visible} ${state} ${time}`;
+    if (key === this.shown) return;
+    this.shown = key;
+    this.state.textContent = en.condition.states[state];
+    this.state.dataset.state = state;
+    this.time.textContent = time;
+    this.element.classList.toggle('away', !visible);
+    this.panel.inert = !visible;
+    this.label.textContent = visible ? en.condition.hide : en.condition.show;
+    this.toggle.ariaPressed = String(visible);
+  }
+}

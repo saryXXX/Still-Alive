@@ -17,6 +17,7 @@ export class Input {
   onBag: () => void = () => {};
   onPhone: () => void = () => {};
   onFill: () => void = () => {};
+  onGauges: () => void = () => {};
   /** Called when the mouse is caught or released. */
   onLockChange: (locked: boolean) => void = () => {};
   private readonly down = new Set<string>();
@@ -32,6 +33,7 @@ export class Input {
       if (event.code === 'KeyE') this.onUse();
       if (event.code === 'KeyP') this.onPhone();
       if (event.code === 'KeyF') this.onFill();
+      if (event.code === 'KeyH') this.onGauges();
       if (event.code === 'Tab' || event.code === 'KeyI') this.onBag();
     });
     addEventListener('keyup', (event) => this.down.delete(event.code));

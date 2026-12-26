@@ -1,4 +1,36 @@
 # Testing log
+## 2026-12-26, version 0.9.0: hands, news, menu sound, transfer, gauges
+| Check | Result |
+|---|---|
+| Type check, production build | Pass |
+| Unit tests | 216 of 216 pass, 28 new |
+| Grips: skin against held shape, all sizes | Fingers within 1 mm, nothing deeper than 2.6 mm, no joint past its limit |
+| Browser: 12 meals, phone, call, thumb on the glass, reaching for a door, an item and a switch, running | Looked at one by one, no gaps or torn skin after two fixes |
+| Browser: news from warning to waking up, by itself and skipped with Space | Pass. 77 seconds, in step with the real clock (3.9 of 4.0 s) |
+| Numbers in the spoken news, on the map and in the ticker | The same, and only rising |
+| Menu sound, measured per channel | Music, surroundings and effects heard separately; music at 0 is silent while the rain goes on |
+| Transfer with a real mouse | One, Shift for the stack, joining stacks, overflow into pockets, full pockets, full fridge, nothing lost |
+| Gauges | Hidden by H and by the button, thirst below 7% still shows, choice kept after reload |
+| Pause menu at 1366x756 and 1366x700 | Fits without scrolling |
+| Leaving and continuing a run, twice | Graphics memory the same each time |
+
+**Not tested:** how anything sounds to a person, real mouse look (the test browser cannot capture the pointer), other browsers, small phones, the reduced-motion setting of the system, the RTX 4060.
+## 2026-12-26, version 0.8.2: phone, inventory, walking, reaching hand
+| Check | Result |
+|---|---|
+| Type check, production build | Pass |
+| Unit tests | 188 of 188 pass, 8 new: steps and head movement, reaching hand, place of the phone at four window sizes |
+| Browser: messages open on the phone, P puts it away, answering, Nadia's call | Pass, no console errors |
+| Browser: door, lamp, water bottle and postcard with the reaching hand | Pass, each acts on touch |
+| Inventory with a real mouse: drag to a cell, double-click across, drop outside, R, eat | Pass |
+| Inventory with the fridge open at 1920x935, 1366x700, 1344x756 | Everything fits, cells 66, 45 and 51 px. At 700x674 it scrolls down |
+| Phone at 646x600 | Fits, text 13 px, messages scroll |
+| Footstep sound against the step seen | Together, within 3% of a step |
+| Setting "Move the view with every step" off | View stays level |
+| Render cost, 1344x756, same scene | 25.3 ms, 26.8 ms with a reaching hand, 28.4 ms while running |
+
+**Not tested:** real mouse look while walking (the test browser cannot capture the pointer), how the movement feels, the reduced-motion setting of the system, other browsers, the RTX 4060.
+
 ## 2026-12-26, new menus
 | Check | Result |
 |---|---|

@@ -11,4 +11,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** The name of a key, drawn as a key. */
+export const keycap = (name: string) => el('kbd', {}, name);
+
 export interface Screen { element: HTMLElement; focus?: HTMLElement; onEscape?: () => void; }

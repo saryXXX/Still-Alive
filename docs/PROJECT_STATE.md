@@ -12,7 +12,7 @@ Updated 2026-12-26
 - Five furnished rooms with photographed surfaces and real furniture models, brick city outside. Doors, drawers, cupboards, wardrobe, curtains, fridge, oven and washing machine open and close. Lamps switch on and off. Five notes can be read.
 - 34 kinds of items in 20 containers and on tables. Furniture shows exactly what it holds. Take, store, move, turn, split, drop, eat, drink.
 - Pockets from the start, a backpack in the hall, a weight limit that slows walking and stops running. Food ages, more slowly in the fridge, and shows until which day it keeps. Tins, jerky and dried fruit never go bad.
-- Hands animate every meal and drink. Two taps give water and refill bottles.
+- Jointed hands with real proportions animate every meal and drink, close around whatever is used, and swing while running. The view follows each step; this can be switched off. Two taps give water and refill bottles.
 - Power stops on day 90, 60, 30 or 10 and water on day 100, 70, 40 or 10, by difficulty. Lamps, the alarm clock and the city windows go dark. A fridge stays cold 5 more hours, a freezer 36.
 - Health, food, water, rest and breath. They fall with time, faster on harder levels and when running. Low needs warn, shorten breath and slow walking. No water kills in about 3 days, no food in about 8.
 - Sleep in the bed for 1 to 12 hours: time really passes. Thirst or hunger can wake the player. Too tired: they fall asleep on the floor.
@@ -20,12 +20,16 @@ Updated 2026-12-26
 - Runs are saved in the browser and continue exactly where they stopped: person, items, cupboards, doors, lamps, clock, power and water. Leaving or closing the page saves.
 - Continue, load and delete on the title screen. A damaged save shows a message and leaves the others alone.
 - Death rules: Story loads any save, Survivor returns to the last waking, Harsh goes on as someone new who can find the body and its belongings, Still Alive deletes the save.
+- Before a new run, a warning and three news reports (19:00, 23:10, 02:36) show how the outbreak got out of hand. It can be skipped at any moment.
 - A new run opens in bed: darkness, a phone buzzing in your pocket, a voice behind the wall. E gets up at once. Then the hand takes the phone out.
 - The phone stays in the pocket; P takes it out. If the player says they are coming, Nadia calls: the hand answers and holds the phone to the ear, and she says what to bring. The player can walk meanwhile, or hang up.
 - Phone with missed calls, a city alert and messages from Nadia over the first five days. The first decision, stay or leave, is the answer to her. It is final, saved, and changes later messages and suggestions.
 - The television is on from the start. Its broadcast changes on days 2, 3 and 6 and ends after day 9. Captions on screen. It can be switched off and goes dark with the power.
 - One suggestion at a time shows a new player what to do next. It can be switched off in the pause menu.
-- Sound for steps on three floors, everything that opens, taps, meals, breath, heartbeat, wind, city, distant sirens, and a cough next door. Closed doors muffle. The city falls silent over the days. Volume in the pause menu.
+- Sound for steps on three floors, everything that opens, taps, meals, breath, heartbeat, wind, city, distant sirens, and a cough next door. Closed doors muffle. The city falls silent over the days. Four volumes in the pause menu and on the title screen.
+- The menu has its own storm, room and music.
+- One click moves items between bag and container, Shift takes the whole stack.
+- Gauges, breath, state of the body and time can be hidden with H. Dangers still show.
 - Seven difficulty settings now act in the game and are shown to players: supplies you find, freshness of food, speed of needs, and the days on which electricity and water stop.
 
 ## Partial
@@ -36,6 +40,8 @@ Updated 2026-12-26
 - Spoiled food is refused; illness from it comes with diseases.
 - Dishes, pots, clothes on hangers and shoes are still scenery. The oven, washing machine, TV cupboard and first shoe cupboard hold no items.
 - The front door only answers until phase 9, also after deciding to leave. Staying or leaving changes messages and suggestions, not yet the world.
+- The state of the body has no diseases yet, because diseases are not in the game yet.
+- The news shows no presenter: the reporter speaks by telephone, because a drawn or generated face would look false.
 - The news and Nadia are recordings of a computer voice (Kokoro). The other messages are text only. The phone is not an item: it cannot be dropped, and someone new after a death on Harsh has none.
 - Rain, generator, radio and other people come with weather, the city and the first survivors.
 

@@ -11,18 +11,20 @@ interface Options {
   entries: Promise<Entry[]>;
   onContinue: (entry: Entry) => void;
   onLoad: (entries: Entry[]) => void;
+  onSound: () => void;
 }
 
-export function titleScreen({ onNewGame, entries, onContinue, onLoad }: Options): Screen {
+export function titleScreen({ onNewGame, entries, onContinue, onLoad, onSound }: Options): Screen {
   const start = el('button', { type: 'button', className: 'button primary', onclick: onNewGame }, icon('spark'), en.newGame);
-  const actions = el('div', { className: 'title-actions' }, start);
+  const sound = el('button', { type: 'button', className: 'button', onclick: onSound }, icon('sound'), en.sound.title);
+  const actions = el('div', { className: 'title-actions' }, start, sound);
   // Without readable saves the title simply offers a new game.
   entries.then((list) => {
     const [newest] = list;
     if (!newest) return;
     const resume = el('button', { type: 'button', className: 'button primary', onclick: () => onContinue(newest) }, icon('play'), en.continueGame);
     start.classList.remove('primary');
-    actions.replaceChildren(resume, start, el('button', { type: 'button', className: 'button', onclick: () => onLoad(list) }, icon('folder'), en.saves.title),
+    actions.replaceChildren(resume, start, el('button', { type: 'button', className: 'button', onclick: () => onLoad(list) }, icon('folder'), en.saves.title), sound,
       el('p', { className: 'title-save' }, describe(newest)));
     if (actions.isConnected) resume.focus({ preventScroll: true });
   }, () => {});

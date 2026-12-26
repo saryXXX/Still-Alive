@@ -1,6 +1,18 @@
 import type { Vec3 } from '../physics/Physics';
 import recordings from '../story/recordings.json';
+import type { Levels } from '../ui/settings';
 import { RATE, SOUND_NAMES, isLoop, synthesize, variantsOf, type SoundName } from './synth';
+
+/** What the player can set the loudness of. */
+export type Channel = 'music' | 'ambience' | 'effects';
+const CHANNELS: readonly Channel[] = ['music', 'ambience', 'effects'];
+/** Everything not named here is an effect: what the player does, voices, and the body. */
+const OF: Partial<Record<SoundName, Channel>> = {
+  city: 'ambience', wind: 'ambience', siren: 'ambience', hum: 'ambience', cough: 'ambience', rain: 'ambience', drops: 'ambience', thunder: 'ambience', gust: 'ambience',
+  flame: 'ambience', clock: 'ambience', creaking: 'ambience', clank: 'ambience', piano: 'music', pad: 'music', sting: 'music', bed: 'music',
+};
+/** Needed on the title screen, so they are made first. */
+const EARLY: readonly SoundName[] = ['rain', 'drops', 'flame', 'clock', 'wind', 'pad', 'piano', 'thunder', 'gust', 'creaking', 'clank'];
 
 export interface PlayOptions {
   /** World position. Without one the sound is in the listener's own head or all around. */
@@ -13,8 +25,14 @@ export interface PlayOptions {
   echo?: number;
   /** Stops after this many seconds, for looped sounds. */
   seconds?: number;
+  /** Seconds a loop takes to reach its loudness. */
+  fade?: number;
+  /** Seconds into a loop where it begins. */
+  into?: number;
+  /** A certain version, at exactly its own pitch or `rate`, for music. */
+  version?: number;
 }
-export interface Playing { set(gain: number, hz?: number): void; move(at: Vec3): void; stop(fade?: number): void; }
+export interface Playing { set(gain: number, hz?: number, seconds?: number): void; move(at: Vec3): void; stop(fade?: number): void; }
 /** What the rest of the game needs from sound. Tests use a recorder instead of a loudspeaker. */
 export interface Speaker {
   play(name: SoundName, options?: PlayOptions): void;
@@ -31,16 +49,21 @@ export class AudioManager implements Speaker {
   /** Everything in the world. Goes quiet while paused or asleep; the master volume stays. */
   private world!: GainNode;
   private room!: ConvolverNode;
+  /** One loudness for each channel, and one for its share of the echo. */
+  private readonly channels = new Map<Channel, { dry: GainNode; wet: GainNode }>();
   private readonly buffers = new Map<string, Float32Array | AudioBuffer>();
   private preparing = false;
   private readonly last = new Map<SoundName, number>();
   private level = 1;
-  private volume_ = 0.8;
+  private levels: Levels = { master: 0.8, music: 1, ambience: 1, effects: 1 };
 
-  set volume(value: number) {
-    this.volume_ = value;
-    // Ears judge loudness in ratios, so the middle of the slider should sound like half.
-    if (this.context) this.master.gain.setTargetAtTime(value ** 2, this.context.currentTime, 0.03);
+  /** Ears judge loudness in ratios, so the middle of a slider should sound like half. */
+  mix(levels: Levels): void {
+    this.levels = { ...levels };
+    const { context } = this;
+    if (!context) return;
+    this.master.gain.setTargetAtTime(levels.master ** 2, context.currentTime, 0.03);
+    for (const [name, { dry, wet }] of this.channels) for (const node of [dry, wet]) node.gain.setTargetAtTime(levels[name] ** 2, context.currentTime, 0.03);
   }
 
   /** Browsers allow sound only after a click or key press. Safe to call every time. */
@@ -53,13 +76,23 @@ export class AudioManager implements Speaker {
       guard.threshold.value = -10;
       guard.ratio.value = 8;
       this.master = context.createGain();
-      this.master.gain.value = this.volume_ ** 2;
+      this.master.gain.value = this.levels.master ** 2;
       this.world = context.createGain();
       this.world.gain.value = this.level;
       this.room = context.createConvolver();
-      this.room.buffer = this.smallRoom(context);
+      this.room.buffer = this.echo(context, 0.55, 9.5, 0.25);
       this.world.connect(this.master);
       this.room.connect(this.world);
+      const hall = context.createConvolver();
+      hall.buffer = this.echo(context, 3.2, 2.1, 0.55);
+      hall.connect(this.world);
+      for (const name of CHANNELS) {
+        const dry = context.createGain(), wet = context.createGain();
+        dry.gain.value = wet.gain.value = this.levels[name] ** 2;
+        dry.connect(this.world);
+        wet.connect(name === 'music' ? hall : this.room);
+        this.channels.set(name, { dry, wet });
+      }
       this.master.connect(guard).connect(context.destination);
     }
     if (first) for (const id of this.voices.keys()) this.decode(id);
@@ -73,7 +106,7 @@ export class AudioManager implements Speaker {
     if (this.preparing) return;
     this.preparing = true;
     void this.fetchVoices();
-    const all = SOUND_NAMES.flatMap((name) => Array.from({ length: variantsOf(name) }, (_, i): [SoundName, number] => [name, i]));
+    const all = [...EARLY, ...SOUND_NAMES.filter((name) => !EARLY.includes(name))].flatMap((name) => Array.from({ length: variantsOf(name) }, (_, i): [SoundName, number] => [name, i]));
     const worker = new Worker(new URL('./generator.ts', import.meta.url), { type: 'module' });
     let left = all.length;
     worker.onmessage = ({ data: { key, samples } }: MessageEvent<{ key: string; samples: Float32Array }>) => {
@@ -83,6 +116,9 @@ export class AudioManager implements Speaker {
     worker.onerror = () => worker.terminate();
     worker.postMessage(all);
   }
+
+  /** True once every version of this sound exists, so playing it costs nothing. */
+  ready(name: SoundName): boolean { return Array.from({ length: variantsOf(name) }, (_, i) => this.buffers.has(`${name}${i}`)).every(Boolean); }
 
   /** Loudness of the whole world: 0 while paused, low while asleep. */
   hush(level: number, seconds = 0.4): void {
@@ -106,6 +142,7 @@ export class AudioManager implements Speaker {
   }
 
   play(name: SoundName, options: PlayOptions = {}): void {
+    if (options.version !== undefined) { this.start(name, options.version, options); return; }
     // Never the same version twice in a row: the ear notices at once.
     const count = variantsOf(name), before = this.last.get(name) ?? -1;
     const variant = count < 2 ? 0 : (before + 1 + Math.floor(Math.random() * (count - 1))) % count;
@@ -120,7 +157,7 @@ export class AudioManager implements Speaker {
   /** Until a recording has arrived the captions carry the words. */
   voice(id: string, into: number, options: PlayOptions = {}): Playing {
     const buffer = this.voices.get(id);
-    return this.context && buffer instanceof AudioBuffer && into < buffer.duration ? this.source(this.context, buffer, false, options, into) : SILENT;
+    return this.context && buffer instanceof AudioBuffer && into < buffer.duration ? this.source(this.context, buffer, false, 'effects', options, into) : SILENT;
   }
 
   private async fetchVoices(): Promise<void> {
@@ -142,10 +179,10 @@ export class AudioManager implements Speaker {
   private start(name: SoundName, variant: number, options: PlayOptions): Playing {
     const { context } = this;
     if (!context || (!this.running && !isLoop(name))) return SILENT;
-    return this.source(context, this.buffer(context, name, variant), isLoop(name), options);
+    return this.source(context, this.buffer(context, name, variant), isLoop(name), OF[name] ?? 'effects', options, options.into);
   }
 
-  private source(context: AudioContext, buffer: AudioBuffer, loops: boolean, { at, gain = 1, rate = 1, hz = 16000, echo = 0, seconds }: PlayOptions, into = 0): Playing {
+  private source(context: AudioContext, buffer: AudioBuffer, loops: boolean, channel: Channel, { at, gain = 1, rate = 1, hz = 16000, echo = 0, seconds, fade = 0.36 }: PlayOptions, into = 0): Playing {
     const source = context.createBufferSource();
     source.buffer = buffer;
     source.loop = loops;
@@ -155,19 +192,21 @@ export class AudioManager implements Speaker {
     wall.frequency.value = hz;
     const level = context.createGain();
     level.gain.value = source.loop ? 0 : gain;
-    if (source.loop) level.gain.setTargetAtTime(gain, context.currentTime, 0.12);
+    if (source.loop) level.gain.setTargetAtTime(gain, context.currentTime, fade / 3);
     source.connect(wall).connect(level);
+    const { dry, wet: room } = this.channels.get(channel)!;
     let place: PannerNode | null = null;
+    let send: GainNode | null = null;
     if (at) {
       place = new PannerNode(context, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 1, rolloffFactor: 0.9, positionX: at[0], positionY: at[1], positionZ: at[2] });
-      level.connect(place).connect(this.world);
-    } else level.connect(this.world);
+      level.connect(place).connect(dry);
+    } else level.connect(dry);
     if (echo > 0) {
-      const wet = context.createGain();
-      wet.gain.value = echo;
-      level.connect(wet).connect(this.room);
+      send = context.createGain();
+      send.gain.value = echo;
+      level.connect(send).connect(room);
     }
-    source.onended = () => { for (const node of [source, wall, level, place]) node?.disconnect(); };
+    source.onended = () => { for (const node of [source, wall, level, place, send]) node?.disconnect(); };
     source.start(0, into);
     const stop = (fade = 0.25) => {
       level.gain.cancelScheduledValues(context.currentTime);
@@ -179,9 +218,9 @@ export class AudioManager implements Speaker {
       source.stop(context.currentTime + seconds + 0.5);
     }
     return {
-      set: (to, notes) => {
-        level.gain.setTargetAtTime(to, context.currentTime, 0.12);
-        if (notes) wall.frequency.setTargetAtTime(notes, context.currentTime, 0.12);
+      set: (to, notes, over = 0.36) => {
+        level.gain.setTargetAtTime(to, context.currentTime, over / 3);
+        if (notes) wall.frequency.setTargetAtTime(notes, context.currentTime, over / 3);
       },
       move: ([x, y, z]) => { if (place) { place.positionX.value = x; place.positionY.value = y; place.positionZ.value = z; } },
       stop,
@@ -204,16 +243,16 @@ export class AudioManager implements Speaker {
     return buffer;
   }
 
-  /** Echo of a furnished room: short, and dull at the end. */
-  private smallRoom(context: AudioContext): AudioBuffer {
-    const seconds = 0.55, buffer = context.createBuffer(2, seconds * context.sampleRate, context.sampleRate);
+  /** Echo of a room, dull at the end. `fall` is how fast it dies away. */
+  private echo(context: AudioContext, seconds: number, fall: number, dullness: number): AudioBuffer {
+    const buffer = context.createBuffer(2, seconds * context.sampleRate, context.sampleRate);
     for (const side of [0, 1]) {
       const out = buffer.getChannelData(side);
       let soft = 0;
       for (let i = 0; i < out.length; i++) {
-        const t = i / context.sampleRate, dull = 0.25 + 0.6 * (t / seconds);
+        const t = i / context.sampleRate, dull = dullness + (0.85 - dullness) * (t / seconds);
         soft = soft * dull + (Math.random() * 2 - 1) * (1 - dull);
-        out[i] = t < 0.006 ? 0 : soft * Math.exp(-t * 9.5) * 0.5;
+        out[i] = t < 0.006 ? 0 : soft * Math.exp(-t * fall) * 0.5;
       }
     }
     return buffer;

@@ -21,8 +21,14 @@
 | Supplies | `world/apartment/supplies.ts`, `core/random.ts` | Tested | run |
 | Items in 3D | `world/items/`, `Frame.shelf`, `Apartment.storage` | Tested and verified in browser | apartment, icons |
 | Inventory screen | `ui/InventoryScreen.ts`, `ui/ItemIcons.ts` | Verified in browser | game |
+| Body movement, steps | `player/Gait.ts`, values in `balance/movement.ts` | Tested and verified in browser | run, view, footstep sounds |
+| Reaching hand, running arms | `world/meals/MealView.ts` (`reach`, `swing`), `touch` in `interactables.ts` | Tested and verified in browser | use key |
 | City power and water | `core/Utilities.ts`, `balance/difficulty.ts`, `balance/time.ts` | Tested and verified in browser | lamps, taps, clock, fridge, city windows |
 | Eating and drinking movements | `world/meals/` | Tested and verified in browser | inventory, taps |
+| Hands | `world/meals/Hand.ts` (model, skin), `skeleton.ts` (joints), `grasps.ts` and `poses.json` (grips), `tools/pack-hand.mjs`, `tools/solve-hands.mjs` | Tested and verified in browser | every held thing, phone, reaching, running |
+| News before a new run | `story/news.ts`, `world/news/`, `ui/NewsScreen.ts`, `audio/NewsSound.ts`, `balance/outbreak.ts` | Tested and verified in browser | game, city, voices |
+| Sound of the menu | `audio/MenuAmbience.ts`, `flash` in `world/MenuRoom.ts` | Tested, measured, not yet listened to | title, settings |
+| Volumes, hidden gauges | `ui/settings.ts`, `ui/SoundPanel.ts`, `ui/ConditionPanel.ts` | Tested and verified in browser | audio player, run screen, pause |
 | Room light | `world/apartment/materials.ts`, `Apartment.relight` | Verified in browser | apartment |
 | Models and soft shapes | `world/apartment/models.ts`, `shapes.ts`, `tools/` | Verified in browser | apartment, city |
 | Automatic resolution | `core/AdaptiveResolution.ts` | Tested | game |

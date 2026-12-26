@@ -23,6 +23,8 @@ export class PlayerController {
   eyeHeight = M.standHeight - M.eyeDrop;
   /** Horizontal speed actually reached, after collisions. */
   speed = 0;
+  /** The same as a direction, in metres per second. */
+  readonly moving = { x: 0, z: 0 };
   /** Trying to run, whether or not something is in the way. */
   running = false;
   private rising = 0;
@@ -66,6 +68,8 @@ export class PlayerController {
     const moved = this.move(this.velocity.x * seconds, this.velocity.y * seconds, this.velocity.z * seconds);
     if (this.controller.computedGrounded()) this.velocity.y = 0;
     this.speed = Math.hypot(moved.x, moved.z) / seconds;
+    this.moving.x = moved.x / seconds;
+    this.moving.z = moved.z / seconds;
 
     const eye = (this.crouching ? M.crouchHeight : M.standHeight) - M.eyeDrop;
     // Steps lift the feet at once. Hiding that jump in the eye height keeps stairs smooth.

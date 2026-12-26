@@ -164,6 +164,51 @@ function cough(random: Random): Float32Array {
 
 function make(seconds: number, build: (out: Float32Array) => void): Float32Array { const out = silence(seconds); build(out); return out; }
 
+/** Notes of the four piano versions, in hertz. Others are played faster or slower. */
+export const PIANO = [220, 329.63, 440, 587.33] as const;
+const CHORDS = [[110, 164.81, 246.94, 261.63], [87.31, 130.81, 220, 329.63], [98, 164.81, 261.63, 293.66], [82.41, 123.47, 196, 293.66]] as const;
+const saw = (p: number) => 1.2 * (Math.sin(2 * Math.PI * p) + Math.sin(4 * Math.PI * p) / 2 + Math.sin(6 * Math.PI * p) / 3 + Math.sin(8 * Math.PI * p) / 5);
+
+/** Which version is being built, for sounds that are notes. */
+let version = 0;
+
+/** Adds a steady tone under a loudness that was worked out once. Turning a pointer is much faster than a sine for every sample. */
+function ring(out: Float32Array, hz: number, loud: number, shape: Float32Array, start = 0): void {
+  const turn = (2 * Math.PI * hz) / RATE, c = Math.cos(turn), s = Math.sin(turn);
+  let x = Math.cos(start), y = Math.sin(start);
+  for (let i = 0; i < out.length; i++) {
+    out[i]! += y * loud * shape[i]!;
+    const next = x * c - y * s;
+    y = x * s + y * c;
+    x = next;
+  }
+}
+
+function note(random: Random): Float32Array {
+  const out = silence(6), hz = PIANO[version]!, shape = new Float32Array(out.length);
+  for (let n = 1; n <= 9; n++) {
+    const f = hz * n * Math.sqrt(1 + 0.00038 * n * n), long = 1.9 / (1 + 0.42 * (n - 1)) * (220 / hz) ** 0.35;
+    // It falls fast at first and then rings.
+    const quick = Math.exp(-1 / (long * 0.35 * RATE)), slow = Math.exp(-1 / (long * RATE));
+    let a = 0.7, b = 0.3;
+    for (let i = 0; i < shape.length; i++) { shape[i] = (a + b) * Math.min(1, i / 200) * clamp((5.9 - i / RATE) * 2, 0, 1); a *= quick; b *= slow; }
+    // Two strings, a hair apart, so the note breathes.
+    for (const by of [1, 1.0009]) ring(out, f * by, 1 / n ** 1.75, shape);
+  }
+  tick(out, random, 0.004, 0.16, 520, 0.012);
+  return out;
+}
+
+function pad(random: Random): Float32Array {
+  const seconds = 15, out = silence(seconds), shape = new Float32Array(out.length);
+  for (const hz of CHORDS[version]!) {
+    const shift = random() * 6;
+    for (let i = 0; i < shape.length; i++) { const t = i / RATE; shape[i] = Math.sin((t / seconds) * Math.PI) ** 2 * (0.8 + 0.2 * Math.sin(t * 0.7 + shift)); }
+    for (const [by, loud] of [[1, 1], [1.0031, 0.8], [0.9972, 0.8], [2.001, 0.16]] as const) ring(out, hz * by, loud * (130 / hz) ** 0.4, shape, random() * 6);
+  }
+  return out;
+}
+
 interface Recipe { make: (random: Random) => Float32Array; peak: number; variants?: number; loops?: number; }
 
 const RECIPES = {
@@ -209,6 +254,74 @@ const RECIPES = {
   }) },
   city: { loops: 2, peak: 0.5, make: (r) => make(18, (o) => { hiss(o, r, 0, 18, new Filter('low', 130), (t) => 0.9 + 0.2 * Math.sin(t * 0.7)); hiss(o, r, 0, 18, new Filter('band', 420, 0.5), (t) => 0.13 + 0.05 * Math.sin(t * 0.45 + 1)); }) },
   wind: { loops: 2, peak: 0.5, make: (r) => make(20, (o) => hiss(o, r, 0, 20, new Filter('band', 420, 2.4), (t) => 0.35 + 0.3 * Math.sin(t * 0.62) * Math.sin(t * 0.29 + 1) + 0.2 * Math.sin(t * 1.7) ** 2, (t) => 400 + 130 * Math.sin(t * 0.53) + 60 * Math.sin(t * 1.31))) },
+  // The menu: a storm outside, a lamp and an old flat inside.
+  rain: { loops: 1.5, peak: 0.5, make: (r) => make(13.5, (o) => {
+    hiss(o, r, 0, 13.5, new Filter('band', 1500, 0.35), (t) => 0.5 + 0.09 * Math.sin(t * 0.93) + 0.06 * Math.sin(t * 2.3 + 1));
+    hiss(o, r, 0, 13.5, new Filter('low', 360), () => 0.34);
+    for (let i = 0; i < 1500; i++) tick(o, r, r() * 13.4, 0.12 + r() ** 3 * 0.6, 1400 + r() * 3600, 0.002 + r() * 0.002);
+  }) },
+  /** Drops against the glass, close by. */
+  drops: { loops: 1, peak: 0.5, make: (r) => make(11, (o) => {
+    for (let i = 0; i < 420; i++) {
+      // They come in handfuls, as the wind throws them.
+      const at = clamp(Math.floor(r() * 24) * 0.45 + r() * r() * 0.9, 0, 10.9), loud = 0.1 + r() ** 3 * 0.9, f = 1900 + r() * 2600;
+      strike(o, r, at, loud * 0.35, [[f, 0.004, 1], [f * 1.7, 0.002, 0.5], [380 + r() * 160, 0.006, 0.5]]);
+      tick(o, r, at, loud * 0.6, f, 0.0016);
+    }
+  }) },
+  thunder: { variants: 4, peak: 0.75, make: (r) => make(9.5, (o) => {
+    const close = r();
+    if (close > 0.45) for (let i = 0; i < 5; i++) hiss(o, r, 0.02 + r() * 0.35, 0.5, new Filter('band', 500 + r() * 900, 0.5), (t) => Math.exp(-t * 12) * 0.5 * close);
+    // It rolls: many echoes, each duller than the one before.
+    for (let i = 0; i < 13; i++) {
+      const at = 0.05 + (i / 13) ** 1.25 * 5.6 + r() * 0.4, long = 1.1 + r() * 2.1, loud = (0.45 + r() * 0.75) * Math.exp(-i * 0.14);
+      hiss(o, r, at, long, new Filter('low', 170 - i * 7 + r() * 50, 0.9), (t) => Math.min(1, t * 14) * Math.exp(-t * (2.6 / long)) * loud * 2.2 * clamp((long - t) * 5, 0, 1));
+    }
+  }) },
+  gust: { variants: 3, peak: 0.45, make: (r) => make(6.5, (o) => {
+    const f = 330 + r() * 170, top = 2.2 + r() * 1.2;
+    const rise: Curve = (t) => Math.exp(-(((t - top) / 1.25) ** 2));
+    hiss(o, r, 0, 6.5, new Filter('band', f, 3.2), (t) => rise(t) * clamp((6.5 - t) * 2, 0, 1) * clamp(t * 2, 0, 1), (t) => f * (0.8 + 0.75 * rise(t)) + 24 * Math.sin(t * 5.3));
+    // The frame rattles at the strongest moment.
+    for (let i = 0; i < 9; i++) strike(o, r, top - 0.5 + r() * 1.3, 0.05 + r() * 0.06, [[210 + r() * 60, 0.02, 1], [560, 0.01, 0.5]]);
+  }) },
+  /** A small flame in a glass: a soft flutter, and a crackle now and then. */
+  flame: { loops: 0.8, peak: 0.35, make: (r) => make(9.8, (o) => {
+    hiss(o, r, 0, 9.8, new Filter('band', 240, 0.8), (t) => 0.1 * (0.6 + 0.4 * Math.sin(t * 11 + 3 * Math.sin(t * 1.7))));
+    for (let i = 0; i < 46; i++) { const at = r() * 9.7, n = 1 + Math.floor(r() * 3); for (let k = 0; k < n; k++) tick(o, r, Math.min(9.75, at + k * (0.012 + r() * 0.03)), 0.25 + r() ** 2, 1500 + r() * 3200, 0.0014); }
+  }) },
+  /** A clock on the wall: tick and tock are not quite the same. */
+  clock: { loops: 0.25, peak: 0.4, make: (r) => make(8.25, (o) => {
+    for (let i = 0; i < 8; i++) { const f = i % 2 ? 2050 : 2350; strike(o, r, 0.5 + i, 0.5, [[f, 0.006, 1], [f * 2.3, 0.003, 0.5], [620, 0.014, 0.35]]); tick(o, r, 0.5 + i, 0.5, 3200, 0.002); }
+  }) },
+  creaking: { variants: 4, peak: 0.4, make: (r) => make(1.8, (o) => { creak(o, r, 0.03, 0.5 + r() * 0.7, 0.3, 190 + r() * 150); if (r() > 0.4) creak(o, r, 1.05, 0.3 + r() * 0.3, 0.18, 240 + r() * 120); }) },
+  /** Loose metal somewhere in the streets, moved by the wind. */
+  clank: { variants: 3, peak: 0.45, make: (r) => make(4.5, (o) => {
+    for (const at of [0.05, 0.75 + r() * 0.4, 1.5 + r() * 0.5]) for (const [late, loud] of [[0, 1], [0.27, 0.4], [0.61, 0.22], [1.1, 0.12]] as const)
+      strike(o, r, at + late, loud * (0.5 + r() * 0.5), [[172 + r() * 12, 0.16, 1], [431, 0.12, 0.6], [777, 0.07, 0.3]]);
+  }) },
+  /** Soft piano: felt on the strings, one note for each version. See PIANO. */
+  piano: { variants: 4, peak: 0.5, make: (r) => note(r) },
+  /** Slow chords. One for each version. */
+  pad: { variants: 4, peak: 0.45, make: (r) => pad(r) },
+  // The broadcast. Our own notes, never those of a real alert or channel.
+  sting: { peak: 0.6, make: (r) => make(4.2, (o) => {
+    strike(o, r, 0.01, 1, [[55, 0.32, 1], [82, 0.2, 0.5]]);
+    strike(o, r, 1.05, 0.8, [[55, 0.4, 1], [82, 0.24, 0.5]]);
+    [[146.8, 0.02], [220, 0.36], [174.6, 0.7], [146.8, 1.05]].forEach(([f, at], i) => {
+      const long = i === 3 ? 2.9 : 0.6;
+      for (const [by, l] of [[1, 1], [1.004, 0.8], [2.002, 0.35]] as const) tone(o, at!, long, () => f! * by, (t) => clamp(t / 0.03, 0, 1) * clamp((long - t) / (long * 0.7), 0, 1) * 0.3 * l, saw);
+    });
+  }) },
+  bed: { loops: 0.4, peak: 0.4, make: (r) => make(10, (o) => {
+    // Eight bars of nothing but a pulse: it must never get in the way of the words.
+    for (let i = 0; i < 16; i++) { strike(o, r, 0.45 + i * 0.6, i % 4 ? 0.35 : 0.7, [[73.4, 0.07, 1], [146.8, 0.04, 0.35]]); tick(o, r, 0.75 + i * 0.6 - (i === 15 ? 0.05 : 0), 0.05, 5200, 0.004); }
+    for (const f of [146.8, 174.6, 220.3]) tone(o, 0, 10, () => f, (t) => 0.05 + 0.02 * Math.sin(t * 0.63 * 2 + f));
+  }) },
+  static: { loops: 0.3, peak: 0.5, make: (r) => make(3.3, (o) => { hiss(o, r, 0, 3.3, new Filter('band', 3400, 0.3), (t) => 0.6 + 0.12 * Math.sin(t * 31)); for (let i = 0; i < 60; i++) tick(o, r, r() * 3.2, r() * 0.9, 900 + r() * 3000, 0.003); }) },
+  glitch: { variants: 4, peak: 0.45, make: (r) => make(0.5, (o) => { for (let i = 0; i < 4; i++) { const at = r() * 0.36; hiss(o, r, at, 0.03 + r() * 0.07, new Filter('band', 1200 + r() * 3500, 0.5), () => 0.4 + r() * 0.3); } const f = 300 + r() * 900; tone(o, 0.05 + r() * 0.2, 0.09, () => f, () => 0.25, saw); }) },
+  /** Something changes places: a soft lift, and a knock as it lands. */
+  transfer: { variants: 3, peak: 0.42, make: (r) => make(0.3, (o) => { hiss(o, r, 0.004, 0.09, new Filter('band', 1500, 0.8), (t) => Math.sin((t / 0.09) * Math.PI) * 0.35, (t) => 1100 + t * 16000); strike(o, r, 0.085, 0.8, [[205 + r() * 25, 0.026, 1], [470, 0.014, 0.5], [1240, 0.006, 0.3]]); tick(o, r, 0.085, 0.4, 2100, 0.003); }) },
   hum: { loops: 0.5, peak: 0.4, make: (r) => make(6.5, (o) => { for (const [f, l] of [[50, 0.5], [100, 1], [150, 0.25], [200, 0.4], [300, 0.12]] as const) tone(o, 0, 6.5, () => f, (t) => l * (1 + 0.06 * Math.sin(t * 5.1 + f))); hiss(o, r, 0, 6.5, new Filter('band', 520, 0.6), () => 0.12); }) },
 } satisfies Record<string, Recipe>;
 
@@ -221,6 +334,7 @@ export const isLoop = (name: SoundName): boolean => recipe(name).loops !== undef
 /** Builds one version of a sound. The same name and version always give the same samples. */
 export function synthesize(name: SoundName, variant = 0): Float32Array {
   const { make: build, peak, loops } = recipe(name);
+  version = variant;
   const out = build(seeded(SOUND_NAMES.indexOf(name) * 977 + variant * 31 + 5));
   return loops ? finish(loop(out, loops), peak, false) : finish(out, peak);
 }

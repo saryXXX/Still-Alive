@@ -1,20 +1,27 @@
 /** Player preferences, kept between visits. Not part of a save. */
 const KEY = 'still-alive.settings';
-export interface Settings { sensitivity: number; /** 0 to 1 */ volume: number; /** Show what could be done next. */ goals: boolean; }
-const DEFAULTS: Settings = { sensitivity: 1, volume: 0.8, goals: true };
+/** Loudness from 0 to 1. The first applies to all the others. */
+export interface Levels { master: number; music: number; ambience: number; effects: number; }
+export const LEVELS = ['master', 'music', 'ambience', 'effects'] as const satisfies readonly (keyof Levels)[];
+export interface Settings { sensitivity: number; levels: Levels; /** The gauges for body and time are on screen. */ gauges: boolean; /** Show what could be done next. */ goals: boolean; /** The view moves with every step. */ headMovement: boolean; }
+const DEFAULTS: Settings = { sensitivity: 1, levels: { master: 0.8, music: 0.7, ambience: 0.9, effects: 0.9 }, gauges: true, goals: true, headMovement: true };
 
 export function loadSettings(): Settings {
   try {
-    const stored = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
+    const stored = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings> & { volume?: number };
     const s = Number(stored.sensitivity);
-    const v = stored.volume;
+    const share = (value: unknown, otherwise: number) => (typeof value === 'number' && value >= 0 && value <= 1 ? value : otherwise);
+    // Until version 0.8 there was one loudness for everything.
+    const old: Partial<Levels> = stored.levels ?? { master: stored.volume };
     return {
       sensitivity: s >= 0.2 && s <= 3 ? s : DEFAULTS.sensitivity,
-      volume: typeof v === 'number' && v >= 0 && v <= 1 ? v : DEFAULTS.volume,
+      levels: Object.fromEntries(LEVELS.map((name) => [name, share(old[name], DEFAULTS.levels[name])])) as unknown as Levels,
+      gauges: stored.gauges !== false,
       goals: stored.goals !== false,
+      headMovement: stored.headMovement !== false,
     };
   } catch {
-    return { ...DEFAULTS };
+    return structuredClone(DEFAULTS);
   }
 }
 

@@ -114,5 +114,41 @@
  "call-8": {
   "text": "I have to go. Just, get here. Please.",
   "seconds": 3.18
+ },
+ "warning-0": {
+  "text": "This is an emergency warning from the city health service. Stay indoors, and keep watching this channel.",
+  "seconds": 6.57
+ },
+ "news-0": {
+  "text": "Good evening. This is Kestrel News. Health officials are asking everyone to stay calm tonight.",
+  "seconds": 5.76
+ },
+ "news-1": {
+  "text": "4,180 people are confirmed infected in five cities, and 61 have died. The ministry says the outbreak is under control.",
+  "seconds": 8.87
+ },
+ "news-2": {
+  "text": "We return with breaking news. The number of infections has risen to 19,600. 870 people are dead.",
+  "seconds": 7.57
+ },
+ "news-3": {
+  "text": "Of 140 hospitals, 58 are full. Ambulance crews wait for hours, and masks are running out.",
+  "seconds": 6.44
+ },
+ "news-4": {
+  "text": "Four regions are now under quarantine. Soldiers are closing the roads out of 14 cities.",
+  "seconds": 4.94
+ },
+ "news-5": {
+  "text": "It is 2:36 in the morning. We have new figures. 83,000 infected. 6,200 dead. In 31 cities.",
+  "seconds": 8.64
+ },
+ "news-6": {
+  "text": "Every hospital in the country is full. The phone networks are failing. Please, do not go outside.",
+  "seconds": 5.71
+ },
+ "news-7": {
+  "text": "Most of my colleagues have gone home. I will stay as long as there is power. If you are alone tonight,",
+  "seconds": 5.98
  }
 }

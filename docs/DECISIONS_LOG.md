@@ -56,3 +56,15 @@
 | 2026-12-26 | The menus show a real 3D window with rain and a lamp, after a picture from the user | It can move, fits every window size, and shows the same city as the game | Showing the picture itself, a video |
 | 2026-12-26 | Icons are drawn in `src/ui/icons.ts` | One style, no download, no licence to track | An icon library |
 | 2026-12-26 | `npm test` uses 6 workers | With one per core, two tests ran out of time, and the suite took twice as long | Longer time limits |
+| 2026-12-26 | Messages are page text placed exactly on the glass of the 3D phone (asked for by the user, after a picture) | Looks like the phone in the hand, and buttons, scrolling, keyboard and screen readers keep working | Drawing the text into the 3D picture |
+| 2026-12-26 | The phone shows no battery, although the picture has one | The phone has no battery in the game yet; a red one would announce something that never happens | A painted battery |
+| 2026-12-26 | Things happen when the hand arrives, 0.17 s after the key, also if the player already looks away | Cause and effect belong together, and no key press is lost | At once, with the hand as decoration |
+| 2026-12-26 | `Gait` counts the steps for both the view and the footstep sounds | They cannot drift apart | Two separate counters |
+| 2026-12-26 | Moving with every step can be switched off, and is off with reduced motion | It makes some people feel ill | Always on |
+| 2026-12-26 | Free hand model from the WebXR input profiles instead of better sculpting (asked for by the user) | Real anatomy and joints; sculpted fingers always looked swollen | Improving the sculpted hand |
+| 2026-12-26 | Grips are worked out ahead of time by `tools/solve-hands.mjs` and stored | Fingers touch exactly, a test can prove it, and it costs nothing in the game | Placing every joint by hand, or solving while playing |
+| 2026-12-26 | Joints of the hand are sent with each drawing, not in a texture as three.js does | The texture was read half finished on this computer, which tore the hand | `SkinnedMesh` |
+| 2026-12-26 | The reporter speaks by telephone over filmed scenes | No free way gives a believable face; it also fits a night in which people stay away | A generated presenter |
+| 2026-12-26 | The broadcast follows the real clock, not the steps of the game | On a slow computer picture and voice would drift apart | Game steps |
+| 2026-12-26 | One click moves one item, Shift the whole stack | Asked for by the user; no question can be answered wrongly and nothing is lost | Whole stack at once |
+| 2026-12-26 | No disease in the body line | It is not simulated yet; showing it would pretend | A placeholder |

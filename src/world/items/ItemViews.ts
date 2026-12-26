@@ -7,7 +7,7 @@ import { sizeOf, type Stack, type Store } from '../../inventory/Store';
 import { LAYER, type Physics, type Vec3 } from '../../physics/Physics';
 import type { Builder } from '../apartment/Builder';
 import type { Shelf } from '../apartment/Frame';
-import { Interactable, type UseResult } from '../apartment/interactables';
+import { Interactable, type Touch, type UseResult } from '../apartment/interactables';
 import { lit, type RoomLight } from '../apartment/materials';
 import { LOOKS, buildItem } from './looks';
 
@@ -20,6 +20,8 @@ export class ItemThing extends Interactable {
 
   override get label(): string { return en.items[this.stack.kind].name + (this.stack.count > 1 ? ` (${this.stack.count})` : ''); }
   get verb(): string { return en.verbs.take; }
+  override get touch(): Touch { return 'pick'; }
+  get kind(): ItemKind { return this.stack.kind; }
 
   use(): UseResult {
     const { belongings, stack } = this;
@@ -192,7 +194,7 @@ export class ItemViews {
     for (const shape of [...this.shapes.values(), ...this.specials.values()]) shape.traverse((object) => {
       if (object instanceof THREE.Mesh && !object.userData.shared) object.geometry.dispose();
     });
-    for (const material of this.labels.values()) material.dispose();
+    for (const material of this.labels.values()) { (material as THREE.MeshStandardMaterial).map?.dispose(); material.dispose(); }
   }
 }
 

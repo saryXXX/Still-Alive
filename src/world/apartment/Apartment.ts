@@ -207,6 +207,8 @@ export class Apartment {
     this.root.traverse((object) => {
       if (object instanceof THREE.Mesh && !object.userData.shared) object.geometry.dispose();
       if (object instanceof THREE.Light) object.dispose();
+      // Pictures that were drawn for this run only.
+      if (object instanceof THREE.Mesh) for (const material of [object.material].flat() as THREE.MeshStandardMaterial[]) if (material.map instanceof THREE.CanvasTexture) { material.map.dispose(); material.dispose(); }
     });
     this.items.dispose();
     this.light.uContact.value?.dispose();

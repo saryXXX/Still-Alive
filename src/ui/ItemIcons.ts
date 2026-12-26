@@ -67,17 +67,29 @@ export class ItemIcons {
     const clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
     const background = scene.background;
     scene.background = null;
-    renderer.setClearColor('#1a242e', 1);
     renderer.setScissorTest(true);
     renderer.setViewport(0, 0, width / ratio, height / ratio);
     renderer.setScissor(0, 0, width / ratio, height / ratio);
     // This camera sees only the item, so the shadows of the room must not be redrawn now.
     const { autoUpdate, needsUpdate } = renderer.shadowMap;
     Object.assign(renderer.shadowMap, { autoUpdate: false, needsUpdate: false });
-    renderer.render(scene, camera);
-    Object.assign(renderer.shadowMap, { autoUpdate, needsUpdate });
     const canvas = Object.assign(document.createElement('canvas'), { width, height });
-    canvas.getContext('2d')!.drawImage(renderer.domElement, 0, renderer.domElement.height - height, width, height, 0, 0, width, height);
+    const paper = canvas.getContext('2d', { willReadFrequently: true })!;
+    const on = (colour: string) => {
+      renderer.setClearColor(colour, 1);
+      renderer.render(scene, camera);
+      paper.drawImage(renderer.domElement, 0, renderer.domElement.height - height, width, height, 0, 0, width, height);
+      return paper.getImageData(0, 0, width, height);
+    };
+    // The page has no see-through canvas. What differs between a black and a white ground is not the item.
+    const cut = on('#000000'), white = on('#ffffff').data, { data } = cut;
+    for (let i = 0; i < data.length; i += 4) {
+      const solid = 255 - Math.min(255, Math.max(0, white[i + 1]! - data[i + 1]!));
+      if (solid) for (let c = 0; c < 3; c++) data[i + c] = Math.min(255, (data[i + c]! * 255) / solid);
+      data[i + 3] = solid;
+    }
+    paper.putImageData(cut, 0, 0);
+    Object.assign(renderer.shadowMap, { autoUpdate, needsUpdate });
 
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, full.x, full.y);

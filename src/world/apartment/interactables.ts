@@ -19,6 +19,8 @@ export interface Walker {
 /** What using something asks the interface to do. */
 export type UseResult = { note: NoteName } | { say: string } | { sip: Tap } | { sleep: true } | { search: true } | null;
 
+export type Touch = 'hold' | 'press' | 'pick';
+
 export abstract class Interactable {
   constructor(readonly id: string, readonly name: ThingName) {}
   /** Container behind this door or in this drawer. */
@@ -33,6 +35,8 @@ export abstract class Interactable {
   /** What a save has to remember about it, or null when nothing changes. */
   get state(): number | null { return null; }
   set state(_value: number | null) { /* Nothing to restore. */ }
+  /** How the hand meets it: takes hold, presses, picks up, or not at all. */
+  get touch(): Touch | null { return 'hold'; }
   /** Where it is, in apartment coordinates. */
   at: Vec3 = [0, 0, 0];
 }
@@ -236,6 +240,7 @@ export class Lamp extends Interactable {
 
   get on(): boolean { return this.wanted && this.powered; }
   get verb(): string { return this.on ? en.verbs.turnOff : en.verbs.turnOn; }
+  override get touch(): Touch { return 'press'; }
 
   use(): UseResult {
     this.wanted = !this.wanted;
@@ -308,6 +313,7 @@ export class Body extends Interactable {
 /** Asks how long to sleep. */
 export class Bed extends Interactable {
   constructor(id: string) { super(id, 'bed'); }
+  override get touch(): null { return null; }
   get verb(): string { return en.verbs.sleepIn; }
   use(): UseResult { return { sleep: true }; }
 }
@@ -321,6 +327,8 @@ export class Tap extends Interactable {
     stream.visible = false;
   }
   get verb(): string { return en.verbs.drinkFrom; }
+  /** Drinking has a movement of its own. */
+  override get touch(): Touch | null { return this.dry ? 'hold' : null; }
   use(): UseResult {
     if (!this.dry) return { sip: this };
     this.noise('locked');
@@ -347,6 +355,7 @@ export class Television extends Interactable {
   private shown = '';
 
   constructor(id: string) { super(id, 'tv'); }
+  override get touch(): Touch { return 'press'; }
   get on(): boolean { return this.wanted && this.powered; }
   get verb(): string { return this.on ? en.verbs.turnOff : en.verbs.turnOn; }
   override get state(): number { return this.wanted ? 1 : 0; }

@@ -11,11 +11,21 @@ import { ITEM_KINDS, type ItemKind } from '../balance/items';
 import { inventoryScreen, type InventoryView } from '../ui/InventoryScreen';
 import { MealView } from '../world/meals/MealView';
 import { loadShapes } from '../world/meals/shapes';
+import { HandShape, loadHand, makeSkin } from '../world/meals/Hand';
 import { ItemIcons } from '../ui/ItemIcons';
 import { newGameScreen } from '../ui/NewGameScreen';
 import { AudioManager } from '../audio/AudioManager';
+import { MenuAmbience } from '../audio/MenuAmbience';
+import { soundScreen } from '../ui/SoundPanel';
+import { NewsSound } from '../audio/NewsSound';
+import { NEWS_SECONDS, newsAt } from '../story/news';
+import { NewsScreen } from '../ui/NewsScreen';
+import { NewsFootage } from '../world/news/NewsFootage';
 import { Soundscape } from '../audio/Soundscape';
-import { phoneScreen } from '../ui/PhoneScreen';
+import { phoneScreen, type PhoneView } from '../ui/PhoneScreen';
+import type { Interactable } from '../world/apartment/interactables';
+import { ItemThing } from '../world/items/ItemViews';
+import { GAIT } from '../balance/movement';
 import { BEDSIDE, OPENING_SECONDS, eyelids, openingPose } from './Opening';
 import { browserFiles } from '../save/browserFiles';
 import { SaveError, type RunState } from '../save/RunState';
@@ -64,6 +74,7 @@ export class Game {
   private readonly library = loadLibrary();
   /** Sculpted in the background while the title is on screen. */
   private readonly shapes = loadShapes();
+  private readonly hand = loadHand();
   private waiting: THREE.Texture[] = [];
   private loading = false;
   private readonly resolution = new AdaptiveResolution();
@@ -72,11 +83,16 @@ export class Game {
   /** Closes the note or inventory on screen. Game time keeps running behind it. */
   private overlay: { keys: readonly string[]; close: () => void } | null = null;
   private bag: InventoryView | null = null;
-  /** Seconds until the phone is up and its messages open. */
-  private reading: number | null = null;
+  /** The messages, lying on the glass of the phone in the hand. */
+  private phoneFace: PhoneView | null = null;
   private readonly audio = new AudioManager();
+  /** The storm around the menus. Its lightning lights the window. */
+  private readonly storm = new MenuAmbience(this.audio, { onLightning: (strength) => { if (!this.reducedMotion.matches) this.menuRoom.flash(strength); } });
+  private stormAt = 0;
   private sounds: Soundscape | null = null;
   private heardCough = false;
+  /** The broadcast of the night before, while it is shown. */
+  private news: { seconds: number; /** Real time of the last picture, in milliseconds. */ at: number; sound: NewsSound; footage: NewsFootage; screen: NewsScreen } | null = null;
   /** Seconds since the player began to wake up, while the opening plays. */
   private opening: { seconds: number; lids: [HTMLElement, HTMLElement] } | null = null;
   /** The sleep question or the dark screen, whose clock has to keep up. */
@@ -93,8 +109,8 @@ export class Game {
   /** Seconds on the title screen. Windows across the city slowly go dark. */
   private titleSeconds = 0;
   private pausedAt = 0;
-  private stride = 0;
-  private sway = 0;
+  /** 1 when the head moves with every step, 0 when it stays level. */
+  private get movement(): number { return this.reducedMotion.matches || !this.settings.headMovement ? 0 : 1; }
   private readonly before = new THREE.Vector3();
   private readonly now = new THREE.Vector3();
   private blend = 0;
@@ -110,6 +126,7 @@ export class Game {
     this.input.onUse = () => this.use();
     this.input.onBag = () => this.openBag();
     this.input.onPhone = () => this.usePhone();
+    this.input.onGauges = () => this.runView?.toggleGauges();
     this.input.onFill = () => {
       const ml = this.run?.fill();
       if (ml) this.runView?.say(en.filled((ml / 1000).toFixed(2)));
@@ -121,14 +138,18 @@ export class Game {
     // A failure is shown when a run starts, see `begin`.
     this.library.then((library) => this.prepare(library)).catch(console.error);
     // Reported when the player starts; until then it only must not count as unhandled.
-    this.shapes.catch(() => {});
-    this.audio.volume = this.settings.volume;
+    for (const file of [this.shapes, this.hand]) file.catch(() => {});
+    this.audio.mix(this.settings.levels);
     for (const act of ['pointerdown', 'keydown'] as const) addEventListener(act, () => this.audio.wake(), { capture: true });
     this.resize();
     addEventListener('resize', () => this.resize());
     addEventListener('keydown', (event) => {
       if (event.repeat) return;
-      if (this.opening && ['KeyE', 'Space', 'Enter', 'Escape'].includes(event.code)) {
+      if (this.news && ['KeyE', 'Space', 'Enter', 'Escape'].includes(event.code)) {
+        event.preventDefault();
+        this.endNews();
+      }
+      else if (this.opening && ['KeyE', 'Space', 'Enter', 'Escape'].includes(event.code)) {
         event.preventDefault();
         this.getUp();
       }
@@ -140,7 +161,10 @@ export class Game {
       else if (event.key === 'Escape' && performance.now() - this.pausedAt > 300) this.screen?.onEscape?.();
     });
     // Time must not pass while the player cannot see the game.
-    document.addEventListener('visibilitychange', () => { if (document.hidden && this.run && !this.paused && !this.loading) this.pause(); });
+    document.addEventListener('visibilitychange', () => {
+      if (this.news) { if (document.hidden) this.news.sound.pause(); return; }
+      if (document.hidden && this.run && !this.paused && !this.loading) this.pause();
+    });
   }
 
   start(): void {
@@ -162,6 +186,7 @@ export class Game {
       entries: this.saves.entries(),
       onContinue: (entry) => this.load(entry),
       onLoad: (entries) => this.showSaves(entries),
+      onSound: () => this.show(soundScreen(this.settings, () => this.audio.mix(this.settings.levels), () => this.showTitle())),
     }));
   }
 
@@ -171,6 +196,7 @@ export class Game {
 
   /** Takes the current run off the stage. Its saves stay. */
   private leaveRun(): void {
+    this.closeNews();
     this.sounds?.dispose();
     this.sounds = null;
     this.opening = null;
@@ -240,10 +266,11 @@ export class Game {
 
   private async stage(make: (materials: Materials) => Promise<Run>, slots: Slot[], wakesUp: boolean): Promise<void> {
     this.loading = true;
+    this.storm.leave();
     // Asked for now, because browsers only allow it right after a click or key press.
     this.input.lock();
     this.show({ element: el('main', { className: 'screen loading-screen', role: 'status' }, el('p', {}, en.loading)) });
-    const [library, shapes] = await Promise.all([this.library, this.shapes]);
+    const [library, shapes, hand] = await Promise.all([this.library, this.shapes, this.hand]);
     // Lets the browser draw the loading text before the heavy work.
     await new Promise((resolve) => setTimeout(resolve, 60));
     this.prepare(library);
@@ -254,7 +281,6 @@ export class Game {
     this.backdrop.scene.add(this.run.apartment.root);
     this.now.set(...this.run.eye);
     this.before.copy(this.now);
-    this.stride = this.sway = 0;
     this.runView = new RunScreen(this.run, this.settings, () => this.pause());
     const day = dayLightAt(this.run.clock.hours);
     this.cityPower = this.run.utilities.power ? CITY_POWER : 0;
@@ -270,7 +296,8 @@ export class Game {
     this.heardCough = run.clock.totalMinutes > run.startedAt + 240;
     run.bus.on('clock:hour', () => { this.saveDue ||= run.difficulty.values.saving === 'autoOnly'; });
     const { skin, matte: food } = this.materials!;
-    this.meal = new MealView(this.backdrop.scene, this.run.apartment.items, shapes, { skin, food }, () => this.reducedMotion.matches);
+    this.meal = new MealView(this.backdrop.scene, this.run.apartment.items, shapes, { skins: [makeSkin(skin as THREE.MeshStandardMaterial, hand), makeSkin(skin as THREE.MeshStandardMaterial, hand)], food }, new HandShape(hand), () => this.reducedMotion.matches);
+    this.meal.fit(innerWidth, innerHeight);
     this.meal.onMouthful = (drink) => run.bus.emit('sound', { name: drink ? 'gulp' : 'bite', at: null, gain: 0.5 });
     await this.renderer.compileAsync(this.backdrop.scene, this.eyes);
     this.meal.prepare(this.renderer, this.eyes);
@@ -278,9 +305,32 @@ export class Game {
     this.sounds = new Soundscape(run, this.audio, {
       onCough: () => { if (!this.heardCough) { this.heardCough = true; runView.say(en.coughing); } },
     });
+    const footage = wakesUp ? new NewsFootage(this.backdrop) : null;
+    footage?.prepare(this.renderer);
     this.loading = false;
-    if (wakesUp) this.wakeFirst(); else this.resume();
+    if (footage) this.showNews(footage); else this.resume();
     void this.save(...slots);
+  }
+
+  /** A warning and three reports, before anyone wakes up. Any key goes on to the morning. */
+  private showNews(footage: NewsFootage): void {
+    this.paused = false;
+    this.input.active = false;
+    const screen = new NewsScreen(() => this.endNews());
+    this.news = { seconds: 0, at: performance.now(), sound: new NewsSound(this.audio), footage, screen };
+    this.show(screen);
+  }
+
+  private closeNews(): void {
+    this.news?.sound.stop();
+    this.news?.footage.dispose();
+    this.news = null;
+  }
+
+  private endNews(): void {
+    if (!this.news) return;
+    this.closeNews();
+    this.wakeFirst();
   }
 
   /** The first morning: darkness, a phone, a ceiling. Any key gets up at once. */
@@ -349,7 +399,7 @@ export class Game {
     this.show(pauseScreen({
       settings: this.settings,
       onResume: () => this.resume(),
-      onVolume: () => { this.audio.volume = this.settings.volume; },
+      onVolume: () => this.audio.mix(this.settings.levels),
       onSave: this.run!.difficulty.values.saving === 'anytime' ? () => this.save('manual') : null,
       onQuit: async () => {
         const saved = await this.save('current');
@@ -399,26 +449,40 @@ export class Game {
     if (!story.state.phone) return this.runView?.say(en.phone.none);
     run.bus.emit('sound', { name: 'cloth', at: null, gain: 0.35 });
     if (call.phase === 'ringing') { call.answer(); meal.takePhone('call'); return; }
-    meal.showPhone('messages', 0, story.unread);
     meal.takePhone('look');
-    this.reading = 0.6;
+    this.phoneFace = phoneScreen(run, () => this.closeOverlay(), (cards) => meal.showPhone('messages', 0, cards));
+    this.showOver(this.phoneFace, ['KeyP', 'KeyE']);
   }
 
   /** Keeps the phone in the hand in step with the call and the message list. */
-  private holdPhone(step: number): void {
+  private holdPhone(): void {
     const { call } = this.run!, meal = this.meal!;
-    if (this.reading !== null && (this.reading -= step) <= 0) {
-      this.reading = null;
-      this.showOver(phoneScreen(this.run!, () => this.closeOverlay()), ['KeyP', 'KeyE']);
-    }
     if (meal.phoneUse !== 'call') return;
     // The tap comes 1.2 seconds after the hand began to move.
-    meal.showPhone(call.phase === 'answering' && call.time < 1.2 ? 'incoming' : call.active ? 'talking' : 'ended', call.phase === 'talking' ? call.time + 0.8 : 0, 0);
+    meal.showPhone(call.phase === 'answering' && call.time < 1.2 ? 'incoming' : call.active ? 'talking' : 'ended', call.phase === 'talking' ? call.time + 0.8 : 0);
     if (!call.active) meal.putAway();
   }
 
+  /** The hand goes there first, and things happen when it arrives. */
   private use(): void {
-    const result = this.run?.use();
+    const { run, meal } = this;
+    const focus = run?.focus;
+    if (!run || !focus) return;
+    const { touch } = focus;
+    if (!touch || !meal || meal.busy || this.reducedMotion.matches) return this.act(focus);
+    const kind = focus instanceof ItemThing ? focus.kind : null;
+    const reached = meal.reach(touch, run.focusDistance, () => {
+      // The player may have opened something or died in between. Looking away does not stop the hand.
+      if (this.run !== run || this.overlay || !this.input.active) return null;
+      const before = run.belongings.weight;
+      this.act(focus);
+      return kind && run.belongings.weight > before ? kind : null;
+    });
+    if (reached) this.runView?.press();
+  }
+
+  private act(focus: Interactable): void {
+    const result = this.run?.use(focus);
     if (!result) return;
     if ('say' in result) return this.runView?.say(result.say);
     if ('sleep' in result) return this.askSleep();
@@ -505,6 +569,7 @@ export class Game {
     this.bag = inventoryScreen({
       run, storage: run.search(),
       icon: (kind) => this.icon(kind),
+      onTransfer: () => run.bus.emit('sound', { name: 'transfer', at: null, gain: 0.55 }),
       consume: (uid) => this.eat(uid),
       drop: (uid) => { run.drop(uid, this.input.yaw, this.input.pitch); },
       onClose: () => this.closeOverlay(),
@@ -542,7 +607,7 @@ export class Game {
   }
 
   private clearOverlay(): void {
-    this.reading = null;
+    this.phoneFace = null;
     if (this.meal?.phoneUse === 'look') this.meal.putAway();
     this.overlay = null;
     this.bag?.dispose();
@@ -559,6 +624,7 @@ export class Game {
     const { run, input } = this;
     if (!run) { this.titleSeconds += step; return; }
     if (this.paused || this.loading) return;
+    if (this.news) return;
     this.sounds?.update(step);
     if (this.opening) {
       this.opening.seconds += step;
@@ -583,14 +649,11 @@ export class Game {
     run.update(step, input.active ? input.move : NO_INPUT, input.yaw, input.pitch);
     if (run.needs.died) return this.die(run.needs.died);
     if (this.saveDue) void this.save('current');
-    this.holdPhone(step);
+    this.holdPhone();
     this.meal?.update(step);
     this.now.set(...run.eye);
     this.blend = 0;
-    // A step is about 75 cm, longer when running.
-    const speed = run.player.speed;
-    this.stride += (speed * step * Math.PI) / (0.62 + speed * 0.1);
-    this.sway += ((this.reducedMotion.matches ? 0 : Math.min(speed / 3.9, 1)) - this.sway) * (1 - Math.exp(-9 * step));
+    this.meal?.swing(run.gait.steps, this.movement * Math.max(0, run.gait.effort - 1) * (run.player.running ? 1 : 0.6));
   }
 
   private render(seconds: number): void {
@@ -601,7 +664,24 @@ export class Game {
       backdrop.drift(this.reducedMotion.matches ? 0 : seconds);
       backdrop.follow(backdrop.camera, seconds);
       this.warmUp();
+      this.audio.listen([0, 0, 0], 0, 0);
+      // By the real clock: chords must not wait for slow pictures.
+      const now = performance.now();
+      this.storm.update(Math.min(2, (now - this.stormAt) / 1000));
+      this.stormAt = now;
       this.menuRoom.render(renderer, backdrop, seconds, this.reducedMotion.matches);
+      return;
+    }
+    if (this.news) {
+      // By the real clock, as the voice is: on a slow computer the two would drift apart. A page that was hidden goes on where it was.
+      const now = performance.now();
+      this.news.seconds += Math.min(1.2, (now - this.news.at) / 1000);
+      this.news.at = now;
+      if (this.news.seconds >= NEWS_SECONDS) return this.endNews();
+      const moment = newsAt(this.news.seconds);
+      this.news.sound.update(seconds, moment);
+      this.news.screen.refresh(moment);
+      this.news.footage.render(renderer, moment, this.reducedMotion.matches);
       return;
     }
     if (!this.paused && this.resolution.frame(seconds)) this.resize();
@@ -617,16 +697,20 @@ export class Game {
     // Between two simulation steps, draw the point in between.
     if (!this.paused) this.blend = this.loop.between;
     eyes.position.lerpVectors(this.before, this.now, this.blend);
-    eyes.position.y += Math.sin(this.stride * 2) * 0.016 * this.sway;
-    const side = Math.sin(this.stride) * 0.012 * this.sway;
-    eyes.position.x += Math.cos(this.input.yaw) * side;
-    eyes.position.z -= Math.sin(this.input.yaw) * side;
-    eyes.rotation.set(this.input.pitch + (this.meal?.headTilt ?? 0), this.input.yaw, 0);
+    const { yaw, pitch } = this.input, { head, effort } = run.gait, k = this.movement;
+    eyes.position.x += (Math.cos(yaw) * head.side - Math.sin(yaw) * head.forward) * k;
+    eyes.position.y += head.up * k;
+    eyes.position.z += (-Math.sin(yaw) * head.side - Math.cos(yaw) * head.forward) * k;
+    eyes.rotation.set(pitch + head.pitch * k + (this.meal?.headTilt ?? 0), yaw, head.roll * k);
+    // Running widens the view a little.
+    const view = 70 + GAIT.runView * Math.max(0, effort - 1) * k;
+    if (Math.abs(view - eyes.fov) > 0.01) { eyes.fov = view; eyes.updateProjectionMatrix(); }
     if (this.opening) this.lookFromBed();
     this.audio.listen(eyes.position.toArray(), eyes.rotation.y, eyes.rotation.x);
     backdrop.follow(eyes, seconds);
     renderer.render(backdrop.scene, eyes);
     this.meal?.render(renderer, eyes);
+    if (this.phoneFace) { this.phoneFace.refresh(); this.meal?.dress(this.phoneFace.face, eyes); }
   }
 
   private lookFromBed(): void {
@@ -645,6 +729,7 @@ export class Game {
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.backdrop.resize(innerWidth / innerHeight);
     this.menuRoom.resize(innerWidth, innerHeight, this.renderer.getPixelRatio());
+    this.meal?.fit(innerWidth, innerHeight);
     this.eyes.aspect = innerWidth / innerHeight;
     this.eyes.updateProjectionMatrix();
   }

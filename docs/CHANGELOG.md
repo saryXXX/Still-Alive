@@ -1,4 +1,21 @@
 # Changelog
+## 0.9.0 (2026-12-26)
+- Real hands: a free, anatomical hand model with joints replaces the sculpted ones. Fingers close around what they hold, open before they grasp, and never pass through it. Skin with folds, nails, veins and palm lines, and a forearm that bends at the wrist.
+- A new run begins the night before: an emergency warning, then three reports of Kestrel News that get worse until the signal is lost. E, Space, Enter, Esc or the button skips it.
+- The menu can be heard: rain on the glass, thunder that follows its lightning, wind, the lamp, a clock, a creaking house, a far city, and slow piano music that is never the same twice.
+- Four volumes: everything, music, surroundings, effects and voices. Also on the title screen.
+- With a container open, one click sends one item to the other side, Shift and click the whole stack. The item is seen to fly there, and a refusal says why. Right-click keeps a description on screen.
+- H or the button in the corner hides the gauges. The choice is remembered, and a gauge in danger still shows. New: breath, and one line about the state of the body.
+- Fixed: pictures drawn for a run stayed in graphics memory after leaving it.
+
+## 0.8.2 (2026-12-26)
+- Messages are read on the phone itself: the hand holds it up, and the text lies on its glass. New metal frame, icons, headline for the city alert, signal bars that show the real network.
+- New inventory: icons, places with gold corners, a framed description with a picture, gauges in five parts, cells as large as the window allows.
+- Walking: the head follows each step, leans into turns and sideways steps, settles after stopping, and breathes. Running widens the view and shows both hands. Every footstep sound falls together with the step that is seen.
+- The hand reaches for what the player uses: it holds doors and drawers, presses switches, and picks items up. Things happen when it arrives, 0.17 seconds after the key.
+- Checked flannel sleeve. Keys are drawn as keys. New pause setting "Move the view with every step".
+- Fixed: headings on notes could not be read (since 0.8.1).
+
 ## 0.8.1 (2026-12-26)
 - New look for all menus: a lamp burns on the sill of a rainy window, with the city of the game outside.
 - Icons for every difficulty, setting and button.

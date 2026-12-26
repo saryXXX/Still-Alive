@@ -4,13 +4,16 @@ import type { Run } from '../core/Run';
 import { en } from '../i18n/en';
 import type { MealRefusal, Refusal } from '../inventory/Belongings';
 import { freshness, infoOf, sizeOf, weightOf, type Spot, type Stack, type Store } from '../inventory/Store';
-import { el, type Screen } from './dom';
+import { el, keycap, type Screen } from './dom';
+import { icon as sign, type IconName } from './icons';
 import { NeedsPanel } from './NeedsPanel';
 
 interface Options {
   run: Run;
   /** Container opened beside the player's own things. */
   storage: string | null;
+  /** Something was sent to the other side. */
+  onTransfer: () => void;
   icon: (kind: ItemKind) => string;
   drop: (uid: number) => void;
   /** Plays the movement and uses up a portion. Resolves to the reason when it is refused. */
@@ -23,10 +26,14 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const DRAG_FROM = 5;
 
 /** Backpack, pockets and an open container side by side. Time keeps running. */
-export function inventoryScreen({ run, storage, icon, drop, consume: eat, onClose }: Options): InventoryView {
+export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume: eat, onClose }: Options): InventoryView {
   const { belongings } = run;
   let selected: number | null = null;
   let message = '';
+  /** Kept by a right click. Other items can then be passed over without changing the description. */
+  let kept = false;
+  let hover = 0;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let drag: { uid: number; turned: boolean; ghost: HTMLElement; x: number; y: number; target: { place: string; spot: Spot } | null } | null = null;
 
   const panels = el('div', { className: 'bag-panels' });
@@ -34,10 +41,13 @@ export function inventoryScreen({ run, storage, icon, drop, consume: eat, onClos
   const status = el('p', { className: 'bag-status', role: 'status' });
   const load = el('div', { className: 'bag-load' });
   const needs = new NeedsPanel(run.needs);
-  const close = el('button', { type: 'button', className: 'button', onclick: onClose }, `${en.bag.close} (Tab)`);
+  const close = el('button', { type: 'button', className: 'button', onclick: onClose }, en.bag.close, keycap('Tab'));
   const element = el('main', { className: 'screen bag-screen' },
-    el('div', { className: 'bag' }, el('header', {}, el('h1', {}, en.bag.title), close), panels, el('div', { className: 'bag-side' }, detail, status, needs.element, load)),
-    el('p', { className: 'bag-help' }, en.bag.help));
+    el('header', { className: 'bag-head' }, el('h1', {}, sign('backpack'), en.bag.title), close),
+    el('div', { className: 'bag' }, panels, el('div', { className: 'bag-side' }, detail, status, el('div', { className: 'divider' }), needs.element, load)),
+    storage
+      ? el('p', { className: 'bag-help' }, sign('swap'), en.bag.quick.move, keycap('Shift'), en.bag.quick.stack)
+      : el('p', { className: 'bag-help' }, en.bag.help[0]!, keycap('R'), en.bag.help[1]!));
 
   const say = (text: string) => { message = text; status.textContent = text; };
   const refuse = (reason: Refusal) => say(en.refusals[reason]);
@@ -51,28 +61,38 @@ export function inventoryScreen({ run, storage, icon, drop, consume: eat, onClos
       const place = belongings.find(selected)?.place;
       if (!place || (place !== storage && !belongings.isCarried(place))) selected = null;
     }
+    // The cells are as large as the window allows for everything that is open.
+    const own = [belongings.pockets, ...(belongings.pack ? [belongings.pack] : [])], open = storage ? [belongings.store(storage)] : [];
+    const widest = (stores: Store[]) => Math.max(0, ...stores.map((store) => store.width));
+    element.style.setProperty('--across', String(widest(own) + widest(open)));
+    element.style.setProperty('--sides', String(open.length ? 2 : 1));
+    // Each side has its rows, and headings and gaps that keep their size.
+    const rows = (stores: Store[]) => stores.reduce((sum, store) => sum + store.height, 0);
+    const rest = (stores: Store[]) => stores.reduce((sum, store) => sum + 42 + 12 * (store.height / store.shelfRows - 1), 20 * (stores.length - 1));
+    const high = (stores: Store[], more = 0) => `(100vh - var(--around) - ${rest(stores) + more}px) / ${rows(stores)}`;
+    element.style.setProperty('--fit', `min(${[high(own, belongings.pack ? 0 : 120), ...(open.length ? [high(open)] : [])].join()}, 104px)`);
     panels.replaceChildren(
-      ...(storage ? [panel(capital(run.apartment.things.find((t) => t.id === storage)!.label), belongings.store(storage))] : []),
+      ...(storage ? [panel(capital(run.apartment.things.find((t) => t.id === storage)!.label), belongings.store(storage), 'door')] : []),
       el('div', { className: 'bag-own' },
-        ...(belongings.pack ? [panel(en.bag.pack, belongings.pack)] : []),
-        panel(en.bag.pockets, belongings.pockets),
-        belongings.pack ? null : el('p', { className: 'bag-note' }, en.bag.noPack)));
+        ...(belongings.pack ? [panel(en.bag.pack, belongings.pack, 'backpack')] : []),
+        panel(en.bag.pockets, belongings.pockets, 'pocket'),
+        belongings.pack ? null : el('p', { className: 'bag-wish' }, el('span', {}, en.bag.noPack), sign('packOutline'))));
     drawDetail();
     drawLoad();
     if (focused) panels.querySelector<HTMLElement>(`[data-uid="${focused}"]`)?.focus({ preventScroll: true });
   }
 
-  function panel(title: string, store: Store): HTMLElement {
+  function panel(title: string, store: Store, picture: IconName): HTMLElement {
     const shelves: HTMLElement[] = [];
     for (let row = 0; row < store.height; row += store.shelfRows) {
       const grid = el('div', { className: 'grid', data: { store: store.id, row: String(row), columns: String(store.width) } });
       grid.style.setProperty('--columns', String(store.width));
       grid.style.setProperty('--rows', String(store.shelfRows));
       grid.append(...store.stacks.filter((s) => Math.floor(s.y / store.shelfRows) * store.shelfRows === row)
-        .sort((a, b) => a.y - b.y || a.x - b.x).map((stack) => tile(stack, row)));
+        .sort((a, b) => a.y - b.y || a.x - b.x).map((stack) => tile(stack, row, store.id)));
       shelves.push(grid);
     }
-    return el('section', { className: 'bag-panel' }, el('h2', {}, title), ...shelves);
+    return el('section', { className: 'bag-panel' }, el('h2', {}, sign(picture), title), ...shelves);
   }
 
   function face(stack: Stack, turned: boolean): HTMLElement[] {
@@ -84,7 +104,7 @@ export function inventoryScreen({ run, storage, icon, drop, consume: eat, onClos
     return [image, ...(stack.count > 1 ? [el('span', { className: 'count' }, String(stack.count))] : [])];
   }
 
-  function tile(stack: Stack, firstRow: number): HTMLElement {
+  function tile(stack: Stack, firstRow: number, place: string): HTMLElement {
     const [w, h] = sizeOf(stack.kind, stack.turned);
     const state = freshness(stack);
     const button = el('button', {
@@ -99,8 +119,20 @@ export function inventoryScreen({ run, storage, icon, drop, consume: eat, onClos
       button.append(bar);
     }
     for (const [name, value] of Object.entries({ x: stack.x, y: stack.y - firstRow, w, h })) button.style.setProperty(`--${name}`, String(value));
-    button.addEventListener('click', () => select(stack.uid));
-    button.addEventListener('dblclick', () => sendAcross(stack.uid));
+    if (storage) {
+      button.classList.add('sends');
+      button.title = `${place === storage ? en.bag.sendHint.take : en.bag.sendHint.store}: ${en.items[stack.kind].name}`;
+      button.append(el('span', { className: 'across' }, sign('swap')));
+      button.addEventListener('click', (event) => transfer(stack.uid, event.shiftKey ? Infinity : 1));
+      button.addEventListener('pointerenter', () => { clearTimeout(hover); if (!kept && !drag) hover = window.setTimeout(() => { if (belongings.find(stack.uid) && button.isConnected) select(stack.uid); }, 70); });
+      button.addEventListener('pointerleave', () => clearTimeout(hover));
+      button.addEventListener('focus', () => { if (!kept && selected !== stack.uid && button.matches(':focus-visible')) select(stack.uid); });
+      button.addEventListener('contextmenu', (event) => { event.preventDefault(); clearTimeout(hover); kept = !(kept && selected === stack.uid); select(stack.uid); });
+    } else {
+      // In a narrow window the description is further down.
+      button.addEventListener('click', () => { select(stack.uid); detail.scrollIntoView({ block: 'nearest' }); });
+      button.addEventListener('dblclick', () => sendAcross(stack.uid));
+    }
     button.addEventListener('pointerdown', (event) => lift(event, stack));
     return button;
   }
@@ -108,13 +140,13 @@ export function inventoryScreen({ run, storage, icon, drop, consume: eat, onClos
   function select(uid: number): void {
     selected = uid;
     say('');
-    for (const other of panels.querySelectorAll<HTMLElement>('.tile')) other.ariaPressed = String(Number(other.dataset.uid) === uid);
+    for (const other of panels.querySelectorAll<HTMLElement>('.tile')) { other.ariaPressed = String(Number(other.dataset.uid) === uid); other.classList.toggle('kept', kept && Number(other.dataset.uid) === uid); }
     drawDetail();
   }
 
   function drawDetail(): void {
     const found = selected === null ? null : belongings.find(selected);
-    if (!found) { detail.replaceChildren(el('p', { className: 'bag-note' }, en.bag.empty)); return; }
+    if (!found) { detail.replaceChildren(el('h2', {}, sign('target'), en.bag.empty)); return; }
     const { stack, place } = found;
     const info = infoOf(stack), text = en.items[stack.kind], state = freshness(stack);
     const gives = info.drink ?? info.food;
@@ -130,7 +162,8 @@ export function inventoryScreen({ run, storage, icon, drop, consume: eat, onClos
     const carried = belongings.isCarried(place);
     const again = (document.activeElement as HTMLElement | null)?.dataset.action;
     detail.replaceChildren(
-      el('h2', {}, capital(text.name)),
+      el('h2', {}, sign('target'), capital(text.name)),
+      el('img', { className: 'bag-picture', src: icon(stack.kind), alt: '', draggable: false }),
       el('p', { className: `quality ${info.quality}` }, en.qualities[info.quality]),
       el('p', {}, text.about),
       el('ul', { className: 'facts' }, ...facts.map((fact) => el('li', {}, fact)), state ? el('li', { className: state }, en.bag.freshness[state]) : null, keepsUntil(stack.uid)),
@@ -168,6 +201,55 @@ export function inventoryScreen({ run, storage, icon, drop, consume: eat, onClos
   // ---------------------------------------------------------------- acting
 
   function settle(result: number | Refusal): void { if (typeof result === 'number') say(''); else refuse(result); }
+
+  /** One click: over to the other side at once, onto a started stack if there is one. */
+  function transfer(uid: number, count: number): void {
+    const found = belongings.find(uid);
+    if (!found || !storage || drag) return;
+    const { stack, place } = found, taking = place === storage;
+    const to = taking ? belongings.carried : [belongings.store(storage)];
+    const button = panels.querySelector<HTMLElement>(`[data-uid="${uid}"]`), from = button?.getBoundingClientRect();
+    // For keyboards: afterwards the next item on the same side is ready, not the one that left.
+    const beside = [button?.nextElementSibling, button?.previousElementSibling].map((node) => (node as HTMLElement | null | undefined)?.dataset.uid).find(Boolean);
+    const before = new Map(to.flatMap((store) => store.stacks.map((one) => [one.uid, one.count])));
+    kept = false;
+    message = '';
+    const result = belongings.send(uid, to, count);
+    if (typeof result !== 'number') {
+      say(result === 'tooHeavy' ? en.refusals.tooHeavy : taking ? (belongings.pack ? en.refusals.noRoom : en.refusals.noRoomPockets) : en.bag.full(run.apartment.things.find((t) => t.id === storage)!.label));
+      shake(uid);
+      return;
+    }
+    say('');
+    onTransfer();
+    const landed = to.flatMap((store) => store.stacks).find((one) => one.count > (before.get(one.uid) ?? 0));
+    if (!landed || !from) return;
+    select(landed.uid);
+    if (belongings.find(uid)?.place !== place) panels.querySelector<HTMLElement>(`[data-uid="${beside}"]`)?.focus({ preventScroll: true });
+    fly(stack, from, landed.uid);
+  }
+
+  /** The item is seen to move, so nobody has to search for where it went. */
+  function fly(stack: Stack, from: DOMRect, uid: number): void {
+    const target = panels.querySelector<HTMLElement>(`[data-uid="${uid}"]`);
+    if (!target) return;
+    target.animate([{ filter: 'brightness(1.9)' }, { filter: 'brightness(1)' }], { duration: 420, easing: 'ease-out' });
+    if (calm.matches) return;
+    const to = target.getBoundingClientRect();
+    const ghost = el('img', { className: 'flying', src: icon(stack.kind), alt: '' });
+    Object.assign(ghost.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` });
+    element.append(ghost);
+    const moved = `translate(${to.left + to.width / 2 - from.left - from.width / 2}px, ${to.top + to.height / 2 - from.top - from.height / 2}px)`;
+    ghost.animate([{ transform: 'none', opacity: 1 }, { transform: `${moved} scale(1.06)`, opacity: 0.95, offset: 0.85 }, { transform: moved, opacity: 0 }], { duration: 200, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' })
+      .finished.then(() => ghost.remove(), () => ghost.remove());
+  }
+
+  /** Refused: the item stays, and says so. */
+  function shake(uid: number): void {
+    const button = panels.querySelector<HTMLElement>(`[data-uid="${uid}"]`);
+    button?.animate(calm.matches ? [{ filter: 'brightness(1.7) hue-rotate(-30deg)' }, { filter: 'none' }] : [0, -5, 5, -3, 3, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 260 });
+    status.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 200 });
+  }
 
   function sendAcross(uid: number): void {
     const place = belongings.find(uid)?.place;
@@ -309,6 +391,6 @@ export function inventoryScreen({ run, storage, icon, drop, consume: eat, onClos
   draw();
   return {
     element, needs, focus: panels.querySelector<HTMLElement>('.tile') ?? close, onEscape: onClose,
-    dispose() { stopDrag(); removeEventListener('keydown', key); unlisten(); },
+    dispose() { clearTimeout(hover); stopDrag(); removeEventListener('keydown', key); unlisten(); },
   };
 }

@@ -5,6 +5,7 @@ import { SLEEP, SUCCESSOR } from '../balance/needs';
 import { Belongings, type Meal, type MealRefusal } from '../inventory/Belongings';
 import { Physics, type Vec3 } from '../physics/Physics';
 import { Needs } from '../player/Needs';
+import { Gait } from '../player/Gait';
 import { PlayerController, type MoveInput } from '../player/PlayerController';
 import { SAVE_VERSION, SaveError, readState, type RunState } from '../save/RunState';
 import { APARTMENT_ORIGIN, ARRIVAL, Apartment, START } from '../world/apartment/Apartment';
@@ -32,14 +33,16 @@ export class Run {
   readonly needs: Needs;
   readonly story: Story;
   readonly call: Call;
-  /** Metres walked since the last footstep. */
-  private walked = 0;
+  /** How the body moves while walking, and when each foot comes down. */
+  readonly gait = new Gait();
   /** Set while the player sleeps. */
   sleeping: { readonly hours: number; readonly until: number; readonly quality: number } | null = null;
   /** Clock minutes when this run began, for telling how long it lasted. */
   startedAt = this.clock.totalMinutes;
   /** What the player is looking at and can use. */
   focus: Interactable | null = null;
+  /** Metres from the eyes to what is in view. */
+  focusDistance: number = MOVEMENT.reach;
 
   /** What was eaten and drunk since midnight. Only for the inventory; `needs` holds the body. */
   today = { kcal: 0, ml: 0 };
@@ -162,17 +165,19 @@ export class Run {
     this.apartment.update(step, player);
     const { overloaded, pace } = this.belongings;
     player.update(overloaded || needs.winded ? { ...input, run: false } : input, yaw, step, pace * needs.pace);
-    this.footsteps(step);
+    this.footsteps(step, yaw);
     this.watch(step);
     this.focus = this.lookingAt(yaw, pitch);
   }
 
-  private footsteps(step: number): void {
-    const { player, apartment } = this;
-    if (player.speed < 0.25) { this.walked = 0.3; return; }
-    this.walked += player.speed * step;
-    if (this.walked < (player.crouching ? 0.62 : player.speed > MOVEMENT.walk * 1.15 ? 1.08 : 0.74)) return;
-    this.walked = 0;
+  private footsteps(step: number, yaw: number): void {
+    const { player, apartment, needs } = this;
+    const { x: vx, z: vz } = player.moving;
+    const landed = this.gait.update({
+      speed: player.speed, side: vx * Math.cos(yaw) - vz * Math.sin(yaw), forward: -vx * Math.sin(yaw) - vz * Math.cos(yaw), yaw, crouching: player.crouching,
+      strain: Math.max(needs.winded ? 1 : Math.max(0, 1 - needs.stamina / 0.6), this.belongings.overloaded ? 0.5 : 0),
+    }, step);
+    if (!landed) return;
     const { x, z } = player.position;
     const gain = player.crouching ? 0.1 : 0.2 + 0.16 * Math.min(1, player.speed / MOVEMENT.run);
     this.bus.emit('sound', { name: apartment.floorAt(x - APARTMENT_ORIGIN[0], z - APARTMENT_ORIGIN[2]), at: null, gain });
@@ -228,9 +233,10 @@ export class Run {
   get exhausted(): boolean { return this.needs.rest <= 0 && !this.needs.died && !this.sleeping; }
   collapse(): void { this.sleep(SLEEP.collapse.hours, SLEEP.collapse.quality); }
 
-  use(): UseResult {
-    if (this.focus?.id === 'front-door') this.story.reach('door');
-    return this.focus?.use(this.player) ?? null;
+  /** Uses what is in view, or what a hand has just reached although the eyes have moved on. */
+  use(thing = this.focus): UseResult {
+    if (thing?.id === 'front-door') this.story.reach('door');
+    return thing?.use(this.player) ?? null;
   }
 
   /** Opens the container in view, if there is one, and returns its name. */
@@ -310,6 +316,7 @@ export class Run {
 
   private lookingAt(yaw: number, pitch: number): Interactable | null {
     const hit = this.physics.look(this.eye, this.direction(yaw, pitch), MOVEMENT.reach);
+    this.focusDistance = hit?.distance ?? MOVEMENT.reach;
     return (hit?.owner as { thing?: Interactable } | undefined)?.thing ?? null;
   }
 
