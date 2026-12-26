@@ -1,5 +1,5 @@
-# Current task: playtest A, then phase 5
-Status: waiting for the user's feedback on movement, touch and look.
+# Current task: judge the new look and playtest A, then phase 5
+Status: look rework finished on 2026-12-26, not committed. Waiting for the user's feedback on look, movement and touch.
 
 ## Phase 5, items and inventory (Planned)
 - **Build:** item data, grid inventory, weight limit, containers, take, drop, eat, drink, inspect.

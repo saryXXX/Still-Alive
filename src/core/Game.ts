@@ -8,13 +8,21 @@ import { newGameScreen } from '../ui/NewGameScreen';
 import { RunScreen, noteScreen, pauseScreen } from '../ui/RunScreen';
 import { loadSettings } from '../ui/settings';
 import { titleScreen } from '../ui/TitleScreen';
-import { createMaterials, createRoomLight, paintSurfaces, type Materials } from '../world/apartment/materials';
+import { createMaterials, createRoomLight, loadLibrary, type Library, type Materials } from '../world/apartment/materials';
 import { APARTMENT_ORIGIN } from '../world/apartment/Apartment';
 import { CityBackdrop } from '../world/CityBackdrop';
 import { dayLightAt } from '../world/dayLight';
 import { AdaptiveResolution } from './AdaptiveResolution';
 import { GameLoop } from './GameLoop';
 import { Run } from './Run';
+
+// Film-like curve, with deeper shadows and slightly richer colour than the built-in one.
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
+  'vec3 CustomToneMapping( vec3 color ) { return color; }',
+  `vec3 CustomToneMapping( vec3 color ) {
+    color = pow(AgXToneMapping(color), vec3(1.24)) * 1.2;
+    return saturate(mix(vec3(dot(color, vec3(0.2126, 0.7152, 0.0722))), color, 1.16));
+  }`);
 
 const TITLE_HOUR = 5.35;
 /** Share of city windows still lit during a run. */
@@ -34,7 +42,8 @@ export class Game {
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly roomLight = createRoomLight(new THREE.Vector3(...APARTMENT_ORIGIN));
   private materials: Materials | null = null;
-  private readonly surfaces = paintSurfaces();
+  private readonly library = loadLibrary();
+  private waiting: THREE.Texture[] = [];
   private loading = false;
   private readonly resolution = new AdaptiveResolution();
   private screen: Screen | null = null;
@@ -53,8 +62,8 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, private readonly ui: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
-    this.renderer.toneMapping = THREE.AgXToneMapping;
-    this.renderer.toneMappingExposure = 1.45;
+    this.renderer.toneMapping = THREE.CustomToneMapping;
+    this.renderer.toneMappingExposure = 1.55;
     this.eyes.rotation.order = 'YXZ';
     this.input = new Input(ui);
     this.input.onUse = () => this.use();
@@ -62,6 +71,7 @@ export class Game {
       // Releasing the mouse with Esc means the player wants out.
       if (!locked && this.run && !this.paused && this.input.active) this.pause();
     };
+    void this.library.then((library) => this.prepare(library));
     this.resize();
     addEventListener('resize', () => this.resize());
     addEventListener('keydown', (event) => {
@@ -116,10 +126,11 @@ export class Game {
     // Asked for now, because browsers only allow it right after a click or key press.
     this.input.lock();
     this.show({ element: el('main', { className: 'screen loading-screen', role: 'status' }, el('p', {}, en.loading)) });
-    const surfaces = await this.surfaces;
+    const library = await this.library;
     // Lets the browser draw the loading text before the heavy work.
     await new Promise((resolve) => setTimeout(resolve, 60));
-    this.materials ??= createMaterials(this.roomLight, surfaces);
+    this.prepare(library);
+    if (!this.materials) return;
     this.run = new Run(profile, this.materials, this.roomLight);
     this.backdrop.scene.add(this.run.apartment.root);
     this.input.reset(0);
@@ -133,6 +144,22 @@ export class Game {
     await this.renderer.compileAsync(this.backdrop.scene, this.eyes);
     this.loading = false;
     this.resume();
+  }
+
+  /** Builds the shared materials once, and lines up their textures for the graphics card. */
+  private prepare(library: Library): void {
+    if (this.materials) return;
+    this.materials = createMaterials(this.roomLight, library);
+    this.backdrop.addFixtures(library.models);
+    const all = [...Object.values(library.models).flat().map((part) => part.material), ...Object.values(this.materials)]
+      .filter((material) => material instanceof THREE.MeshStandardMaterial);
+    this.waiting = [...new Set(all.flatMap((m) => [m.map, m.normalMap, m.roughnessMap]))].filter((texture) => texture !== null);
+  }
+
+  /** Sends one texture per frame while the title shows, so starting a run is quick. */
+  private warmUp(): void {
+    const next = this.waiting.pop();
+    if (next) this.renderer.initTexture(next);
   }
 
   private pause(): void {
@@ -188,7 +215,8 @@ export class Game {
     if (!run) {
       backdrop.relight(dayLightAt(TITLE_HOUR), 0.08 + 0.3 * Math.exp(-this.titleSeconds / 45));
       backdrop.drift(this.reducedMotion.matches ? 0 : seconds);
-      backdrop.follow(backdrop.camera);
+      backdrop.follow(backdrop.camera, seconds);
+      this.warmUp();
       renderer.render(backdrop.scene, backdrop.camera);
       return;
     }
@@ -207,7 +235,7 @@ export class Game {
     eyes.position.x += Math.cos(this.input.yaw) * side;
     eyes.position.z -= Math.sin(this.input.yaw) * side;
     eyes.rotation.set(this.input.pitch, this.input.yaw, 0);
-    backdrop.follow(eyes);
+    backdrop.follow(eyes, seconds);
     renderer.render(backdrop.scene, eyes);
   }
 

@@ -1,4 +1,18 @@
 # Testing log
+## 2026-12-26, look rework
+| Check | Result |
+|---|---|
+| Type check, production build, 38 unit tests | Pass |
+| Same views before and after, day and night | Checked by eye in all five rooms and out of the window |
+| Frame, 1800x1012, Intel UHD, by day | 12 to 21 ms (living room 33 ms before skipping lamps that are off) |
+| Same at night with every lamp on | 11 to 27 ms |
+| Start of a run | about 1.5 s; about 8 s the first time after an update |
+| Download size | 10 MB of models and pictures |
+
+Fixed on the way: suitcase blocking the hall when the bedroom door is open, hall light leaking into the kitchen corner, towel shadowing itself, pitch-black bathroom.
+
+**Not tested:** real mouse look, the RTX 4060, sustained FPS in a visible window, Firefox, Safari.
+
 ## 2026-12-26, phases 3 and 4
 | Check | Result |
 |---|---|

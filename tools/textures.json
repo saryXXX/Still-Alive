@@ -1,0 +1,740 @@
+[
+ {
+  "from": "assets-source/modern_arm_chair_01/textures/modern_arm_chair_01_legs_diff_2k.jpg",
+  "to": "modern_arm_chair_01_legs_c.webp",
+  "size": 1024,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/modern_arm_chair_01/textures/modern_arm_chair_01_legs_nor_gl_2k.jpg",
+  "to": "modern_arm_chair_01_legs_n.webp",
+  "size": 1024,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/modern_arm_chair_01/textures/modern_arm_chair_01_legs_arm_2k.jpg",
+  "to": "modern_arm_chair_01_legs_r.webp",
+  "size": 1024,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/modern_arm_chair_01/textures/modern_arm_chair_01_pillow_diff_2k.jpg",
+  "to": "modern_arm_chair_01_pillow_c.webp",
+  "size": 1024,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/modern_arm_chair_01/textures/modern_arm_chair_01_pillow_nor_gl_2k.jpg",
+  "to": "modern_arm_chair_01_pillow_n.webp",
+  "size": 1024,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/modern_arm_chair_01/textures/modern_arm_chair_01_pillow_arm_2k.jpg",
+  "to": "modern_arm_chair_01_pillow_r.webp",
+  "size": 1024,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/modern_coffee_table_01/textures/modern_coffee_table_01_diff_2k.jpg",
+  "to": "modern_coffee_table_01_c.webp",
+  "size": 1024,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/modern_coffee_table_01/textures/modern_coffee_table_01_nor_gl_2k.jpg",
+  "to": "modern_coffee_table_01_n.webp",
+  "size": 1024,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/modern_coffee_table_01/textures/modern_coffee_table_01_rough_2k.jpg",
+  "to": "modern_coffee_table_01_r.webp",
+  "size": 1024,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/modern_wooden_cabinet/textures/modern_wooden_cabinet_diff_2k.jpg",
+  "to": "modern_wooden_cabinet_c.webp",
+  "size": 1024,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/modern_wooden_cabinet/textures/modern_wooden_cabinet_nor_gl_2k.jpg",
+  "to": "modern_wooden_cabinet_n.webp",
+  "size": 1024,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/modern_wooden_cabinet/textures/modern_wooden_cabinet_arm_2k.jpg",
+  "to": "modern_wooden_cabinet_r.webp",
+  "size": 1024,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/side_table_01/textures/side_table_01_diff_2k.jpg",
+  "to": "side_table_01_c.webp",
+  "size": 1024,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/side_table_01/textures/side_table_01_nor_gl_2k.jpg",
+  "to": "side_table_01_n.webp",
+  "size": 1024,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/side_table_01/textures/side_table_01_arm_2k.jpg",
+  "to": "side_table_01_r.webp",
+  "size": 1024,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/wooden_table_02/textures/wooden_table_02_diff_2k.jpg",
+  "to": "wooden_table_02_c.webp",
+  "size": 1024,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/wooden_table_02/textures/wooden_table_02_nor_gl_2k.jpg",
+  "to": "wooden_table_02_n.webp",
+  "size": 1024,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/wooden_table_02/textures/wooden_table_02_arm_2k.jpg",
+  "to": "wooden_table_02_r.webp",
+  "size": 1024,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/electric_stove/textures/electric_stove_diff_2k.jpg",
+  "to": "electric_stove_c.webp",
+  "size": 1024,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/electric_stove/textures/electric_stove_nor_gl_2k.jpg",
+  "to": "electric_stove_n.webp",
+  "size": 1024,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/electric_stove/textures/electric_stove_arm_2k.jpg",
+  "to": "electric_stove_r.webp",
+  "size": 1024,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/electric_stove/textures/electric_stove_diff_2k.jpg",
+  "to": "electric_stove_glass_c.webp",
+  "size": 1024,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/electric_stove/textures/electric_stove_nor_gl_2k.jpg",
+  "to": "electric_stove_glass_n.webp",
+  "size": 1024,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/electric_stove/textures/electric_stove_arm_2k.jpg",
+  "to": "electric_stove_glass_r.webp",
+  "size": 1024,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/potted_plant_02/textures/potted_plant_02_pot_diff_2k.jpg",
+  "to": "potted_plant_02_pot_c.webp",
+  "size": 1024,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/potted_plant_02/textures/potted_plant_02_pot_nor_gl_2k.jpg",
+  "to": "potted_plant_02_pot_n.webp",
+  "size": 1024,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/potted_plant_02/textures/potted_plant_02_pot_rough_2k.jpg",
+  "to": "potted_plant_02_pot_r.webp",
+  "size": 1024,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/potted_plant_02/textures/potted_plant_02_leaves_diff_2k.jpg",
+  "to": "potted_plant_02_leaves_c.webp",
+  "size": 1024,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/potted_plant_02/textures/potted_plant_02_leaves_nor_gl_2k.jpg",
+  "to": "potted_plant_02_leaves_n.webp",
+  "size": 1024,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/potted_plant_02/textures/potted_plant_02_leaves_rough_2k.jpg",
+  "to": "potted_plant_02_leaves_r.webp",
+  "size": 1024,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/vintage_microwave/textures/vintage_microwave_diff_1k.jpg",
+  "to": "vintage_microwave_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/vintage_microwave/textures/vintage_microwave_nor_gl_1k.jpg",
+  "to": "vintage_microwave_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/vintage_microwave/textures/vintage_microwave_arm_1k.jpg",
+  "to": "vintage_microwave_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/vintage_microwave/textures/vintage_microwave_diff_1k.jpg",
+  "to": "vintage_microwave_glass_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/vintage_microwave/textures/vintage_microwave_nor_gl_1k.jpg",
+  "to": "vintage_microwave_glass_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/vintage_microwave/textures/vintage_microwave_arm_1k.jpg",
+  "to": "vintage_microwave_glass_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/wooden_cutting_board/textures/wooden_cutting_board_diff_1k.jpg",
+  "to": "wooden_cutting_board_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/wooden_cutting_board/textures/wooden_cutting_board_nor_gl_1k.jpg",
+  "to": "wooden_cutting_board_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/wooden_cutting_board/textures/wooden_cutting_board_arm_1k.jpg",
+  "to": "wooden_cutting_board_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/brass_pan_01/textures/brass_pan_01_diff_1k.jpg",
+  "to": "brass_pan_01_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/brass_pan_01/textures/brass_pan_01_nor_gl_1k.jpg",
+  "to": "brass_pan_01_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/brass_pan_01/textures/brass_pan_01_arm_1k.jpg",
+  "to": "brass_pan_01_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/long_life_food/textures/long_life_food_diff_1k.jpg",
+  "to": "long_life_food_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/long_life_food/textures/long_life_food_nor_gl_1k.jpg",
+  "to": "long_life_food_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/long_life_food/textures/long_life_food_arm_1k.jpg",
+  "to": "long_life_food_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/plastic_bottle_gallon/textures/plastic_bottle_gallon_diff_1k.jpg",
+  "to": "plastic_bottle_gallon_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/plastic_bottle_gallon/textures/plastic_bottle_gallon_nor_gl_1k.jpg",
+  "to": "plastic_bottle_gallon_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/plastic_bottle_gallon/textures/plastic_bottle_gallon_arm_1k.jpg",
+  "to": "plastic_bottle_gallon_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/all_purpose_cleaner/textures/all_purpose_cleaner_diff_1k.jpg",
+  "to": "all_purpose_cleaner_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/all_purpose_cleaner/textures/all_purpose_cleaner_nor_gl_1k.jpg",
+  "to": "all_purpose_cleaner_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/all_purpose_cleaner/textures/all_purpose_cleaner_arm_1k.jpg",
+  "to": "all_purpose_cleaner_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/bleach_bottle/textures/bleach_bottle_01_diff_1k.jpg",
+  "to": "bleach_bottle_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/bleach_bottle/textures/bleach_bottle_01_nor_gl_1k.jpg",
+  "to": "bleach_bottle_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/bleach_bottle/textures/bleach_bottle_01_arm_1k.jpg",
+  "to": "bleach_bottle_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/potted_plant_04/textures/potted_plant_04_diff_1k.jpg",
+  "to": "potted_plant_04_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/potted_plant_04/textures/potted_plant_04_nor_gl_1k.jpg",
+  "to": "potted_plant_04_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/potted_plant_04/textures/potted_plant_04_arm_1k.jpg",
+  "to": "potted_plant_04_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/book_encyclopedia_set_01/textures/book_encyclopedia_set_01_cover_diff_1k.jpg",
+  "to": "book_encyclopedia_set_01_cover_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/book_encyclopedia_set_01/textures/book_encyclopedia_set_01_cover_nor_gl_1k.jpg",
+  "to": "book_encyclopedia_set_01_cover_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/book_encyclopedia_set_01/textures/book_encyclopedia_set_01_cover_arm_1k.jpg",
+  "to": "book_encyclopedia_set_01_cover_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/book_encyclopedia_set_01/textures/book_encyclopedia_set_01_paper_diff_1k.jpg",
+  "to": "book_encyclopedia_set_01_paper_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/book_encyclopedia_set_01/textures/book_encyclopedia_set_01_paper_nor_gl_1k.jpg",
+  "to": "book_encyclopedia_set_01_paper_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/book_encyclopedia_set_01/textures/book_encyclopedia_set_01_paper_roughness_1k.jpg",
+  "to": "book_encyclopedia_set_01_paper_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/standing_picture_frame_01/textures/standing_picture_frame_01_diff_1k.jpg",
+  "to": "standing_picture_frame_01_glass_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/standing_picture_frame_01/textures/standing_picture_frame_01_nor_gl_1k.jpg",
+  "to": "standing_picture_frame_01_glass_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/standing_picture_frame_01/textures/standing_picture_frame_01_arm_1k.jpg",
+  "to": "standing_picture_frame_01_glass_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/standing_picture_frame_01/textures/standing_picture_frame_01_artwork_diff_1k.jpg",
+  "to": "standing_picture_frame_01_artwork_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/standing_picture_frame_01/textures/standing_picture_frame_01_artwork_nor_gl_1k.jpg",
+  "to": "standing_picture_frame_01_artwork_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/standing_picture_frame_01/textures/standing_picture_frame_01_artwork_rough_1k.jpg",
+  "to": "standing_picture_frame_01_artwork_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/standing_picture_frame_01/textures/standing_picture_frame_01_diff_1k.jpg",
+  "to": "standing_picture_frame_01_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/standing_picture_frame_01/textures/standing_picture_frame_01_nor_gl_1k.jpg",
+  "to": "standing_picture_frame_01_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/standing_picture_frame_01/textures/standing_picture_frame_01_arm_1k.jpg",
+  "to": "standing_picture_frame_01_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/hanging_picture_frame_02/textures/hanging_picture_frame_02_artwork_diff_1k.jpg",
+  "to": "hanging_picture_frame_02_artwork_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/hanging_picture_frame_02/textures/hanging_picture_frame_02_artwork_nor_gl_1k.jpg",
+  "to": "hanging_picture_frame_02_artwork_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/hanging_picture_frame_02/textures/hanging_picture_frame_02_artwork_roughness_1k.jpg",
+  "to": "hanging_picture_frame_02_artwork_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/hanging_picture_frame_02/textures/hanging_picture_frame_02_diff_1k.jpg",
+  "to": "hanging_picture_frame_02_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/hanging_picture_frame_02/textures/hanging_picture_frame_02_nor_gl_1k.jpg",
+  "to": "hanging_picture_frame_02_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/hanging_picture_frame_02/textures/hanging_picture_frame_02_arm_1k.jpg",
+  "to": "hanging_picture_frame_02_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/hanging_picture_frame_02/textures/hanging_picture_frame_02_diff_1k.jpg",
+  "to": "hanging_picture_frame_02_glass_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/hanging_picture_frame_02/textures/hanging_picture_frame_02_nor_gl_1k.jpg",
+  "to": "hanging_picture_frame_02_glass_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/hanging_picture_frame_02/textures/hanging_picture_frame_02_arm_1k.jpg",
+  "to": "hanging_picture_frame_02_glass_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/wicker_basket_02/textures/wicker_basket_02_diff_1k.jpg",
+  "to": "wicker_basket_02_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/wicker_basket_02/textures/wicker_basket_02_nor_gl_1k.jpg",
+  "to": "wicker_basket_02_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/wicker_basket_02/textures/wicker_basket_02_arm_1k.jpg",
+  "to": "wicker_basket_02_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/cardboard_box_01/textures/cardboard_box_01_diff_1k.jpg",
+  "to": "cardboard_box_01_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/cardboard_box_01/textures/cardboard_box_01_nor_gl_1k.jpg",
+  "to": "cardboard_box_01_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/cardboard_box_01/textures/cardboard_box_01_arm_1k.jpg",
+  "to": "cardboard_box_01_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/vintage_suitcase/textures/vintage_suitcase_01_diff_1k.jpg",
+  "to": "vintage_suitcase_01_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/vintage_suitcase/textures/vintage_suitcase_01_nor_gl_1k.jpg",
+  "to": "vintage_suitcase_01_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/vintage_suitcase/textures/vintage_suitcase_01_arm_1k.jpg",
+  "to": "vintage_suitcase_01_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/vintage_suitcase/textures/vintage_suitcase_02_diff_1k.jpg",
+  "to": "vintage_suitcase_02_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/vintage_suitcase/textures/vintage_suitcase_02_nor_gl_1k.jpg",
+  "to": "vintage_suitcase_02_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/vintage_suitcase/textures/vintage_suitcase_02_arm_1k.jpg",
+  "to": "vintage_suitcase_02_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/trashbag/textures/trashbag_diff_1k.jpg",
+  "to": "trashbag_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/trashbag/textures/trashbag_nor_gl_1k.jpg",
+  "to": "trashbag_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/trashbag/textures/trashbag_arm_1k.jpg",
+  "to": "trashbag_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/plunger/textures/plunger_diff_1k.jpg",
+  "to": "plunger_c.webp",
+  "size": 256,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/plunger/textures/plunger_nor_gl_1k.jpg",
+  "to": "plunger_n.webp",
+  "size": 256,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/plunger/textures/plunger_arm_1k.jpg",
+  "to": "plunger_r.webp",
+  "size": 256,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/rubber_boots/textures/rubber_boots_dirty_diff_1k.jpg",
+  "to": "rubber_boots_dirty_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/rubber_boots/textures/rubber_boots_dirty_nor_gl_1k.jpg",
+  "to": "rubber_boots_dirty_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/rubber_boots/textures/rubber_boots_dirty_arm_1k.jpg",
+  "to": "rubber_boots_dirty_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/ceramic_vase_02/textures/ceramic_vase_02_diff_1k.jpg",
+  "to": "ceramic_vase_02_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/ceramic_vase_02/textures/ceramic_vase_02_nor_gl_1k.jpg",
+  "to": "ceramic_vase_02_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/ceramic_vase_02/textures/ceramic_vase_02_rough_1k.jpg",
+  "to": "ceramic_vase_02_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/modular_fire_escape/textures/modular_fire_escape_01_diff_1k.jpg",
+  "to": "modular_fire_escape_01_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/modular_fire_escape/textures/modular_fire_escape_01_nor_gl_1k.jpg",
+  "to": "modular_fire_escape_01_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/modular_fire_escape/textures/modular_fire_escape_01_arm_1k.jpg",
+  "to": "modular_fire_escape_01_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/modular_fire_escape/textures/modular_fire_escape_02_diff_1k.jpg",
+  "to": "modular_fire_escape_02_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/modular_fire_escape/textures/modular_fire_escape_02_nor_gl_1k.jpg",
+  "to": "modular_fire_escape_02_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/modular_fire_escape/textures/modular_fire_escape_02_arm_1k.jpg",
+  "to": "modular_fire_escape_02_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/exterior_aircon_unit/textures/exterior_aircon_unit_01_diff_1k.jpg",
+  "to": "exterior_aircon_unit_01_c.webp",
+  "size": 256,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/exterior_aircon_unit/textures/exterior_aircon_unit_01_nor_gl_1k.jpg",
+  "to": "exterior_aircon_unit_01_n.webp",
+  "size": 256,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/exterior_aircon_unit/textures/exterior_aircon_unit_01_arm_1k.jpg",
+  "to": "exterior_aircon_unit_01_r.webp",
+  "size": 256,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/exterior_aircon_unit/textures/exterior_aircon_unit_01_opacity_1k.jpg",
+  "to": "exterior_aircon_unit_02_c.webp",
+  "size": 256,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/exterior_aircon_unit/textures/exterior_aircon_unit_02_nor_gl_1k.jpg",
+  "to": "exterior_aircon_unit_02_n.webp",
+  "size": 256,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/exterior_aircon_unit/textures/exterior_aircon_unit_02_arm_1k.jpg",
+  "to": "exterior_aircon_unit_02_r.webp",
+  "size": 256,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/exterior_aircon_unit/textures/exterior_aircon_unit_rusted_01_diff_1k.jpg",
+  "to": "exterior_aircon_unit_rusted_01_c.webp",
+  "size": 256,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/exterior_aircon_unit/textures/exterior_aircon_unit_rusted_01_nor_gl_1k.jpg",
+  "to": "exterior_aircon_unit_rusted_01_n.webp",
+  "size": 256,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/exterior_aircon_unit/textures/exterior_aircon_unit_rusted_01_arm_1k.jpg",
+  "to": "exterior_aircon_unit_rusted_01_r.webp",
+  "size": 256,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/exterior_aircon_unit/textures/exterior_aircon_unit_rusted_02_opacity_1k.jpg",
+  "to": "exterior_aircon_unit_rusted_02_c.webp",
+  "size": 256,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/exterior_aircon_unit/textures/exterior_aircon_unit_rusted_02_nor_gl_1k.jpg",
+  "to": "exterior_aircon_unit_rusted_02_n.webp",
+  "size": 256,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/exterior_aircon_unit/textures/exterior_aircon_unit_rusted_02_arm_1k.jpg",
+  "to": "exterior_aircon_unit_rusted_02_r.webp",
+  "size": 256,
+  "kind": "r"
+ }
+]

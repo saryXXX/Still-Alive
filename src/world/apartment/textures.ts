@@ -19,7 +19,7 @@ function noise(x: number, y: number, px: number, py: number, seed: number): numb
   return a + (b - a) * fx + (c - a + (a - b - c + d) * fx) * fy;
 }
 
-function fbm(u: number, v: number, px: number, py: number, seed: number, octaves = 4): number {
+export function fbm(u: number, v: number, px: number, py: number, seed: number, octaves = 4): number {
   let sum = 0, scale = 0.5;
   for (let i = 0; i < octaves; i++) {
     sum += noise(u * px, v * py, px, py, seed + i * 7) * scale;
@@ -57,38 +57,6 @@ function surface(width: number, size: number, metresU: number, metresV: number, 
 
 const grey = (value: number, height = value): [number, number, number, number] => [value, value, value, height];
 
-/** Oak boards, 14 cm wide, joints staggered. */
-export const floorBoards = () => surface(512, 1024, 1.12, 2.24, (u, v) => {
-  const board = Math.floor(u * 8);
-  const across = u * 8 - board;
-  const shift = cell(board, 3, 1);
-  const along = mod(v + shift, 1) * 2;
-  const half = Math.floor(along);
-  const end = along - half;
-  const id = board * 2 + half;
-  const grain = fbm(u + cell(id, 1, 5), v, 64, 3, id, 4);
-  const line = Math.pow(fbm(u + cell(id, 2, 5), v, 128, 2, id + 40, 2), 3);
-  const tone = 0.7 + 0.28 * cell(id, 9, 2) + (grain - 0.5) * 0.32 - line * 0.22;
-  const gap = Math.min(across, 1 - across) < 0.013 || Math.min(end, 1 - end) < 0.0014 ? 0.35 : 1;
-  const t = tone * gap;
-  return [0.66 * t, 0.475 * t, 0.315 * t, gap < 1 ? 0 : 0.6 + grain * 0.2];
-});
-
-/** Neutral wood grain, coloured per piece. Grain runs along V. */
-export const woodGrain = () => surface(512, 512, 0.6, 1.2, (u, v) => {
-  const bend = fbm(u, v, 3, 2, 11, 3);
-  const grain = fbm(u + bend * 0.09, v, 48, 2, 21, 4);
-  const pores = Math.pow(fbm(u, v, 128, 6, 31, 2), 4);
-  return grey(0.86 + (grain - 0.5) * 0.42 - pores * 0.3, 0.6 + grain * 0.25 - pores * 0.5);
-});
-
-/** Painted plaster: almost flat, with roller texture and faint marks. */
-export const plaster = () => surface(512, 512, 1.6, 1.6, (u, v) => {
-  const broad = fbm(u, v, 3, 3, 3, 4);
-  const fine = fbm(u, v, 90, 90, 9, 2);
-  return grey(0.95 + (broad - 0.5) * 0.09, 0.5 + (fine - 0.5) * 0.7);
-});
-
 /** Square tiles of 15 cm with grout. */
 export const tiles = () => surface(512, 512, 0.6, 0.6, (u, v) => {
   const x = u * 4 % 1, y = v * 4 % 1;
@@ -96,15 +64,6 @@ export const tiles = () => surface(512, 512, 0.6, 0.6, (u, v) => {
   const tone = 0.93 + 0.06 * cell(Math.floor(u * 4), Math.floor(v * 4), 8) + (fbm(u, v, 5, 5, 2, 3) - 0.5) * 0.04;
   const grout = edge < 0.016;
   return grout ? grey(0.6, 0) : grey(tone, Math.min(1, 0.55 + edge * 6));
-});
-
-/** Woven cloth, coloured per piece. */
-export const cloth = () => surface(512, 512, 0.32, 0.32, (u, v) => {
-  const x = u * 48, y = v * 48;
-  const over = (Math.floor(x) + Math.floor(y)) % 2 === 0;
-  const thread = over ? Math.sin((x % 1) * Math.PI) : Math.sin((y % 1) * Math.PI);
-  const worn = fbm(u, v, 4, 4, 5, 4);
-  return grey(0.79 + thread * 0.09 + (worn - 0.5) * 0.24, thread);
 });
 
 /** One picture drawn on a canvas, for paper, prints and rugs. */

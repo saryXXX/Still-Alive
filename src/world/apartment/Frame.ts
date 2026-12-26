@@ -38,6 +38,7 @@ export class Frame {
   }
 
   box(finish: Finish, p: Vec3, q: Vec3, options?: BoxOptions): void { this.b.box(finish.material, finish.colour, ...this.corners(p, q), options); }
+  touch(p: Vec3, q: Vec3): ReturnType<Builder['touch']> { return this.b.touch(...this.corners(p, q)); }
   solid(p: Vec3, q: Vec3): void { this.b.solid(...this.corners(p, q)); }
 
   /** Open-fronted box with real sides, so its inside can be seen and reached. */

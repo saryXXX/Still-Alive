@@ -1,0 +1,163 @@
+/**
+ * Turns the original models in assets-source/ into the small files the game loads.
+ * Run: node tools/pack-models.mjs, then python tools/pack-textures.py
+ */
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import * as THREE from 'three';
+import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
+
+/** name: [source, triangles to keep, texture size, node filter]. Each becomes one model, standing on y = 0 at its middle. */
+const MODELS = {
+  armchair: ['modern_arm_chair_01', 6000, 1024],
+  'coffee-table': ['modern_coffee_table_01', 3000, 1024],
+  'tv-cabinet': ['modern_wooden_cabinet', 9000, 1024, /body/],
+  'tv-door-left': ['modern_wooden_cabinet', 1600, 1024, /door_l/],
+  'tv-door-right': ['modern_wooden_cabinet', 1600, 1024, /door_r/],
+  'side-table': ['side_table_01', 2000, 1024],
+  'kitchen-table': ['wooden_table_02', 200, 1024],
+  stove: ['electric_stove', 8000, 1024, /^(?!door_top|hinge_top)/],
+  'stove-door': ['electric_stove', 2000, 1024, /^door_top/],
+  'plant-large': ['potted_plant_02', 13000, 1024],
+  microwave: ['vintage_microwave', 5000, 512],
+  'cutting-board': ['wooden_cutting_board', 800, 512],
+  pan: ['brass_pan_01', 1800, 512],
+  milk: ['long_life_food', 200, 512, /milk/],
+  tomatoes: ['long_life_food', 700, 512, /tomatoes/],
+  beans: ['long_life_food', 700, 512, /beans/],
+  sardines: ['long_life_food', 700, 512, /sardines/],
+  canister: ['plastic_bottle_gallon', 2500, 512],
+  cleaner: ['all_purpose_cleaner', 1500, 512],
+  bleach: ['bleach_bottle', 1500, 512],
+  'plant-small': ['potted_plant_04', 5000, 512],
+  'old-books': ['book_encyclopedia_set_01', 5000, 512, /book(0[1-9]|10)$/],
+  'photo-stand': ['standing_picture_frame_01', 900, 512],
+  'photo-wall': ['hanging_picture_frame_02', 1500, 512],
+  basket: ['wicker_basket_02', 7000, 512, /base/],
+  'basket-lid': ['wicker_basket_02', 3500, 512, /lid/],
+  box: ['cardboard_box_01', 3500, 512],
+  'suitcase-stickers': ['vintage_suitcase', 5000, 512, /_01_/],
+  suitcase: ['vintage_suitcase', 5000, 512, /_02_/],
+  trashbag: ['trashbag', 3500, 512],
+  plunger: ['plunger', 1200, 256],
+  boots: ['rubber_boots', 5000, 512, /dirt/],
+  vase: ['ceramic_vase_02', 1600, 512],
+  'fire-escape': ['modular_fire_escape', 5500, 512],
+  aircon: ['exterior_aircon_unit', 520, 256, /unit$/],
+  'aircon-rusted': ['exterior_aircon_unit', 520, 256, /rusted$/],
+};
+
+const TYPES = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
+const WIDTH = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+const sources = new Map();
+function source(name) {
+  if (sources.has(name)) return sources.get(name);
+  const folder = `assets-source/${name}/`;
+  const json = JSON.parse(readFileSync(`${folder}${name}.gltf`, 'utf8'));
+  const buffers = json.buffers.map((b) => { const f = readFileSync(folder + b.uri); return f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength); });
+  const read = (index) => {
+    const a = json.accessors[index], view = json.bufferViews[a.bufferView], T = TYPES[a.componentType], n = WIDTH[a.type];
+    const out = new T(a.count * n), start = (view.byteOffset ?? 0) + (a.byteOffset ?? 0);
+    const stride = view.byteStride ?? n * T.BYTES_PER_ELEMENT;
+    for (let i = 0; i < a.count; i++) out.set(new T(buffers[view.buffer].slice(start + i * stride, start + i * stride + n * T.BYTES_PER_ELEMENT)), i * n);
+    return out;
+  };
+  const world = new Map();
+  const visit = (index, parent) => {
+    const node = json.nodes[index];
+    const local = node.matrix ? new THREE.Matrix4().fromArray(node.matrix) : new THREE.Matrix4().compose(
+      new THREE.Vector3(...(node.translation ?? [0, 0, 0])), new THREE.Quaternion(...(node.rotation ?? [0, 0, 0, 1])), new THREE.Vector3(...(node.scale ?? [1, 1, 1])));
+    world.set(index, parent.clone().multiply(local));
+    for (const child of node.children ?? []) visit(child, world.get(index));
+  };
+  json.scenes[json.scene ?? 0].nodes.forEach((n) => visit(n, new THREE.Matrix4()));
+  const entry = { json, read, world, folder };
+  sources.set(name, entry);
+  return entry;
+}
+
+const chunks = [];
+let length = 0;
+function store(array) {
+  while (length % 4) { chunks.push(Buffer.alloc(1)); length++; }
+  const at = length;
+  const bytes = Buffer.from(array.buffer, array.byteOffset, array.byteLength);
+  chunks.push(bytes); length += bytes.length;
+  return at;
+}
+
+await MeshoptSimplifier.ready;
+const models = {}, materials = {}, textures = [];
+const round = (v) => Math.round(v * 1e4) / 1e4;
+for (const [name, [src, budget, size, filter]] of Object.entries(MODELS)) {
+  const { json, read, world, folder } = source(src);
+  /** One bucket per material. */
+  const buckets = new Map();
+  json.nodes.forEach((node, index) => {
+    if (node.mesh === undefined || !world.has(index) || (filter && !filter.test(node.name))) return;
+    const matrix = world.get(index), turn = new THREE.Matrix3().getNormalMatrix(matrix);
+    for (const p of json.meshes[node.mesh].primitives) {
+      const key = json.materials[p.material].name;
+      const bucket = buckets.get(key) ?? { material: json.materials[p.material], position: [], normal: [], uv: [], index: [] };
+      const base = bucket.position.length / 3, v = new THREE.Vector3();
+      const position = read(p.attributes.POSITION), normal = read(p.attributes.NORMAL), uv = read(p.attributes.TEXCOORD_0);
+      for (let i = 0; i < position.length; i += 3) {
+        bucket.position.push(...v.fromArray(position, i).applyMatrix4(matrix));
+        bucket.normal.push(...v.fromArray(normal, i).applyMatrix3(turn).normalize());
+      }
+      for (const n of uv) bucket.uv.push(n);
+      for (const i of read(p.indices)) bucket.index.push(i + base);
+      buckets.set(key, bucket);
+    }
+  });
+  const total = [...buckets.values()].reduce((n, b) => n + b.index.length / 3, 0);
+  const share = Math.min(1, budget / total);
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (const b of buckets.values()) b.position.forEach((v, i) => { min[i % 3] = Math.min(min[i % 3], v); max[i % 3] = Math.max(max[i % 3], v); });
+  // Parts of one object keep their shared origin. Everything else is centred on the floor.
+  const shift = /stove|tv-|basket/.test(name) ? [0, 0, 0] : [-(min[0] + max[0]) / 2, -min[1], -(min[2] + max[2]) / 2];
+  const meshes = [];
+  let kept = 0;
+  for (const [key, b] of buckets) {
+    const position = new Float32Array(b.position), attributes = new Float32Array((position.length / 3) * 5);
+    for (let i = 0; i < position.length / 3; i++) attributes.set([b.normal[i * 3], b.normal[i * 3 + 1], b.normal[i * 3 + 2], b.uv[i * 2], b.uv[i * 2 + 1]], i * 5);
+    const target = Math.max(3, Math.floor((b.index.length / 3) * share) * 3);
+    let index = new Uint32Array(b.index);
+    if (target < index.length) [index] = MeshoptSimplifier.simplifyWithAttributes(index, position, 3, attributes, 5, [0.4, 0.4, 0.4, 0.6, 0.6], null, target, 0.03, ['Prune']);
+    kept += index.length / 3;
+    // Keep only used vertices.
+    const remap = new Map(), order = [];
+    const packed = index.map((i) => { if (!remap.has(i)) { remap.set(i, order.length); order.push(i); } return remap.get(i); });
+    const n = order.length;
+    const P = new Int16Array(n * 3), N = new Int8Array(n * 4), U = new Float32Array(n * 2);
+    order.forEach((from, to) => {
+      for (let k = 0; k < 3; k++) {
+        P[to * 3 + k] = Math.round(((position[from * 3 + k] - min[k]) / (max[k] - min[k] || 1)) * 65534 - 32767);
+        N[to * 4 + k] = Math.round(b.normal[from * 3 + k] * 127);
+      }
+      U.set([b.uv[from * 2], b.uv[from * 2 + 1]], to * 2);
+    });
+    const id = `${src}/${key}`;
+    meshes.push({ material: id, vertices: n, position: store(P), normal: store(N), uv: store(U), index: store(n < 65536 ? new Uint16Array(packed) : packed), count: packed.length, wide: n >= 65536 });
+    if (!materials[id]) {
+      const m = b.material, pbr = m.pbrMetallicRoughness ?? {};
+      const image = (t, kind) => {
+        if (!t) return undefined;
+        const file = `${key}_${kind}`;
+        textures.push({ from: folder + json.images[json.textures[t.index].source].uri, to: `${file}.webp`, size, kind });
+        return file;
+      };
+      materials[id] = {
+        colour: image(pbr.baseColorTexture, 'c'), normal: image(m.normalTexture, 'n'), rough: image(pbr.metallicRoughnessTexture, 'r'),
+        ao: /_arm_/.test(json.images[json.textures[(pbr.metallicRoughnessTexture ?? m.normalTexture).index].source].uri) || undefined,
+        metal: pbr.metallicFactor ?? 1, glass: m.alphaMode === 'BLEND' && /glass/.test(key) || undefined, cut: m.alphaMode === 'MASK' || undefined,
+      };
+    }
+  }
+  models[name] = { min: min.map((v, i) => round(v + shift[i])), max: max.map((v, i) => round(v + shift[i])), meshes };
+  console.log(name.padEnd(18), `${Math.round(total)} -> ${Math.round(kept)}`, models[name].min.join(' '), '|', models[name].max.join(' '));
+}
+mkdirSync('public/world', { recursive: true });
+writeFileSync('public/world/models.bin', Buffer.concat(chunks));
+writeFileSync('src/world/apartment/models.json', JSON.stringify({ models, materials }));
+writeFileSync('tools/textures.json', JSON.stringify(textures, null, 1));
+console.log('bin', (length / 1e6).toFixed(2), 'MB');

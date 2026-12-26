@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { loadModels, loadTexture, type Models } from './models';
 import * as paint from './textures';
 
-export type MaterialName = 'boards' | 'wood' | 'wall' | 'tile' | 'cloth' | 'matte' | 'gloss' | 'metal' | 'glass';
-export type Materials = Record<MaterialName, THREE.Material>;
+export type MaterialName = 'boards' | 'slate' | 'wood' | 'wall' | 'tile' | 'cloth' | 'wool' | 'carpet' | 'matte' | 'gloss' | 'metal' | 'glass';
+export type Materials = Record<MaterialName, THREE.Material> & { models: Models | null };
 
 export const ROOMS = ['bedroom', 'living', 'kitchen', 'bathroom', 'hall'] as const;
 export type RoomName = (typeof ROOMS)[number];
@@ -53,6 +54,25 @@ const LIGHT_FUNCTIONS = /* glsl */ `
     return sky * w.z * w.w * facing * (0.15 + 0.85 * leaving) / (d2 + 1.1);
   }
 
+  /** Corners get less bounced light. The strength depends on how much the surface faces the wall. */
+  float corner(vec3 p, vec3 n, vec4 room) {
+    vec4 d = max(vec4(p.x - room.x, room.y - p.x, p.z - room.z, room.w - p.z), 0.0);
+    vec4 toward = 0.5 - 0.5 * vec4(n.x, -n.x, n.z, -n.z);
+    vec4 k = 1.0 - 0.62 * toward * exp(-d * 4.2);
+    return k.x * k.y * k.z * k.w;
+  }
+
+  /** How much of a window a reflected ray hits, blurred by roughness and distance. */
+  float pane(vec3 p, vec3 r, vec4 w, float rough) {
+    float t = p.z / max(-r.z, 0.02);
+    vec2 hit = abs(p.xy + r.xy * t - w.xy) - w.zw * 0.5;
+    float blur = 0.015 + t * rough * rough * 1.5;
+    vec2 cover = 1.0 - smoothstep(vec2(-blur), vec2(blur), hit);
+    // A wide blur spreads the same light over more surface.
+    vec2 share = min(vec2(1.0), w.zw / (blur * 1.6));
+    return cover.x * cover.y * share.x * share.y * step(r.z, -0.02);
+  }
+
   vec3 roomLight(vec3 n) {
     vec3 p = vApartment - uOrigin + n * 0.06;
     vec3 light;
@@ -71,9 +91,22 @@ const LIGHT_FUNCTIONS = /* glsl */ `
     float contact = texture2D(uContact, vec2(p.x / 10.4, 1.0 - p.z / 7.0)).r;
     float open = mix(contact, 1.0, smoothstep(0.02, n.y > 0.5 ? 0.12 : 0.7, p.y));
     float ceiling = mix(0.72, 1.0, smoothstep(0.0, 0.35, 2.7 - p.y + (n.y < -0.5 ? 0.35 : 0.0)));
-    return light * open * ceiling;
+    vec4 room = p.z < 4.25 ? (p.x < 3.85 ? vec4(0.0, 3.8, 0.0, 4.2) : vec4(3.9, 10.4, 0.0, 4.2)) : (p.x < 2.65 ? vec4(0.0, 2.6, 4.3, 7.0) : vec4(2.7, 10.4, 4.3, 5.9));
+    return light * open * ceiling * corner(p, n, room);
+  }
+
+  /** What a shiny surface mirrors: the bright windows, and the room around them. */
+  vec3 roomReflection(vec3 r, float rough) {
+    vec3 p = vApartment - uOrigin;
+    vec3 seen = roomLight(r) * 0.24;
+    if (p.z > 4.25 || p.z < 0.0) return seen;
+    if (p.x < 3.85) return seen + uWindow[0] * 0.17 * pane(p, r, ${size[0]}, rough);
+    return seen + uWindow[1] * 0.17 * pane(p, r, ${size[1]}, rough) + uWindow[2] * 0.17 * pane(p, r, ${size[2]}, rough);
   }
 `;
+
+// Lamps that are off are skipped. Without this they cost as much as lit ones.
+const LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if ( directLight.visible ) RE_Direct( directLight,');
 
 /** Adds the shared room light to a standard material. */
 export function lit<T extends THREE.MeshStandardMaterial>(material: T, light: RoomLight): T {
@@ -86,45 +119,65 @@ export function lit<T extends THREE.MeshStandardMaterial>(material: T, light: Ro
       .replace('#include <project_vertex>', '#include <project_vertex>\nvApartment = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${LIGHT_FUNCTIONS}`)
-      .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\nirradiance += roomLight(inverseTransformDirection(normal, viewMatrix));');
+      .replace('#include <lights_fragment_begin>', `${LIGHTS}
+        irradiance += roomLight(inverseTransformDirection(geometryNormal, viewMatrix));
+        radiance += roomReflection(inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix), material.roughness);`);
   };
   material.customProgramCacheKey = () => 'apartment';
   return material;
 }
 
-export type Surfaces = Record<'boards' | 'wood' | 'wall' | 'tile' | 'cloth', paint.Surface>;
+export interface Library { tile: paint.Surface; surfaces: Record<Photo, SurfaceMaps>; models: Models; }
+interface SurfaceMaps { map: THREE.Texture; normalMap: THREE.Texture; roughnessMap: THREE.Texture; }
 
-/** Paints the surfaces one at a time, so the title screen keeps moving meanwhile. */
-export async function paintSurfaces(): Promise<Surfaces> {
-  const painters = { boards: paint.floorBoards, wood: paint.woodGrain, wall: paint.plaster, tile: paint.tiles, cloth: paint.cloth };
-  const done: Partial<Surfaces> = {};
-  for (const name of Object.keys(painters) as (keyof Surfaces)[]) {
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    done[name] = painters[name]();
+/** Photographed surfaces: width in metres of one tile, and whether the grain must be turned to follow the pieces. */
+const PHOTOS = {
+  boards: { metres: 1.7, turned: true }, wall: { metres: 2, turned: false }, slate: { metres: 1.5, turned: false },
+  wood: { metres: 1.6, turned: true }, cloth: { metres: 0.36, turned: false }, wool: { metres: 0.3, turned: false }, carpet: { metres: 0.6, turned: false },
+} as const;
+type Photo = keyof typeof PHOTOS;
+
+async function loadSurface(name: Photo): Promise<SurfaceMaps> {
+  const [map, normalMap, roughnessMap] = await Promise.all([loadTexture(`${name}_c`, true), loadTexture(`${name}_n`), loadTexture(`${name}_r`)]);
+  const { metres, turned } = PHOTOS[name];
+  for (const texture of [map, normalMap, roughnessMap]) {
+    texture.repeat.set(1 / metres, 1 / metres);
+    if (turned) texture.rotation = Math.PI / 2;
   }
-  return done as Surfaces;
+  return { map, normalMap, roughnessMap };
 }
 
-export function createMaterials(light: RoomLight, surfaces: Surfaces): Materials {
-  const make = (surface: paint.Surface | null, roughness: number, bumpScale = 1, extra: THREE.MeshStandardMaterialParameters = {}) =>
-    lit(new THREE.MeshStandardMaterial({
-      vertexColors: true, roughness, bumpScale, ...(surface && { map: surface.map, bumpMap: surface.bump }), ...extra,
-    }), light);
+/** Everything the apartment looks need. Starts loading behind the title screen. */
+export async function loadLibrary(): Promise<Library> {
+  const names = Object.keys(PHOTOS) as Photo[];
+  const [models, ...maps] = await Promise.all([loadModels(), ...names.map(loadSurface)]);
+  return { tile: paint.tiles(), models, surfaces: Object.fromEntries(names.map((name, i) => [name, maps[i]])) as Library['surfaces'] };
+}
+
+export function createMaterials(light: RoomLight, { tile, surfaces, models }: Library): Materials {
+  const make = (roughness: number, extra: THREE.MeshStandardMaterialParameters = {}) =>
+    lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness, ...extra }), light);
+  const photo = (name: Photo, roughness: number, relief: number, extra: THREE.MeshStandardMaterialParameters = {}) =>
+    make(roughness, { ...surfaces[name], normalScale: new THREE.Vector2(relief, -relief), ...extra });
+  for (const part of Object.values(models).flat()) if (!part.material.userData.lit) {
+    lit(part.material, light);
+    part.material.userData.lit = true;
+  }
   return {
-    boards: make(surfaces.boards, 0.5, 0.6),
-    wood: make(surfaces.wood, 0.58, 0.25),
-    wall: make(surfaces.wall, 0.94, 0.12),
-    tile: make(surfaces.tile, 0.3, 0.8),
-    cloth: make(surfaces.cloth, 1, 0.5, { side: THREE.DoubleSide }),
-    matte: make(null, 0.85),
-    gloss: make(null, 0.24),
-    metal: make(null, 0.34, 1, { metalness: 0.35 }),
+    boards: photo('boards', 1.05, 1), slate: photo('slate', 0.8, 1),
+    wood: photo('wood', 0.85, 0.45), wall: photo('wall', 1, 0.7),
+    cloth: photo('cloth', 1.35, 0.8, { side: THREE.DoubleSide }), wool: photo('wool', 1.5, 1, { side: THREE.DoubleSide }),
+    carpet: photo('carpet', 1.15, 1, { side: THREE.DoubleSide }),
+    tile: make(0.22, { map: tile.map, bumpMap: tile.bump, bumpScale: 0.8 }),
+    matte: make(0.8), gloss: make(0.2),
+    metal: make(0.3, { metalness: 0.75 }),
     glass: new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.14, roughness: 0.05, depthWrite: false }),
+    models,
   };
 }
 
 /** Plain stand-ins, so tests can build the apartment without a browser canvas. */
 export function plainMaterials(): Materials {
-  const names: MaterialName[] = ['boards', 'wood', 'wall', 'tile', 'cloth', 'matte', 'gloss', 'metal', 'glass'];
-  return Object.fromEntries(names.map((name) => [name, new THREE.MeshBasicMaterial({ name })])) as unknown as Materials;
+  const names: MaterialName[] = ['boards', 'slate', 'wood', 'wall', 'tile', 'cloth', 'wool', 'carpet', 'matte', 'gloss', 'metal', 'glass'];
+  return { ...Object.fromEntries(names.map((name) => [name, new THREE.MeshBasicMaterial({ name })])), models: null } as unknown as Materials;
 }

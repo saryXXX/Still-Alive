@@ -1,0 +1,20 @@
+<!doctype html><title>Model sheet</title><style>body{margin:0;background:#556}canvas{display:block}b{position:absolute;color:#fff;font:12px sans-serif}</style>
+<script type="module">
+import * as THREE from 'three';
+import { loadModels, boundsOf } from '/src/world/apartment/models.ts';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const models = await loadModels(), names = Object.keys(models), W = 9, C = 160;
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setPixelRatio(1); r.setSize(W * C, Math.ceil(names.length / W) * C); document.body.append(r.domElement);
+r.toneMapping = THREE.AgXToneMapping; r.setScissorTest(true);
+const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment()).texture;
+names.forEach((n, i) => {
+  const s = new THREE.Scene(); s.environment = env; s.background = new THREE.Color('#667');
+  for (const p of models[n]) s.add(new THREE.Mesh(p.geometry, p.material));
+  const b = boundsOf(n), c = b.min.map((v, k) => (v + b.max[k]) / 2), d = Math.hypot(...b.min.map((v, k) => b.max[k] - v));
+  const cam = new THREE.PerspectiveCamera(28, 1, .01, 100); cam.position.set(c[0] + d * 1.1, c[1] + d * .8, c[2] + d * 1.6); cam.lookAt(...c);
+  const x = i % W * C, y = (i / W | 0) * C; r.setViewport(x, r.domElement.height - y - C, C, C); r.setScissor(x, r.domElement.height - y - C, C, C); r.render(s, cam);
+  const t = document.createElement('b'); t.textContent = n; t.style.left = x + 4 + 'px'; t.style.top = y + 2 + 'px'; document.body.append(t);
+});
+document.title = 'ready';
+</script>

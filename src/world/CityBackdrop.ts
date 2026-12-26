@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadTexture, type Models } from './apartment/models';
 import type { DayLight, Rgb } from './dayLight';
 
 /** Small repeatable random generator: the same seed always builds the same city. */
@@ -12,7 +13,11 @@ function seeded(seed: number): () => number {
   };
 }
 
-interface Block { x: number; y: number; z: number; w: number; h: number; d: number; windows: number; }
+/** What the shader paints on a block. */
+const PLAIN = 0, WINDOWS = 1, STREET = 2, LEDGE = 3;
+interface Block { x: number; y: number; z: number; w: number; h: number; d: number; kind: number; seed: number; }
+/** Every wall is made of pieces 3 metres wide and 3 metres high. */
+const BAY = 3;
 
 /** Street grid of buildings, denser and taller away from the viewer. */
 function layoutCity(): Block[] {
@@ -25,10 +30,14 @@ function layoutCity(): Block[] {
       const x = col * spacing + (random() - 0.5) * 3 - Math.sign(col) * 5;
       const z = -row * spacing - 34 + (random() - 0.5) * 3;
       const tall = random() ** 2.6 * 52 * Math.min(1, row / 6 + 0.12);
-      const h = 13 + random() * 15 + tall;
-      const w = 14 + random() * 6;
-      const d = 14 + random() * 6;
-      blocks.push({ x, y: h / 2, z, w, h, d, windows: 1 });
+      const h = Math.round((13 + random() * 15 + tall) / BAY) * BAY;
+      const w = (4 + Math.floor(random() * 3)) * BAY;
+      const d = (4 + Math.floor(random() * 3)) * BAY;
+      const seed = blocks.length % 251 + 1;
+      blocks.push({ x, y: h / 2, z, w, h, d, kind: WINDOWS, seed });
+      // Roof edge, and the pavement around the building.
+      blocks.push({ x, y: h + 0.3, z, w: w + 0.7, h: 0.6, d: d + 0.7, kind: LEDGE, seed });
+      if (row < 8) blocks.push({ x, y: 0.08, z, w: w + 5, h: 0.16, d: d + 5, kind: PLAIN, seed: 9 });
       // Roof details break up the flat tops: stair huts, tanks, masts.
       const huts = 1 + Math.floor(random() * 3);
       for (let i = 0; i < huts; i++) {
@@ -36,8 +45,8 @@ function layoutCity(): Block[] {
         const rh = mast ? 4 + random() * 6 : 1.4 + random() * 2.2;
         const rw = mast ? 0.18 : 2 + random() * 3.4;
         blocks.push({
-          x: x + (random() - 0.5) * (w - 4), y: h + rh / 2, z: z + (random() - 0.5) * (d - 4),
-          w: rw, h: rh, d: rw, windows: 0,
+          x: x + (random() - 0.5) * (w - 4), y: h + 0.5 + rh / 2, z: z + (random() - 0.5) * (d - 4),
+          w: rw, h: rh, d: rw, kind: PLAIN, seed,
         });
       }
     }
@@ -47,15 +56,17 @@ function layoutCity(): Block[] {
 
 const VERTEX = /* glsl */ `
   attribute vec3 aSize;
-  attribute vec2 aInfo; // x: seed, y: has windows
+  attribute vec2 aInfo; // x: seed, y: kind
   varying vec3 vWorld;
   varying vec3 vNormalW;
   varying vec2 vFace;
-  varying vec2 vInfo;
+  varying float vTop;
+  flat varying vec2 vInfo;
   void main() {
     vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0);
     vec3 local = (position + 0.5) * aSize;
     vFace = vec2(abs(normal.x) > 0.5 ? local.z : local.x, local.y);
+    vTop = aSize.y;
     vInfo = aInfo;
     vNormalW = normal;
     vWorld = world.xyz;
@@ -63,13 +74,11 @@ const VERTEX = /* glsl */ `
   }
 `;
 
-const FRAGMENT = /* glsl */ `
+/** Light and haze shared by the buildings and the things fixed to them. */
+const AIR = /* glsl */ `
   uniform vec3 uHorizon, uSun, uAmbient;
-  uniform float uPower, uDark, uGain;
+  uniform float uGain, uReady;
   varying vec3 vWorld;
-  varying vec3 vNormalW;
-  varying vec2 vFace;
-  varying vec2 vInfo;
 
   float hash(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -77,67 +86,138 @@ const FRAGMENT = /* glsl */ `
     return fract((q.x + q.y) * q.z);
   }
 
+  vec3 shine(vec3 n) {
+    float side = max(dot(n, normalize(vec3(-0.62, 0.42, 0.5))), 0.0);
+    // Streets are darker near the ground.
+    float occlusion = mix(0.4, 1.0, smoothstep(0.0, 24.0, vWorld.y));
+    return (uAmbient * (1.45 + 0.35 * n.y) + uSun * side) * occlusion;
+  }
+
+  vec3 throughAir(vec3 color) {
+    float haze = 1.0 - exp(-pow(length(vWorld - cameraPosition) * 0.0043, 1.35));
+    float low = exp(-max(vWorld.y, 0.0) * 0.022);
+    color = mix(color, uHorizon * 0.92, clamp(max(haze * (0.62 + 0.5 * low), 1.0 - uReady), 0.0, 1.0));
+    color *= uGain;
+    // One step of noise hides banding in the dark sky and haze.
+    return color + (hash(gl_FragCoord.xy) - 0.5) / 160.0;
+  }
+`;
+
+const FRAGMENT = /* glsl */ `
+  ${AIR}
+  uniform float uPower, uDark;
+  uniform sampler2DArray uColour, uRelief, uMask;
+  varying vec3 vNormalW;
+  varying vec2 vFace;
+  varying float vTop;
+  flat varying vec2 vInfo;
+
   float smoothNoise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
     f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
   }
 
+  /** Plaster and brick paints seen in old districts. */
+  vec3 paint(float seed) {
+    float k = hash(vec2(seed, 7.0));
+    vec3 c = k < 0.3 ? vec3(0.34, 0.17, 0.11) : k < 0.5 ? vec3(0.36, 0.28, 0.19) : k < 0.72 ? vec3(0.33, 0.32, 0.3) : k < 0.88 ? vec3(0.46, 0.4, 0.31) : vec3(0.2, 0.24, 0.25);
+    return c * (0.62 + 0.5 * hash(vec2(seed, 3.0)));
+  }
+
+  /** Which wall piece stands here. */
+  float piece(vec2 cell, float seed) {
+    float style = floor(hash(vec2(seed, 13.0)) * 4.0);
+    float column = mod(cell.x, 3.0);
+    if (cell.y < 0.5) return column == 1.0 ? 7.0 : 2.0;
+    bool top = cell.y > vTop / 3.0 - 1.5;
+    if (style < 1.0) return top ? 3.0 : (column == 2.0 ? 5.0 : 0.0);
+    if (style < 2.0) return top ? 4.0 : 1.0;
+    if (style < 3.0) return top ? 3.0 : (column == 1.0 ? 2.0 : 0.0);
+    return top ? 4.0 : (column == 0.0 ? 6.0 : 1.0);
+  }
+
   void main() {
-    float dist = length(vWorld - cameraPosition);
-    float seed = vInfo.x;
-    float wallTone = 0.34 + 0.3 * hash(vec2(seed, 3.0));
-    vec3 wall = mix(vec3(0.62, 0.6, 0.58), vec3(0.6, 0.5, 0.43), hash(vec2(seed, 7.0))) * wallTone;
-    float side = max(dot(vNormalW, normalize(vec3(-0.62, 0.42, 0.5))), 0.0);
-    // Streets are darker near the ground.
-    float occlusion = mix(0.45, 1.0, smoothstep(0.0, 24.0, vWorld.y));
-    vec3 color = wall * (uAmbient * 1.5 + uSun * side) * occlusion;
-
-    // Weathered concrete: broad stains, and streaks running down the walls.
+    float seed = vInfo.x, kind = vInfo.y;
+    bool wall = kind == 1.0 && abs(vNormalW.y) < 0.5;
+    vec3 color = paint(seed);
+    vec3 n = vNormalW;
     vec2 grime = abs(vNormalW.y) > 0.5 ? vWorld.xz : vFace;
-    float stain = 0.6 * smoothNoise(grime * 0.23 + seed) + 0.4 * smoothNoise(grime * vec2(1.7, 0.16) + seed * 3.0);
-    color *= 0.72 + 0.5 * stain;
+    if (kind == 2.0) {
+      color = vec3(0.075);
+      float dash = step(abs(vWorld.x), 0.09) * step(fract(vWorld.z / 6.0), 0.5) + step(abs(abs(vWorld.x) - 5.6), 0.07);
+      color += 0.22 * min(dash, 1.0) * smoothNoise(vWorld.xz * 1.7);
+    } else if (kind == 3.0) color = mix(vec3(0.07), vec3(0.42, 0.38, 0.31), step(0.55, hash(vec2(seed, 5.0))));
+    else if (!wall) color = vNormalW.y > 0.5 && kind == 1.0 ? vec3(0.11, 0.105, 0.1) : vec3(0.27, 0.26, 0.245);
 
-    if (vInfo.y > 0.5 && abs(vNormalW.y) < 0.5) {
-      vec2 cellSize = vec2(2.3 + hash(vec2(seed, 11.0)) * 0.9, 3.1);
-      vec2 cell = floor(vFace / cellSize);
-      vec2 p = fract(vFace / cellSize);
-      vec2 aa = fwidth(vFace / cellSize) + 0.001;
-      vec2 lo = smoothstep(vec2(0.24, 0.26) - aa, vec2(0.24, 0.26) + aa, p);
-      vec2 hi = 1.0 - smoothstep(vec2(0.76, 0.8) - aa, vec2(0.76, 0.8) + aa, p);
-      float pane = lo.x * lo.y * hi.x * hi.y;
-      // Close up: a recessed frame, a sill that catches light, and a floor line.
-      float near = 1.0 - smoothstep(0.03, 0.12, max(aa.x, aa.y));
-      vec2 q = abs(p - vec2(0.5, 0.53)) / vec2(0.26, 0.27);
-      float recess = (1.0 - smoothstep(1.0, 1.22, max(q.x, q.y))) * near;
-      float sill = step(abs(p.x - 0.5), 0.31) * step(0.19, p.y) * step(p.y, 0.245) * near;
-      color *= 1.0 - 0.55 * recess * (1.0 - sill) + 0.5 * sill;
-      color *= 1.0 - 0.3 * near * step(p.y, 0.05);
-      // Far windows shrink below a pixel: fade to their average instead of shimmering.
-      pane = mix(pane, 0.28, smoothstep(0.35, 0.9, max(aa.x, aa.y)));
+    vec2 scaled = vFace / 3.0, cell = floor(scaled), p = fract(scaled);
+    vec2 dx = dFdx(scaled), dy = dFdy(scaled);
+    vec4 mask = vec4(0.0);
+    float shade = 1.0;
+    if (wall) {
+      vec3 at = vec3(p.x, 1.0 - p.y, piece(cell, seed));
+      vec2 gx = vec2(dx.x, -dx.y), gy = vec2(dy.x, -dy.y);
+      mask = textureGrad(uMask, at, gx, gy);
+      vec3 tex = pow(textureGrad(uColour, at, gx, gy).rgb, vec3(2.2));
+      vec3 relief = textureGrad(uRelief, at, gx, gy).xyz * 2.0 - 1.0;
+      vec3 trim = tex * mix(2.2, 9.0, step(0.55, hash(vec2(seed, 5.0))));
+      color = mix(trim, color * clamp(dot(tex, vec3(0.3, 0.6, 0.1)) / 0.2, 0.3, 1.8), mask.g);
+      vec3 along = abs(vNormalW.x) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+      n = normalize(along * relief.x + vec3(0.0, 1.0, 0.0) * relief.y + vNormalW * max(relief.z, 0.2));
+      // Deep parts of the wall see less sky.
+      shade = mix(0.4, 1.0, smoothstep(0.1, 0.6, mask.b));
+      // A floor band every third storey ties the front together.
+      float band = step(mod(cell.y, 3.0), 0.5) * step(p.y, 0.07) * step(0.5, cell.y);
+      color = mix(color, color * 1.5, band * (1.0 - mask.r));
+    }
+    // Weathered walls: broad stains, and streaks running down.
+    float stain = 0.55 * smoothNoise(grime * 0.23 + seed) + 0.45 * smoothNoise(grime * vec2(1.7, 0.16) + seed * 3.0);
+    color *= (0.6 + 0.65 * stain) * shade * shine(n);
+
+    if (wall && mask.r > 0.01) {
+      float small = max(length(dx), length(dy));
       float key = hash(cell + seed * 17.0 + vNormalW.xz * 5.0);
-      float lit = step(key, uPower) * uDark;
+      // Far windows shrink below a pixel: fade to their average instead of shimmering.
+      float lit = mix(step(key, uPower), uPower, smoothstep(0.5, 1.4, small)) * uDark;
       vec3 lamp = mix(vec3(1.0, 0.56, 0.24), vec3(0.86, 0.82, 0.7), step(0.8, hash(cell * 1.7 + seed)));
       lamp *= 0.35 + 0.65 * hash(cell * 2.3 + seed);
-      // Curtains, blinds and a middle bar, so lit rooms are not flat squares.
-      vec2 inside = (p - vec2(0.24, 0.26)) / vec2(0.52, 0.54);
+      // Curtains and blinds, so rooms are not flat squares.
       float style = hash(cell * 3.1 + seed * 5.0);
-      float curtain = 1.0 - 0.6 * smoothstep(0.2, 0.32, abs(inside.x - 0.5)) * step(style, 0.6);
-      float blind = 1.0 - 0.72 * step(1.0 - (style - 0.6) * 2.0, inside.y) * step(0.6, style);
-      float glow = 0.55 + 0.6 * smoothstep(0.0, 1.0, inside.y);
-      lamp *= mix(1.0, curtain * blind * glow, near);
-      float bar = step(abs(inside.x - 0.5), 0.035) * near;
-      vec3 glass = uHorizon * 0.22 + uAmbient * 0.2;
-      color = mix(color, (glass + lamp * lit) * (1.0 - 0.8 * bar), pane);
+      float down = smoothstep(0.24, 0.76, p.y);
+      float curtain = smoothstep(0.1, 0.16, abs(p.x - 0.5)) * step(style, 0.45);
+      float blind = step(1.15 - style, down) * step(0.45, style);
+      float cover = max(curtain, blind);
+      vec3 sky = uHorizon * (0.1 + 0.3 * hash(cell * 4.3 + seed) * down);
+      vec3 cloth = vec3(0.5, 0.46, 0.4) * (0.5 + 0.5 * hash(cell * 5.7)) * shine(vNormalW) * 0.6;
+      vec3 glass = mix(sky * 0.8, cloth + sky * 0.45, cover);
+      color = mix(color, glass + lamp * lit * (1.0 - 0.6 * cover) * (0.55 + 0.6 * down), mask.r);
     }
+    gl_FragColor = vec4(throughAir(color), 1.0);
+    #include <colorspace_fragment>
+  }
+`;
 
-    float haze = 1.0 - exp(-pow(dist * 0.0043, 1.35));
-    float low = exp(-max(vWorld.y, 0.0) * 0.022);
-    color = mix(color, uHorizon * 0.92, clamp(haze * (0.62 + 0.5 * low), 0.0, 1.0));
-    color *= uGain;
-    // One step of noise hides banding in the dark sky and haze.
-    color += (hash(gl_FragCoord.xy) - 0.5) / 160.0;
-    gl_FragColor = vec4(color, 1.0);
+/** Fire escapes and air conditioners on the nearest buildings. */
+const FIXTURE_VERTEX = /* glsl */ `
+  varying vec3 vWorld;
+  varying vec3 vNormalW;
+  varying vec2 vUv;
+  void main() {
+    vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0);
+    vNormalW = mat3(instanceMatrix) * normal;
+    vUv = uv;
+    vWorld = world.xyz;
+    gl_Position = projectionMatrix * viewMatrix * world;
+  }
+`;
+const FIXTURE_FRAGMENT = /* glsl */ `
+  ${AIR}
+  uniform sampler2D uMap;
+  varying vec3 vNormalW;
+  varying vec2 vUv;
+  void main() {
+    vec3 n = normalize(vNormalW) * (gl_FrontFacing ? 1.0 : -1.0);
+    gl_FragColor = vec4(throughAir(texture2D(uMap, vUv).rgb * shine(n)), 1.0);
     #include <colorspace_fragment>
   }
 `;
@@ -156,6 +236,23 @@ const SKY_FRAGMENT = /* glsl */ `
   }
 `;
 
+/** Loads a strip of square pictures as layers, so neighbours never bleed into each other. */
+async function loadLayers(file: string): Promise<THREE.DataArrayTexture> {
+  const image = (await loadTexture(file)).image as ImageBitmap;
+  const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
+  const context = canvas.getContext('2d', { willReadFrequently: true })!;
+  context.drawImage(image, 0, 0);
+  const { data } = context.getImageData(0, 0, image.width, image.height);
+  const layers = new THREE.DataArrayTexture(new Uint8Array(data.buffer), image.width, image.width, image.height / image.width);
+  layers.wrapS = layers.wrapT = THREE.RepeatWrapping;
+  layers.minFilter = THREE.LinearMipmapLinearFilter;
+  layers.magFilter = THREE.LinearFilter;
+  layers.generateMipmaps = true;
+  layers.anisotropy = 8;
+  layers.needsUpdate = true;
+  return layers;
+}
+
 const colour = () => ({ value: new THREE.Vector3() });
 
 /** The city seen from the player's window. Used behind the menus, and later through the apartment glass. */
@@ -164,24 +261,30 @@ export class CityBackdrop {
   readonly camera = new THREE.PerspectiveCamera(46, 1, 0.5, 900);
   private readonly uniforms = {
     uHorizon: colour(), uZenith: colour(), uSun: colour(), uAmbient: colour(),
+    uReady: { value: 0 }, uColour: { value: null as THREE.Texture | null }, uRelief: { value: null as THREE.Texture | null }, uMask: { value: null as THREE.Texture | null },
     uPower: { value: 0.3 }, uDark: { value: 1 }, uGain: { value: 1 },
   };
   private readonly sky: THREE.Mesh;
   private time = 0;
+  private walls = false;
+  private fixtures = false;
+
+  private readonly blocks = layoutCity();
+  private readonly city: THREE.InstancedMesh;
 
   constructor() {
-    const blocks = layoutCity();
+    const { blocks } = this;
     const geometry = new THREE.BoxGeometry(1, 1, 1);
     const sizes = new Float32Array(blocks.length * 3);
     const info = new Float32Array(blocks.length * 2);
     const material = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: this.uniforms });
-    const city = new THREE.InstancedMesh(geometry, material, blocks.length);
+    const city = this.city = new THREE.InstancedMesh(geometry, material, blocks.length);
     const matrix = new THREE.Matrix4();
     blocks.forEach((b, i) => {
       matrix.makeScale(b.w, b.h, b.d).setPosition(b.x, b.y, b.z);
       city.setMatrixAt(i, matrix);
       sizes.set([b.w, b.h, b.d], i * 3);
-      info.set([(i % 251) + 1, b.windows], i * 2);
+      info.set([b.seed, b.kind], i * 2);
     });
     geometry.setAttribute('aSize', new THREE.InstancedBufferAttribute(sizes, 3));
     geometry.setAttribute('aInfo', new THREE.InstancedBufferAttribute(info, 2));
@@ -189,7 +292,7 @@ export class CityBackdrop {
 
     const groundGeometry = new THREE.BoxGeometry(1, 1, 1);
     groundGeometry.setAttribute('aSize', new THREE.InstancedBufferAttribute(new Float32Array([1200, 1, 1200]), 3));
-    groundGeometry.setAttribute('aInfo', new THREE.InstancedBufferAttribute(new Float32Array([5, 0]), 2));
+    groundGeometry.setAttribute('aInfo', new THREE.InstancedBufferAttribute(new Float32Array([5, STREET]), 2));
     const ground = new THREE.InstancedMesh(groundGeometry, material, 1);
     ground.setMatrixAt(0, matrix.makeScale(1200, 1, 1200).setPosition(0, -0.5, -300));
     ground.frustumCulled = false;
@@ -202,13 +305,68 @@ export class CityBackdrop {
       }),
     );
     // Drawn last, so it costs nothing where walls cover it.
-    sky.renderOrder = 1;
     sky.frustumCulled = false;
+    // Drawn after the rooms, so only the part seen through windows costs time.
+    city.renderOrder = ground.renderOrder = 1;
+    sky.renderOrder = 2;
     this.scene.add(sky, city, ground);
+    void this.loadWalls();
   }
 
-  /** `power` is the share of windows still lit, 0 to 1. */
-  /** `gain` brightens the view, so daylight outside looks bright from inside a room. */
+  private async loadWalls(): Promise<void> {
+    const [colour, relief, mask] = await Promise.all(['city_c', 'city_n', 'city_m'].map(loadLayers));
+    Object.assign(this.uniforms.uColour, { value: colour });
+    Object.assign(this.uniforms.uRelief, { value: relief });
+    Object.assign(this.uniforms.uMask, { value: mask });
+    this.walls = true;
+  }
+
+  /** Hangs fire escapes and air conditioners on the buildings close to the window. */
+  addFixtures(models: Models): void {
+    if (this.fixtures) return;
+    this.fixtures = true;
+    const random = seeded(77);
+    const places: Record<'fire-escape' | 'aircon' | 'aircon-rusted', THREE.Matrix4[]> = { 'fire-escape': [], aircon: [], 'aircon-rusted': [] };
+    const place = (x: number, y: number, z: number, turn: number) => new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z);
+    for (const b of this.blocks) {
+      if (b.kind !== WINDOWS || b.z < -95 || Math.abs(b.x) > 75) continue;
+      // Sides that can be seen: the front, and the one facing the avenue.
+      const inward = -Math.sign(b.x);
+      const sides = [
+        { width: b.w, at: (u: number, y: number, out: number) => place(b.x + u, y, b.z + b.d / 2 + out, 0) },
+        { width: b.d, at: (u: number, y: number, out: number) => place(b.x + inward * (b.w / 2 + out), y, b.z + u, (inward * Math.PI) / 2) },
+      ];
+      sides.forEach(({ width, at }, side) => {
+        const escape = random() < (side ? 0.55 : 0.4) && width >= 12;
+        const middle = (Math.floor(random() * (width / BAY - 2)) - (width / BAY - 3) / 2) * BAY;
+        if (escape) for (let y = 3.4; y + 9.8 < b.h + 2; y += 9.0) places['fire-escape'].push(at(middle, y, 0.68));
+        for (let floor = 2; floor < b.h / BAY; floor++) for (let column = 0; column < width / BAY; column++) {
+          if (random() > 0.1) continue;
+          const u = (column + 1 - width / BAY / 2) * BAY;
+          if (escape && Math.abs(u - middle) < 4) continue;
+          places[random() < 0.6 ? 'aircon' : 'aircon-rusted'].push(at(u, floor * BAY + 0.15, 0.2));
+        }
+      });
+    }
+    for (const [name, matrices] of Object.entries(places)) for (const { geometry, material } of models[name as keyof typeof places]) {
+      if (!material.map) continue;
+      const mesh = new THREE.InstancedMesh(geometry, new THREE.ShaderMaterial({
+        vertexShader: FIXTURE_VERTEX, fragmentShader: FIXTURE_FRAGMENT, side: THREE.DoubleSide, uniforms: { ...this.uniforms, uMap: { value: material.map } },
+      }), matrices.length);
+      matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 1;
+      this.scene.add(mesh);
+    }
+  }
+
+  /** The city fades out of the haze once its walls are loaded. */
+  private appear(seconds: number): void {
+    this.city.visible = this.walls;
+    if (this.walls) this.uniforms.uReady.value = Math.min(1, this.uniforms.uReady.value + seconds / 1.2);
+  }
+
+  /** `power` is the share of windows still lit, 0 to 1. `gain` brightens the view, so daylight outside looks bright from inside a room. */
   relight(light: DayLight, power: number, gain = 1): void {
     this.uniforms.uGain.value = gain;
     const set = (uniform: { value: THREE.Vector3 }, c: Rgb) => uniform.value.set(c[0], c[1], c[2]);
@@ -222,7 +380,10 @@ export class CityBackdrop {
   }
 
   /** Keeps the sky around whichever camera is drawing. */
-  follow(camera: THREE.Camera): void { this.sky.position.copy(camera.position); }
+  follow(camera: THREE.Camera, seconds: number): void {
+    this.appear(seconds);
+    this.sky.position.copy(camera.position);
+  }
 
   /** Slow drift behind the title. */
   drift(frameSeconds: number): void {

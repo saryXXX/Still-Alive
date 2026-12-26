@@ -3,8 +3,9 @@ import { LAYER, type Physics, type Vec3 } from '../../physics/Physics';
 import { en } from '../../i18n/en';
 import type { DayLight } from '../dayLight';
 import { Builder, hollow, type Colour } from './Builder';
+import { cushion, drape, duvet, garment, heap, piping, sleeve } from './shapes';
 import { Frame, type Facing, type Finish } from './Frame';
-import { Curtains, Flap, Hinge, Interactable, Lamp, Note, Openable, Reply, Slide, type NoteName, type ThingName, type Walker } from './interactables';
+import { Curtains, Flap, Hinge, Interactable, Lamp, Note, Openable, Reply, Shutter, Slide, type NoteName, type ThingName, type Walker } from './interactables';
 import { ROOMS, WINDOWS, lit, type Materials, type RoomLight, type RoomName } from './materials';
 import { picture } from './textures';
 
@@ -19,9 +20,10 @@ const wood = (colour: Colour): Finish => ({ material: 'wood', colour });
 const matte = (colour: Colour): Finish => ({ material: 'matte', colour });
 const gloss = (colour: Colour): Finish => ({ material: 'gloss', colour });
 const cloth = (colour: Colour): Finish => ({ material: 'cloth', colour });
+const wool = (colour: Colour): Finish => ({ material: 'wool', colour });
 const metal = (colour: Colour): Finish => ({ material: 'metal', colour });
 
-const PAINT = { bedroom: '#8d9a97', living: '#cbc2ae', kitchen: '#d2cbb8', bathroom: '#d8d8d0', hall: '#b9a98f', trim: '#e4dfd3', outside: '#6f6a64' };
+const PAINT = { bedroom: '#8b9a93', living: '#d8c7a4', kitchen: '#dccfaf', bathroom: '#d9d9cc', hall: '#bcb19b', trim: '#e4dfd3', outside: '#6f6a64' };
 const OAK = '#b98d5e', PINE = '#d3ae7c', WALNUT = '#6d4a33', WHITE = '#dedbd2', CARCASS = '#e8e3d8', KITCHEN = '#5f7468';
 
 interface Opening { from: number; to: number; y0: number; y1: number; }
@@ -81,16 +83,16 @@ export class Apartment {
       return curtain ? 0.2 + 0.8 * curtain.openness : 1;
     };
     const windows = (Object.keys(WINDOWS) as (keyof typeof WINDOWS)[]);
-    windows.forEach((name, i) => this.light.uWindow.value[i]!.copy(outside).multiplyScalar(through(name) * 9));
+    windows.forEach((name, i) => this.light.uWindow.value[i]!.copy(outside).multiplyScalar(through(name) * 11));
     for (const curtain of Object.values(this.curtains)) curtain.glow(outside);
     this.sky.color.setRGB(outside.x, outside.y, outside.z);
     this.sky.intensity = 3.4;
 
     // Each room keeps some light of its own, then shares part of it through open doors.
-    const own = Object.fromEntries(ROOMS.map((room) => [room, new THREE.Vector3(0.02, 0.023, 0.03)])) as Record<RoomName, THREE.Vector3>;
+    const own = Object.fromEntries(ROOMS.map((room) => [room, new THREE.Vector3(0.024, 0.028, 0.037)])) as Record<RoomName, THREE.Vector3>;
     for (const name of windows) {
       const { x, y } = WINDOWS[name];
-      own[name].addScaledVector(outside, through(name) * (x[1] - x[0]) * (y[1] - y[0]) * 0.42);
+      own[name].addScaledVector(outside, through(name) * (x[1] - x[0]) * (y[1] - y[0]) * 0.27);
     }
     for (const { lamp, room } of this.lamps) if (lamp.on) own[room].addScaledVector(new THREE.Vector3(1, 0.8, 0.6), lamp.power * 0.034);
     const total = Object.fromEntries(ROOMS.map((room) => [room, own[room].clone()])) as Record<RoomName, THREE.Vector3>;
@@ -106,7 +108,7 @@ export class Apartment {
 
   dispose(): void {
     this.root.traverse((object) => {
-      if (object instanceof THREE.Mesh) object.geometry.dispose();
+      if (object instanceof THREE.Mesh && !object.userData.shared) object.geometry.dispose();
       if (object instanceof THREE.Light) object.dispose();
     });
     this.light.uContact.value?.dispose();
@@ -229,7 +231,7 @@ export class Apartment {
     const height = top - drop;
     // Own material, because daylight shines through the cloth.
     const shared = this.materials.cloth as THREE.MeshStandardMaterial;
-    const cloth = lit(new THREE.MeshStandardMaterial({ color: colour, map: shared.map, bumpMap: shared.bumpMap, bumpScale: 0.5, roughness: 1, vertexColors: true, side: THREE.DoubleSide }), this.light);
+    const cloth = lit(new THREE.MeshStandardMaterial({ color: colour, map: shared.map, normalMap: shared.normalMap, normalScale: shared.normalScale, roughness: 1, vertexColors: true, side: THREE.DoubleSide }), this.light);
     const shine = cloth.onBeforeCompile;
     cloth.onBeforeCompile = (shader, renderer) => {
       shine(shader, renderer);
@@ -295,10 +297,11 @@ export class Apartment {
     light.position.set(x, style === 'drum' ? y - 0.04 : CEILING - 0.16, z);
     light.castShadow = true;
     light.shadow.mapSize.set(512, 512);
-    light.shadow.camera.near = 0.08;
-    light.shadow.bias = -0.004;
+    light.shadow.camera.near = 0.14;
+    // Kept small: shadow depth is coarse far from the lamp, and more would let light through walls.
+    light.shadow.bias = -0.0008;
     light.shadow.normalBias = 0.03;
-    light.shadow.radius = 3;
+    light.shadow.radius = 4;
     light.shadow.autoUpdate = false;
     b.root.add(light);
     const lamp = this.add(new Lamp(`${room}-light`, 'light', light, shade, power, on));
@@ -364,21 +367,8 @@ export class Apartment {
     }
   }
 
-  private pillow(centre: Vec3, size: Vec3, colour: Colour, turn: Vec3 = [0, 0, 0]): void {
-    const shape = new THREE.SphereGeometry(1, 28, 18);
-    const p = shape.getAttribute('position');
-    // A ball squeezed toward a box looks like a stuffed cushion.
-    for (let i = 0; i < p.count; i++) {
-      const soft = (v: number) => Math.sign(v) * Math.pow(Math.abs(v), 0.45);
-      p.setXYZ(i, soft(p.getX(i)) * size[0] / 2, p.getY(i) * size[1] / 2, soft(p.getZ(i)) * size[2] / 2);
-    }
-    shape.computeVertexNormals();
-    this.b.shape('cloth', colour, shape, centre, turn);
-  }
-
-  private tin(x: number, y: number, z: number, colour: Colour, h = 0.11): void {
-    this.b.tube('metal', '#b9b8b2', [x, y + h / 2, z], h, 0.037, 0.037, { touch: false });
-    this.b.tube('matte', colour, [x, y + h / 2, z], h - 0.018, 0.0376, 0.0376, { touch: false });
+  private pillow(centre: Vec3, [w, h, d]: Vec3, colour: Colour, turn: Vec3 = [0, 0, 0], material: 'cloth' | 'wool' = 'cloth'): void {
+    this.b.shape(material, colour, cushion(w, h, d, 0.12, Math.round(centre[2] * 10)), centre, turn);
   }
 
   private bottle(x: number, y: number, z: number, colour: Colour, h = 0.24, r = 0.034): void {
@@ -392,24 +382,6 @@ export class Apartment {
     this.b.tube('gloss', colour, [x, y + 0.004, z], 0.008, 0.037, 0.037, { touch: false });
     this.b.tube('matte', '#2b1a12', [x, y + 0.05, z], 0.002, 0.038, 0.038, { touch: false });
     this.b.shape('gloss', colour, new THREE.TorusGeometry(0.025, 0.006, 8, 16), [x + 0.045, y + 0.046, z]);
-  }
-
-  private plant(x: number, z: number, size: number): void {
-    const { b } = this;
-    b.tube('matte', '#a45f3f', [x, 0.16 * size, z], 0.32 * size, 0.17 * size, 0.12 * size);
-    b.tube('matte', '#2c211a', [x, 0.31 * size, z], 0.02, 0.155 * size, 0.155 * size, { touch: false });
-    for (let i = 0; i < 26; i++) {
-      const angle = i * 2.399, up = 0.35 + (i / 26) * 0.95, spread = 0.12 + 0.26 * Math.sin((i / 26) * Math.PI);
-      const px = x + Math.cos(angle) * spread * size, pz = z + Math.sin(angle) * spread * size, py = (0.3 + up * 0.75) * size;
-      // Nobody has watered it lately.
-      const colour = ['#4c6236', '#5c6f3a', '#7b7a3d', '#8d7440'][i % 4]!;
-      b.ball('matte', colour, [px, py, pz], [0.15 * size, 0.006, 0.055 * size], [0, -angle, -0.35 - 0.45 * (1 - i / 26)]);
-      const stem = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, 0, 0), new THREE.Vector3((px - x) * 0.3, (py - 0.31 * size) * 0.6, (pz - z) * 0.3), new THREE.Vector3(px - x, py - 0.31 * size, pz - z),
-      ]), 8, 0.005, 5);
-      b.shape('matte', '#5a5b33', stem, [x, 0.31 * size, z]);
-    }
-    b.solid([x - 0.17 * size, 0, z - 0.17 * size], [x + 0.17 * size, 1, z + 0.17 * size]);
   }
 
   private chair(x: number, z: number, turn: number, colour: Colour): void {
@@ -434,12 +406,12 @@ export class Apartment {
 
   private shell(): void {
     const { b } = this;
-    const floor = (material: 'boards' | 'tile', colour: Colour, x0: number, x1: number, z0: number, z1: number) =>
+    const floor = (material: 'boards' | 'tile' | 'slate', colour: Colour, x0: number, x1: number, z0: number, z1: number) =>
       b.box(material, colour, [x0, -0.2, z0], [x1, 0, z1], { grain: 0 });
-    floor('boards', '#e9dcc8', 0, 7.95, 0, 4.25);
-    floor('tile', '#9c9a90', 7.95, 10.4, 0, 4.25);
+    floor('boards', '#fff6ea', 0, 7.95, 0, 4.25);
+    floor('slate', '#e8e2da', 7.95, 10.4, 0, 4.25);
     floor('tile', '#7f8c8b', 0, 2.65, 4.25, 7);
-    floor('boards', '#e9dcc8', 2.65, 10.4, 4.25, 5.95);
+    floor('boards', '#fff6ea', 2.65, 10.4, 4.25, 5.95);
     b.box('wood', WALNUT, [7.92, 0, 1.6], [7.98, 0.006, 3.6], { grain: 2 });
     b.solid([-0.3, -0.2, -0.3], [10.7, 0, 7.2]);
     b.footprints.length = 0; // The floor itself casts no contact shadow.
@@ -476,21 +448,11 @@ export class Apartment {
     b.box('wood', WALNUT, [0.02, 0, 1.56], [0.08, 0.98, 3.04], { round: 0.012, grain: 2 });
     b.box('wood', WALNUT, [0.08, 0.16, 1.58], [2.12, 0.32, 3.02], { round: 0.01 });
     for (const x of [0.18, 2.03]) for (const z of [1.63, 2.93]) b.box('wood', WALNUT, [x, 0, z], [x + 0.055, 0.16, z + 0.055]);
-    b.box('cloth', '#ded9cd', [0.09, 0.32, 1.61], [2.09, 0.52, 2.99], { round: 0.06 });
-    this.pillow([0.36, 0.59, 1.98], [0.42, 0.17, 0.62], '#d9d6cc', [0, 0.06, 0.14]);
-    this.pillow([0.38, 0.6, 2.66], [0.42, 0.18, 0.62], '#d3d0c6', [0, -0.12, 0.18]);
+    b.box('cloth', '#ded9cd', [0.09, 0.32, 1.61], [2.09, 0.52, 2.99], { round: 0.07 });
+    this.pillow([0.37, 0.6, 1.98], [0.46, 0.21, 0.66], '#d9d6cc', [0, 0.06, 0.14]);
+    this.pillow([0.39, 0.61, 2.65], [0.46, 0.22, 0.66], '#d3d0c6', [0, -0.12, 0.18]);
     // The duvet was thrown back on the side you got out of.
-    const duvet = new THREE.PlaneGeometry(1.36, 1.62, 60, 60);
-    const p = duvet.getAttribute('position');
-    for (let i = 0; i < p.count; i++) {
-      const u = p.getX(i) / 1.36 + 0.5, v = p.getY(i) / 1.62 + 0.5;
-      const over = Math.max(0, Math.abs(v - 0.5) * 1.62 - 0.7);
-      const thrown = Math.max(0, 1 - Math.hypot(u, (v - 0.08) * 1.15) / 0.62);
-      const folds = Math.sin(u * 17 + v * 8 + Math.sin(v * 11) * 1.4) * 0.012 + Math.sin(u * 6 - v * 19) * 0.011;
-      p.setXYZ(i, p.getX(i) + thrown * 0.24, p.getY(i) * (over > 0 ? 0.955 : 1), 0.055 + folds + thrown * 0.13 - over * 2.3);
-    }
-    duvet.computeVertexNormals();
-    b.shape('cloth', '#6f8390', duvet, [1.36, 0.52, 2.3], [-Math.PI / 2, 0, 0]);
+    b.shape('cloth', '#6f8390', duvet(1.5, 1.9, 0.7, 0.3), [1.37, 0.52, 2.3], [-Math.PI / 2, 0, 0]);
     b.touch([0.09, 0.3, 1.58], [2.12, 0.62, 3.02]);
     b.solid([0, 0, 1.56], [2.12, 0.6, 3.04]);
 
@@ -528,11 +490,11 @@ export class Apartment {
     b.tube('metal', '#8c8c88', [3.5, 1.72, 1.37], 1.84, 0.012, 0.012, { turn: [Math.PI / 2, 0, 0], touch: false });
     ['#39424d', '#7a5a45', '#8e9b8c', '#4d3c42', '#c9bea6', '#2f3a35', '#76808a', '#a5684a'].forEach((colour, i) => {
       const u = 0.12 + i * 0.105 + (i > 4 ? 0.38 : 0), long = 0.72 + ((i * 29) % 5) * 0.08;
-      w.box(cloth(colour), [u, 1.62 - long, 0.08], [u + 0.055, 1.62, 0.5], { round: 0.025, touch: false });
+      b.shape(i % 3 ? 'cloth' : 'wool', colour, garment(0.44, long, 0.065, i + 1), [3.51, 1.65, 0.447 + u], [0, Math.PI / 2, 0]);
       w.box(metal('#77736b'), [u + 0.024, 1.6, 0.27], [u + 0.03, 1.74, 0.276], { touch: false });
     });
-    w.box(matte('#9b7a52'), [1.1, 1.867, 0.1], [1.6, 2.08, 0.46], { round: 0.004 });
-    w.box(matte('#38414c'), [0.2, 0.018, 0.12], [0.52, 0.12, 0.42], { round: 0.03 });
+    b.model('box', [3.5, 1.867, 1.82], 0.08, { scale: 0.86 });
+    b.shape('wool', '#38414c', heap(0.2, 0.12, 0.17, 3), [3.5, 0.075, 0.8]);
     const slide = (id: string, u0: number, u1: number, d: number, travel: number) => w.mover([u0, 0, d], () => {
       w.box(wood(PINE), [u0, 0.03, d], [u1, 2.17, d + 0.018], { grain: 1, round: 0.003 });
       const h = travel > 0 ? u0 + 0.05 : u1 - 0.05;
@@ -554,21 +516,26 @@ export class Apartment {
       contents: (y) => {
         const shades = [['#4a5561', '#7d8a86'], ['#a59a84', '#5d4a45'], ['#d8d4c8', '#97a4a8']][i]!;
         shades.forEach((colour, k) => {
-          d.box(cloth(colour), [0.08 + k * 0.45, y, 0.14], [0.44 + k * 0.45, y + 0.06, 0.38], { round: 0.025, touch: false });
+          d.box(wool(colour), [0.08 + k * 0.45, y, 0.14], [0.44 + k * 0.45, y + 0.06, 0.38], { round: 0.025, touch: false });
           d.box(cloth(shades[1 - k]!), [0.1 + k * 0.45, y + 0.058, 0.15], [0.42 + k * 0.45, y + 0.105, 0.37], { round: 0.022, touch: false });
         });
       },
     }));
-    b.tube('gloss', '#c9c2b2', [0.72, 0.95, 4.02], 0.17, 0.03, 0.055, { touch: false });
+    b.model('vase', [0.66, 0.865, 4.0], 0, { scale: 0.85 });
+    b.model('photo-stand', [1.42, 0.865, 4.02], Math.PI / 2 - 0.3);
+    // Packed, and never picked up.
+    b.model('suitcase', [2.0, 0, 4.05], Math.PI + 0.06);
+    b.solid([1.66, 0, 3.93], [2.35, 0.57, 4.2]);
     d.box(matte('#2d2b2a'), [0.75, 0.866, 0.16], [0.98, 0.885, 0.32], { round: 0.004 });
 
     // Laundry on a basket nobody emptied.
-    b.tube('cloth', '#b79d78', [0.36, 0.25, 0.42], 0.5, 0.23, 0.18, { open: true });
-    b.ball('cloth', '#5d6f7c', [0.33, 0.47, 0.4], [0.17, 0.1, 0.15], [0.2, 0.4, 0.1]);
-    b.ball('cloth', '#b9b2a2', [0.42, 0.5, 0.49], [0.12, 0.09, 0.13], [0.5, 1, 0.3]);
+    b.model('basket', [0.37, 0, 0.42], 0.4, { scale: 2.1 });
+    b.shape('cloth', '#5d6f7c', heap(0.19, 0.12, 0.18, 1), [0.36, 0.41, 0.41]);
+    b.shape('wool', '#b9b2a2', heap(0.13, 0.08, 0.14, 5), [0.42, 0.5, 0.46]);
+    b.shape('cloth', '#8d8f8a', heap(0.2, 0.06, 0.15, 8), [0.85, 0.03, 0.5]);
     b.solid([0.13, 0, 0.19], [0.59, 0.5, 0.65]);
 
-    b.box('cloth', '#8a5b48', [2.2, 0.001, 1.75], [2.95, 0.014, 3.15], { round: 0.006, touch: false });
+    b.box('carpet', '#9a6650', [2.2, 0.001, 1.75], [2.95, 0.014, 3.15], { round: 0.006, touch: false });
     this.radiator(1.25, 2.55);
     this.hangCurtains('bedroom', '#7c5c50', 0.05, false);
     this.print([0, 1.72, 2.3], 'east', 0.84, 0.56, WALNUT, (c, cw, ch) => {
@@ -629,39 +596,51 @@ export class Apartment {
       }
       c.putImageData(pixels, 0, 0);
     }, 1);
+    const pile = this.materials.carpet as THREE.MeshStandardMaterial;
+    if (pile.normalMap) {
+      rug.normalMap = pile.normalMap.clone();
+      rug.normalMap.repeat.set(5, 3.6);
+    }
     b.mesh(new THREE.PlaneGeometry(2.5, 1.8), rug, [5.75, 0.008, 2.05], [-Math.PI / 2, 0, 0]);
 
     // Sofa under the window, facing the television.
     const s = this.frame(4.72, 0.32, 'south');
-    const fabric = '#5b6b62';
-    s.box(cloth(fabric), [0, 0.12, 0], [2.1, 0.32, 0.88], { round: 0.03 });
-    s.box(cloth(fabric), [0, 0.3, 0], [2.1, 0.76, 0.22], { round: 0.07 });
-    s.box(cloth(fabric), [0, 0.12, 0.02], [0.2, 0.6, 0.9], { round: 0.07 });
-    s.box(cloth(fabric), [1.9, 0.12, 0.02], [2.1, 0.6, 0.9], { round: 0.07 });
-    for (const u of [0.2, 1.05]) {
-      s.box(cloth('#64756b'), [u + 0.005, 0.31, 0.2], [u + 0.845, 0.47, 0.9], { round: 0.055 });
-      s.box(cloth('#64756b'), [u + 0.01, 0.46, 0.17], [u + 0.84, 0.84, 0.36], { round: 0.075, turn: [-0.14, 0, 0] });
+    const fabric = '#5f6d63';
+    s.box(wool(fabric), [0, 0.12, 0], [2.1, 0.31, 0.88], { round: 0.03 });
+    s.box(wool(fabric), [0, 0.3, 0], [2.1, 0.78, 0.2], { round: 0.09 });
+    for (const u of [0, 1.9]) {
+      s.box(wool(fabric), [u, 0.12, 0.02], [u + 0.2, 0.61, 0.91], { round: 0.09 });
     }
+    [0.62, 1.48].forEach((u, i) => {
+      const seat = s.at(u, 0.395, 0.56), back = s.at(u, 0.65, 0.29);
+      b.shape('wool', '#69786d', cushion(0.87, 0.215, 0.74, 0.8, i + 2), seat);
+      b.shape('wool', '#55625a', piping(0.865, 0.735), seat);
+      b.shape('wool', '#69786d', cushion(0.85, 0.27, 0.46, 0.45, i + 5), back, [Math.PI / 2 - 0.2, 0, i ? -0.02 : 0.03]);
+    });
     for (const u of [0.06, 1.98]) for (const q of [0.06, 0.78]) s.box(wood(WALNUT), [u, 0, q], [u + 0.05, 0.12, q + 0.05]);
-    this.pillow([5.12, 0.62, 0.78], [0.42, 0.16, 0.4], '#b8773f', [1.15, 0.25, 0]);
-    this.pillow([6.42, 0.62, 0.77], [0.4, 0.15, 0.4], '#c9bfa8', [1.2, -0.3, 0.1]);
+    this.pillow([5.13, 0.68, 0.8], [0.46, 0.2, 0.44], '#b8773f', [1.12, 0.25, 0], 'wool');
+    this.pillow([6.4, 0.66, 0.8], [0.44, 0.18, 0.44], '#c9bfa8', [1.18, -0.35, 0.15]);
     // Blanket over the arm, from sleeping here.
-    b.box('cloth', '#93836d', [6.59, 0.585, 0.42], [6.86, 0.63, 1.1], { round: 0.02 });
-    b.box('cloth', '#93836d', [6.815, 0.24, 0.42], [6.85, 0.62, 1.1], { round: 0.015 });
+    b.shape('wool', '#93836d', drape([[6.42, 0.51], [6.56, 0.53], [6.6, 0.6], [6.66, 0.63], [6.78, 0.63], [6.84, 0.58], [6.855, 0.4], [6.86, 0.2]], 0.64, 0.016, 2), [0, 0, 0.78]);
     s.solid([0, 0, 0], [2.1, 0.8, 0.92]);
 
     // Coffee table with what was left on it.
     const t = this.frame(5.2, 1.72, 'south');
-    t.box(wood(OAK), [0, 0.37, 0], [1.1, 0.405, 0.56], { round: 0.01 });
-    t.box(wood(OAK), [0.05, 0.14, 0.05], [1.05, 0.16, 0.51]);
-    for (const u of [0.04, 1.01]) for (const q of [0.04, 0.47]) t.box(wood(OAK), [u, 0, q], [u + 0.05, 0.37, q + 0.05], { round: 0.006 });
-    t.solid([0, 0, 0], [1.1, 0.41, 0.56]);
-    this.mug(5.42, 0.405, 1.9, '#b5533c');
-    this.mug(5.9, 0.405, 2.14, '#dcd7ca');
-    t.box(matte('#30333a'), [0.84, 0.405, 0.1], [0.885, 0.42, 0.27], { round: 0.006 });
-    t.box(matte('#c9b27a'), [0.1, 0.16, 0.15], [0.33, 0.185, 0.42]);
-    t.box(matte('#8f3f35'), [0.12, 0.185, 0.16], [0.31, 0.205, 0.4]);
-    this.paper('leaflet', 'leaflet', 'leaflet', [5.66, 0.408, 1.98], [-Math.PI / 2, 0, -0.2], 0.15, 0.21, '#d7dfdc');
+    b.model('coffee-table', [5.75, 0, 2.0], Math.PI / 2);
+    b.solid([5.16, 0, 1.71], [6.34, 0.41, 2.29]);
+    this.mug(5.5, 0.39, 1.83, '#b5533c');
+    this.mug(5.9, 0.39, 2.16, '#dcd7ca');
+    t.box(matte('#30333a'), [0.84, 0.39, 0.1], [0.885, 0.405, 0.27], { round: 0.006 });
+    t.box(matte('#c9b27a'), [0.04, 0.39, 0.28], [0.27, 0.402, 0.55], { turn: [0, 0.12, 0] });
+    t.box(matte('#8f3f35'), [0.06, 0.402, 0.29], [0.25, 0.414, 0.53], { turn: [0, -0.1, 0] });
+    // Small table within reach of the sofa, and a chair nobody has moved since.
+    b.model('side-table', [4.29, 0, 0.66]);
+    b.solid([4.01, 0, 0.43], [4.57, 0.55, 0.89]);
+    this.mug(4.42, 0.551, 0.78, '#50707a');
+    b.model('beans', [4.2, 0.551, 0.62], 0.7);
+    b.model('armchair', [4.55, 0, 3.5], 2.45);
+    b.solid([4.2, 0, 3.12], [4.92, 0.9, 3.9]);
+    this.paper('leaflet', 'leaflet', 'leaflet', [5.68, 0.393, 1.98], [-Math.PI / 2, 0, -0.2], 0.15, 0.21, '#d7dfdc');
 
     // Bookshelf on the west wall.
     const k = this.frame(3.9, 1.5, 'east');
@@ -674,34 +653,31 @@ export class Apartment {
     this.books(k, 0.03, 0.66, 1.117, 0.04, 61);
     this.books(k, 0.75, 1.24, 1.457, 0.04, 85);
     k.box(matte('#a88d62'), [0.86, 0.02, 0.05], [1.24, 0.26, 0.25], { round: 0.006 });
-    b.tube('gloss', '#50707a', [4.03, 0.86, 1.68], 0.17, 0.035, 0.06, { touch: false });
+    b.model('old-books', [4.02, 0.777, 1.66], Math.PI / 2);
     b.ball('gloss', '#c4b89c', [4.03, 1.19, 2.42], [0.07, 0.07, 0.07]);
-    b.tube('matte', '#a45f3f', [4.03, 1.51, 1.74], 0.1, 0.055, 0.04, { touch: false });
-    for (let i = 0; i < 9; i++) b.ball('matte', '#66703c', [4.03 + Math.cos(i * 2.4) * 0.05, 1.6 + (i % 3) * 0.025, 1.74 + Math.sin(i * 2.4) * 0.05], [0.05, 0.006, 0.018], [0, -i * 2.4, 0.5]);
+    b.model('plant-small', [4.04, 1.457, 1.74], 0.6);
 
     // Television on a low cabinet. The broadcast comes with the opening (phase 8).
     const v = this.frame(6.3, 4.2, 'north');
-    v.carcass(wood(WALNUT), [0, 0.1], [1.5, 0.48], 0.4);
-    v.box(wood(WALNUT), [0.741, 0.118, 0.012], [0.759, 0.462, 0.4]);
-    for (const u of [0.05, 1.4]) for (const q of [0.05, 0.31]) v.box(metal('#3a3835'), [u, 0, q], [u + 0.04, 0.1, q + 0.04]);
-    v.solid([0, 0, 0], [1.5, 0.5, 0.42]);
-    v.drawer('tv-drawer-1', wood(WALNUT), wood(PINE), [0.02, 0.12], [0.745, 0.46], 0.4, {
-      contents: (y) => {
-        for (let i = 0; i < 9; i++) v.box(matte(['#38343c', '#7b3b32', '#2f4a55', '#c2a35d'][i % 4]!), [0.08 + i * 0.016, y, 0.15], [0.094 + i * 0.016, y + 0.19, 0.29], { touch: false });
-      },
-    });
-    v.drawer('tv-drawer-2', wood(WALNUT), wood(PINE), [0.755, 0.12], [1.48, 0.46], 0.4, {
-      contents: (y) => {
-        v.box(matte('#2a2c30'), [0.85, y, 0.14], [1.1, y + 0.05, 0.34], { round: 0.006 });
-        for (let i = 0; i < 4; i++) b.tube('metal', i % 2 ? '#b8862f' : '#2b2b2b', v.at(1.2 + i * 0.03, y + 0.008, 0.25), 0.05, 0.007, 0.007, { turn: [Math.PI / 2, 0, 0.4 * i], touch: false });
-      },
-    });
-    v.box(gloss('#15171a'), [0.2, 0.55, 0.16], [1.3, 1.19, 0.2], { round: 0.008 });
-    v.box(gloss('#07090b'), [0.215, 0.572, 0.2], [1.285, 1.175, 0.202], { touch: false });
-    v.box(matte('#1b1c1f'), [0.55, 0.48, 0.1], [0.95, 0.492, 0.28], { round: 0.005 });
-    v.box(matte('#1b1c1f'), [0.7, 0.49, 0.16], [0.8, 0.6, 0.18]);
+    const low = 0.62, stand: Vec3 = [7.05, 0, 4.03];
+    b.model('tv-cabinet', stand, Math.PI, { scale: low });
+    v.solid([0, 0, 0], [1.5, 0.5, 0.36]);
+    // Slatted doors that roll into the sides.
+    for (const [id, model, edge] of [['tv-cupboard-1', 'tv-door-right', 0], ['tv-cupboard-2', 'tv-door-left', 1.5]] as const) {
+      const shutter = v.mover([edge, 0, 0.17], () => b.model(model, stand, Math.PI, { scale: low, touch: false }), (part) => new Shutter(id, 'cupboard', part));
+      const [near, far] = edge ? [0.76, 1.48] : [0.02, 0.74];
+      b.owned({ thing: shutter }, () => { shutter.cover = v.touch([near, 0.1, 0.3], [far, 0.41, 0.33]); });
+      b.owned({ thing: shutter }, () => v.touch(edge ? [1.4, 0.1, 0.3] : [0.02, 0.1, 0.3], edge ? [1.48, 0.41, 0.335] : [0.1, 0.41, 0.335]));
+    }
+    for (let i = 0; i < 9; i++) v.box(matte(['#38343c', '#7b3b32', '#2f4a55', '#c2a35d'][i % 4]!), [0.42 + i * 0.016, 0.112, 0.08], [0.434 + i * 0.016, 0.3, 0.22], { touch: false });
+    v.box(matte('#2a2c30'), [0.82, 0.112, 0.06], [1.07, 0.16, 0.24], { round: 0.006, touch: false });
+    v.box(gloss('#15171a'), [0.2, 0.49, 0.16], [1.3, 1.13, 0.2], { round: 0.008 });
+    v.box(gloss('#07090b'), [0.212, 0.506, 0.2], [1.288, 1.118, 0.202], { touch: false });
+    v.box(matte('#1b1c1f'), [0.55, 0.42, 0.1], [0.95, 0.432, 0.28], { round: 0.005 });
+    v.box(matte('#1b1c1f'), [0.7, 0.43, 0.16], [0.8, 0.55, 0.18]);
 
-    this.plant(7.5, 0.5, 1);
+    b.model('plant-large', [7.46, 0, 0.52], 0.8, { scale: 1.12 });
+    b.solid([7.24, 0, 0.3], [7.7, 0.9, 0.74]);
     this.radiator(4.9, 6.9);
     this.hangCurtains('living', '#b3a588', 0.36, true);
     this.print([3.9, 1.6, 3.5], 'east', 0.5, 0.7, '#2f2b28', (c, cw, ch) => {
@@ -727,7 +703,7 @@ export class Apartment {
     n.door('kitchen-cupboard-1', 'cupboard', door, [0.002, 0.1], [0.598, 0.86], 0.56, { hinge: 'start' });
     for (let i = 0; i < 4; i++) b.tube('gloss', '#e4e0d4', [8.2, 0.125 + i * 0.012, 0.3], 0.01, 0.12, 0.08, { touch: false });
     b.tube('metal', '#6d6e6c', [8.4, 0.17, 0.36], 0.1, 0.1, 0.095, { touch: false });
-    this.tin(8.14, 0.476, 0.4, '#a8382c'); this.tin(8.23, 0.476, 0.36, '#a8382c'); this.tin(8.42, 0.476, 0.42, '#c39b3c', 0.08);
+    b.model('tomatoes', [8.14, 0.476, 0.4], 0.3); b.model('tomatoes', [8.27, 0.476, 0.36], -0.5); b.model('sardines', [8.45, 0.476, 0.4], 0.2);
     [0, 1, 2].forEach((i) => n.drawer(`kitchen-drawer-${i + 1}`, door, inside, [0.602, [0.1, 0.4, 0.68][i]!], [1.198, [0.4, 0.68, 0.86][i]!], 0.56, {
       travel: 0.38, contents: (y) => {
         if (i === 2) for (let j = 0; j < 9; j++) n.box(metal('#c6c6c0'), [0.68 + j * 0.05, y, 0.24], [0.69 + j * 0.05, y + 0.004, 0.43], { touch: false });
@@ -737,7 +713,8 @@ export class Apartment {
     }));
     n.door('sink-cupboard', 'cupboard', door, [1.202, 0.1], [1.798, 0.86], 0.56, { hinge: 'end' });
     b.tube('gloss', '#d8d6cc', [9.5, 0.5, 0.25], 0.72, 0.03, 0.03, { touch: false });
-    this.bottle(9.32, 0.12, 0.42, '#5f8d74', 0.27); this.bottle(9.41, 0.12, 0.36, '#c9a13c', 0.22);
+    b.model('cleaner', [9.31, 0.118, 0.4], 0.2); b.model('bleach', [9.42, 0.118, 0.34], -0.4);
+    b.model('canister', [9.65, 0.118, 0.36], 0.3);
     n.box(door, [1.802, 0.1, 0.56], [2.398, 0.86, 0.58], { round: 0.003 });
     // Worktop around the sink.
     const y0 = 0.86, y1 = 0.9;
@@ -756,44 +733,30 @@ export class Apartment {
     // Things on the worktop.
     n.box(gloss('#b9b6ac'), [0.16, 0.9, 0.16], [0.44, 1.09, 0.34], { round: 0.035 });
     b.tube('gloss', '#3c4b4e', [8.72, 0.995, 0.24], 0.19, 0.07, 0.085);
-    n.box(wood(PINE), [0.9, 0.9, 0.06], [1.14, 1.08, 0.08], { turn: [-0.12, 0, 0] });
+    b.model('cutting-board', [9.0, 0.9, 0.36], 0.22, { scale: 0.9 });
+    b.shape('matte', '#a87642', heap(0.12, 0.055, 0.07, 6), [9.03, 0.965, 0.35], [0, 0.4, 0]);
+    b.model('microwave', [10.08, 0.9, 0.23], 0, { scale: 0.47 });
 
     // East wall: stove, cupboard and fridge.
     const e = this.frame(10.4, 0.6, 'west');
-    e.box(gloss('#d9d7cf'), [0.005, 0.04, 0], [0.595, 0.12, 0.57]);
-    e.carcass(gloss('#d9d7cf'), [0.005, 0.12], [0.595, 0.76], 0.57, [0.4]);
-    e.box(gloss('#d9d7cf'), [0.005, 0.76, 0], [0.595, 0.9, 0.59], { round: 0.004 });
-    e.box(gloss('#17181a'), [0.02, 0.9, 0.03], [0.58, 0.908, 0.57]);
-    for (const u of [0.17, 0.43]) for (const q of [0.18, 0.42]) {
-      const c = e.at(u, 0.917, q);
-      b.tube('metal', '#35373a', c, 0.018, 0.05, 0.055, { touch: false });
-      for (const r of [0, Math.PI / 2]) b.box('metal', '#26282a', [c[0] - 0.085, 0.93, c[2] - 0.005], [c[0] + 0.085, 0.94, c[2] + 0.005], { turn: [0, r, 0], touch: false });
-    }
-    for (let i = 0; i < 5; i++) b.tube('metal', '#3a3c3e', e.at(0.1 + i * 0.1, 0.83, 0.605), 0.03, 0.018, 0.018, { turn: [0, 0, Math.PI / 2], touch: false });
-    e.mover([0, 0.14, 0.57], () => {
-      e.box(gloss('#d9d7cf'), [0.01, 0.14, 0.57], [0.59, 0.74, 0.6], { round: 0.006 });
-      e.box(gloss('#1a1b1d'), [0.09, 0.26, 0.6], [0.51, 0.6, 0.602], { touch: false });
-      e.box(metal('#a9a9a4'), [0.08, 0.675, 0.625], [0.52, 0.69, 0.64], { round: 0.005 });
-      for (const u of [0.09, 0.5]) e.box(metal('#a9a9a4'), [u, 0.677, 0.6], [u + 0.01, 0.688, 0.63], { touch: false });
-    }, (part) => new Flap('oven-door', 'oven', part, e.direction(0, 1)));
+    const cooker: Vec3 = [10.066, 0, 0.9], fit = 1.047;
+    b.model('stove', cooker, -Math.PI / 2, { scale: fit });
+    e.solid([0, 0, 0], [1.2, 0.9, 0.62]);
+    e.mover([0, 0.372, 0.638], () => b.model('stove-door', cooker, -Math.PI / 2, { scale: fit }),
+      (part) => new Flap('oven-door', 'oven', part, e.direction(0, 1)));
     // The pan from the last meal cooked here.
-    const pan = e.at(0.43, 0.96, 0.42);
-    b.tube('metal', '#2c2e30', pan, 0.045, 0.13, 0.11, { open: true, touch: false });
-    b.tube('metal', '#232527', [pan[0], 0.942, pan[2]], 0.006, 0.11, 0.11, { touch: false });
-    b.box('matte', '#1e1f20', [pan[0] - 0.33, 0.965, pan[2] - 0.012], [pan[0] - 0.12, 0.98, pan[2] + 0.012], { round: 0.006, touch: false });
+    b.model('pan', [9.98, 0.9, 1.0], 1.9);
 
     e.carcass(inside, [0.6, 0.1], [1.2, 0.86], 0.56, [0.46]);
     e.box(matte('#2b2f2d'), [0.6, 0, 0.02], [1.2, 0.1, 0.5]);
     e.door('kitchen-cupboard-2', 'cupboard', door, [0.602, 0.1], [1.198, 0.86], 0.56, { hinge: 'end' });
     e.box(wood(top), [0.6, 0.86, 0], [1.2, 0.9, 0.61], { grain: 2 });
     e.box({ material: 'tile', colour: '#d9d6cb' }, [0, 0.9, 0], [1.2, 1.45, 0.008], { touch: false });
-    e.box(matte('#b98d5e'), [0.72, 0.118, 0.12], [0.98, 0.34, 0.42], { round: 0.004 });
+    b.model('canister', e.at(0.75, 0.118, 0.3), 0.2); b.model('canister', e.at(0.98, 0.118, 0.32), 1.4);
     for (const u of [0.72, 0.84, 1.02]) this.bottle(...e.at(u, 0.476, 0.32), '#7a8f55', 0.26, 0.032);
-    // A kettle, and bread that has gone hard.
     const kettle = e.at(0.8, 1, 0.3);
     b.tube('metal', '#b4b4ae', kettle, 0.19, 0.065, 0.085);
     b.shape('matte', '#22242a', new THREE.TorusGeometry(0.06, 0.01, 8, 18, Math.PI), [kettle[0], 1.095, kettle[2]], [0, Math.PI / 2, 0]);
-    b.ball('matte', '#a87642', e.at(1.04, 0.945, 0.34), [0.07, 0.05, 0.12]);
 
     // Wall cupboards. The hood sits over the stove.
     e.box(metal('#a6a7a4'), [0.02, 1.5, 0], [0.58, 1.58, 0.45], { round: 0.006 });
@@ -807,7 +770,7 @@ export class Apartment {
     n.door('wall-cupboard-1', 'cupboard', door, [0.002, 1.45], [0.598, 2.2], 0.32, { hinge: 'start' });
     for (let i = 0; i < 6; i++) b.tube('gloss', '#e4e0d4', [8.2, 1.473 + i * 0.011, 0.17], 0.009, 0.105, 0.07, { touch: false });
     for (const x of [8.38, 8.47]) b.tube('gloss', '#b8ccd0', [x, 1.525, 0.19], 0.11, 0.033, 0.028, { open: true, touch: false });
-    this.tin(8.14, 1.836, 0.2, '#50707a'); this.tin(8.24, 1.836, 0.17, '#a8382c'); this.tin(8.44, 1.836, 0.2, '#66703c');
+    b.model('beans', [8.14, 1.836, 0.19], 0.4); b.model('beans', [8.25, 1.836, 0.16], -0.2); b.model('tomatoes', [8.45, 1.836, 0.18], 0.1);
 
     // Fridge and freezer.
     const f = this.frame(10.4, 1.84, 'west');
@@ -823,8 +786,7 @@ export class Apartment {
     });
     f.door('freezer-door', 'freezer', white, [0, 0.04], [0.6, 0.58], 0.56, { hinge: 'end', thick: 0.055, pushes: true, angle: 1.65, round: 0.014 });
     // Not much left.
-    f.box(matte('#dfe4e6'), [0.1, 1.158, 0.2], [0.17, 1.35, 0.27], { round: 0.004 });
-    f.box(matte('#4a6f8c'), [0.099, 1.2, 0.199], [0.171, 1.28, 0.271], { touch: false });
+    b.model('milk', f.at(0.14, 1.158, 0.28), -1.4);
     b.tube('gloss', '#9c4b33', f.at(0.36, 1.21, 0.24), 0.1, 0.036, 0.036, { touch: false });
     b.tube('metal', '#c3a24c', f.at(0.36, 1.268, 0.24), 0.016, 0.037, 0.037, { touch: false });
     b.ball('matte', '#6f7a3e', f.at(0.2, 0.92, 0.3), [0.055, 0.045, 0.075]);
@@ -837,9 +799,10 @@ export class Apartment {
 
     // Table against the hall wall, set for one, never cleared.
     const t = this.frame(8.75, 4.2, 'north');
-    t.box(wood(PINE), [0, 0.72, 0.02], [1.15, 0.75, 0.76], { round: 0.008 });
-    for (const u of [0.04, 1.06]) for (const q of [0.06, 0.67]) t.box(wood(PINE), [u, 0, q], [u + 0.05, 0.72, q + 0.05], { round: 0.005 });
-    t.solid([0, 0, 0], [1.15, 0.76, 0.77]);
+    b.model('kitchen-table', [9.32, 0, 3.845], 0, { scale: 0.9385 });
+    t.solid([0, 0, 0], [1.15, 0.76, 0.72]);
+    b.model('trashbag', [10.13, 0, 3.86], 0.7, { scale: 0.92 });
+    b.solid([9.92, 0, 3.64], [10.4, 0.5, 4.1]);
     b.tube('gloss', '#dcd7ca', [9.25, 0.758, 3.66], 0.014, 0.13, 0.085, { touch: false });
     b.ball('matte', '#8a5a33', [9.23, 0.77, 3.67], [0.05, 0.016, 0.035], [0, 0.6, 0]);
     b.ball('matte', '#7d8646', [9.29, 0.768, 3.63], [0.03, 0.01, 0.03]);
@@ -907,7 +870,7 @@ export class Apartment {
     v.solid([0, 0, 0], [0.7, 0.82, 0.44]);
     v.door('basin-cupboard-1', 'cupboard', wood(OAK), [0.002, 0.12], [0.349, 0.78], 0.4, { hinge: 'start' });
     v.door('basin-cupboard-2', 'cupboard', wood(OAK), [0.351, 0.12], [0.698, 0.78], 0.4, { hinge: 'end' });
-    this.bottle(0.9, 0.14, 4.52, '#6f93a8', 0.26, 0.04); this.bottle(1.02, 0.14, 4.48, '#d9b8a5', 0.2, 0.03);
+    b.model('bleach', [0.9, 0.14, 4.52], 0.5); this.bottle(1.02, 0.14, 4.48, '#d9b8a5', 0.2, 0.03);
     for (const x of [0.88, 1.0, 1.12]) b.tube('matte', '#ece9e0', [x, 0.506, 4.5], 0.1, 0.055, 0.055, { touch: false });
     v.box(cloth('#8fa3a3'), [0.46, 0.14, 0.08], [0.66, 0.24, 0.34], { round: 0.03, touch: false });
     v.carcass(matte(CARCASS), [0.05, 1.3], [0.65, 1.9], 0.13, [1.58]);
@@ -928,7 +891,7 @@ export class Apartment {
     m.box(matte('#2a2c30'), [0.36, 0.755, 0.585], [0.52, 0.8, 0.587], { touch: false });
     b.tube('gloss', '#c9c7bf', m.at(0.14, 0.777, 0.6), 0.03, 0.03, 0.03, { turn: [Math.PI / 2, 0, 0], touch: false });
     b.shape('metal', '#8b8d8c', new THREE.CylinderGeometry(0.22, 0.22, 0.38, 32, 1, true), m.at(0.3, 0.44, 0.36), [Math.PI / 2, 0, 0]);
-    b.ball('cloth', '#5d6f7c', m.at(0.28, 0.3, 0.36), [0.15, 0.09, 0.14]);
+    b.shape('cloth', '#5d6f7c', heap(0.16, 0.1, 0.14, 2), m.at(0.29, 0.31, 0.36));
     m.solid([0, 0, 0], [0.6, 0.86, 0.6]);
     m.mover([0.52, 0.2, 0.587], () => {
       b.shape('gloss', '#c2c1ba', new THREE.TorusGeometry(0.175, 0.034, 12, 40), m.at(0.3, 0.44, 0.6));
@@ -940,9 +903,12 @@ export class Apartment {
       return new Hinge('washer-door', 'washer', { part, origin: b.origin, leaf, angle: Math.sign(leaf[1] * out[0] - leaf[0] * out[1]) * 1.9 });
     });
 
-    b.box('cloth', '#a9b5ad', [0.75, 0.001, 5.62], [1.5, 0.02, 6.14], { round: 0.008, touch: false });
+    b.box('carpet', '#a9b5ad', [0.75, 0.001, 5.62], [1.5, 0.02, 6.14], { round: 0.008, touch: false });
     b.tube('metal', '#c4c5c2', [2.55, 1.3, 6.2], 0.6, 0.01, 0.01, { turn: [Math.PI / 2, 0, 0], touch: false });
-    b.box('cloth', '#c07f55', [2.53, 0.72, 5.98], [2.57, 1.315, 6.36], { round: 0.015 });
+    b.shape('wool', '#c07f55', drape([[2.522, 0.72], [2.526, 1.0], [2.53, 1.28], [2.55, 1.318], [2.572, 1.28], [2.576, 0.95]], 0.4, 0.01, 4), [0, 0, 6.17]);
+    // Water, kept while there was some.
+    b.model('canister', [2.06, 0.852, 6.72], 0.5); b.model('canister', [2.3, 0.852, 6.76], -0.3);
+    b.model('plunger', [0.13, 0, 5.86]);
     this.ceilingLamp('bathroom', [1.3, 2.55, 5.6], 6, false, 'globe', [{ at: [2.7, 1.12, 4.52], facing: 'east' }]);
   }
 
@@ -966,7 +932,7 @@ export class Apartment {
       }
     });
     b.solid([10.4, 0, 4.62], [10.6, DOOR_TOP, 5.54]);
-    b.box('cloth', '#6a5a45', [9.6, 0.001, 4.72], [10.25, 0.018, 5.44], { round: 0.008, touch: false });
+    b.box('carpet', '#6a5a45', [9.6, 0.001, 4.72], [10.25, 0.018, 5.44], { round: 0.008, touch: false });
     this.paper('neighbour-note', 'neighbour', 'neighbour', [10.05, 0.022, 5.2], [-Math.PI / 2, 0, 0.7], 0.14, 0.2);
 
     // Shoe cabinet.
@@ -994,13 +960,17 @@ export class Apartment {
     k.box(wood(WALNUT), [0, 1.62, 0], [1.0, 1.72, 0.02], { round: 0.004 });
     [0.1, 0.36, 0.62, 0.88].forEach((u) => k.box(metal('#7d776a'), [u, 1.65, 0.02], [u + 0.015, 1.665, 0.09], { touch: false }));
     const coat = (u: number, colour: Colour, long: number) => {
-      k.box(cloth(colour), [u - 0.17, 1.66 - long, 0.03], [u + 0.17, 1.6, 0.13], { round: 0.05 });
-      k.box(cloth(colour), [u - 0.09, 1.52, 0.04], [u + 0.09, 1.68, 0.14], { round: 0.045 });
-      for (const side of [-1, 1]) k.box(cloth(colour), [u + side * 0.19 - 0.045, 0.98, 0.04], [u + side * 0.19 + 0.045, 1.57, 0.13], { round: 0.04, turn: [0, 0, side * 0.05] });
+      const at = k.at(u, 1.68, 0.095);
+      b.shape('wool', colour, garment(0.44, long, 0.12, u * 10), at, [0, Math.PI / 2, 0]);
+      for (const side of [-1, 1]) b.shape('wool', colour, sleeve(0.14, long * 0.74, u * 10 + side), [at[0] + side * 0.185, at[1] - 0.02, at[2]], [side * 0.05, Math.PI / 2, 0]);
     };
     coat(0.12, '#3d4a45', 0.98); coat(0.64, '#8a6a3f', 0.8);
-    const shoeFrame = this.frame(8.5, 5.9, 'north');
-    shoes(shoeFrame, 0.05, 0.001, 0.08, '#54483d');
+    b.model('boots', [8.72, 0, 5.72], Math.PI + 0.1, { scale: 0.92 });
+    b.model('box', [8.12, 0, 5.64], 0.06, { scale: 0.92 });
+    b.solid([7.92, 0, 5.4], [8.32, 0.7, 5.9]);
+    b.model('suitcase-stickers', [9.93, 0, 5.75], Math.PI - 0.05);
+    b.solid([9.57, 0, 5.62], [10.3, 0.57, 5.9]);
+    b.model('photo-wall', [8.55, 1.4, 4.318]);
     this.paper('building-notice', 'notice', 'notice', [6.72, 1.5, 4.302], [0, 0, -0.03], 0.2, 0.28, '#e4dcc4');
     this.print([4.5, 1.6, 5.9], 'north', 0.62, 0.44, '#2f2b28', (c, cw, ch) => {
       // Old city map, unlabelled.

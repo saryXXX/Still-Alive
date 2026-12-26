@@ -1,0 +1,41 @@
+<!doctype html><title>Bake city bays</title><body style="margin:0;background:#333">
+<script type="module">
+// Draws each 3 by 3 metre wall piece of the facade kit into small textures: colour, relief and mask.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const K = 'modular_urban_apartments_facade';
+const { scene } = await new GLTFLoader().loadAsync(`/assets-source/${K}/${K}.gltf`);
+const BAYS = [
+  ['wall_window_centered_small_02', 'window_centered_small_02'], ['wall_window_centered_double_02', 'window_centered_double_02'],
+  ['wall_window_centered_large_02', 'window_centered_large_02'], ['wall_window_centered_small_03', 'window_centered_small_03'],
+  ['wall_window_centered_double_03', 'window_centered_double_03'], ['wall_standard_standard_01'],
+  ['wall_door_window_small_05', 'door_window_small_05'], ['wall_door_centered_large_01', 'door_centered_large_01'],
+];
+const S = 256, SS = 4;
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setPixelRatio(1); r.setSize(S * SS, S * SS); r.outputColorSpace = THREE.LinearSRGBColorSpace;
+const cam = new THREE.OrthographicCamera(-1.5, 1.5, 1.5, -1.5, 0.1, 5); cam.position.set(-1.5, 1.5, 2);
+const mask = (m) => new THREE.ShaderMaterial({ side: THREE.DoubleSide,
+  vertexShader: 'varying float z; void main(){ vec4 w = modelMatrix*vec4(position,1.); z=w.z; gl_Position=projectionMatrix*viewMatrix*w; }',
+  fragmentShader: `varying float z; void main(){ gl_FragColor=vec4(${/glass/.test(m.name) ? '1.' : '0.'}, ${/plaster|trim_01/.test(m.name) ? '1.' : '0.'}, clamp((z+.25)/.4,0.,1.), 1.); }` });
+const kinds = {
+  c: (m) => { const q = new THREE.MeshBasicMaterial({ map: /glass/.test(m.name) ? null : m.map, color: /glass/.test(m.name) ? 0x11161a : 0xffffff, side: 2, aoMap: m.aoMap }); if (q.map) { q.map = q.map.clone(); q.map.colorSpace = THREE.NoColorSpace; q.map.anisotropy = 8; q.map.needsUpdate = true; } return q; },
+  n: (m) => new THREE.MeshNormalMaterial({ normalMap: /glass/.test(m.name) ? null : m.normalMap, normalScale: m.normalScale, side: 2 }),
+  m: mask,
+};
+for (const [kind, make] of Object.entries(kinds)) {
+  const out = Object.assign(document.createElement('canvas'), { width: S, height: S * BAYS.length }), x = out.getContext('2d'); x.imageSmoothingQuality = 'high';
+  BAYS.forEach((names, i) => {
+    const s = new THREE.Scene(); s.background = new THREE.Color(kind === 'n' ? 0x8080ff : 0x000000);
+    const at = scene.getObjectByName(names[0]).position;
+    for (const n of names) {
+      const o = scene.getObjectByName(n), copy = o.clone(true); copy.position.copy(o.position).sub(at);
+      copy.traverse((c) => { if (c.isMesh) c.material = make(c.material); }); s.add(copy);
+    }
+    r.render(s, cam); x.drawImage(r.domElement, 0, S * i, S, S);
+  });
+  document.body.append(out); out.style.cssText = 'height:800px;margin-right:8px';
+  await fetch('http://127.0.0.1:5199/city_' + kind + '.png', { method: 'POST', body: new Blob([await new Promise((d) => out.toBlob(d))], { type: 'text/plain' }) });
+}
+document.title = 'ready';
+</script>

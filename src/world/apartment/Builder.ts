@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { LAYER, type Physics, type Vec3 } from '../../physics/Physics';
 import type { MaterialName, Materials } from './materials';
+import { boundsOf, type ModelName } from './models';
 
 export type Colour = string;
 type Axis = 0 | 1 | 2;
@@ -102,6 +103,36 @@ export class Builder {
     mesh.receiveShadow = true;
     this.target.group.add(mesh);
     return mesh;
+  }
+
+  /** A ready-made object standing at `at`, turned around the vertical axis. */
+  model(name: ModelName, at: Vec3, turn = 0, options: { scale?: number; touch?: boolean; tilt?: Vec3 } = {}): void {
+    const { scale = 1, touch = true, tilt = [0, 0, 0] } = options;
+    const pivot = this.target.part?.pivot ?? [0, 0, 0];
+    for (const { geometry, material } of this.materials.models?.[name] ?? []) {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(at[0] - pivot[0], at[1] - pivot[1], at[2] - pivot[2]);
+      mesh.rotation.set(tilt[0], turn + tilt[1], tilt[2], 'YXZ');
+      mesh.scale.setScalar(scale);
+      mesh.castShadow = !material.transparent;
+      mesh.receiveShadow = true;
+      // Shared by every run, so leaving one must not free it.
+      mesh.userData.shared = true;
+      this.target.group.add(mesh);
+    }
+    if (touch) this.touch(...this.boxOf(name, at, turn, scale));
+  }
+
+  /** Space a turned model takes up. */
+  boxOf(name: ModelName, at: Vec3, turn = 0, scale = 1): [Vec3, Vec3] {
+    const { min, max } = boundsOf(name);
+    const c = Math.cos(turn), s = Math.sin(turn);
+    const xs: number[] = [], zs: number[] = [];
+    for (const x of [min[0]!, max[0]!]) for (const z of [min[2]!, max[2]!]) { xs.push((x * c + z * s) * scale); zs.push((z * c - x * s) * scale); }
+    return [
+      [at[0] + Math.min(...xs), at[1] + min[1]! * scale, at[2] + Math.min(...zs)],
+      [at[0] + Math.max(...xs), at[1] + max[1]! * scale, at[2] + Math.max(...zs)],
+    ];
   }
 
   /** Everything built inside `build` belongs to `owner` when the player looks at it. */

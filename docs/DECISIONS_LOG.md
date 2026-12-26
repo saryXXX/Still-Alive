@@ -15,3 +15,8 @@
 | 2026-12-26 | Own formula for daylight and bounced light, real shadows for lamps and sky | Soft indoor light without baking | Baked light maps |
 | 2026-12-26 | Movement uses key positions, and shows the letters of the player's keyboard | Works on AZERTY and QWERTY | Fixed WASD letters |
 | 2026-12-26 | Movement tested in code-built rooms, no separate grey test level | Repeatable, runs with every change | Visible test level |
+| 2026-12-26 | 35 free CC0 models and surfaces added (user approved). Replaces "everything made in code" | Real shapes and surfaces look far better | Code only |
+| 2026-12-26 | Models are packed into one small file of our own format | 160 MB becomes 10 MB, no loader needed in the game | Shipping the original files |
+| 2026-12-26 | Bed, sofa, fridge, cupboards and clothes stay made in code | They must open, or no free model fitted | More downloads |
+| 2026-12-26 | City walls are flat pictures drawn once from a detailed building kit | Brick and window frames on every building at almost no cost | Real geometry for each building |
+| 2026-12-26 | Lamps that are off are skipped in the shader | They cost almost half of each frame | Fewer lamps |

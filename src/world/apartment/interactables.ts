@@ -167,6 +167,22 @@ export class Curtains extends Openable {
   }
 }
 
+/** A slatted door that rolls into the side of its cabinet. */
+export class Shutter extends Openable {
+  /** Hides what is inside while closed. */
+  cover: RAPIER.Collider | null = null;
+
+  constructor(id: string, name: ThingName, private readonly part: Part) {
+    super(id, name);
+    this.at = part.pivot;
+  }
+
+  protected pose(): void {
+    this.part.group.scale.x = 1 - 0.88 * this.openness;
+    this.cover?.setEnabled(this.openness < 0.5);
+  }
+}
+
 export class Lamp extends Interactable {
   constructor(
     id: string, name: ThingName, readonly light: THREE.PointLight, private readonly shade: THREE.MeshStandardMaterial,
