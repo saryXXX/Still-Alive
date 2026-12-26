@@ -51,7 +51,9 @@ const LIGHT_FUNCTIONS = /* glsl */ `
     vec3 dir = to / sqrt(d2);
     float facing = max(0.12 + 0.88 * dot(n, dir), 0.0);
     float leaving = max(-dir.z, 0.0);
-    return sky * w.z * w.w * facing * (0.15 + 0.85 * leaving) / (d2 + 1.1);
+    // The wall around a window sees nothing of its own window, only the lit room in front of it.
+    float returned = 0.0245 * max(n.z, 0.0);
+    return sky * w.z * w.w * (facing * (0.15 + 0.85 * leaving) / (d2 + 1.1) + returned);
   }
 
   /** Corners get less bounced light. The strength depends on how much the surface faces the wall. */

@@ -1,4 +1,6 @@
 # Changelog
+## 0.7.1 (2026-12-26)
+- Fixed: the walls around the windows were almost black by day, most of all in the bedroom at the start of a run.
 ## 0.7.0 (2026-12-26)
 - Your run is saved in the browser. Continue brings back everything exactly as it was.
 - Each difficulty saves in its own way: whenever you like, when you sleep and quit, or only by itself.

@@ -106,7 +106,9 @@ export class Apartment {
     const own = Object.fromEntries(ROOMS.map((room) => [room, new THREE.Vector3(0.024, 0.028, 0.037)])) as Record<RoomName, THREE.Vector3>;
     for (const name of windows) {
       const { x, y } = WINDOWS[name];
-      own[name].addScaledVector(outside, through(name) * (x[1] - x[0]) * (y[1] - y[0]) * 0.27);
+      // A drawn curtain lets little light straight through, but the lit cloth itself still brightens the room.
+      const glow = 0.5 + 0.5 * (this.curtains[name]?.openness ?? 1);
+      own[name].addScaledVector(outside, glow * (x[1] - x[0]) * (y[1] - y[0]) * 0.27);
     }
     for (const { lamp, room } of this.lamps) if (lamp.on) own[room].addScaledVector(new THREE.Vector3(1, 0.8, 0.6), lamp.power * 0.034);
     const total = Object.fromEntries(ROOMS.map((room) => [room, own[room].clone()])) as Record<RoomName, THREE.Vector3>;

@@ -1,4 +1,8 @@
 # Testing log
+## 2026-12-26, dark window walls
+The wall around a window got too little light bounced back from the room, and a closed curtain gave the room almost none.
+Bedroom wall in the picture (green, 0 to 255): 07:00 curtains closed 9 to 29, noon closed 17 to 45, noon open 66 to 92. Lamp at night unchanged (100, 99). Living room and kitchen looked at by eye.
+
 ## 2026-12-26, phase 7
 | Check | Result |
 |---|---|
