@@ -34,6 +34,7 @@
 | Automatic resolution | `core/AdaptiveResolution.ts` | Tested | game |
 | Generated sounds | `audio/synth.ts`, `audio/generator.ts` | Tested, measured, not yet listened to | audio player |
 | Recorded footsteps | `public/sound/steps.mp3`, `audio/steps.json`, `tools/cut-steps.py`, `cutSteps` in `audio/AudioManager.ts` | Tested, measured, not yet listened to | `step` event of the run |
+| Downloads and loading screen | `core/download.ts`, `ui/LoadingScreen.ts`, `tools/files.js`, `watchNews` and `build` in `core/Game.ts` | Tested | File sizes counted by the build |
 | Audio player | `audio/AudioManager.ts`, `public/voice/`, `tools/record-voices.py` | Verified in browser by measuring | game, settings |
 | What is heard where | `audio/Soundscape.ts`, `audio/hearing.ts`, `balance/ambience.ts` | Tested and measured in browser | run events, doors, power, days |
 | Opening | `core/Opening.ts`, `Game.wakeFirst` | Tested and verified in browser | game |

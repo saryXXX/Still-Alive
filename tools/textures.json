@@ -126,24 +126,6 @@
   "kind": "r"
  },
  {
-  "from": "assets-source/electric_stove/textures/electric_stove_diff_2k.jpg",
-  "to": "electric_stove_glass_c.webp",
-  "size": 1024,
-  "kind": "c"
- },
- {
-  "from": "assets-source/electric_stove/textures/electric_stove_nor_gl_2k.jpg",
-  "to": "electric_stove_glass_n.webp",
-  "size": 1024,
-  "kind": "n"
- },
- {
-  "from": "assets-source/electric_stove/textures/electric_stove_arm_2k.jpg",
-  "to": "electric_stove_glass_r.webp",
-  "size": 1024,
-  "kind": "r"
- },
- {
   "from": "assets-source/potted_plant_02/textures/potted_plant_02_pot_diff_2k.jpg",
   "to": "potted_plant_02_pot_c.webp",
   "size": 1024,
@@ -194,24 +176,6 @@
  {
   "from": "assets-source/vintage_microwave/textures/vintage_microwave_arm_1k.jpg",
   "to": "vintage_microwave_r.webp",
-  "size": 512,
-  "kind": "r"
- },
- {
-  "from": "assets-source/vintage_microwave/textures/vintage_microwave_diff_1k.jpg",
-  "to": "vintage_microwave_glass_c.webp",
-  "size": 512,
-  "kind": "c"
- },
- {
-  "from": "assets-source/vintage_microwave/textures/vintage_microwave_nor_gl_1k.jpg",
-  "to": "vintage_microwave_glass_n.webp",
-  "size": 512,
-  "kind": "n"
- },
- {
-  "from": "assets-source/vintage_microwave/textures/vintage_microwave_arm_1k.jpg",
-  "to": "vintage_microwave_glass_r.webp",
   "size": 512,
   "kind": "r"
  },
@@ -414,24 +378,6 @@
   "kind": "r"
  },
  {
-  "from": "assets-source/standing_picture_frame_01/textures/standing_picture_frame_01_diff_1k.jpg",
-  "to": "standing_picture_frame_01_c.webp",
-  "size": 512,
-  "kind": "c"
- },
- {
-  "from": "assets-source/standing_picture_frame_01/textures/standing_picture_frame_01_nor_gl_1k.jpg",
-  "to": "standing_picture_frame_01_n.webp",
-  "size": 512,
-  "kind": "n"
- },
- {
-  "from": "assets-source/standing_picture_frame_01/textures/standing_picture_frame_01_arm_1k.jpg",
-  "to": "standing_picture_frame_01_r.webp",
-  "size": 512,
-  "kind": "r"
- },
- {
   "from": "assets-source/hanging_picture_frame_02/textures/hanging_picture_frame_02_artwork_diff_1k.jpg",
   "to": "hanging_picture_frame_02_artwork_c.webp",
   "size": 512,
@@ -464,24 +410,6 @@
  {
   "from": "assets-source/hanging_picture_frame_02/textures/hanging_picture_frame_02_arm_1k.jpg",
   "to": "hanging_picture_frame_02_r.webp",
-  "size": 512,
-  "kind": "r"
- },
- {
-  "from": "assets-source/hanging_picture_frame_02/textures/hanging_picture_frame_02_diff_1k.jpg",
-  "to": "hanging_picture_frame_02_glass_c.webp",
-  "size": 512,
-  "kind": "c"
- },
- {
-  "from": "assets-source/hanging_picture_frame_02/textures/hanging_picture_frame_02_nor_gl_1k.jpg",
-  "to": "hanging_picture_frame_02_glass_n.webp",
-  "size": 512,
-  "kind": "n"
- },
- {
-  "from": "assets-source/hanging_picture_frame_02/textures/hanging_picture_frame_02_arm_1k.jpg",
-  "to": "hanging_picture_frame_02_glass_r.webp",
   "size": 512,
   "kind": "r"
  },

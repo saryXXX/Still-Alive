@@ -1,16 +1,81 @@
-import { expect, it } from 'vitest';
-import { size } from '../src/world/apartment/models.json';
-import { readModels } from '../src/world/apartment/models';
+import { existsSync, readFileSync } from './handFile';
+import { afterEach, expect, it, vi } from 'vitest';
+import { FILES, download, progressOf, unzip } from '../src/core/download';
+import { boundsOf, reader } from '../src/world/apartment/models';
+import data from '../src/world/apartment/models.json';
 
-const file = new Uint8Array(size);
+const HAND = 'world/hand.mesh', size = FILES[HAND]!;
+const answers = (...list: (() => Response)[]) => {
+  const fetch = vi.fn(async () => (list.length > 1 ? list.shift()! : list[0]!)());
+  vi.stubGlobal('fetch', fetch);
+  return fetch;
+};
+afterEach(() => vi.unstubAllGlobals());
 
-it('accepts the complete model file', async () => {
-  expect((await readModels(new Response(file))).byteLength).toBe(file.length);
+it('accepts a complete file and counts what arrived', async () => {
+  answers(() => new Response(new Uint8Array(size).fill(7)));
+  const loading = download(HAND, 0);
+  expect(progressOf([HAND]).done).toBe(0);
+  expect((await loading).every((byte) => byte === 7)).toBe(true);
+  expect(progressOf([HAND])).toEqual({ done: size, total: size });
 });
 
-it('reports a model file that arrives empty, cut or missing', async () => {
+it('counts a file while it is still arriving', async () => {
+  let send!: ReadableStreamDefaultController<Uint8Array>;
+  answers(() => new Response(new ReadableStream({ start: (controller) => { send = controller; } })));
+  const loading = download(HAND, 0);
+  send.enqueue(new Uint8Array(1000));
+  await vi.waitFor(() => expect(progressOf([HAND]).done).toBe(1000));
+  send.enqueue(new Uint8Array(size - 1000));
+  send.close();
+  expect((await loading).length).toBe(size);
+});
+
+it('tries again when the connection breaks', async () => {
+  const fetch = answers(() => new Response(new Uint8Array(5000)), () => { throw new TypeError('Failed to fetch'); }, () => new Response(new Uint8Array(size)));
+  expect((await download(HAND, 0)).length).toBe(size);
+  expect(fetch).toHaveBeenCalledTimes(3);
+});
+
+it('reports a file that arrives empty, cut, too long or missing', async () => {
   // Download managers answer 204 with nothing in it.
-  await expect(readModels(new Response(null, { status: 204 }))).rejects.toThrow('0 of');
-  await expect(readModels(new Response(file.slice(0, 5000)))).rejects.toThrow('5000 of');
-  await expect(readModels(new Response('', { status: 404 }))).rejects.toThrow('404');
+  answers(() => new Response(null, { status: 204 }));
+  await expect(download(HAND, 0)).rejects.toThrow('0 of');
+  answers(() => new Response(new Uint8Array(5000)));
+  await expect(download(HAND, 0)).rejects.toThrow('5000 of');
+  answers(() => new Response(new Uint8Array(size + 1)));
+  await expect(download(HAND, 0)).rejects.toThrow(`${size + 1} of`);
+  answers(() => new Response('', { status: 404 }));
+  await expect(download(HAND, 0)).rejects.toThrow('404');
+  expect(progressOf([HAND]).done).toBe(0);
+});
+
+it('unpacks every model completely', async () => {
+  const bytes = await unzip(new Uint8Array(readFileSync('public/world/models.mesh')));
+  const read = reader(bytes);
+  let used = 0;
+  for (const [name, { meshes }] of Object.entries(data.models)) for (const { vertices, count } of meshes) {
+    const position = read(new Int16Array(vertices * 3), 3), normal = read(new Int8Array(vertices * 4), 3, 4);
+    read(new Uint16Array(vertices * 2), 2);
+    const index = read(new Uint16Array(count), 1);
+    used += vertices * 13 + count * 2;
+    let highest = 0;
+    for (const i of index) highest = Math.max(highest, i);
+    expect(highest, name).toBe(vertices - 1);
+    expect(boundsOf(name as keyof typeof data.models).max[1]).toBeGreaterThan(0);
+    expect(position.some((v) => v !== 0)).toBe(true);
+    // Directions are one long, whatever way they point.
+    let off = 0;
+    for (let i = 0; i < normal.length; i += 4) off = Math.max(off, Math.abs(Math.hypot(normal[i]!, normal[i + 1]!, normal[i + 2]!) - 127));
+    expect(off, name).toBeLessThan(3);
+  }
+  expect(used).toBe(bytes.length);
+});
+
+it('finds every picture the models name, and packs none that is not used', () => {
+  const named = new Set(Object.values(data.materials).flatMap((m) => ['colour', 'normal', 'rough'].flatMap((key) => (m as Record<string, unknown>)[key] as string ?? [])));
+  for (const file of named) expect(existsSync(`public/world/${file}.webp`), file).toBe(true);
+  const other = /^world\/(boards|wall|slate|wood|cloth|wool|carpet|city)_[cnmr]\.webp$/;
+  const spare = Object.keys(FILES).filter((file) => file.endsWith('.webp') && file.startsWith('world/') && !other.test(file) && !named.has(file.slice(6, -5)));
+  expect(spare).toEqual([]);
 });

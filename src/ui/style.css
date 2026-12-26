@@ -366,7 +366,12 @@ kbd { display: inline-grid; place-items: center; min-width: 1.75em; min-height: 
 .failed-screen p { max-width: 52ch; line-height: 1.5; }
 .failed-screen .detail { color: var(--ink-soft); font-size: 0.9375rem; }
 
-.loading-screen { display: grid; place-items: center; background: #05070a; font-size: 1.25rem; }
+.loading-screen { display: grid; place-content: center; justify-items: center; gap: 16px; background: #05070a; text-align: center; }
+.loading-title { font-size: 1.25rem; }
+.loading-bar { width: min(360px, 72vw); height: 6px; margin-top: 8px; overflow: hidden; border-radius: 3px; background: #26303a; }
+.loading-fill { height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform 200ms var(--ease-out); }
+.loading-text { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.loading-hint { color: var(--ink-soft); font-size: 0.9rem; }
 
 .note-screen { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 24px; background: rgb(8 11 15 / 0.72); }
 .note { width: min(480px, 100%); padding: 44px 44px 48px; background: #e6dfcd; color: #2b2723; box-shadow: 0 24px 60px rgb(4 6 9 / 0.6); transform: rotate(-0.6deg); }
@@ -428,4 +433,5 @@ kbd { display: inline-grid; place-items: center; min-width: 1.75em; min-height: 
 @media (prefers-reduced-motion: reduce) {
   .button:active, .button:not(:disabled):hover, .level .icon, .level:hover .icon { transform: none; }
   .button.primary::before, .level:has(:checked) .flame { animation: none; }
+  .loading-fill { transition: none; }
 }

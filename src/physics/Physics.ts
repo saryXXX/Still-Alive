@@ -1,4 +1,9 @@
 import RAPIER from '@dimforge/rapier3d-compat';
+import { FILES, download, unzip } from '../core/download';
+
+const PROGRAM = 'world/physics.mesh';
+/** Read by the physics engine when it starts. See tools/files.js. */
+declare global { var physicsProgram: Uint8Array<ArrayBuffer> | undefined; }
 
 export type Vec3 = readonly [number, number, number];
 
@@ -14,7 +19,12 @@ export class Physics {
   private readonly owners = new Map<number, unknown>();
 
   /** Must finish once before the first Physics is created. */
-  static load(): Promise<void> { return RAPIER.init(); }
+  static async load(): Promise<void> {
+    // While developing and testing, the program is still inside the code.
+    if (FILES[PROGRAM]) globalThis.physicsProgram = await unzip(await download(PROGRAM));
+    await RAPIER.init();
+    globalThis.physicsProgram = undefined;
+  }
 
   /** Box between two corners. `owner` is returned when the player looks at it. */
   addBox(min: Vec3, max: Vec3, layers: number, owner?: unknown, body = this.fixed): RAPIER.Collider {

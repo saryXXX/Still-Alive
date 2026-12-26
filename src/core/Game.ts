@@ -10,11 +10,14 @@ import { MINUTES_PER_DAY } from './GameClock';
 import { ITEM_KINDS, type ItemKind } from '../balance/items';
 import { inventoryScreen, type InventoryView } from '../ui/InventoryScreen';
 import { MealView } from '../world/meals/MealView';
+import { Physics } from '../physics/Physics';
 import { loadShapes } from '../world/meals/shapes';
 import { HandShape, loadHand, makeSkin } from '../world/meals/Hand';
 import { ItemIcons } from '../ui/ItemIcons';
 import { newGameScreen } from '../ui/NewGameScreen';
-import { AudioManager } from '../audio/AudioManager';
+import { AudioManager, NEWS_VOICES } from '../audio/AudioManager';
+import { LoadingScreen } from '../ui/LoadingScreen';
+import { FILES } from './download';
 import { MenuAmbience } from '../audio/MenuAmbience';
 import { soundScreen } from '../ui/SoundPanel';
 import { NewsSound } from '../audio/NewsSound';
@@ -53,6 +56,9 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
     return saturate(mix(vec3(dot(color, vec3(0.2126, 0.7152, 0.0722))), color, 1.16));
   }`);
 
+/** Everything the rooms need, and nothing that can come later. */
+const ROOM_FILES = Object.keys(FILES).filter((file) => file.startsWith('world/'));
+const NEWS_FILES = [...ROOM_FILES.filter((file) => file.startsWith('world/city_')), ...NEWS_VOICES];
 /** Share of city windows still lit during a run. */
 const CITY_POWER = 0.2;
 const CITY_GAIN = 1.65;
@@ -71,10 +77,14 @@ export class Game {
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly roomLight = createRoomLight(new THREE.Vector3(...APARTMENT_ORIGIN));
   private materials: Materials | null = null;
-  private readonly library = loadLibrary();
+  private readonly audio = new AudioManager();
+  /** The news and the city come first, so the story can begin while the apartment is still on its way. */
+  private readonly broadcast = Promise.all([this.backdrop.ready, this.audio.fetchRecordings(true)]);
+  private readonly library = this.broadcast.then(loadLibrary);
+  private readonly physics = this.broadcast.then(() => Physics.load());
   /** Sculpted in the background while the title is on screen. */
   private readonly shapes = loadShapes();
-  private readonly hand = loadHand();
+  private readonly hand = this.broadcast.then(loadHand);
   private waiting: THREE.Texture[] = [];
   private loading = false;
   private readonly resolution = new AdaptiveResolution();
@@ -85,14 +95,13 @@ export class Game {
   private bag: InventoryView | null = null;
   /** The messages, lying on the glass of the phone in the hand. */
   private phoneFace: PhoneView | null = null;
-  private readonly audio = new AudioManager();
   /** The storm around the menus. Its lightning lights the window. */
   private readonly storm = new MenuAmbience(this.audio, { onLightning: (strength) => { if (!this.reducedMotion.matches) this.menuRoom.flash(strength); } });
   private stormAt = 0;
   private sounds: Soundscape | null = null;
   private heardCough = false;
   /** The broadcast of the night before, while it is shown. */
-  private news: { seconds: number; /** Real time of the last picture, in milliseconds. */ at: number; sound: NewsSound; footage: NewsFootage; screen: NewsScreen } | null = null;
+  private news: { seconds: number; /** Real time of the last picture, in milliseconds. */ at: number; sound: NewsSound; footage: NewsFootage; screen: NewsScreen; done: () => void } | null = null;
   /** Seconds since the player began to wake up, while the opening plays. */
   private opening: { seconds: number; lids: [HTMLElement, HTMLElement] } | null = null;
   /** The sleep question or the dark screen, whose clock has to keep up. */
@@ -138,7 +147,9 @@ export class Game {
     // A failure is shown when a run starts, see `begin`.
     this.library.then((library) => this.prepare(library)).catch(console.error);
     // Reported when the player starts; until then it only must not count as unhandled.
-    for (const file of [this.shapes, this.hand]) file.catch(() => {});
+    for (const file of [this.shapes, this.hand, this.physics]) file.catch(() => {});
+    // The other recordings are heard much later.
+    Promise.all([this.library, this.hand, this.physics]).then(() => this.audio.fetchRecordings(false), () => {});
     this.audio.mix(this.settings.levels);
     for (const act of ['pointerdown', 'keydown'] as const) addEventListener(act, () => this.audio.wake(), { capture: true });
     this.resize();
@@ -269,12 +280,20 @@ export class Game {
     this.storm.leave();
     // Asked for now, because browsers only allow it right after a click or key press.
     this.input.lock();
-    this.show({ element: el('main', { className: 'screen loading-screen', role: 'status' }, el('p', {}, en.loading)) });
-    const [library, shapes, hand] = await Promise.all([this.library, this.shapes, this.hand]);
-    // Lets the browser draw the loading text before the heavy work.
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    if (wakesUp) await this.watchNews();
+    const progress = new LoadingScreen('rooms', ROOM_FILES);
+    this.show(progress);
+    try { await this.build(progress, make); } finally { progress.close(); }
+    this.loading = false;
+    if (wakesUp) this.wakeFirst(); else this.resume();
+    void this.save(...slots);
+  }
+
+  private async build(progress: LoadingScreen, make: (materials: Materials) => Promise<Run>): Promise<void> {
+    const [library, shapes, hand] = await Promise.all([this.library, this.shapes, this.hand, this.physics]);
+    await progress.begin('rooms');
     this.prepare(library);
-    this.leaveRun();
+    if (this.run) this.leaveRun();
     this.run = await make(this.materials!);
     this.run.apartment.items.prepare();
     this.menuRoom.rest();
@@ -299,26 +318,37 @@ export class Game {
     this.meal = new MealView(this.backdrop.scene, this.run.apartment.items, shapes, { skins: [makeSkin(skin as THREE.MeshStandardMaterial, hand), makeSkin(skin as THREE.MeshStandardMaterial, hand)], food }, new HandShape(hand), () => this.reducedMotion.matches);
     this.meal.fit(innerWidth, innerHeight);
     this.meal.onMouthful = (drink) => run.bus.emit('sound', { name: drink ? 'gulp' : 'bite', at: null, gain: 0.5 });
+    await progress.begin('light');
     await this.renderer.compileAsync(this.backdrop.scene, this.eyes);
+    await progress.begin('hands');
     this.meal.prepare(this.renderer, this.eyes);
     for (const kind of ITEM_KINDS) this.icon(kind);
     this.sounds = new Soundscape(run, this.audio, {
       onCough: () => { if (!this.heardCough) { this.heardCough = true; runView.say(en.coughing); } },
     });
-    const footage = wakesUp ? new NewsFootage(this.backdrop) : null;
-    footage?.prepare(this.renderer);
-    this.loading = false;
-    if (footage) this.showNews(footage); else this.resume();
-    void this.save(...slots);
   }
 
-  /** A warning and three reports, before anyone wakes up. Any key goes on to the morning. */
-  private showNews(footage: NewsFootage): void {
-    this.paused = false;
-    this.input.active = false;
-    const screen = new NewsScreen(() => this.endNews());
-    this.news = { seconds: 0, at: performance.now(), sound: new NewsSound(this.audio), footage, screen };
-    this.show(screen);
+  /** A warning and three reports, before anyone wakes up. Any key ends them. The apartment goes on loading behind. */
+  private async watchNews(): Promise<void> {
+    this.leaveRun();
+    const progress = new LoadingScreen('news', NEWS_FILES);
+    this.show(progress);
+    let footage: NewsFootage;
+    try {
+      await this.broadcast;
+      await progress.begin('signal');
+      // No slow fade out of the haze: the city is in the news at once.
+      this.backdrop.follow(this.backdrop.camera, 2);
+      footage = new NewsFootage(this.backdrop);
+      footage.prepare(this.renderer);
+    } finally { progress.close(); }
+    await new Promise<void>((resolve) => {
+      const screen = new NewsScreen(() => this.endNews());
+      this.news = { seconds: 0, at: performance.now(), sound: new NewsSound(this.audio), footage, screen, done: resolve };
+      this.loading = false;
+      this.show(screen);
+    });
+    this.loading = true;
   }
 
   private closeNews(): void {
@@ -329,8 +359,12 @@ export class Game {
 
   private endNews(): void {
     if (!this.news) return;
+    const { done } = this.news;
     this.closeNews();
-    this.wakeFirst();
+    this.loading = true;
+    // Asked for now, because browsers only allow it right after a click or key press.
+    this.input.lock();
+    done();
   }
 
   /** The first morning: darkness, a phone, a ceiling. Any key gets up at once. */
@@ -377,7 +411,7 @@ export class Game {
     this.waiting = [...new Set(all.flatMap((m) => [m.map, m.normalMap, m.roughnessMap]))].filter((texture) => texture !== null);
   }
 
-  /** Sends one texture per frame while the title shows, so starting a run is quick. */
+  /** Sends one texture per frame while the title or the news shows, so starting a run is quick. */
   private warmUp(): void {
     this.audio.prepare();
     const next = this.waiting.pop();
@@ -622,9 +656,9 @@ export class Game {
 
   private update(step: number): void {
     const { run, input } = this;
+    if (this.news) return;
     if (!run) { this.titleSeconds += step; return; }
     if (this.paused || this.loading) return;
-    if (this.news) return;
     this.sounds?.update(step);
     if (this.opening) {
       this.opening.seconds += step;
@@ -655,9 +689,23 @@ export class Game {
     this.blend = 0;
   }
 
+  private renderNews(seconds: number): void {
+    const news = this.news!, now = performance.now();
+    // By the real clock, as the voice is: on a slow computer the two would drift apart. A page that was hidden goes on where it was.
+    news.seconds += Math.min(1.2, (now - news.at) / 1000);
+    news.at = now;
+    if (news.seconds >= NEWS_SECONDS) return this.endNews();
+    const moment = newsAt(news.seconds);
+    news.sound.update(seconds, moment);
+    news.screen.refresh(moment);
+    this.warmUp();
+    news.footage.render(this.renderer, moment, this.reducedMotion.matches);
+  }
+
   private render(seconds: number): void {
     const { run, backdrop, renderer, eyes } = this;
     if (this.loading) return;
+    if (this.news) return this.renderNews(seconds);
     if (!run) {
       backdrop.relight(MENU_LIGHT, 0.08 + 0.3 * Math.exp(-this.titleSeconds / 45), 1, 1);
       backdrop.drift(this.reducedMotion.matches ? 0 : seconds);
@@ -669,18 +717,6 @@ export class Game {
       this.storm.update(Math.min(2, (now - this.stormAt) / 1000));
       this.stormAt = now;
       this.menuRoom.render(renderer, backdrop, seconds, this.reducedMotion.matches);
-      return;
-    }
-    if (this.news) {
-      // By the real clock, as the voice is: on a slow computer the two would drift apart. A page that was hidden goes on where it was.
-      const now = performance.now();
-      this.news.seconds += Math.min(1.2, (now - this.news.at) / 1000);
-      this.news.at = now;
-      if (this.news.seconds >= NEWS_SECONDS) return this.endNews();
-      const moment = newsAt(this.news.seconds);
-      this.news.sound.update(seconds, moment);
-      this.news.screen.refresh(moment);
-      this.news.footage.render(renderer, moment, this.reducedMotion.matches);
       return;
     }
     if (!this.paused && this.resolution.frame(seconds)) this.resize();

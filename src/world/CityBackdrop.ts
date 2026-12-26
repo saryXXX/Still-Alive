@@ -274,6 +274,8 @@ export class CityBackdrop {
   private readonly sky: THREE.Mesh;
   private time = 0;
   private walls = false;
+  /** Done when the buildings can be seen. */
+  readonly ready: Promise<void>;
   private fixtures = false;
 
   private readonly blocks = layoutCity();
@@ -317,7 +319,7 @@ export class CityBackdrop {
     city.renderOrder = ground.renderOrder = 1;
     sky.renderOrder = 2;
     this.scene.add(sky, city, ground);
-    void this.loadWalls();
+    this.ready = this.loadWalls();
   }
 
   private async loadWalls(): Promise<void> {

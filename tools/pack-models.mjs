@@ -3,6 +3,7 @@
  * Run: node tools/pack-models.mjs, then python tools/pack-textures.py
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import * as THREE from 'three';
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
 
@@ -76,17 +77,21 @@ function source(name) {
 }
 
 const chunks = [];
-let length = 0;
-function store(array) {
-  while (length % 4) { chunks.push(Buffer.alloc(1)); length++; }
-  const at = length;
-  const bytes = Buffer.from(array.buffer, array.byteOffset, array.byteLength);
-  chunks.push(bytes); length += bytes.length;
-  return at;
+/** Neighbouring values are alike, so only differences are kept: one component after the other, low bytes before high bytes. */
+function store(array, width) {
+  const count = array.length / width, size = array.BYTES_PER_ELEMENT, bytes = Buffer.alloc(array.length * size);
+  for (let k = 0; k < width; k++) for (let i = 0, last = 0; i < count; i++) {
+    const value = array[i * width + k], step = value - last;
+    for (let b = 0; b < size; b++) bytes[(k * size + b) * count + i] = (step >> (8 * b)) & 255;
+    last = value;
+  }
+  chunks.push(bytes);
 }
 
 await MeshoptSimplifier.ready;
 const models = {}, materials = {}, textures = [];
+/** Materials of one object often use the same picture. It is packed once. */
+const pictures = new Map();
 const round = (v) => Math.round(v * 1e4) / 1e4;
 for (const [name, [src, budget, size, filter]] of Object.entries(MODELS)) {
   const { json, read, world, folder } = source(src);
@@ -128,23 +133,32 @@ for (const [name, [src, budget, size, filter]] of Object.entries(MODELS)) {
     const remap = new Map(), order = [];
     const packed = index.map((i) => { if (!remap.has(i)) { remap.set(i, order.length); order.push(i); } return remap.get(i); });
     const n = order.length;
-    const P = new Int16Array(n * 3), N = new Int8Array(n * 4), U = new Float32Array(n * 2);
+    const P = new Int16Array(n * 3), N = new Int8Array(n * 3), U = new Uint16Array(n * 2);
     order.forEach((from, to) => {
       for (let k = 0; k < 3; k++) {
         P[to * 3 + k] = Math.round(((position[from * 3 + k] - min[k]) / (max[k] - min[k] || 1)) * 65534 - 32767);
-        N[to * 4 + k] = Math.round(b.normal[from * 3 + k] * 127);
+        N[to * 3 + k] = Math.round(b.normal[from * 3 + k] * 127);
       }
-      U.set([b.uv[from * 2], b.uv[from * 2 + 1]], to * 2);
+      for (let k = 0; k < 2; k++) {
+        const at = b.uv[from * 2 + k];
+        if (at < 0 || at > 1) throw new Error(`${name}: a texture position lies outside the picture.`);
+        U[to * 2 + k] = Math.round(at * 65535);
+      }
     });
     const id = `${src}/${key}`;
-    meshes.push({ material: id, vertices: n, position: store(P), normal: store(N), uv: store(U), index: store(n < 65536 ? new Uint16Array(packed) : packed), count: packed.length, wide: n >= 65536 });
+    if (n > 65535) throw new Error(`${name}: too many vertices.`);
+    store(P, 3); store(N, 3); store(U, 2); store(new Uint16Array(packed), 1);
+    meshes.push({ material: id, vertices: n, count: packed.length });
     if (!materials[id]) {
       const m = b.material, pbr = m.pbrMetallicRoughness ?? {};
       const image = (t, kind) => {
         if (!t) return undefined;
-        const file = `${key}_${kind}`;
-        textures.push({ from: folder + json.images[json.textures[t.index].source].uri, to: `${file}.webp`, size, kind });
-        return file;
+        const from = folder + json.images[json.textures[t.index].source].uri, known = `${from} ${kind}`;
+        if (!pictures.has(known)) {
+          pictures.set(known, `${key}_${kind}`);
+          textures.push({ from, to: `${key}_${kind}.webp`, size, kind });
+        }
+        return pictures.get(known);
       };
       materials[id] = {
         colour: image(pbr.baseColorTexture, 'c'), normal: image(m.normalTexture, 'n'), rough: image(pbr.metallicRoughnessTexture, 'r'),
@@ -158,8 +172,8 @@ for (const [name, [src, budget, size, filter]] of Object.entries(MODELS)) {
 }
 mkdirSync('public/world', { recursive: true });
 // Not named .bin: download managers such as IDM take those away from the browser, and the game gets an empty file.
-const packed = Buffer.concat(chunks);
+const packed = gzipSync(Buffer.concat(chunks), { level: 9 });
 writeFileSync('public/world/models.mesh', packed);
-writeFileSync('src/world/apartment/models.json', JSON.stringify({ size: packed.length, models, materials }));
+writeFileSync('src/world/apartment/models.json', JSON.stringify({ models, materials }));
 writeFileSync('tools/textures.json', JSON.stringify(textures, null, 1));
-console.log('bin', (length / 1e6).toFixed(2), 'MB');
+console.log('bin', (packed.length / 1e6).toFixed(2), 'MB');

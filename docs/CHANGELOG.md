@@ -1,4 +1,11 @@
 # Changelog
+## 0.9.2 (2026-12-26)
+- The first start is much shorter on a slow connection. The news begins as soon as its own files are here, and the apartment downloads behind it.
+- About half as much to download before playing: 6.6 MB for the apartment and the news, and 0.3 MB instead of 1.9 MB of program before the title appears.
+- A loading screen with a bar that shows what has really arrived, in MB, and then what is being built.
+- A download that breaks off is tried again twice before the game gives up.
+- "Loading" is shown while the program itself is on its way, instead of an empty page.
+
 ## 0.9.1 (2026-12-26)
 - Fixed: walking stuttered. The physics engine dropped a step completely about once every one to two seconds.
 - Fixed: the player could get stuck on the edge of an open door instead of sliding past it.

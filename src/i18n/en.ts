@@ -58,7 +58,17 @@ export const en = {
   orClick: 'or click',
   clickToLook: 'Click to look around',
   putBack: 'Put back',
-  loading: 'You wake up.',
+  loading: {
+    titles: { news: 'Looking for a signal.', rooms: 'You wake up.' },
+    label: 'Loading the game',
+    megabytes: {
+      news: (done: string, total: string) => `Downloading the news: ${done} of ${total} MB`,
+      rooms: (done: string, total: string) => `Downloading the apartment: ${done} of ${total} MB`,
+    },
+    unpacking: 'Unpacking',
+    first: 'Only the first start takes this long.',
+    steps: { signal: 'Tuning in', rooms: 'Building the rooms', light: 'Setting the light', hands: 'Laying out your things' },
+  },
   verbs: { open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', read: 'Read', try: 'Open', take: 'Take', drinkFrom: 'Drink from', sleepIn: 'Sleep in', search: 'Search', lookAt: 'Look at' },
   things: {
     door: 'door', drawer: 'drawer', cupboard: 'cupboard', fridge: 'fridge', freezer: 'freezer', wardrobe: 'wardrobe',

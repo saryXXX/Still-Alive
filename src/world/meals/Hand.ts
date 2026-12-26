@@ -1,3 +1,4 @@
+import { download } from '../../core/download';
 import * as THREE from 'three';
 import type { Vec3 } from '../../physics/Physics';
 import { KINDS, type GraspName } from './grasps';
@@ -5,9 +6,7 @@ import POSES from './poses.json';
 import { Skeleton, mix, readHand, type HandData, type Pose } from './skeleton';
 
 export async function loadHand(): Promise<HandData> {
-  const answer = await fetch(`${import.meta.env.BASE_URL}world/hand.mesh`);
-  if (!answer.ok) throw new Error(`The hand could not be loaded: ${answer.status}`);
-  return readHand(await answer.arrayBuffer());
+  return readHand((await download('world/hand.mesh')).buffer);
 }
 
 /** How the hand holds something of this size. Between two sizes that were worked out, the joints are in between too. */

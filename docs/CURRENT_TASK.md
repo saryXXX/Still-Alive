@@ -1,5 +1,5 @@
 # Current task: playtest B
-Status: phase 8 finished. Version 0.9.1 (smoother walking, real footsteps) is online.
+Status: phase 8 finished. Version 0.9.2 (shorter first start, loading bar) is online.
 
 To see a later day in the development build: open `/?day=60`. The run starts on that day at 07:00, with food aged as if the days had passed.
 

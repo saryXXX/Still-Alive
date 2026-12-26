@@ -71,3 +71,6 @@
 | 2026-12-26 | Real recordings for footsteps (download approved by the user) | Calculated steps sounded artificial, and this is the sound heard most often | Better synthesis |
 | 2026-12-26 | A step the physics engine drops is tried again, only where no wall is touched | It stopped the player for one picture; near walls a retry pressed the body into them | Splitting the movement, a larger gap to the floor (both measured, both worse) |
 | 2026-12-26 | The head turns against its own movement (`GAIT.gaze`) | Eyes do the same, so what is ahead stays still while the body moves | Less movement altogether |
+| 2026-12-26 | The news plays while the apartment downloads; the rooms are built after it | It needs 0.5 MB of the 6.6 MB, and lasts longer than most downloads | Waiting for everything before the news |
+| 2026-12-26 | The physics program is taken out of its library during the build (`tools/files.js`) | As text inside the code it was a third larger and held up the title | The other Rapier package, which needs more build tools |
+| 2026-12-26 | Fabrics at 512 pixels, roughness at half size | Compared side by side from close up: no visible difference, 2 MB less | Stronger compression of everything |

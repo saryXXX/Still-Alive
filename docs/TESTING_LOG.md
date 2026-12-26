@@ -1,4 +1,18 @@
 # Testing log
+## 2026-12-26, version 0.9.2: first start
+| Check | Result |
+|---|---|
+| Type check, production build | Pass |
+| Unit tests | 228 of 228 pass |
+| Slow test connection (limit 260 KB/s), built game: from Begin to the news | 2.5 s; 43 s when the news waited for everything |
+| Rooms arriving during the news (600 KB/s) | One pause of 0.14 s, no errors |
+| News skipped before the rooms are there | Bar goes on with the real amount, then the morning begins |
+| After the news | About 3.5 s of building, with the bar |
+| A download broken off once; a file that is missing | Fetched again; clear message with the file name |
+| News voices after a real click | Played |
+| Old and new models; old and new fabrics from close up | Same shapes; no visible difference |
+
+**Not tested:** the published version, other browsers, smoothness of the news in a visible window.
 ## 2026-12-26, version 0.9.1: walking and footsteps
 | Check | Result |
 |---|---|

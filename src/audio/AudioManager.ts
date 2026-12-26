@@ -1,4 +1,5 @@
 import type { Vec3 } from '../physics/Physics';
+import { FILES, download } from '../core/download';
 import recordings from '../story/recordings.json';
 import type { Levels } from '../ui/settings';
 import steps from './steps.json';
@@ -14,6 +15,10 @@ const OF: Partial<Record<SoundName, Channel>> = {
 };
 /** Needed on the title screen, so they are made first. */
 const EARLY: readonly SoundName[] = ['rain', 'drops', 'flame', 'clock', 'wind', 'pad', 'piano', 'thunder', 'gust', 'creaking', 'clank'];
+
+const voiceFile = (id: string) => `voice/${id}.mp3`;
+/** The recordings of the opening news. */
+export const NEWS_VOICES: readonly string[] = Object.keys(FILES).filter((file) => /^voice\/(news|warning)-/.test(file));
 
 export interface PlayOptions {
   /** World position. Without one the sound is in the listener's own head or all around. */
@@ -121,8 +126,6 @@ export class AudioManager implements Speaker {
   prepare(): void {
     if (this.preparing) return;
     this.preparing = true;
-    void this.fetchVoices();
-    void this.fetchSteps();
     const all = [...EARLY, ...SOUND_NAMES.filter((name) => !EARLY.includes(name))].flatMap((name) => Array.from({ length: variantsOf(name) }, (_, i): [SoundName, number] => [name, i]));
     const worker = new Worker(new URL('./generator.ts', import.meta.url), { type: 'module' });
     let left = all.length;
@@ -177,24 +180,24 @@ export class AudioManager implements Speaker {
     return this.context && buffer instanceof AudioBuffer && into < buffer.duration ? this.source(this.context, buffer, false, 'effects', options, into) : SILENT;
   }
 
-  private async fetchVoices(): Promise<void> {
-    await Promise.all(Object.keys(recordings).map(async (id) => {
-      try {
-        const answer = await fetch(`${import.meta.env.BASE_URL}voice/${id}.mp3`);
-        if (!answer.ok) throw new Error(`${answer.status}`);
-        this.voices.set(id, await answer.arrayBuffer());
-        this.decode(id);
-      } catch (error) { console.warn(`Recording ${id} is missing.`, error); }
-    }));
+  /** Fetches the voices of the news, or everything else that was recorded. Never fails: captions remain. */
+  async fetchRecordings(news: boolean): Promise<void> {
+    const wanted = Object.keys(recordings).filter((id) => NEWS_VOICES.includes(voiceFile(id)) === news);
+    await Promise.all([...wanted.map((id) => this.fetchVoice(id)), news ? null : this.fetchSteps()]);
+  }
+
+  private async fetchVoice(id: string): Promise<void> {
+    try {
+      this.voices.set(id, (await download(voiceFile(id))).buffer);
+      this.decode(id);
+    } catch (error) { console.warn(`Recording ${id} is missing.`, error); }
   }
 
   /** Recorded footsteps, all in one file. Until they are here, or if they never come, generated ones are heard. */
   private async fetchSteps(): Promise<void> {
     if (typeof OfflineAudioContext === 'undefined') return;
     try {
-      const answer = await fetch(`${import.meta.env.BASE_URL}sound/steps.mp3`);
-      if (!answer.ok) throw new Error(`${answer.status}`);
-      const all = (await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await answer.arrayBuffer())).getChannelData(0);
+      const all = (await new OfflineAudioContext(1, 1, RATE).decodeAudioData((await download('sound/steps.mp3')).buffer)).getChannelData(0);
       for (const { name, variant, samples } of cutSteps(all)) this.buffers.set(`${name}${variant}`, samples);
     } catch (error) { console.warn('The recorded footsteps are missing.', error); }
   }
