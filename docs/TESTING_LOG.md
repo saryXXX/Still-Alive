@@ -1,4 +1,16 @@
 # Testing log
+## 2026-12-26, phase 6
+| Check | Result |
+|---|---|
+| Type check, production build | Pass |
+| Unit tests | 92 of 92 pass, 21 new |
+| Every door, drawer and flap moved through its full swing | None enters a wall or other furniture (8 did before the fix) |
+| 30 days of eating, drinking and sleeping, on every level | Survived with full health, 10 hours of sleep or fewer a night |
+| Food in the cupboards, 40 random homes for each level | Falls from level to level, lasts more than 1.5 days on Still Alive |
+| Browser: warnings, drinking raises water, sleep, waking early, collapse, death, new run | Pass, no console errors |
+
+**Not tested:** a real multi-day playthrough by hand, real mouse capture, reduced motion, Firefox, Safari, RTX 4060.
+
 ## 2026-12-26, eating, taps, cuts, expiry
 | Check | Result |
 |---|---|

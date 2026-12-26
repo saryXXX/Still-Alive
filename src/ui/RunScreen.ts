@@ -2,6 +2,7 @@ import type { Run } from '../core/Run';
 import { en } from '../i18n/en';
 import type { NoteName } from '../world/apartment/interactables';
 import { el, type Screen } from './dom';
+import { NeedsPanel } from './NeedsPanel';
 import { moveKeys, storeSettings, type Settings } from './settings';
 
 const HINT_SECONDS = 14;
@@ -16,13 +17,19 @@ export class RunScreen implements Screen {
   private readonly time = el('p', { className: 'time' });
   private readonly message = el('p', { className: 'message', role: 'status' });
   private readonly hint = controls('hint');
+  private readonly breath = el('div', { className: 'breath', role: 'meter', ariaLabel: en.breath, ariaValueMin: '0', ariaValueMax: '100' });
+  private readonly needs: NeedsPanel;
+  private shownBreath = -1;
+  private shownWeak = -1;
   private messageLeft = 0;
   private hintLeft = HINT_SECONDS;
   private shown = '';
 
   constructor(private readonly run: Run, onPause: () => void) {
     this.onEscape = onPause;
-    this.element = el('main', { className: 'screen run-screen' }, this.dot, this.prompt, this.message, this.time, this.hint);
+    this.needs = new NeedsPanel(run.needs);
+    this.element = el('main', { className: 'screen run-screen' }, this.dot, this.breath, this.prompt, this.message,
+      el('div', { className: 'condition' }, this.needs.element, this.time), this.hint);
   }
 
   say(text: string): void {
@@ -32,6 +39,7 @@ export class RunScreen implements Screen {
 
   refresh(seconds: number, locked: boolean): void {
     const { focus, clock } = this.run;
+    this.refreshCondition();
     const prompt = !locked ? en.clickToLook : focus ? `E  ${focus.verb} ${focus.label}` : '';
     const search = !locked ? '' : focus?.storage ? `Tab  ${en.search}` : this.run.canFill ? `F  ${en.fill}` : '';
     const time = `${en.day} ${clock.day}, ${clock.label}`;
@@ -43,6 +51,23 @@ export class RunScreen implements Screen {
     this.prompt.textContent = search ? `${prompt}\n${search}` : prompt;
     this.dot.classList.toggle('active', locked && focus !== null);
     this.time.textContent = time;
+  }
+
+  private refreshCondition(): void {
+    this.needs.refresh();
+    const { stamina, winded, mostStamina, health } = this.run.needs;
+    const breath = Math.round(stamina * 100);
+    if (breath !== this.shownBreath) {
+      this.shownBreath = breath;
+      this.breath.style.setProperty('--left', String(stamina));
+      this.breath.ariaValueNow = String(breath);
+    }
+    // Shown only while there is something to see.
+    this.breath.classList.toggle('shown', stamina < mostStamina - 0.01);
+    this.breath.classList.toggle('winded', winded);
+    // The edges of the view close in as health runs out.
+    const weak = Math.round(Math.max(0, 1 - health / 0.5) * 50) / 50;
+    if (weak !== this.shownWeak) this.element.style.setProperty('--weak', String(this.shownWeak = weak));
   }
 }
 

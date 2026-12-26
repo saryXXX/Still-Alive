@@ -8,8 +8,8 @@ import type { DayLight } from '../dayLight';
 import { ItemViews } from '../items/ItemViews';
 import { Builder, hollow, type Colour } from './Builder';
 import { cushion, drape, duvet, garment, heap, piping, sleeve } from './shapes';
-import { Frame, type Facing, type Finish, type Shelf } from './Frame';
-import { Bag, Curtains, Flap, Hinge, Interactable, Lamp, Note, Openable, Reply, Shutter, Slide, Tap, type NoteName, type ThingName, type Walker } from './interactables';
+import { BESIDE_WALL, Frame, type Facing, type Finish, type Shelf } from './Frame';
+import { Bag, Bed, Curtains, Flap, Hinge, Interactable, Lamp, Note, Openable, Reply, Shutter, Slide, Tap, type NoteName, type ThingName, type Walker } from './interactables';
 import { ROOMS, WINDOWS, lit, type Materials, type RoomLight, type RoomName } from './materials';
 import { picture } from './textures';
 
@@ -216,7 +216,9 @@ export class Apartment {
     const { b } = this;
     const a0 = from + 0.015, a1 = to - 0.015, top = DOOR_TOP - 0.016, half = 0.019;
     const owner: { thing?: Interactable } = {};
-    const part = b.part(place(a1, 0, middle), owner, () => {
+    // Set in from the edge, so the thickness of the leaf does not turn into the frame.
+    const pivot = a1 - 0.025;
+    const part = b.part(place(pivot, 0, middle), owner, () => {
       const colour = '#d9d3c4';
       const slab = (u0: number, u1: number, y0: number, y1: number, t: number) =>
         b.box('matte', colour, place(u0, y0, middle - t), place(u1, y1, middle + t), { round: 0.003 });
@@ -238,10 +240,10 @@ export class Apartment {
     });
     // Blocks walking wherever the leaf is.
     const centre = (a1 - a0) / 2;
-    const p = place(-centre, top / 2, 0);
+    const p = place(a1 - pivot - centre, top / 2, 0);
     const size = along === 'x' ? [centre, top / 2, half] : [half, top / 2, centre];
     b.physics.addBox([p[0] - size[0]!, 0, p[2] - size[2]!], [p[0] + size[0]!, top, p[2] + size[2]!], LAYER.walk, undefined, part.body);
-    const leaf: readonly [number, number] = along === 'x' ? [a0 - a1, 0] : [0, a0 - a1];
+    const leaf: readonly [number, number] = along === 'x' ? [a0 - pivot, 0] : [0, a0 - pivot];
     const door = new Hinge(id, 'door', { part, origin: b.origin, leaf, angle: 1.6, bothWays: true, pushes: true });
     owner.thing = this.add(door);
     this.doors.push({ door, rooms });
@@ -482,15 +484,19 @@ export class Apartment {
   private bedroom(): void {
     const { b } = this;
     // Bed, head against the west wall.
-    b.box('wood', WALNUT, [0.02, 0, 1.56], [0.08, 0.98, 3.04], { round: 0.012, grain: 2 });
-    b.box('wood', WALNUT, [0.08, 0.16, 1.58], [2.12, 0.32, 3.02], { round: 0.01 });
-    for (const x of [0.18, 2.03]) for (const z of [1.63, 2.93]) b.box('wood', WALNUT, [x, 0, z], [x + 0.055, 0.16, z + 0.055]);
-    b.box('cloth', '#ded9cd', [0.09, 0.32, 1.61], [2.09, 0.52, 2.99], { round: 0.07 });
-    this.pillow([0.37, 0.6, 1.98], [0.46, 0.21, 0.66], '#d9d6cc', [0, 0.06, 0.14]);
-    this.pillow([0.39, 0.61, 2.65], [0.46, 0.22, 0.66], '#d3d0c6', [0, -0.12, 0.18]);
-    // The duvet was thrown back on the side you got out of.
-    b.shape('cloth', '#6f8390', duvet(1.5, 1.9, 0.7, 0.3), [1.37, 0.52, 2.3], [-Math.PI / 2, 0, 0]);
-    b.touch([0.09, 0.3, 1.58], [2.12, 0.62, 3.02]);
+    const bed = this.add(new Bed('bed'));
+    bed.at = [1.1, 0.5, 2.3];
+    b.owned({ thing: bed }, () => {
+      b.box('wood', WALNUT, [0.02, 0, 1.56], [0.08, 0.98, 3.04], { round: 0.012, grain: 2 });
+      b.box('wood', WALNUT, [0.08, 0.16, 1.58], [2.12, 0.32, 3.02], { round: 0.01 });
+      for (const x of [0.18, 2.03]) for (const z of [1.63, 2.93]) b.box('wood', WALNUT, [x, 0, z], [x + 0.055, 0.16, z + 0.055]);
+      b.box('cloth', '#ded9cd', [0.09, 0.32, 1.61], [2.09, 0.52, 2.99], { round: 0.07 });
+      this.pillow([0.37, 0.6, 1.98], [0.46, 0.21, 0.66], '#d9d6cc', [0, 0.06, 0.14]);
+      this.pillow([0.39, 0.61, 2.65], [0.46, 0.22, 0.66], '#d3d0c6', [0, -0.12, 0.18]);
+      // The duvet was thrown back on the side you got out of.
+      b.shape('cloth', '#6f8390', duvet(1.5, 1.9, 0.7, 0.3), [1.37, 0.52, 2.3], [-Math.PI / 2, 0, 0]);
+      b.touch([0.09, 0.3, 1.58], [2.12, 0.62, 3.02]);
+    });
     b.solid([0, 0, 1.56], [2.12, 0.6, 3.04]);
 
     // Bedside table with lamp, clock and postcard.
@@ -747,7 +753,7 @@ export class Apartment {
     };
     base(0, 0.6, [0.46]); base(0.6, 1.2); base(1.2, 1.8); base(1.8, 2.4);
     n.solid([0, 0, 0], [2.4, 0.9, 0.6]);
-    this.storage(n.door('kitchen-cupboard-1', 'cupboard', door, [0.002, 0.1], [0.598, 0.86], 0.56, { hinge: 'start' }), 5, 3, [n.shelf([0.03, 0.477, 0.04], [0.57, 0.5], 0.35)]);
+    this.storage(n.door('kitchen-cupboard-1', 'cupboard', door, [0.002, 0.1], [0.598, 0.86], 0.56, { hinge: 'start', angle: BESIDE_WALL }), 5, 3, [n.shelf([0.03, 0.477, 0.04], [0.57, 0.5], 0.35)]);
     for (let i = 0; i < 4; i++) b.tube('gloss', '#e4e0d4', [8.2, 0.125 + i * 0.012, 0.3], 0.01, 0.12, 0.08, { touch: false });
     b.tube('metal', '#6d6e6c', [8.4, 0.17, 0.36], 0.1, 0.1, 0.095, { touch: false });
     ([[0.1, 0.4], [0.4, 0.68], [0.68, 0.86]] as const).forEach(([y0, y1], i) => {
@@ -758,9 +764,9 @@ export class Apartment {
       });
       this.storage(drawer, cutlery ? 3 : 5, 3, [n.shelf([cutlery ? 0.84 : 0.65, y0 + 0.037, 0.075], [1.15, 0.54], (y1 - y0) * 0.75 - 0.03, drawer.part)]);
     });
-    this.storage(n.door('sink-cupboard', 'cupboard', door, [1.202, 0.1], [1.798, 0.86], 0.56, { hinge: 'end' }), 5, 2, [n.shelf([1.23, 0.119, 0.29], [1.77, 0.53], 0.5)]);
+    this.storage(n.door('sink-cupboard', 'cupboard', door, [1.202, 0.1], [1.688, 0.86], 0.56, { hinge: 'start' }), 5, 2, [n.shelf([1.23, 0.119, 0.29], [1.71, 0.53], 0.5)]);
     b.tube('gloss', '#d8d6cc', [9.5, 0.5, 0.25], 0.72, 0.03, 0.03, { touch: false });
-    n.box(door, [1.802, 0.1, 0.56], [2.398, 0.86, 0.58], { round: 0.003 });
+    n.box(door, [1.692, 0.1, 0.56], [2.398, 0.86, 0.58], { round: 0.003 });
     // Worktop around the sink.
     const y0 = 0.86, y1 = 0.9;
     n.box(wood(top), [0, y0, 0], [1.24, y1, 0.61], { grain: 0 });
@@ -803,10 +809,10 @@ export class Apartment {
     e.box(metal('#a6a7a4'), [0.02, 1.5, 0], [0.58, 1.58, 0.45], { round: 0.006 });
     e.box(metal('#a6a7a4'), [0.18, 1.58, 0], [0.42, CEILING, 0.24]);
     e.carcass(inside, [0.6, 1.45], [1.2, 2.2], 0.32, [1.82]);
-    this.storage(e.door('wall-cupboard-2', 'cupboard', door, [0.602, 1.45], [1.198, 2.2], 0.32, { hinge: 'end' }), 5, 2, [e.shelf([0.63, 1.837, 0.03], [1.17, 0.28], 0.33)]);
+    this.storage(e.door('wall-cupboard-2', 'cupboard', door, [0.602, 1.45], [1.198, 2.2], 0.32, { hinge: 'end', angle: BESIDE_WALL }), 5, 2, [e.shelf([0.63, 1.837, 0.03], [1.17, 0.28], 0.33)]);
     for (const [u, c] of [[0.7, '#b5533c'], [0.8, '#dcd7ca'], [0.92, '#50707a']] as const) this.mug(...e.at(u, 1.468, 0.2), c);
     n.carcass(inside, [0, 1.45], [0.6, 2.2], 0.32, [1.82]);
-    this.storage(n.door('wall-cupboard-1', 'cupboard', door, [0.002, 1.45], [0.598, 2.2], 0.32, { hinge: 'start' }), 5, 2, [n.shelf([0.03, 1.837, 0.03], [0.57, 0.28], 0.33)]);
+    this.storage(n.door('wall-cupboard-1', 'cupboard', door, [0.002, 1.45], [0.598, 2.2], 0.32, { hinge: 'start', angle: BESIDE_WALL }), 5, 2, [n.shelf([0.03, 1.837, 0.03], [0.57, 0.28], 0.33)]);
     for (let i = 0; i < 6; i++) b.tube('gloss', '#e4e0d4', [8.2, 1.473 + i * 0.011, 0.17], 0.009, 0.105, 0.07, { touch: false });
     for (const x of [8.38, 8.47]) b.tube('gloss', '#b8ccd0', [x, 1.525, 0.19], 0.11, 0.033, 0.028, { open: true, touch: false });
 
@@ -918,7 +924,7 @@ export class Apartment {
     b.shape('metal', '#8b8d8c', new THREE.CylinderGeometry(0.22, 0.22, 0.38, 32, 1, true), m.at(0.3, 0.44, 0.36), [Math.PI / 2, 0, 0]);
     b.shape('cloth', '#5d6f7c', heap(0.16, 0.1, 0.14, 2), m.at(0.29, 0.31, 0.36));
     m.solid([0, 0, 0], [0.6, 0.86, 0.6]);
-    m.mover([0.52, 0.2, 0.587], () => {
+    m.mover([0.52, 0.2, 0.65], () => {
       b.shape('gloss', '#c2c1ba', new THREE.TorusGeometry(0.175, 0.034, 12, 40), m.at(0.3, 0.44, 0.6));
       b.shape('gloss', '#33393c', new THREE.SphereGeometry(0.16, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.35, 1), m.at(0.3, 0.44, 0.6), [-Math.PI / 2, 0, 0]);
       m.box(gloss('#e9e6dc'), [0.075, 0.4, 0.6], [0.11, 0.48, 0.63], { round: 0.01, touch: false });
@@ -965,7 +971,7 @@ export class Apartment {
     s.box(matte('#2b2f2d'), [0.03, 0, 0.02], [0.87, 0.08, 0.26]);
     s.solid([0, 0, 0], [0.9, 0.83, 0.33]);
     s.door('shoe-cupboard-1', 'cupboard', wood(OAK), [0.002, 0.08], [0.449, 0.8], 0.3, { hinge: 'start' });
-    this.storage(s.door('shoe-cupboard-2', 'cupboard', wood(OAK), [0.451, 0.08], [0.898, 0.8], 0.3, { hinge: 'end' }), 4, 2, [s.shelf([0.46, 0.437, 0.03], [0.87, 0.25], 0.33)]);
+    this.storage(s.door('shoe-cupboard-2', 'cupboard', wood(OAK), [0.451, 0.08], [0.898, 0.8], 0.3, { hinge: 'end', angle: BESIDE_WALL }), 4, 2, [s.shelf([0.46, 0.437, 0.03], [0.87, 0.25], 0.33)]);
     const shoes = (f: Frame, u: number, y: number, w: number, colour: Colour) => {
       for (const du of [0, 0.105]) {
         f.box(matte(colour), [u + du, y + 0.012, w], [u + du + 0.085, y + 0.06, w + 0.24], { round: 0.028, touch: false });

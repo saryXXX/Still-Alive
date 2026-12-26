@@ -15,7 +15,7 @@ export interface Walker {
 }
 
 /** What using something asks the interface to do. */
-export type UseResult = { note: NoteName } | { say: string } | { sip: Tap } | null;
+export type UseResult = { note: NoteName } | { say: string } | { sip: Tap } | { sleep: true } | null;
 
 export abstract class Interactable {
   constructor(readonly id: string, readonly name: ThingName) {}
@@ -251,6 +251,13 @@ export class Bag extends Interactable {
   constructor(id: string, private readonly wear: () => void) { super(id, 'backpack'); }
   get verb(): string { return en.verbs.take; }
   use(): UseResult { this.wear(); return { say: en.worePack }; }
+}
+
+/** Asks how long to sleep. */
+export class Bed extends Interactable {
+  constructor(id: string) { super(id, 'bed'); }
+  get verb(): string { return en.verbs.sleepIn; }
+  use(): UseResult { return { sleep: true }; }
 }
 
 /** Running water, until the city's supply stops. */

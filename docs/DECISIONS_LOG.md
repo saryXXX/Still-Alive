@@ -34,3 +34,8 @@
 | 2026-12-26 | Logo: the user's first concept, version "4-last-light" in the game | One light that holds the sick air back says what the game is about | Airborne, Rooted, Consumed (all in `brand/`) |
 | 2026-12-26 | Published with GitHub Pages after types, tests and build pass | Free, one link that always shows the newest version | itch.io |
 | 2026-12-26 | Time keeps running while the inventory is open | Searching costs time, like reading | Pausing |
+| 2026-12-26 | No food kills in about 8 days instead of weeks, no water in about 3 | Hunger has to matter in a playable time | Real durations |
+| 2026-12-26 | Difficulty changes how fast needs fall, not how fast health is lost at zero | One clear meaning for the setting | Multiplying both |
+| 2026-12-26 | Exhaustion makes the player fall asleep on the floor, it does not kill | A clear consequence that fits the theme | Health loss from tiredness |
+| 2026-12-26 | Every death ends the run for now, and the screens say so | The death rules need saves (phase 7) | Pretending the rules work |
+| 2026-12-26 | Cooking gets its own skill tree, recipes, remedies and strengthening meals (game.md section 32, asked for by the user). First cooking in Milestone 2 | Needs a stove, fuel, skills and the disease to mean something | Adding it to Milestone 1 |

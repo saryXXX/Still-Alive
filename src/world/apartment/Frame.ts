@@ -27,6 +27,9 @@ const AXES: Record<Facing, { u: readonly [number, number]; w: readonly [number, 
   west: { u: [0, 1], w: [-1, 0] },
 };
 
+/** Opening angle that leaves room for the handle next to a wall. */
+export const BESIDE_WALL = 1.48;
+
 /**
  * Local coordinates for furniture against a wall:
  * u runs along the wall, y goes up, w goes from the wall out into the room.
@@ -71,7 +74,10 @@ export class Frame {
     for (const y of shelves) this.box(finish, [u0 + t, y, 0.012], [u1 - t, y + 0.016, depth - 0.03]);
   }
 
-  /** Cupboard door. `hinge` is the side it turns on, as seen along u. */
+  /**
+   * Cupboard door. `hinge` is the side it turns on, as seen along u. It turns on its front edge,
+   * so an open door stays clear of its neighbour. Beside a wall or a deeper neighbour, use `BESIDE_WALL`.
+   */
   door(id: string, name: ThingName, finish: Finish, [u0, y0]: readonly [number, number], [u1, y1]: readonly [number, number], depth: number,
     options: { hinge?: 'start' | 'end'; thick?: number; angle?: number; pushes?: boolean; handle?: Finish; round?: number; extra?: () => void } = {}): Hinge {
     const { hinge = 'start', thick = 0.02, angle = 1.75, pushes = false, handle = { material: 'metal', colour: '#8f918f' } } = options;
@@ -82,7 +88,7 @@ export class Frame {
     const turn = Math.sign(leaf[1] * W[0] - leaf[0] * W[1]) * angle;
     const owner: { thing?: Hinge } = {};
     const g = 0.002;
-    const part = this.b.part(this.at(start ? u0 : u1, y0, depth), owner, () => {
+    const part = this.b.part(this.at(start ? u0 : u1, y0, depth + thick), owner, () => {
       this.box(finish, [u0 + g, y0 + g, depth], [u1 - g, y1 - g, depth + thick], { grain: 1, round: options.round ?? 0.003 });
       const h = start ? u1 - 0.045 : u0 + 0.045;
       const top = y0 > 1 ? y0 + 0.17 : y1 - 0.05;

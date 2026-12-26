@@ -1,16 +1,21 @@
 import { TIME } from '../balance/time';
 import type { DifficultyProfile } from '../balance/difficulty';
 import { MOVEMENT } from '../balance/movement';
+import { SLEEP } from '../balance/needs';
 import { Belongings, type Meal, type MealRefusal } from '../inventory/Belongings';
 import { Physics, type Vec3 } from '../physics/Physics';
+import { Needs } from '../player/Needs';
 import { PlayerController, type MoveInput } from '../player/PlayerController';
 import { APARTMENT_ORIGIN, Apartment, START } from '../world/apartment/Apartment';
-import { Openable, Tap, type Interactable, type UseResult } from '../world/apartment/interactables';
+import { Bed, Openable, Tap, type Interactable, type UseResult } from '../world/apartment/interactables';
 import type { Materials, RoomLight } from '../world/apartment/materials';
 import { supply } from '../world/apartment/supplies';
 import { EventBus } from './EventBus';
 import { GameClock } from './GameClock';
 import { Utilities } from './Utilities';
+
+/** Ends of a sleep. `woken` means the body would not let the player sleep on. */
+export type Waking = 'rested' | 'woken' | 'floor';
 
 /** One playthrough: its rules and everything that changes while playing. */
 export class Run {
@@ -21,14 +26,20 @@ export class Run {
   readonly apartment: Apartment;
   readonly player: PlayerController;
   readonly utilities: Utilities;
+  readonly needs: Needs;
+  /** Set while the player sleeps. */
+  sleeping: { readonly hours: number; readonly until: number; readonly quality: number } | null = null;
+  /** Clock minutes when this run began, for telling how long it lasted. */
+  startedAt = this.clock.totalMinutes;
   /** What the player is looking at and can use. */
   focus: Interactable | null = null;
 
-  /** What was eaten and drunk since midnight. Hunger and thirst will build on this. */
+  /** What was eaten and drunk since midnight. Only for the inventory; `needs` holds the body. */
   today = { kcal: 0, ml: 0 };
 
   /** `seed` decides which supplies are found. The same seed gives the same home. */
   constructor(readonly difficulty: DifficultyProfile, materials: Materials, light: RoomLight, readonly seed = 1) {
+    this.needs = new Needs(difficulty.values.needsRate, this.bus);
     this.apartment = new Apartment(this.physics, materials, light, this.belongings);
     supply(this.belongings, difficulty.values, seed);
     // Before food ages, so the hour after a cut already counts as warm.
@@ -44,13 +55,54 @@ export class Run {
   }
 
   update(step: number, input: MoveInput, yaw: number, pitch: number): void {
-    this.clock.advanceSeconds(step);
+    if (this.needs.died || this.sleeping) return;
+    const { needs, clock, player } = this;
+    const before = clock.totalMinutes;
+    clock.advanceSeconds(step);
+    // Faster than walking on their own feet, not merely holding the key against a wall.
+    const running = player.running && player.speed > MOVEMENT.walk;
+    needs.pass(clock.totalMinutes - before, running ? 'running' : 'awake');
+    needs.breathe(step, running);
     this.physics.step(step);
-    this.apartment.update(step, this.player);
+    this.apartment.update(step, player);
     const { overloaded, pace } = this.belongings;
-    this.player.update(overloaded ? { ...input, run: false } : input, yaw, step, pace);
+    player.update(overloaded || needs.winded ? { ...input, run: false } : input, yaw, step, pace * needs.pace);
     this.focus = this.lookingAt(yaw, pitch);
   }
+
+  /** Goes to sleep. Call `sleepOn` until it reports how the player woke up. */
+  sleep(hours: number, quality = 1): void {
+    this.sleeping = { hours, until: this.clock.totalMinutes + hours * 60, quality };
+  }
+
+  /** Lets part of the night pass. Returns how the player woke, or null while they sleep or if they died. */
+  sleepOn(minutes: number): Waking | null {
+    const { sleeping, clock, needs } = this;
+    if (!sleeping || needs.died) return null;
+    const onFloor = sleeping.quality < 1;
+    // Minute by minute, so thirst wakes the player at the right time.
+    for (let left = Math.min(minutes, sleeping.until - clock.totalMinutes); left > 0; left -= 1) {
+      const step = Math.min(left, 1);
+      const had = needs.water > 0 && needs.food > 0;
+      clock.advanceMinutes(step);
+      needs.pass(step, 'asleep', sleeping.quality);
+      if (needs.died) { this.sleeping = null; return null; }
+      if (had && (needs.water <= 0 || needs.food <= 0)) return this.wake('woken');
+    }
+    return clock.totalMinutes >= sleeping.until - 1e-6 ? this.wake(onFloor ? 'floor' : 'rested') : null;
+  }
+
+  wake(how: Waking = 'rested'): Waking {
+    const onFloor = (this.sleeping?.quality ?? 1) < 1;
+    this.sleeping = null;
+    this.needs.stamina = this.needs.mostStamina;
+    this.player.rise(onFloor ? 0.3 : 0.85);
+    return how;
+  }
+
+  /** Too tired to stay up any longer. */
+  get exhausted(): boolean { return this.needs.rest <= 0 && !this.needs.died && !this.sleeping; }
+  collapse(): void { this.sleep(SLEEP.collapse.hours, SLEEP.collapse.quality); }
 
   use(): UseResult { return this.focus?.use(this.player) ?? null; }
 
@@ -85,6 +137,7 @@ export class Run {
   private swallow(meal: Meal): void {
     this.today.kcal += meal.kcal;
     this.today.ml += meal.ml;
+    this.needs.take(meal);
     this.bus.emit('player:meal', meal);
   }
 
@@ -110,7 +163,7 @@ export class Run {
         const start: Vec3 = [over[0] + dx, over[1], over[2] + dz];
         const below = physics.look(start, [0, -1, 0], 3);
         // Things that can be used are not a surface, and a drawer might close again.
-        if (!below || below.owner) continue;
+        if (!below || (below.owner && !((below.owner as { thing?: Interactable }).thing instanceof Bed))) continue;
         const spot: Vec3 = [start[0], start[1] - below.distance, start[2]];
         if (Math.hypot(spot[0] - eye[0], spot[1] - eye[1], spot[2] - eye[2]) > reach) continue;
         const at = inApartment(spot);

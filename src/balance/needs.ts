@@ -1,0 +1,48 @@
+/**
+ * What a body needs, shared by every difficulty. `needsRate` in difficulty.ts multiplies all use.
+ * Starting values, to be tuned in playtests.
+ */
+export const NEEDS = {
+  /** A full stomach in kcal, and full of water in ml. */
+  reserve: { food: 2400, water: 3000 },
+  /** Used up over 24 waking hours. `rest` is the share of a full night's rest. */
+  perDay: { food: 2000, water: 2400, rest: 0.67 },
+  /** Use while asleep, compared with being awake. */
+  asleep: { food: 0.65, water: 0.55 },
+  /** Use while running, compared with being awake. */
+  running: 3,
+  /** State on the first morning, 0 to 1. */
+  start: { health: 1, food: 0.6, water: 0.5, rest: 0.9 },
+  /** Below these the player is warned, 0 to 1. */
+  low: 0.3,
+  critical: 0.12,
+  /** Health lost per day while this is completely used up. */
+  harm: { food: 0.14, water: 0.45 },
+  /** Health regained per day while no need is low. */
+  healing: { awake: 0.1, asleep: 0.3 },
+} as const;
+
+export const SLEEP = {
+  /** Rest regained per hour in a bed. */
+  perHour: 0.078,
+  /** Above this the player is not tired enough. */
+  notTired: 0.9,
+  longestHours: 12,
+  /** Falling asleep on the floor from exhaustion: how long, and how well compared with a bed. */
+  collapse: { hours: 5, quality: 0.6 },
+  /** Real seconds the screen stays dark: a fixed part and a part for every hour slept. */
+  screenSeconds: { base: 2, perHour: 0.35 },
+} as const;
+
+/** Breath for running, in real seconds. */
+export const STAMINA = {
+  runSeconds: 14,
+  recoverSeconds: 9,
+  /** Out of breath: running works again from here, 0 to 1. */
+  again: 0.3,
+  /** Seconds of recovery lost right after running. */
+  delay: 0.8,
+  /** Share of normal stamina and pace left when a need or health is used up. */
+  weakest: 0.35,
+  slowest: 0.65,
+} as const;

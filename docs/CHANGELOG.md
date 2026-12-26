@@ -1,4 +1,11 @@
 # Changelog
+## 0.6.0 (2026-12-26)
+- Hunger, thirst and tiredness, with health and small gauges on screen and in the inventory.
+- Sleep in the bed, for as long as you choose. Food ages and the city changes while you do.
+- Running takes breath. Hunger, thirst and tiredness shorten it and slow you down.
+- You can die of thirst or hunger, and collapse from exhaustion.
+- How fast needs fall depends on the difficulty.
+- Fixed: cupboard doors beside a wall swung through it. Room doors, the washing machine and the other cupboards no longer cut into what is next to them.
 ## 0.5.0 (2026-12-26)
 - New logo on the title screen, with drifting haze, dust and an unsteady light. New icon and link preview.
 - The game can be played online: https://saryxxx.github.io/Still-Alive/

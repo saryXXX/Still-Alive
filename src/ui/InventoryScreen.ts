@@ -5,6 +5,7 @@ import { en } from '../i18n/en';
 import type { MealRefusal, Refusal } from '../inventory/Belongings';
 import { freshness, infoOf, sizeOf, weightOf, type Spot, type Stack, type Store } from '../inventory/Store';
 import { el, type Screen } from './dom';
+import { NeedsPanel } from './NeedsPanel';
 
 interface Options {
   run: Run;
@@ -16,7 +17,7 @@ interface Options {
   consume: (uid: number) => Promise<MealRefusal | null>;
   onClose: () => void;
 }
-export interface InventoryView extends Screen { dispose(): void; }
+export interface InventoryView extends Screen { readonly needs: NeedsPanel; dispose(): void; }
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const DRAG_FROM = 5;
@@ -32,9 +33,10 @@ export function inventoryScreen({ run, storage, icon, drop, consume: eat, onClos
   const detail = el('section', { className: 'bag-detail' });
   const status = el('p', { className: 'bag-status', role: 'status' });
   const load = el('div', { className: 'bag-load' });
+  const needs = new NeedsPanel(run.needs);
   const close = el('button', { type: 'button', className: 'button', onclick: onClose }, `${en.bag.close} (Tab)`);
   const element = el('main', { className: 'screen bag-screen' },
-    el('div', { className: 'bag' }, el('header', {}, el('h1', {}, en.bag.title), close), panels, el('div', { className: 'bag-side' }, detail, status, load)),
+    el('div', { className: 'bag' }, el('header', {}, el('h1', {}, en.bag.title), close), panels, el('div', { className: 'bag-side' }, detail, status, needs.element, load)),
     el('p', { className: 'bag-help' }, en.bag.help));
 
   const say = (text: string) => { message = text; status.textContent = text; };
@@ -306,7 +308,7 @@ export function inventoryScreen({ run, storage, icon, drop, consume: eat, onClos
   const unlisten = belongings.listen(() => { if (!drag) { draw(); status.textContent = message; } });
   draw();
   return {
-    element, focus: panels.querySelector<HTMLElement>('.tile') ?? close, onEscape: onClose,
+    element, needs, focus: panels.querySelector<HTMLElement>('.tile') ?? close, onEscape: onClose,
     dispose() { stopDrag(); removeEventListener('keydown', key); unlisten(); },
   };
 }

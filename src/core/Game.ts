@@ -5,6 +5,7 @@ import { NO_INPUT } from '../player/PlayerController';
 import { en } from '../i18n/en';
 import { el, type Screen } from '../ui/dom';
 import type { MealRefusal } from '../inventory/Belongings';
+import { SLEEP } from '../balance/needs';
 import { MINUTES_PER_DAY } from './GameClock';
 import { ITEM_KINDS, type ItemKind } from '../balance/items';
 import { inventoryScreen, type InventoryView } from '../ui/InventoryScreen';
@@ -12,6 +13,7 @@ import { MealView } from '../world/meals/MealView';
 import { loadShapes } from '../world/meals/shapes';
 import { ItemIcons } from '../ui/ItemIcons';
 import { newGameScreen } from '../ui/NewGameScreen';
+import { darkScreen, deathScreen, sleepScreen } from '../ui/SleepScreen';
 import { RunScreen, noteScreen, pauseScreen } from '../ui/RunScreen';
 import { loadSettings } from '../ui/settings';
 import { titleScreen } from '../ui/TitleScreen';
@@ -21,7 +23,8 @@ import { CityBackdrop } from '../world/CityBackdrop';
 import { dayLightAt } from '../world/dayLight';
 import { AdaptiveResolution } from './AdaptiveResolution';
 import { GameLoop } from './GameLoop';
-import { Run } from './Run';
+import { Run, type Waking } from './Run';
+import type { Cause } from '../player/Needs';
 
 // Film-like curve, with deeper shadows and slightly richer colour than the built-in one.
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
@@ -60,6 +63,10 @@ export class Game {
   /** Closes the note or inventory on screen. Game time keeps running behind it. */
   private overlay: { keys: readonly string[]; close: () => void } | null = null;
   private bag: InventoryView | null = null;
+  /** The sleep question or the dark screen, whose clock has to keep up. */
+  private night: { element: HTMLElement; onEscape?: () => void; refresh(): void } | null = null;
+  /** What the city lost while the player slept. */
+  private lostInSleep: 'power' | 'water' | null = null;
   private readonly icons: ItemIcons;
   private meal: MealView | null = null;
   private cityPower = CITY_POWER;
@@ -132,6 +139,7 @@ export class Game {
     this.meal = null;
     this.run = null;
     this.runView = null;
+    this.lostInSleep = null;
     this.clearOverlay();
     this.paused = false;
     this.titleSeconds = 0;
@@ -163,6 +171,7 @@ export class Game {
     // For trying out later days: /?day=60. Development only.
     const day0 = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('day')) : 0;
     if (day0 > 1) this.run.clock.advanceMinutes((day0 - 1) * MINUTES_PER_DAY);
+    this.run.startedAt = this.run.clock.totalMinutes;
     this.run.apartment.items.prepare();
     this.backdrop.scene.add(this.run.apartment.root);
     this.input.reset(0);
@@ -174,8 +183,13 @@ export class Game {
     this.cityPower = this.run.utilities.power ? CITY_POWER : 0;
     this.backdrop.relight(day, this.cityPower, CITY_GAIN);
     this.run.apartment.relight(day, this.run.clock.label);
-    const { runView } = this;
-    this.run.bus.on('city:cut', ({ what }) => runView.say(en.cuts[what]));
+    const { runView, run } = this;
+    run.bus.on('city:cut', ({ what }) => { if (run.sleeping) this.lostInSleep = what; else runView.say(en.cuts[what]); });
+    run.bus.on('player:need', ({ need, state }) => {
+      const text = en.needs[need][state];
+      if (text && !run.sleeping) runView.say(text);
+    });
+    run.bus.on('player:died', ({ cause }) => this.die(cause));
     const { skin, matte: food } = this.materials;
     this.meal = new MealView(this.backdrop.scene, this.run.apartment.items, shapes, { skin, food }, () => this.reducedMotion.matches);
     await this.renderer.compileAsync(this.backdrop.scene, this.eyes);
@@ -226,6 +240,10 @@ export class Game {
   private resume(): void {
     this.paused = false;
     this.input.sensitivity = this.settings.sensitivity;
+    if (this.run?.sleeping && this.night) {
+      this.goDark();
+      return;
+    }
     if (this.runView) this.show(this.runView);
     this.input.active = true;
     if (!this.input.locked) this.input.lock();
@@ -235,12 +253,53 @@ export class Game {
     const result = this.run?.use();
     if (!result) return;
     if ('say' in result) return this.runView?.say(result.say);
+    if ('sleep' in result) return this.askSleep();
     if ('sip' in result) {
       const { run, meal } = this;
       if (meal?.play('tap', () => run!.sip())) result.sip.run(1.3);
       return;
     }
     this.showOver(noteScreen(result.note, () => this.closeOverlay()), ['KeyE']);
+  }
+
+  private askSleep(): void {
+    const { run } = this;
+    if (!run!.needs.tired) return this.runView?.say(en.sleep.notTired);
+    const screen = sleepScreen(run!, (hours) => { run!.sleep(hours); this.goDark(); }, () => this.closeOverlay());
+    this.showOver(screen, ['KeyE']);
+    this.night = screen;
+  }
+
+  /** The screen goes black and the hours pass. */
+  private goDark(): void {
+    const { run } = this;
+    this.input.active = false;
+    this.clearOverlay();
+    const inBed = run!.sleeping!.quality === 1;
+    const wake = () => { if (run!.sleeping) { run!.wake(); this.wakeUp('rested'); } };
+    const screen = darkScreen(run!, wake, inBed);
+    this.show(screen);
+    this.night = screen;
+    if (inBed) setTimeout(() => { if (this.night === screen) this.overlay = { keys: ['KeyE'], close: wake }; });
+  }
+
+  private wakeUp(how: Waking): void {
+    const cut = this.lostInSleep;
+    this.lostInSleep = null;
+    this.clearOverlay();
+    this.now.set(...this.run!.eye);
+    this.before.copy(this.now);
+    // The body's own alarm matters more than the lights.
+    this.runView?.say(how === 'rested' && cut ? en.sleep.cuts[cut] : en.sleep.outcome[how]);
+    this.resume();
+  }
+
+  private die(cause: Cause): void {
+    this.input.active = false;
+    this.paused = true;
+    this.clearOverlay();
+    this.input.release();
+    this.show(deathScreen(this.run!, cause, () => { this.showTitle(); this.showNewGame(); }, () => this.showTitle()));
   }
 
   private openBag(): void {
@@ -289,17 +348,30 @@ export class Game {
     this.overlay = null;
     this.bag?.dispose();
     this.bag = null;
+    this.night = null;
   }
 
   private closeOverlay(): void {
     this.clearOverlay();
-    setTimeout(() => { if (this.run && !this.paused) this.resume(); });
+    setTimeout(() => { if (this.run && !this.paused && !this.run.sleeping) this.resume(); });
   }
 
   private update(step: number): void {
     const { run, input } = this;
     if (!run) { this.titleSeconds += step; return; }
     if (this.paused || this.loading) return;
+    if (run.sleeping) {
+      const { hours } = run.sleeping;
+      const how = run.sleepOn((step * hours * 60) / (SLEEP.screenSeconds.base + SLEEP.screenSeconds.perHour * hours));
+      if (how) this.wakeUp(how);
+      return;
+    }
+    // A meal in the hands is finished first.
+    if (run.exhausted && !this.meal?.busy) {
+      run.collapse();
+      this.goDark();
+      return;
+    }
     this.before.copy(this.now);
     run.update(step, input.active ? input.move : NO_INPUT, input.yaw, input.pitch);
     this.meal?.update(step);
@@ -324,6 +396,8 @@ export class Game {
     }
     if (!this.paused && this.resolution.frame(seconds)) this.resize();
     run.apartment.refreshShadows();
+    this.bag?.needs.refresh();
+    this.night?.refresh();
     this.runView?.refresh(this.paused ? 0 : seconds, this.input.locked);
     const day = dayLightAt(run.clock.hours);
     this.cityPower += ((run.utilities.power ? CITY_POWER : 0) - this.cityPower) * (1 - Math.exp(-seconds * 1.4));

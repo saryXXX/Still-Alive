@@ -666,7 +666,7 @@ Include:
 - Medical treatment.
 - Disease management.
 - Nutrition.
-- Cooking.
+- Cooking (its own tree, section 32).
 - Food preservation.
 - Wilderness survival.
 - Hygiene.
@@ -676,7 +676,7 @@ Include:
 
 Include:
 
-- Cooking.
+- Cooking (section 32).
 - Scavenging.
 - Stealth.
 - Negotiation.
@@ -1767,6 +1767,7 @@ Make this feel like an actual game, not a technical demo.
 - Driving.
 - Farming.
 - Medical skills.
+- Cooking tree, remedies and strengthening meals (section 32).
 - Skill UI.
 
 ## Milestone 7 — Disease and physical condition
@@ -2209,3 +2210,76 @@ The player reads the sky, listens to the radio, and later learns from skilled su
 | 3 and 4 | Continue as a community member, clan aggression, trust, raids | Winter scarcity, faction behaviour |
 | 9 | Vehicle wear | Road grip and visibility |
 | 10 | Crop losses | Full farming effects |
+
+---
+
+# 32. Cooking, recipes, and the cooking skill tree
+
+Added 2026-12-26 at the user's request. Status: PROPOSED. Recipes and numbers are starting points to tune in playtests.
+
+Cooking turns scarce, plain, or ageing food into meals that are worth more than their parts. It is a real activity with
+ingredients, water, heat, tools, and time, never a menu that turns items into points.
+
+## 32.1 How cooking works
+
+- **Ingredients:** a recipe asks for kinds of food (a root vegetable, a tin of beans, any broth), so what the player has decides the meal.
+- **Heat:** electric stove while the power lasts, then camping stove, fire, or wood stove. Each uses fuel. Smoke, light, and smell can be noticed by others.
+- **Water:** clean water for soups. Boiling makes doubtful water safer to drink.
+- **Tools:** pan, pot, knife, spoon, jars. Better tools save time and waste less.
+- **Time:** game time passes. Leaving the stove can burn the meal.
+- **Result:** portions with their own energy, water, freshness, and quality. Cooked food spoils too. Cold storage and preserving matter.
+- **Hygiene:** clean hands and tools lower the risk of stomach illness. Spoiled ingredients stay a risk, cooked or not.
+- **Sharing:** a sick person cooking for others can pass illness on. A shared hot meal raises morale and trust.
+
+## 32.2 Recipes
+
+Recipes are learned from cookbooks, handwritten notes, other survivors, and by trying ingredients together. A discovered recipe goes into the player's recipe book.
+
+| Group | Examples | Purpose |
+|---|---|---|
+| **Everyday** | Vegetable soup, bean stew, tomato soup, porridge, rice and beans, flatbread, pan-fried potatoes | More energy and water from the same food, uses up what is about to spoil |
+| **Remedies** | Clear broth, ginger and honey tea, salt and sugar drink, plain rice soup, garlic soup | Help a sick or hurt person recover: water, salts, and food that stays down |
+| **Strengthening** | Lentil and greens stew, fish with vegetables, bone broth with roots, fermented cabbage | Eaten regularly, improve nutrition and general condition |
+| **Keeping food** | Drying, salting, smoking, jam, pickling, jars | Get through winter and life without a fridge |
+| **Shared** | Big pot stew, winter feast | Feeds a group, morale, trust |
+
+## 32.3 Healing and resistance, kept honest
+
+- **Remedies support recovery, they do not cure.** They restore water and energy, ease symptoms such as a sore throat, and slightly speed up the healing of wounds and mild illness. They never remove the pandemic disease and never replace medicine.
+- **Resistance is built over days.** Strengthening meals feed the Nutrition part of the Disease Resistance and Physical Condition system (section 8). Variety over the last week counts, not one magic soup. The effect grows slowly, has a limit, and fades when eating gets poor again.
+- **Nobody becomes immune.** Distance, masks, fresh air, and hygiene always matter more than food.
+- The game describes effects in words ("this will be easy on the stomach") and shows no hidden immunity percentage.
+
+## 32.4 Cooking skill tree
+
+Levels 0 to 100, as in section 10. Skill grows by cooking, most from new recipes and hardly at all from repeating the same one. Books and good cooks teach faster.
+
+| Tier | Level | Unlocks |
+|---|---|---|
+| **Improviser** | 0 | Heating tins, boiling water, simple soup |
+| **Home cook** | 15 | Everyday recipes, less waste, tells how fresh food really is |
+| **Resourceful cook** | 35 | Swaps missing ingredients, uses less fuel, chooses a branch |
+| **Skilled cook** | 60 | Advanced recipes of the branch, meals keep longer |
+| **Master cook** | 85 | Creates own recipes, teaches others, runs a community kitchen |
+
+Branches from level 35. A player can learn more than one, slowly:
+
+- **Hearty kitchen:** more energy per ingredient, big pots, stamina and warmth on long or cold days.
+- **Healing kitchen:** better remedies and meals for the sick. Works together with Medical and with growing herbs.
+- **Strengthening kitchen:** balanced meals for lasting condition. Works together with Nutrition and Farming.
+- **Preserving:** drying, smoking, salting, pickling, and jars. Works together with Farming and Hunting.
+
+## 32.5 Difficulty
+
+Uses the existing settings: supplies found, freshness of food, and speed of hunger. Harder levels make ingredients and fuel rare. They never hide what a meal does.
+
+## 32.6 When each part is built
+
+| Milestone | Cooking |
+|---|---|
+| 1 | Unchanged: raw and tinned food only |
+| 2 | Heating and boiling, stove and fire as part of the base, first everyday soups and stews, recipe book |
+| 3 | Cooking for others, cook as a community role |
+| 6 | Cooking skill tree and its branches |
+| 7 | Remedies and strengthening meals take effect with illness, recovery, and resistance |
+| 10 | Homegrown ingredients, herbs, large-scale preserving |

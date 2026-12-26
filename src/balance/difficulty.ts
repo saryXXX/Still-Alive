@@ -33,7 +33,7 @@ export const SETTINGS = {
   /** When the game can be saved. */
   saving: setting('next', ['anytime', 'onSleep', 'autoOnly'], [0, 1, 1, 2]),
   /** Multiplier on hunger, thirst and fatigue. */
-  needsRate: setting('next', [0.6, 1, 1.25, 1.5]),
+  needsRate: setting('active', [0.6, 1, 1.25, 1.5]),
   /** Multiplier on the chance that exposure becomes infection. */
   infectionRisk: setting('next', [0.5, 1, 1.3, 1.6]),
   /** Chance, 0 to 1, of surviving the main disease with good care. Never 1. */

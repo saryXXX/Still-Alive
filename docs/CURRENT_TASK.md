@@ -1,14 +1,15 @@
-# Current task: the user tries eating, taps, power cuts and expiry dates, then phase 6
-Status: finished and tested on 2026-12-26, committed and online.
+# Current task: the user tries phase 6, then phase 7
+Status: phase 6 finished and tested on 2026-12-26, committed and online.
 
 To see a later day in the development build: open `/?day=60`. The run starts on that day at 07:00, with food aged as if the days had passed.
 
 ## To judge while playing
-- Do the hands look right, and are the movements too slow or too fast (about 3 to 4 seconds)?
-- One day lasts 60 real minutes, so day 60 is 59 hours of play. Shorter days, or sleep that skips time (phase 7), or earlier cuts?
-- Is it clear where to find things, and is Tab on a cupboard natural?
-- Are 14 kg comfortable and 28 kg at most right? Is there too much or too little food?
+- Do hunger, thirst and tiredness fall too fast or too slowly? Numbers are in `src/balance/needs.ts`.
+- Is breath for running (14 s) right? Do the warnings come at the right moment?
+- Is sleeping clear, and is the dark screen (about 5 s for a full night) too long?
+- Are the four gauges readable without being in the way?
 
-## Phase 6, needs (Planned, see MILESTONE_1_PLAN.md)
-- **Builds on:** `Run.today`, the `player:meal` event and `Belongings.consume`.
+## Phase 7, saving (Planned, see MILESTONE_1_PLAN.md)
+- **Must hold:** player, `Needs`, `Belongings`, doors, clock, `Run.startedAt`, city cuts, difficulty, seed.
+- **Replaces:** `en.noSavesYet` on the new-game and death screens, once each death rule works.
 - **Start only** when the user says so.

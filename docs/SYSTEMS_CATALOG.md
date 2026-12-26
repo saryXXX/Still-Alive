@@ -10,6 +10,8 @@
 | Physics | `physics/Physics.ts` | Tested | player, doors, looking at things |
 | Movement | `player/PlayerController.ts`, `balance/movement.ts` | Tested | run |
 | Keyboard and mouse | `player/Input.ts` | Keys verified in browser, mouse capture not | game |
+| Needs, breath, death | `player/Needs.ts`, `balance/needs.ts`, `ui/NeedsPanel.ts` | Tested and verified in browser | run, movement, inventory; later disease, saves |
+| Sleep | `Run.sleep`, `Run.sleepOn`, `ui/SleepScreen.ts` | Tested and verified in browser | bed, exhaustion; later saves |
 | Apartment | `world/apartment/` | Tested and verified in browser | run |
 | Usable things | `world/apartment/interactables.ts` | Tested | apartment; later items and saves (stable ids) |
 | Items and inventory | `balance/items.ts`, `inventory/` | Tested | run, item views, inventory screen; later needs, saves |

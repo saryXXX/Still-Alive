@@ -1,4 +1,5 @@
 import type { Meal } from '../inventory/Belongings';
+import type { Cause, Need, NeedState } from '../player/Needs';
 
 /** Every event in the game and its payload. Add new events here so listeners stay typed. */
 export interface GameEvents {
@@ -8,6 +9,9 @@ export interface GameEvents {
   'city:cut': { what: 'power' | 'water' };
   /** One portion was eaten or drunk. */
   'player:meal': Meal;
+  /** A need fell to a worse state. */
+  'player:need': { need: Need; state: Exclude<NeedState, 'fine'> };
+  'player:died': { cause: Cause };
 }
 
 type Listener<T> = (payload: T) => void;

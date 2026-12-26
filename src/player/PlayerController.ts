@@ -23,6 +23,9 @@ export class PlayerController {
   eyeHeight = M.standHeight - M.eyeDrop;
   /** Horizontal speed actually reached, after collisions. */
   speed = 0;
+  /** Trying to run, whether or not something is in the way. */
+  running = false;
+  private rising = 0;
   private velocity = { x: 0, y: 0, z: 0 };
   private readonly body: RAPIER.RigidBody;
   private readonly collider: RAPIER.Collider;
@@ -51,7 +54,8 @@ export class PlayerController {
     const side = input.side / length;
     const forward = input.forward / length;
     // Running only makes sense forwards.
-    const top = (this.crouching ? M.crouch : input.run && forward > 0.1 ? M.run : M.walk) * pace;
+    this.running = input.run && forward > 0.1 && !this.crouching;
+    const top = (this.crouching ? M.crouch : this.running ? M.run : M.walk) * pace;
     const targetX = (side * Math.cos(yaw) - forward * Math.sin(yaw)) * top;
     const targetZ = (-side * Math.sin(yaw) - forward * Math.cos(yaw)) * top;
     const blend = 1 - Math.exp(-M.response * seconds);
@@ -66,8 +70,12 @@ export class PlayerController {
     const eye = (this.crouching ? M.crouchHeight : M.standHeight) - M.eyeDrop;
     // Steps lift the feet at once. Hiding that jump in the eye height keeps stairs smooth.
     if (Math.abs(moved.y) > 0.03 && Math.abs(moved.y) <= M.stepHeight + SKIN) this.eyeHeight -= moved.y;
-    this.eyeHeight += (eye - this.eyeHeight) * (1 - Math.exp(-11 * seconds));
+    this.rising = Math.max(0, this.rising - seconds);
+    this.eyeHeight += (eye - this.eyeHeight) * (1 - Math.exp(-(this.rising ? 2.2 : 11) * seconds));
   }
+
+  /** Gets up slowly from lying at this eye height. */
+  rise(from: number): void { this.eyeHeight = from; this.rising = 2.4; }
 
   /** Pushes the player sideways, for example by a swinging door. Walls still stop them. */
   nudge(x: number, z: number): void { this.move(x, 0, z); }
