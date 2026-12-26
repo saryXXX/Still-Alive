@@ -1,4 +1,15 @@
 # Testing log
+## 2026-12-26, new menus
+| Check | Result |
+|---|---|
+| Type check, production build | Pass |
+| Unit tests | 180 of 180 pass with 6 workers. With one per core, 2 ran out of time |
+| Browser: title, difficulty, arrows, arrow keys, locked choices, load list, continue, pause, quit to title | Pass, no errors |
+| Difficulty screen fits without scrolling at 1366 x 700, 1440 x 810 and 1920 x 935 | Pass |
+| Drawing one menu picture at 1800 x 1012 | 5.2 ms, before 2.6 ms |
+
+**Not tested:** reduced motion in a real browser, Firefox, Safari, slower computers.
+
 ## 2026-12-26, real voices and Nadia's call
 | Check | Result |
 |---|---|

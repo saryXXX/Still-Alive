@@ -53,3 +53,6 @@
 | 2026-12-26 | Neighbours fall silent first, then sirens, then the city | Silence tells the story | Constant ambience |
 | 2026-12-26 | Saves from version 0.7 keep running and get the messages, but no introduction | Running games must survive updates | Starting over |
 | 2026-12-26 | The phone is in the pocket, and Nadia calls when the player says they are coming (asked for by the user) | More personal than a text | Phone on the bedside table |
+| 2026-12-26 | The menus show a real 3D window with rain and a lamp, after a picture from the user | It can move, fits every window size, and shows the same city as the game | Showing the picture itself, a video |
+| 2026-12-26 | Icons are drawn in `src/ui/icons.ts` | One style, no download, no licence to track | An icon library |
+| 2026-12-26 | `npm test` uses 6 workers | With one per core, two tests ran out of time, and the suite took twice as long | Longer time limits |

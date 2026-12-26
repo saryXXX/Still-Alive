@@ -2,6 +2,7 @@ import type { Run } from '../core/Run';
 import { en } from '../i18n/en';
 import type { NoteName } from '../world/apartment/interactables';
 import { el, type Screen } from './dom';
+import { icon } from './icons';
 import { NeedsPanel } from './NeedsPanel';
 import { moveKeys, storeSettings, type Settings } from './settings';
 
@@ -109,7 +110,7 @@ interface PauseOptions {
 }
 
 export function pauseScreen({ settings, onResume, onVolume, onSave, onQuit, onLeave }: PauseOptions): Screen {
-  const resume = el('button', { type: 'button', className: 'button primary', onclick: onResume }, en.resume);
+  const resume = el('button', { type: 'button', className: 'button primary', onclick: onResume }, icon('play'), en.resume);
   const slider = el('input', { type: 'range', id: 'sensitivity', min: '0.2', max: '3', step: '0.1' });
   slider.value = String(settings.sensitivity);
   const value = el('output', {}, settings.sensitivity.toFixed(1));
@@ -127,13 +128,14 @@ export function pauseScreen({ settings, onResume, onVolume, onSave, onQuit, onLe
   const goals = el('input', { type: 'checkbox', id: 'goals', checked: settings.goals });
   goals.addEventListener('change', () => { settings.goals = goals.checked; storeSettings(settings); });
   const status = el('p', { className: 'pause-status', role: 'status' });
-  const save = onSave && el('button', { type: 'button', className: 'button' }, en.saves.save);
+  const save = onSave && el('button', { type: 'button', className: 'button' }, icon('disk'), en.saves.save);
   save?.addEventListener('click', () => {
     save.disabled = true;
     status.textContent = '';
     void onSave!().then((ok) => { save.disabled = false; status.textContent = ok ? en.saves.saved : en.saves.failed; save.focus(); });
   });
-  const quit = el('button', { type: 'button', className: 'button' }, en.quit);
+  const leave = el('span', {}, en.quit);
+  const quit = el('button', { type: 'button', className: 'button' }, icon('door'), leave);
   let failed = false;
   quit.addEventListener('click', () => {
     if (failed) return onLeave();
@@ -142,18 +144,19 @@ export function pauseScreen({ settings, onResume, onVolume, onSave, onQuit, onLe
       if (ok) return;
       failed = true;
       quit.disabled = false;
-      quit.textContent = en.saves.quitAnyway;
+      leave.textContent = en.saves.quitAnyway;
       status.textContent = en.saves.failed;
     });
   });
   const element = el('main', { className: 'screen pause-screen' },
     el('h1', {}, en.paused),
-    el('div', { className: 'slider' }, el('label', { htmlFor: slider.id }, en.sensitivity), slider, value),
-    el('div', { className: 'slider' }, el('label', { htmlFor: volume.id }, en.volume), volume, loudness),
+    el('div', { className: 'panel' },
+    el('div', { className: 'slider' }, icon('mouse'), el('label', { htmlFor: slider.id }, en.sensitivity), slider, value),
+    el('div', { className: 'slider' }, icon('sound'), el('label', { htmlFor: volume.id }, en.volume), volume, loudness),
     el('label', { className: 'check', htmlFor: goals.id }, goals, en.showGoals),
     el('h2', {}, en.controls),
     controls('list'),
-    el('p', {}, en.savedOnQuit),
+    el('p', { className: 'rule' }, en.savedOnQuit)),
     el('div', { className: 'actions' }, resume, save, quit),
     status);
   return { element, focus: resume, onEscape: onResume };

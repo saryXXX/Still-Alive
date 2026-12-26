@@ -1,4 +1,8 @@
 # Changelog
+## 0.8.1 (2026-12-26)
+- New look for all menus: a lamp burns on the sill of a rainy window, with the city of the game outside.
+- Icons for every difficulty, setting and button.
+- Settings are changed with arrows, by mouse or keyboard.
 ## 0.8.0 (2026-12-26)
 - A new run now begins in bed, with a phone that will not stop buzzing in your pocket. P takes it out.
 - The phone: missed calls, an emergency alert, and messages from Nadia over the first days. Your answer to her is your first decision. Say that you are coming, and she calls to tell you what to bring.

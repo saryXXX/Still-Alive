@@ -1,5 +1,5 @@
 # Current task: playtest B
-Status: phase 8 finished and tested on 2026-12-26, version 0.8.0, committed and online.
+Status: phase 8 finished and tested on 2026-12-26, version 0.8.1, committed and online.
 
 To see a later day in the development build: open `/?day=60`. The run starts on that day at 07:00, with food aged as if the days had passed.
 

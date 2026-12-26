@@ -4,6 +4,8 @@ import {
 } from '../balance/difficulty';
 import { en } from '../i18n/en';
 import { el, type Screen } from './dom';
+import { LEVEL_ICONS, SETTING_ICONS, icon } from './icons';
+import { stepper, type Stepper } from './stepper';
 
 interface Options {
   initial: Choices;
@@ -23,7 +25,7 @@ export function newGameScreen({ initial, development, onBack, onBegin }: Options
       show(level);
     });
     radios.set(level, input);
-    return el('label', { className: 'level' }, input,
+    return el('label', { className: 'level' }, input, icon(LEVEL_ICONS[level]),
       el('span', { className: 'level-name' }, en.levels[level].name),
       level === 'survivor' ? el('span', { className: 'level-note' }, en.recommended) : null);
   };
@@ -33,20 +35,22 @@ export function newGameScreen({ initial, development, onBack, onBegin }: Options
   const rule = el('p', { className: 'rule' });
   const saving = el('p', { className: 'rule' });
 
-  const selects = new Map<SettingKey, HTMLSelectElement>();
+  const steppers = new Map<SettingKey, Stepper>();
   const settingRow = (key: SettingKey) => {
     const text = en.settings[key];
-    const select = el('select', { id: `setting-${key}` }, ...text.options.map((label, i) => el('option', { value: String(i) }, label)));
-    select.addEventListener('change', () => {
-      choices = withChoice(choices, key, Number(select.value));
+    const steps = stepper(`setting-${key}`, text.label, text.options, (value) => {
+      choices = withChoice(choices, key, value);
       show(createProfile(choices).level);
     });
-    selects.set(key, select);
-    return el('div', { className: 'setting' }, el('label', { htmlFor: select.id }, text.label), select);
+    steppers.set(key, steps);
+    return el('div', { className: 'setting' }, icon(SETTING_ICONS[key]), el('span', {}, text.label), steps.element);
   };
+
+  const about = el('div', { className: 'about', ariaLive: 'polite' }, summary, el('h2', {}, en.ifYouDie), death, rule, saving);
 
   /** Draws the current choices. `selected` keeps Custom selected before anything is changed. */
   function show(selected: LevelChoice): void {
+    const before = death.textContent;
     radios.get(selected)!.checked = true;
     summary.textContent = en.levels[selected].summary;
     death.textContent = en.death[choices.death]!;
@@ -54,10 +58,9 @@ export function newGameScreen({ initial, development, onBack, onBegin }: Options
     rule.hidden = !rule.textContent;
     saving.textContent = en.savingRules[choices.saving]!;
     const allowed = allowedSaving(choices.death);
-    for (const [key, select] of selects) {
-      select.value = String(choices[key]);
-      if (key === 'saving') [...select.options].forEach((option, i) => { option.disabled = !allowed.includes(i); });
-    }
+    for (const [key, steps] of steppers) steps.set(choices[key], key === 'saving' ? allowed : undefined);
+    if (before && before !== death.textContent && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+      about.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
   }
 
   const keys = visibleSettings(development);
@@ -70,20 +73,16 @@ export function newGameScreen({ initial, development, onBack, onBegin }: Options
       el('legend', { className: 'visually-hidden' }, en.chooseDifficulty),
       ...LEVELS.map(levelRow),
       keys.length ? levelRow('custom') : null),
-    el('div', { className: 'detail' },
-      el('div', { ariaLive: 'polite' },
-        summary,
-        el('h2', {}, en.ifYouDie),
-        death,
-        rule,
-        saving),
+    el('div', { className: 'detail panel' },
+      about,
+      keys.length ? el('div', { className: 'divider' }) : null,
       keys.length ? el('p', { className: 'hint' }, en.customize) : null,
       working.length ? group(working) : null,
       unfinished.length ? el('p', { className: 'preview-note' }, en.notWorkingYet) : null,
       unfinished.length ? group(unfinished) : null),
     el('div', { className: 'actions' },
-      el('button', { type: 'button', className: 'button', onclick: onBack }, en.back),
-      el('button', { type: 'submit', className: 'button primary' }, en.begin)),
+      el('button', { type: 'button', className: 'button', onclick: onBack }, icon('back'), en.back),
+      el('button', { type: 'submit', className: 'button primary' }, icon('play'), en.begin)),
   );
   form.addEventListener('submit', (event) => {
     event.preventDefault();

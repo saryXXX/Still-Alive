@@ -29,6 +29,7 @@ import { createMaterials, createRoomLight, loadLibrary, type Library, type Mater
 import { APARTMENT_ORIGIN, ARRIVAL } from '../world/apartment/Apartment';
 import { CityBackdrop } from '../world/CityBackdrop';
 import { dayLightAt } from '../world/dayLight';
+import { MENU_LIGHT, MenuRoom } from '../world/MenuRoom';
 import { AdaptiveResolution } from './AdaptiveResolution';
 import { GameLoop } from './GameLoop';
 import { Run, type Waking } from './Run';
@@ -42,7 +43,6 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
     return saturate(mix(vec3(dot(color, vec3(0.2126, 0.7152, 0.0722))), color, 1.16));
   }`);
 
-const TITLE_HOUR = 5.35;
 /** Share of city windows still lit during a run. */
 const CITY_POWER = 0.2;
 const CITY_GAIN = 1.65;
@@ -56,6 +56,7 @@ export class Game {
   readonly eyes = new THREE.PerspectiveCamera(70, 1, 0.04, 900);
   private readonly settings = loadSettings();
   private readonly backdrop = new CityBackdrop();
+  private readonly menuRoom = new MenuRoom();
   private readonly loop = new GameLoop((step) => this.update(step), (seconds) => this.render(seconds));
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly roomLight = createRoomLight(new THREE.Vector3(...APARTMENT_ORIGIN));
@@ -249,6 +250,7 @@ export class Game {
     this.leaveRun();
     this.run = await make(this.materials!);
     this.run.apartment.items.prepare();
+    this.menuRoom.rest();
     this.backdrop.scene.add(this.run.apartment.root);
     this.now.set(...this.run.eye);
     this.before.copy(this.now);
@@ -319,6 +321,7 @@ export class Game {
     if (this.materials) return;
     this.materials = createMaterials(this.roomLight, library);
     this.backdrop.addFixtures(library.models);
+    this.menuRoom.furnish(library.surfaces.wood, library.surfaces.wall);
     const all = [...Object.values(library.models).flat().map((part) => part.material), ...Object.values(this.materials)]
       .filter((material) => material instanceof THREE.MeshStandardMaterial);
     this.waiting = [...new Set(all.flatMap((m) => [m.map, m.normalMap, m.roughnessMap]))].filter((texture) => texture !== null);
@@ -594,11 +597,11 @@ export class Game {
     const { run, backdrop, renderer, eyes } = this;
     if (this.loading) return;
     if (!run) {
-      backdrop.relight(dayLightAt(TITLE_HOUR), 0.08 + 0.3 * Math.exp(-this.titleSeconds / 45));
+      backdrop.relight(MENU_LIGHT, 0.08 + 0.3 * Math.exp(-this.titleSeconds / 45), 1, 1);
       backdrop.drift(this.reducedMotion.matches ? 0 : seconds);
       backdrop.follow(backdrop.camera, seconds);
       this.warmUp();
-      renderer.render(backdrop.scene, backdrop.camera);
+      this.menuRoom.render(renderer, backdrop, seconds, this.reducedMotion.matches);
       return;
     }
     if (!this.paused && this.resolution.frame(seconds)) this.resize();
@@ -641,6 +644,7 @@ export class Game {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * this.resolution.scale);
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.backdrop.resize(innerWidth / innerHeight);
+    this.menuRoom.resize(innerWidth, innerHeight, this.renderer.getPixelRatio());
     this.eyes.aspect = innerWidth / innerHeight;
     this.eyes.updateProjectionMatrix();
   }

@@ -7,7 +7,7 @@ Updated 2026-12-26
 - **Next:** phase 9, city district, only when the user says so
 
 ## Works
-- Title, difficulty choice, game clock, day and night light, pause with mouse sensitivity, quit and restart.
+- Title, difficulty choice with icons and arrows in front of a rainy window with a burning lamp, game clock, day and night light, pause with mouse sensitivity, quit and restart.
 - Walking, running, crouching, collisions, stairs (stairs tested in code only, the apartment has none).
 - Five furnished rooms with photographed surfaces and real furniture models, brick city outside. Doors, drawers, cupboards, wardrobe, curtains, fridge, oven and washing machine open and close. Lamps switch on and off. Five notes can be read.
 - 34 kinds of items in 20 containers and on tables. Furniture shows exactly what it holds. Take, store, move, turn, split, drop, eat, drink.

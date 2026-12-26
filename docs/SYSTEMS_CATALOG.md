@@ -6,7 +6,8 @@
 | Events | `core/EventBus.ts` | Tested | hour, day and meal events; ageing of food |
 | Difficulty | `balance/difficulty.ts` | Tested, supplies and freshness used | supplies; every later system |
 | City backdrop and day light | `world/CityBackdrop.ts`, `world/dayLight.ts` | Verified in browser | title, apartment windows |
-| Screens | `ui/` | Verified in browser | title, new game, run, note, pause |
+| Menu window, lamp and rain | `world/MenuRoom.ts` | Verified in browser | title, new game, load |
+| Screens | `ui/`, `ui/icons.ts`, `ui/stepper.ts` | Verified in browser | title, new game, run, note, pause |
 | Physics | `physics/Physics.ts` | Tested | player, doors, looking at things |
 | Movement | `player/PlayerController.ts`, `balance/movement.ts` | Tested | run |
 | Keyboard and mouse | `player/Input.ts` | Keys verified in browser, mouse capture not | game |

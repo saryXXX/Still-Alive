@@ -215,12 +215,28 @@ const FIXTURE_FRAGMENT = /* glsl */ `
 
 const SKY_FRAGMENT = /* glsl */ `
   uniform vec3 uHorizon, uZenith;
-  uniform float uGain;
+  uniform float uGain, uClouds, uTime;
   varying vec3 vDirection;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+  float smoothNoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+  }
   void main() {
-    float up = clamp(normalize(vDirection).y, 0.0, 1.0);
-    vec3 color = mix(uHorizon * 0.92, uZenith, pow(smoothstep(0.0, 0.62, up), 0.62)) * uGain;
+    vec3 way = normalize(vDirection);
+    float up = clamp(way.y, 0.0, 1.0);
+    vec3 color = mix(uHorizon * 0.92, uZenith, pow(smoothstep(0.0, 0.62, up), 0.62));
+    if (uClouds > 0.0) {
+      vec2 p = way.xz / (up + 0.16) * 1.3 + vec2(uTime * 0.012, uTime * 0.004);
+      float thick = 0.0, gain = 0.52;
+      for (int i = 0; i < 5; i++) { thick += gain * smoothNoise(p); p = p * 2.07 + 3.1; gain *= 0.5; }
+      float cover = smoothstep(0.36, 0.68, thick) * smoothstep(0.02, 0.2, up);
+      // Dark undersides, and edges that still catch the evening.
+      vec3 cloud = mix(uHorizon * vec3(1.15, 0.85, 0.95), uZenith * 0.75 + uHorizon * 0.12, smoothstep(0.42, 0.78, thick));
+      color = mix(color, cloud, cover * 0.85 * uClouds);
+    }
+    color *= uGain;
     color += (hash(gl_FragCoord.xy) - 0.5) / 160.0;
     gl_FragColor = vec4(color, 1.0);
     #include <colorspace_fragment>
@@ -253,7 +269,7 @@ export class CityBackdrop {
   private readonly uniforms = {
     uHorizon: colour(), uZenith: colour(), uSun: colour(), uAmbient: colour(),
     uReady: { value: 0 }, uColour: { value: null as THREE.Texture | null }, uRelief: { value: null as THREE.Texture | null }, uMask: { value: null as THREE.Texture | null },
-    uPower: { value: 0.3 }, uDark: { value: 1 }, uGain: { value: 1 },
+    uPower: { value: 0.3 }, uDark: { value: 1 }, uGain: { value: 1 }, uClouds: { value: 0 }, uTime: { value: 0 },
   };
   private readonly sky: THREE.Mesh;
   private time = 0;
@@ -357,8 +373,9 @@ export class CityBackdrop {
     if (this.walls) this.uniforms.uReady.value = Math.min(1, this.uniforms.uReady.value + seconds / 1.2);
   }
 
-  /** `power` is the share of windows still lit, 0 to 1. `gain` brightens the view, so daylight outside looks bright from inside a room. */
-  relight(light: DayLight, power: number, gain = 1): void {
+  /** `power` is the share of windows still lit, 0 to 1. `gain` brightens the view, so daylight outside looks bright from inside a room. `clouds` is for the menu. */
+  relight(light: DayLight, power: number, gain = 1, clouds = 0): void {
+    this.uniforms.uClouds.value = clouds;
     this.uniforms.uGain.value = gain;
     const set = (uniform: { value: THREE.Vector3 }, c: Rgb) => uniform.value.set(c[0], c[1], c[2]);
     set(this.uniforms.uHorizon, light.horizon);
@@ -379,6 +396,7 @@ export class CityBackdrop {
   /** Slow drift behind the title. */
   drift(frameSeconds: number): void {
     this.time += frameSeconds;
+    this.uniforms.uTime.value = this.time;
     this.camera.position.set(Math.sin(this.time * 0.05) * 0.7, 31 + Math.sin(this.time * 0.037) * 0.3, 14);
     this.camera.lookAt(Math.sin(this.time * 0.031) * 2, 27, -120);
   }

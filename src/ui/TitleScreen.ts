@@ -1,5 +1,6 @@
 import { en } from '../i18n/en';
 import { el, type Screen } from './dom';
+import { icon } from './icons';
 import type { Entry } from '../save/SaveBook';
 import { describe } from './SavesScreen';
 import { sickAir } from './SickAir';
@@ -13,15 +14,15 @@ interface Options {
 }
 
 export function titleScreen({ onNewGame, entries, onContinue, onLoad }: Options): Screen {
-  const start = el('button', { type: 'button', className: 'button primary', onclick: onNewGame }, en.newGame);
+  const start = el('button', { type: 'button', className: 'button primary', onclick: onNewGame }, icon('spark'), en.newGame);
   const actions = el('div', { className: 'title-actions' }, start);
   // Without readable saves the title simply offers a new game.
   entries.then((list) => {
     const [newest] = list;
     if (!newest) return;
-    const resume = el('button', { type: 'button', className: 'button primary', onclick: () => onContinue(newest) }, en.continueGame);
+    const resume = el('button', { type: 'button', className: 'button primary', onclick: () => onContinue(newest) }, icon('play'), en.continueGame);
     start.classList.remove('primary');
-    actions.replaceChildren(resume, start, el('button', { type: 'button', className: 'button', onclick: () => onLoad(list) }, en.saves.title),
+    actions.replaceChildren(resume, start, el('button', { type: 'button', className: 'button', onclick: () => onLoad(list) }, icon('folder'), en.saves.title),
       el('p', { className: 'title-save' }, describe(newest)));
     if (actions.isConnected) resume.focus({ preventScroll: true });
   }, () => {});
