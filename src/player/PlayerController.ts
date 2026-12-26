@@ -28,7 +28,9 @@ export class PlayerController {
   /** Trying to run, whether or not something is in the way. */
   running = false;
   private rising = 0;
-  private velocity = { x: 0, y: 0, z: 0 };
+  /** As the player faces: turning while walking changes the way at once, without sliding. */
+  private pace = { side: 0, forward: 0 };
+  private falling = 0;
   private readonly body: RAPIER.RigidBody;
   private readonly collider: RAPIER.Collider;
   private readonly controller: RAPIER.KinematicCharacterController;
@@ -58,22 +60,22 @@ export class PlayerController {
     // Running only makes sense forwards.
     this.running = input.run && forward > 0.1 && !this.crouching;
     const top = (this.crouching ? M.crouch : this.running ? M.run : M.walk) * pace;
-    const targetX = (side * Math.cos(yaw) - forward * Math.sin(yaw)) * top;
-    const targetZ = (-side * Math.sin(yaw) - forward * Math.cos(yaw)) * top;
-    const blend = 1 - Math.exp(-M.response * seconds);
-    this.velocity.x += (targetX - this.velocity.x) * blend;
-    this.velocity.z += (targetZ - this.velocity.z) * blend;
-    this.velocity.y = Math.max(this.velocity.y - 9.81 * seconds, -25);
+    const own = this.pace, slower = Math.hypot(side, forward) * top < Math.hypot(own.side, own.forward);
+    const blend = 1 - Math.exp(-(slower ? M.stop : M.start) * seconds);
+    own.side += (side * top - own.side) * blend;
+    own.forward += (forward * top - own.forward) * blend;
+    this.falling = Math.max(this.falling - 9.81 * seconds, -25);
 
-    const moved = this.move(this.velocity.x * seconds, this.velocity.y * seconds, this.velocity.z * seconds);
-    if (this.controller.computedGrounded()) this.velocity.y = 0;
+    const x = own.side * Math.cos(yaw) - own.forward * Math.sin(yaw), z = -own.side * Math.sin(yaw) - own.forward * Math.cos(yaw);
+    const moved = this.move(x * seconds, this.falling * seconds, z * seconds);
+    if (this.controller.computedGrounded()) this.falling = 0;
     this.speed = Math.hypot(moved.x, moved.z) / seconds;
     this.moving.x = moved.x / seconds;
     this.moving.z = moved.z / seconds;
 
     const eye = (this.crouching ? M.crouchHeight : M.standHeight) - M.eyeDrop;
-    // Steps lift the feet at once. Hiding that jump in the eye height keeps stairs smooth.
-    if (Math.abs(moved.y) > 0.03 && Math.abs(moved.y) <= M.stepHeight + SKIN) this.eyeHeight -= moved.y;
+    // Steps lift the feet at once, and even on a flat floor the body trembles by millimetres. The eyes follow both gently.
+    if (this.falling > -1 && Math.abs(moved.y) <= M.stepHeight + SKIN) this.eyeHeight -= moved.y;
     this.rising = Math.max(0, this.rising - seconds);
     this.eyeHeight += (eye - this.eyeHeight) * (1 - Math.exp(-(this.rising ? 2.2 : 11) * seconds));
   }
@@ -84,7 +86,8 @@ export class PlayerController {
   /** Puts the player somewhere else at once. */
   stand([x, y, z]: Vec3, crouch = false): void {
     Object.assign(this.position, { x, y, z });
-    this.velocity = { x: 0, y: 0, z: 0 };
+    this.pace = { side: 0, forward: 0 };
+    this.falling = 0;
     this.crouching = crouch;
     this.collider.setHalfHeight(this.halfHeight(this.height));
     this.eyeHeight = this.height - M.eyeDrop;
@@ -97,12 +100,42 @@ export class PlayerController {
 
   private move(x: number, y: number, z: number): RAPIER.Vector {
     this.controller.computeColliderMovement(this.collider, { x, y, z }, undefined, WALK_QUERY);
-    const moved = this.controller.computedMovement();
+    let moved = this.controller.computedMovement();
+    const wanted = Math.hypot(x, z), gone = Math.hypot(moved.x, moved.z);
+    if (y < 0 && gone < wanted * 0.98) {
+      const wall = this.wall();
+      const again = (ax: number, ay: number, az: number): boolean => {
+        this.controller.computeColliderMovement(this.collider, { x: ax, y: ay, z: az }, undefined, WALK_QUERY);
+        const other = this.controller.computedMovement(), better = Math.hypot(other.x, other.z) > gone + 1e-5;
+        if (better) moved = other;
+        return better;
+      };
+      if (!wall) {
+        // Pressed onto the floor, the physics engine sometimes gives up on a step that nothing blocks. Seen as a stutter while walking.
+        // So it is tried again without the weight, and then a hair above the floor.
+        if (!again(x, 0, z)) again(x, 0.004, z);
+      } else {
+        // It also gets caught on rounded contacts such as the edge of a door, where a body would slide past.
+        const into = x * wall.x + z * wall.z, slideX = x - into * wall.x, slideZ = z - into * wall.z, slide = Math.hypot(slideX, slideZ);
+        if (into < 0 && slide > wanted * 0.1 && gone < slide * 0.5) again(slideX + wall.x * 0.001, 0, slideZ + wall.z * 0.001);
+      }
+    }
     this.position.x += moved.x;
     this.position.y += moved.y;
     this.position.z += moved.z;
     this.place();
     return moved;
+  }
+
+  /** Which way the upright thing faces that was in the way of the last move, if there was one. */
+  private wall(): { x: number; z: number } | null {
+    for (let i = 0; i < this.controller.numComputedCollisions(); i++) {
+      const normal = this.controller.computedCollision(i)?.normal1;
+      if (!normal || Math.abs(normal.y) > 0.7) continue;
+      const flat = Math.hypot(normal.x, normal.z);
+      return { x: normal.x / flat, z: normal.z / flat };
+    }
+    return null;
   }
 
   private setCrouch(wanted: boolean): void {

@@ -39,6 +39,33 @@ describe('PlayerController', () => {
     expect(speedOf({ ...FORWARD, side: 1 })).toBeCloseTo(MOVEMENT.walk, 1);
   });
 
+  it('never stutters on an empty floor, and the eyes stay level', () => {
+    let frames = 0, dropped = 0, shake = 0;
+    for (const run of [false, true]) for (let yaw = 0; yaw < 6.2; yaw += 0.6) {
+      const { player, walk } = room(), wanted = run ? MOVEMENT.run : MOVEMENT.walk, input = { ...FORWARD, run };
+      walk(0.8, input, yaw);
+      let last = player.position.y + player.eyeHeight;
+      for (let i = 0; i < 200; i++) {
+        walk(FIXED_STEP, input, yaw);
+        const eyes = player.position.y + player.eyeHeight;
+        shake = Math.max(shake, Math.abs(eyes - last));
+        last = eyes;
+        frames++;
+        if (player.speed < wanted * 0.95) dropped++;
+      }
+    }
+    expect(dropped / frames).toBeLessThan(0.002);
+    expect(shake).toBeLessThan(0.004);
+  });
+
+  it('changes direction with the eyes, without sliding on', () => {
+    const { player, walk } = room();
+    walk(1);
+    walk(FIXED_STEP, FORWARD, Math.PI / 2);
+    expect(player.moving.x).toBeLessThan(-MOVEMENT.walk * 0.95);
+    expect(Math.abs(player.moving.z)).toBeLessThan(0.02);
+  });
+
   it('turns with yaw', () => {
     const { player, walk } = room();
     walk(1, FORWARD, Math.PI / 2);
@@ -63,6 +90,17 @@ describe('PlayerController', () => {
       walk(4, { ...FORWARD, run: true }, angle);
       expect(player.position.z).toBeGreaterThan(-2 + MOVEMENT.radius - 0.01);
     }
+  });
+
+  it('slides past a rounded edge instead of getting caught on it', () => {
+    // A door that stands a little open, met from many sides.
+    let caught = 0;
+    for (let i = 0; i < 24; i++) {
+      const { player, walk } = room([[[-0.02, 0, -2.5], [0.02, 2, -1.6]]], [-1 + i * 0.01, 0, -1.45 + i * 0.012]);
+      walk(3, FORWARD, -Math.PI / 2);
+      if (player.position.x < 0.5) caught++;
+    }
+    expect(caught).toBe(0);
   });
 
   it('slides along walls and gets back out of a corner', () => {

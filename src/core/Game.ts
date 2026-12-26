@@ -653,7 +653,6 @@ export class Game {
     this.meal?.update(step);
     this.now.set(...run.eye);
     this.blend = 0;
-    this.meal?.swing(run.gait.steps, this.movement * Math.max(0, run.gait.effort - 1) * (run.player.running ? 1 : 0.6));
   }
 
   private render(seconds: number): void {
@@ -697,11 +696,12 @@ export class Game {
     // Between two simulation steps, draw the point in between.
     if (!this.paused) this.blend = this.loop.between;
     eyes.position.lerpVectors(this.before, this.now, this.blend);
-    const { yaw, pitch } = this.input, { head, effort } = run.gait, k = this.movement;
+    const { yaw, pitch } = this.input, head = run.gait.at(this.blend), { effort } = head, k = this.movement;
     eyes.position.x += (Math.cos(yaw) * head.side - Math.sin(yaw) * head.forward) * k;
     eyes.position.y += head.up * k;
     eyes.position.z += (-Math.sin(yaw) * head.side - Math.cos(yaw) * head.forward) * k;
-    eyes.rotation.set(pitch + head.pitch * k + (this.meal?.headTilt ?? 0), yaw, head.roll * k);
+    eyes.rotation.set(pitch + head.pitch * k + (this.meal?.headTilt ?? 0), yaw + head.yaw * k, head.roll * k);
+    if (!this.paused) this.meal?.swing(head.steps, k * Math.max(0, effort - 1));
     // Running widens the view a little.
     const view = 70 + GAIT.runView * Math.max(0, effort - 1) * k;
     if (Math.abs(view - eyes.fov) > 0.01) { eyes.fov = view; eyes.updateProjectionMatrix(); }

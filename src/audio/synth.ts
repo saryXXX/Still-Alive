@@ -212,9 +212,10 @@ function pad(random: Random): Float32Array {
 interface Recipe { make: (random: Random) => Float32Array; peak: number; variants?: number; loops?: number; }
 
 const RECIPES = {
-  stepWood: { variants: 5, peak: 0.5, make: (r) => step(r, 'wood') },
-  stepStone: { variants: 5, peak: 0.5, make: (r) => step(r, 'stone') },
-  stepSoft: { variants: 4, peak: 0.4, make: (r) => step(r, 'soft') },
+  // Stand-ins: real footsteps replace these three as soon as they have loaded. See steps.json.
+  stepWood: { variants: 6, peak: 0.5, make: (r) => step(r, 'wood') },
+  stepStone: { variants: 7, peak: 0.5, make: (r) => step(r, 'stone') },
+  stepSoft: { variants: 6, peak: 0.4, make: (r) => step(r, 'soft') },
   doorOpen: { variants: 2, peak: 0.6, make: (r) => make(0.95, (o) => { strike(o, r, 0.01, 0.5, LATCH); strike(o, r, 0.07, 0.35, LATCH); tick(o, r, 0.075, 0.4, 900); strike(o, r, 0.08, 0.3, PANEL); creak(o, r, 0.16, 0.55, 0.2, 290); }) },
   doorShut: { variants: 2, peak: 0.75, make: (r) => make(0.7, (o) => { strike(o, r, 0.01, 1, [[68, 0.09, 1], ...WOOD]); tick(o, r, 0.01, 0.7, 700, 0.02); strike(o, r, 0.03, 0.4, LATCH); strike(o, r, 0.085, 0.18, PANEL); }) },
   drawerOpen: { variants: 2, peak: 0.45, make: (r) => make(0.6, (o) => { strike(o, r, 0.01, 0.25, PANEL); slide(o, r, 0.02, 0.44, 620, 0.5); strike(o, r, 0.46, 0.5, WOOD); }) },

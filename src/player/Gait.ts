@@ -12,75 +12,118 @@ export interface Motion {
   strain: number;
 }
 
-/** A value on a spring: it follows a target, goes a little past it, and settles. */
-class Spring {
+/** A foot that has just come down: -1 left or 1 right, and how hard, from 0 to 1. */
+export interface Footfall { foot: -1 | 1; force: number; }
+
+/** Where the head is, on top of the eyes and of where the player looks. Metres and radians. */
+export interface Head { side: number; up: number; forward: number; pitch: number; yaw: number; roll: number; steps: number; effort: number; }
+const HEAD = (): Head => ({ side: 0, up: 0, forward: 0, pitch: 0, yaw: 0, roll: 0, steps: 0, effort: 0 });
+const KEYS = Object.keys(HEAD()) as (keyof Head)[];
+
+/** Follows a target without ever going past it, and starts as gently as it arrives. */
+class Follower {
   value = 0;
   private speed = 0;
-  constructor(private readonly stiffness: number, private readonly damping: number) {}
+  constructor(private readonly quickness: number) {}
   step(target: number, seconds: number): void {
-    this.speed += ((target - this.value) * this.stiffness - this.speed * this.damping) * seconds;
+    const { quickness: q } = this;
+    this.speed += ((target - this.value) * q * q - 2 * q * this.speed) * seconds;
     this.value += this.speed * seconds;
   }
-  push(speed: number): void { this.speed += speed; }
 }
+
+/** Length of one step: people take longer steps and more of them the faster they go, without any jump between walking and running. */
+export function strideAt(speed: number, crouching: boolean): number {
+  const { stride } = GAIT, { walk, run, crouch } = MOVEMENT;
+  if (crouching) return Math.max(0.35, stride.crouch * Math.sqrt(speed / crouch));
+  if (speed <= walk) return Math.max(0.45, stride.walk * Math.sqrt(speed / walk));
+  return stride.walk * (speed / walk) ** (Math.log(stride.run / stride.walk) / Math.log(run / walk));
+}
+
+/** Seconds after stopping until the other foot is drawn up. */
+const CLOSE = 0.2;
 
 /**
  * How the body moves the head. Steps are counted here, so what is seen and the sound of a foot always agree.
- * Metres and radians, on top of where the eyes are and where the player looks.
+ * Every value moves smoothly: nothing jumps when a foot lands, when walking begins, or when it ends.
  */
 export class Gait {
   /** Steps taken so far. A foot meets the floor at every whole number. */
-  steps = 0.4;
-  readonly head = { side: 0, up: 0, forward: 0, pitch: 0, roll: 0 };
+  steps = 0.45;
+  readonly head = HEAD();
   /** 0 standing, 1 walking, 2 running, with everything in between. */
-  effort = 0;
+  get effort(): number { return this.pace.value; }
+  private readonly before = HEAD();
+  private readonly drawn = HEAD();
+  private readonly pace = new Follower(9);
+  private readonly lean = new Follower(8);
+  private readonly tip = new Follower(8);
   private breath = 0;
   private lastYaw: number | null = null;
-  private readonly lean = new Spring(70, 13);
-  private readonly tip = new Spring(60, 10);
-  private readonly dip = new Spring(150, 17);
   private lastForward = 0;
+  private foot: -1 | 1 = 1;
+  /** Seconds since the player stopped with one foot behind, or null. */
+  private closing: number | null = null;
 
-  /** Returns true at the moment a foot comes down. */
-  update({ speed, forward, side, yaw, crouching, strain }: Motion, seconds: number): boolean {
-    const running = speed > MOVEMENT.walk * 1.15;
-    let landed = false;
-    if (speed < 0.25) {
-      // Both feet settle, ready for the next step to come soon.
-      const rest = Math.floor(this.steps) + 0.4;
-      this.steps += (rest - this.steps) * (1 - Math.exp(-6 * seconds));
+  /** The head between the last two updates, `blend` from 0 to 1, so it is as smooth as the screen is fast. */
+  at(blend: number): Head {
+    for (const key of KEYS) this.drawn[key] = this.before[key] + (this.head[key] - this.before[key]) * blend;
+    return this.drawn;
+  }
+
+  /** Returns the foot that comes down in this moment, if one does. */
+  update({ speed, forward, side, yaw, crouching, strain }: Motion, seconds: number): Footfall | null {
+    Object.assign(this.before, this.head);
+    const { walk: walking, run: fastest } = MOVEMENT, moving = speed >= 0.25;
+    let landed: Footfall | null = null;
+    if (moving) {
+      const count = Math.floor(this.steps);
+      this.steps += (speed * seconds) / strideAt(speed, crouching);
+      if (Math.floor(this.steps) > count) {
+        this.foot = this.foot === 1 ? -1 : 1;
+        landed = { foot: this.foot, force: crouching ? 0.12 : 0.25 + 0.75 * Math.min(1, speed / fastest) };
+      }
+      if (landed || this.closing !== null) this.closing = 0;
     } else {
-      const before = Math.floor(this.steps);
-      this.steps += (speed * seconds) / (crouching ? GAIT.stride.crouch : running ? GAIT.stride.run : GAIT.stride.walk);
-      landed = Math.floor(this.steps) > before;
+      // The leg that is still behind joins the other one, quietly.
+      if (this.closing !== null && (this.closing += seconds) >= CLOSE) {
+        this.closing = null;
+        this.foot = this.foot === 1 ? -1 : 1;
+        landed = { foot: this.foot, force: crouching ? 0.05 : 0.12 };
+      }
+      // The movement fades where it is. Once nothing of it is left, the next step can begin fresh.
+      if (this.effort < 0.02) this.steps = Math.floor(this.steps) + 0.45;
     }
 
-    const wanted = speed < 0.25 ? 0 : speed <= MOVEMENT.walk ? speed / MOVEMENT.walk : 1 + (speed - MOVEMENT.walk) / (MOVEMENT.run - MOVEMENT.walk);
-    this.effort += (Math.min(2, wanted) - this.effort) * (1 - Math.exp(-(wanted > this.effort ? 8 : 6) * seconds));
-    const run = Math.max(0, this.effort - 1), walk = Math.min(1, this.effort) - run;
-    const mix = (key: 'up' | 'side' | 'roll' | 'pitch') => (GAIT.walk[key] * walk + GAIT.run[key] * run) * (crouching ? GAIT.crouched : 1);
+    const wanted = !moving ? 0 : speed <= walking ? speed / walking : 1 + (speed - walking) / (fastest - walking);
+    this.pace.step(Math.min(2, wanted), seconds);
+    const run = Math.max(0, Math.min(1, this.effort - 1)), walk = Math.max(0, Math.min(1, this.effort)) - run;
+    const mix = (key: 'up' | 'side' | 'roll') => (GAIT.walk[key] * walk + GAIT.run[key] * run) * (crouching ? GAIT.crouched : 1);
 
-    // Lowest just after a foot lands, highest while the other leg swings past.
-    const cycle = this.steps * Math.PI;
-    if (landed) this.dip.push(-(0.05 + 0.13 * run) * (crouching ? 0.4 : 1));
-    this.dip.step(0, seconds);
     // Leans into a sideways step and into a quick turn, and tips when starting or stopping.
     const turned = this.lastYaw === null ? 0 : Math.atan2(Math.sin(yaw - this.lastYaw), Math.cos(yaw - this.lastYaw)) / seconds;
     this.lastYaw = yaw;
     const turn = Math.max(-1, Math.min(1, turned / 4)) * Math.min(1, this.effort);
-    this.lean.step((-side / MOVEMENT.walk) * GAIT.lean + turn * GAIT.turnLean, seconds);
+    this.lean.step((-side / walking) * GAIT.lean + turn * GAIT.turnLean, seconds);
     this.tip.step(Math.max(-1, Math.min(1, (this.lastForward - forward) / seconds / 12)) * GAIT.tip, seconds);
     this.lastForward = forward;
 
     this.breath += seconds * (1.35 + 2.6 * strain);
     const chest = Math.sin(this.breath) * GAIT.breath * (1 + 2.2 * strain) * (1 - 0.6 * Math.min(1, this.effort));
 
+    // The body sinks quickly onto the foot that lands and floats slowly over it: one curve, without a corner.
+    const cycle = this.steps * Math.PI, bounce = cycle * 2 - 0.6;
+    const up = -Math.cos(bounce + 0.28 * Math.sin(bounce)) * mix('up'), sway = Math.sin(cycle) * mix('side');
     const { head } = this;
-    head.up = -Math.cos(cycle * 2 - 0.5) * mix('up') + this.dip.value * 0.3 + chest;
-    head.side = Math.sin(cycle) * mix('side');
-    head.forward = Math.sin(cycle * 2) * mix('up') * 0.35;
-    head.roll = -Math.sin(cycle) * mix('roll') + this.lean.value;
-    head.pitch = Math.sin(cycle * 2 - 0.9) * mix('pitch') + this.tip.value + chest * 0.35;
+    head.up = up + chest;
+    head.side = sway;
+    head.forward = Math.sin(bounce) * mix('up') * 0.3;
+    head.roll = -Math.sin(cycle - 0.25) * mix('roll') + this.lean.value;
+    // Eyes hold on to what they look at while the head moves around them. That is why walking does not look shaky to us.
+    head.pitch = -Math.atan(up / GAIT.gaze) * GAIT.hold + this.tip.value + chest * 0.35;
+    head.yaw = Math.atan(sway / GAIT.gaze) * GAIT.hold;
+    head.steps = this.steps;
+    head.effort = this.effort;
     return landed;
   }
 }

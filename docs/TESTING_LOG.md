@@ -1,4 +1,15 @@
 # Testing log
+## 2026-12-26, version 0.9.1: walking and footsteps
+| Check | Result |
+|---|---|
+| Type check, production build | Pass |
+| Unit tests | 224 of 224 pass, 8 new |
+| Dropped steps on an empty floor, 36,648 updates in 18 directions | 668 before, 0 now |
+| Change of speed of the head from one update to the next, on average | Up and down 30% less, sideways 43% less, roll 58% less |
+| Browser, hall at 144 pictures a second: walking, stopping, running | No jumps; seven steps in turn, left and right, the last one quiet |
+| Footsteps measured in the browser | All recorded versions loaded. Walking is about as loud as a drawer or door nearby, sneaking barely above silence |
+
+**Not tested:** how the steps sound to a person, how walking feels with a real mouse, other browsers.
 ## 2026-12-26, version 0.9.0: hands, news, menu sound, transfer, gauges
 | Check | Result |
 |---|---|

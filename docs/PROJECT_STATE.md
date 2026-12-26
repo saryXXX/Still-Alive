@@ -26,7 +26,7 @@ Updated 2026-12-26
 - Phone with missed calls, a city alert and messages from Nadia over the first five days. The first decision, stay or leave, is the answer to her. It is final, saved, and changes later messages and suggestions.
 - The television is on from the start. Its broadcast changes on days 2, 3 and 6 and ends after day 9. Captions on screen. It can be switched off and goes dark with the power.
 - One suggestion at a time shows a new player what to do next. It can be switched off in the pause menu.
-- Sound for steps on three floors, everything that opens, taps, meals, breath, heartbeat, wind, city, distant sirens, and a cough next door. Closed doors muffle. The city falls silent over the days. Four volumes in the pause menu and on the title screen.
+- Recorded footsteps on wood, tiles and carpet. Sound for everything that opens, taps, meals, breath, heartbeat, wind, city, distant sirens, and a cough next door. Closed doors muffle. The city falls silent over the days. Four volumes in the pause menu and on the title screen.
 - The menu has its own storm, room and music.
 - One click moves items between bag and container, Shift takes the whole stack.
 - Gauges, breath, state of the body and time can be hidden with H. Dangers still show.

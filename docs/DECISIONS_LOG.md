@@ -68,3 +68,6 @@
 | 2026-12-26 | The broadcast follows the real clock, not the steps of the game | On a slow computer picture and voice would drift apart | Game steps |
 | 2026-12-26 | One click moves one item, Shift the whole stack | Asked for by the user; no question can be answered wrongly and nothing is lost | Whole stack at once |
 | 2026-12-26 | No disease in the body line | It is not simulated yet; showing it would pretend | A placeholder |
+| 2026-12-26 | Real recordings for footsteps (download approved by the user) | Calculated steps sounded artificial, and this is the sound heard most often | Better synthesis |
+| 2026-12-26 | A step the physics engine drops is tried again, only where no wall is touched | It stopped the player for one picture; near walls a retry pressed the body into them | Splitting the movement, a larger gap to the floor (both measured, both worse) |
+| 2026-12-26 | The head turns against its own movement (`GAIT.gaze`) | Eyes do the same, so what is ahead stays still while the body moves | Less movement altogether |

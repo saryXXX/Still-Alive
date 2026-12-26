@@ -179,8 +179,7 @@ export class Run {
     }, step);
     if (!landed) return;
     const { x, z } = player.position;
-    const gain = player.crouching ? 0.1 : 0.2 + 0.16 * Math.min(1, player.speed / MOVEMENT.run);
-    this.bus.emit('sound', { name: apartment.floorAt(x - APARTMENT_ORIGIN[0], z - APARTMENT_ORIGIN[2]), at: null, gain });
+    this.bus.emit('step', { floor: apartment.floorAt(x - APARTMENT_ORIGIN[0], z - APARTMENT_ORIGIN[2]), fall: landed });
   }
 
   /** In the same space as a running broadcast. */

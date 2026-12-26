@@ -1,6 +1,7 @@
 import type { Vec3 } from '../physics/Physics';
 import recordings from '../story/recordings.json';
 import type { Levels } from '../ui/settings';
+import steps from './steps.json';
 import { RATE, SOUND_NAMES, isLoop, synthesize, variantsOf, type SoundName } from './synth';
 
 /** What the player can set the loudness of. */
@@ -18,6 +19,8 @@ export interface PlayOptions {
   /** World position. Without one the sound is in the listener's own head or all around. */
   at?: Vec3;
   gain?: number;
+  /** From -1 at the left ear to 1 at the right, for sounds without a place. */
+  pan?: number;
   rate?: number;
   /** Highest note that gets through, for sounds behind doors and walls. */
   hz?: number;
@@ -40,6 +43,19 @@ export interface Speaker {
   /** A recorded line, from `into` seconds after its start. */
   voice(id: string, into: number, options?: PlayOptions): Playing;
 }
+/** Takes the single steps out of the file. Browsers may add a little silence in front, so each begins where it can be heard. */
+export function* cutSteps(all: Float32Array): Generator<{ name: SoundName; variant: number; samples: Float32Array }> {
+  const slot = Math.round(steps.slot * RATE);
+  let at = 0;
+  for (const [name, count] of Object.entries(steps.names)) for (let variant = 0; variant < count; variant++, at += slot) {
+    const part = all.subarray(at, at + slot), top = part.reduce((most, x) => Math.max(most, Math.abs(x)), 0);
+    const start = Math.max(0, part.findIndex((x) => Math.abs(x) > top * 0.05) - Math.round(0.002 * RATE));
+    const samples = part.slice(start, start + Math.round(0.42 * RATE)), fade = 40;
+    for (let i = 0; i < fade; i++) { samples[i]! *= i / fade; samples[samples.length - 1 - i]! *= i / fade; }
+    yield { name: name as SoundName, variant, samples };
+  }
+}
+
 const SILENT: Playing = { set() {}, move() {}, stop() {} };
 
 /** Owns the browser's audio. Sounds are generated on this computer, so nothing is downloaded. */
@@ -106,6 +122,7 @@ export class AudioManager implements Speaker {
     if (this.preparing) return;
     this.preparing = true;
     void this.fetchVoices();
+    void this.fetchSteps();
     const all = [...EARLY, ...SOUND_NAMES.filter((name) => !EARLY.includes(name))].flatMap((name) => Array.from({ length: variantsOf(name) }, (_, i): [SoundName, number] => [name, i]));
     const worker = new Worker(new URL('./generator.ts', import.meta.url), { type: 'module' });
     let left = all.length;
@@ -171,6 +188,17 @@ export class AudioManager implements Speaker {
     }));
   }
 
+  /** Recorded footsteps, all in one file. Until they are here, or if they never come, generated ones are heard. */
+  private async fetchSteps(): Promise<void> {
+    if (typeof OfflineAudioContext === 'undefined') return;
+    try {
+      const answer = await fetch(`${import.meta.env.BASE_URL}sound/steps.mp3`);
+      if (!answer.ok) throw new Error(`${answer.status}`);
+      const all = (await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await answer.arrayBuffer())).getChannelData(0);
+      for (const { name, variant, samples } of cutSteps(all)) this.buffers.set(`${name}${variant}`, samples);
+    } catch (error) { console.warn('The recorded footsteps are missing.', error); }
+  }
+
   private decode(id: string): void {
     const data = this.voices.get(id);
     if (this.context && data instanceof ArrayBuffer) this.context.decodeAudioData(data).then((buffer) => this.voices.set(id, buffer), (error: unknown) => console.warn(`Recording ${id} cannot be played.`, error));
@@ -182,7 +210,7 @@ export class AudioManager implements Speaker {
     return this.source(context, this.buffer(context, name, variant), isLoop(name), OF[name] ?? 'effects', options, options.into);
   }
 
-  private source(context: AudioContext, buffer: AudioBuffer, loops: boolean, channel: Channel, { at, gain = 1, rate = 1, hz = 16000, echo = 0, seconds, fade = 0.36 }: PlayOptions, into = 0): Playing {
+  private source(context: AudioContext, buffer: AudioBuffer, loops: boolean, channel: Channel, { at, gain = 1, pan = 0, rate = 1, hz = 16000, echo = 0, seconds, fade = 0.36 }: PlayOptions, into = 0): Playing {
     const source = context.createBufferSource();
     source.buffer = buffer;
     source.loop = loops;
@@ -196,17 +224,21 @@ export class AudioManager implements Speaker {
     source.connect(wall).connect(level);
     const { dry, wet: room } = this.channels.get(channel)!;
     let place: PannerNode | null = null;
+    let side: StereoPannerNode | null = null;
     let send: GainNode | null = null;
     if (at) {
       place = new PannerNode(context, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 1, rolloffFactor: 0.9, positionX: at[0], positionY: at[1], positionZ: at[2] });
       level.connect(place).connect(dry);
+    } else if (pan) {
+      side = new StereoPannerNode(context, { pan });
+      level.connect(side).connect(dry);
     } else level.connect(dry);
     if (echo > 0) {
       send = context.createGain();
       send.gain.value = echo;
       level.connect(send).connect(room);
     }
-    source.onended = () => { for (const node of [source, wall, level, place, send]) node?.disconnect(); };
+    source.onended = () => { for (const node of [source, wall, level, place, side, send]) node?.disconnect(); };
     source.start(0, into);
     const stop = (fade = 0.25) => {
       level.gain.cancelScheduledValues(context.currentTime);

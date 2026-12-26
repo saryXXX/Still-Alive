@@ -73,6 +73,11 @@ describe('hearing', () => {
     expect(new Set(names())).toEqual(new Set(['stepStone']));
     heard.length = 0;
     wait(2);
+    // At most the other foot, drawn up quietly.
+    expect(names().length).toBeLessThanOrEqual(1);
+    expect(heard.every(({ options }) => options.gain! < 0.2)).toBe(true);
+    heard.length = 0;
+    wait(2);
     expect(names()).toEqual([]);
     // About three steps in 2 metres, not a rattle.
     stand(9.6, 5.05); walkTo(5, 5.05);

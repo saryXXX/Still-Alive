@@ -8,18 +8,22 @@ export const MOVEMENT = {
   walk: 1.9,
   run: 3.9,
   crouch: 1,
-  /** How quickly speed follows the keys. Higher is snappier. */
-  response: 13,
+  /** How quickly speed follows the keys. Higher is snappier. A body gets going more slowly than it stops. */
+  start: 7.5,
+  stop: 10,
   stepHeight: 0.3,
   reach: 1.9,
 } as const;
 
 /** How the head moves with the body: metres and radians at full walking and running speed. */
 export const GAIT = {
-  /** Length of one step in metres. Also sets the rhythm of the footsteps. */
-  stride: { walk: 0.74, run: 1.08, crouch: 0.62 },
-  walk: { up: 0.016, side: 0.012, roll: 0.0045, pitch: 0.0028 },
-  run: { up: 0.034, side: 0.021, roll: 0.0105, pitch: 0.0062 },
+  /** Length of one step in metres. Also sets the rhythm of the footsteps: 127 a minute walking, 167 running, as real people do. */
+  stride: { walk: 0.9, run: 1.4, crouch: 0.66 },
+  walk: { up: 0.017, side: 0.013, roll: 0.0036 },
+  run: { up: 0.036, side: 0.02, roll: 0.0075 },
+  /** Distance in metres of the point the eyes hold on to, and how firmly, 0 to 1. */
+  gaze: 2.6,
+  hold: 0.8,
   crouched: 0.65,
   lean: 0.016,
   turnLean: 0.011,

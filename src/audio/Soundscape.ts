@@ -2,6 +2,7 @@ import { ambienceAt } from '../balance/ambience';
 import type { Run } from '../core/Run';
 import { GROUND } from '../inventory/Belongings';
 import type { Vec3 } from '../physics/Physics';
+import type { Footfall } from '../player/Gait';
 import { APARTMENT_ORIGIN as O } from '../world/apartment/Apartment';
 import type { Spoken } from '../story/broadcast';
 import type { PlayOptions, Playing, Speaker } from './AudioManager';
@@ -43,6 +44,7 @@ export class Soundscape {
     const { bus } = run;
     this.off.push(
       bus.on('sound', ({ name, at, gain, seconds }) => this.near(name, at, gain, seconds)),
+      bus.on('step', ({ floor, fall }) => this.step(floor, fall)),
       bus.on('city:cut', ({ what }) => {
         if (run.sleeping) return;
         if (what === 'power') this.near('powerDown', FRIDGE, 1);
@@ -71,9 +73,17 @@ export class Soundscape {
     return { ...muffle(clear), clear };
   }
 
+  /** How much the walls around the player give back. */
+  private get echo(): number { return { bathroom: 0.55, kitchen: 0.32, hall: 0.34, living: 0.2, bedroom: 0.16 }[this.here as string] ?? 0.2; }
+
+  /** A careful step is not only quieter but duller: the heel no longer knocks. Left and right are a little apart. */
+  private step(floor: SoundName, { foot, force }: Footfall): void {
+    this.speaker.play(floor, { gain: 0.5 * force ** 0.75, hz: 700 + 8500 * force ** 1.3, rate: 1.03 - 0.07 * force, pan: foot * 0.13, echo: this.echo * 0.8 });
+  }
+
   /** A single sound from a place in the apartment, or from the player when no place is given. */
   near(name: SoundName, at: Vec3 | null, gain = 1, seconds?: number): void {
-    const echo = { bathroom: 0.55, kitchen: 0.32, hall: 0.34, living: 0.2, bedroom: 0.16 }[this.here as string] ?? 0.2;
+    const { echo } = this;
     if (!at) return this.speaker.play(name, { gain, echo, ...(seconds ? { seconds } : {}) });
     const { gain: through, hz } = this.hears(this.run.apartment.roomAt(at[0], at[2]));
     this.speaker.play(name, { at: world(at), gain: gain * through, hz, echo, ...(seconds ? { seconds } : {}) });

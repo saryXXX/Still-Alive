@@ -1,3 +1,4 @@
+import type { Footfall } from '../player/Gait';
 import type { SoundName } from '../audio/synth';
 import type { Vec3 } from '../physics/Physics';
 import type { Meal } from '../inventory/Belongings';
@@ -16,6 +17,8 @@ export interface GameEvents {
   'player:died': { cause: Cause };
   /** Something made a noise. `at` is in apartment coordinates, null for the player's own body. */
   'sound': { name: SoundName; at: Vec3 | null; gain?: number; seconds?: number };
+  /** A foot of the player comes down on this kind of floor. */
+  'step': { floor: 'stepWood' | 'stepStone' | 'stepSoft'; fall: Footfall };
   /** The phone received something. */
   'phone:message': { count: number };
   'phone:call': Record<string, never>;

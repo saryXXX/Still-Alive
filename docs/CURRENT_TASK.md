@@ -1,11 +1,12 @@
 # Current task: playtest B
-Status: phase 8 finished. Version 0.9.0 is online, together with 0.8.2 (phone, inventory, walking, reaching hand).
+Status: phase 8 finished. Version 0.9.1 (smoother walking, real footsteps) is online.
 
 To see a later day in the development build: open `/?day=60`. The run starts on that day at 07:00, with food aged as if the days had passed.
 
 ## To judge while playing (start a new game, with headphones if possible)
 - Does walking feel natural, or does the view move too much? The pause menu can switch it off.
 - Does the reaching hand help, or does it get in the way?
+- Is walking smooth now, and do the footsteps sound real and not too loud?
 - Do the hands look and move like real ones?
 - Does the news before waking up (77 seconds) pull you in, or is it too long?
 - Is the menu music quiet enough, and does the storm sound real?

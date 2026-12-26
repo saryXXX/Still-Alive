@@ -1,4 +1,11 @@
 # Changelog
+## 0.9.1 (2026-12-26)
+- Fixed: walking stuttered. The physics engine dropped a step completely about once every one to two seconds.
+- Fixed: the player could get stuck on the edge of an open door instead of sliding past it.
+- Smoother walking: the view is drawn between two updates on fast screens, no jolt when a foot lands, softer starts and stops, and the eyes hold on to what is ahead.
+- Longer, calmer steps: 127 a minute walking and 167 running, instead of 154 and 216. Turning while walking no longer slides.
+- Real footsteps, recorded on wood, tiles and carpet: heel and toe, 6 or 7 versions for each floor, left and right a little apart. Careful steps are duller, not only quieter. After stopping, the other foot is drawn up.
+
 ## 0.9.0 (2026-12-26)
 - Real hands: a free, anatomical hand model with joints replaces the sculpted ones. Fingers close around what they hold, open before they grasp, and never pass through it. Skin with folds, nails, veins and palm lines, and a forearm that bends at the wrist.
 - A new run begins the night before: an emergency warning, then three reports of Kestrel News that get worse until the signal is lost. E, Space, Enter, Esc or the button skips it.
