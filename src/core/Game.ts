@@ -13,6 +13,10 @@ import { MealView } from '../world/meals/MealView';
 import { loadShapes } from '../world/meals/shapes';
 import { ItemIcons } from '../ui/ItemIcons';
 import { newGameScreen } from '../ui/NewGameScreen';
+import { AudioManager } from '../audio/AudioManager';
+import { Soundscape } from '../audio/Soundscape';
+import { phoneScreen } from '../ui/PhoneScreen';
+import { BEDSIDE, OPENING_SECONDS, eyelids, openingPose } from './Opening';
 import { browserFiles } from '../save/browserFiles';
 import { SaveError, type RunState } from '../save/RunState';
 import { SaveBook, type Entry, type Slot } from '../save/SaveBook';
@@ -67,6 +71,13 @@ export class Game {
   /** Closes the note or inventory on screen. Game time keeps running behind it. */
   private overlay: { keys: readonly string[]; close: () => void } | null = null;
   private bag: InventoryView | null = null;
+  /** Seconds until the phone is up and its messages open. */
+  private reading: number | null = null;
+  private readonly audio = new AudioManager();
+  private sounds: Soundscape | null = null;
+  private heardCough = false;
+  /** Seconds since the player began to wake up, while the opening plays. */
+  private opening: { seconds: number; lids: [HTMLElement, HTMLElement] } | null = null;
   /** The sleep question or the dark screen, whose clock has to keep up. */
   private night: { element: HTMLElement; onEscape?: () => void; refresh(): void } | null = null;
   /** What the city lost while the player slept. */
@@ -97,6 +108,7 @@ export class Game {
     this.icons = new ItemIcons(this.renderer, this.roomLight);
     this.input.onUse = () => this.use();
     this.input.onBag = () => this.openBag();
+    this.input.onPhone = () => this.usePhone();
     this.input.onFill = () => {
       const ml = this.run?.fill();
       if (ml) this.runView?.say(en.filled((ml / 1000).toFixed(2)));
@@ -109,11 +121,17 @@ export class Game {
     this.library.then((library) => this.prepare(library)).catch(console.error);
     // Reported when the player starts; until then it only must not count as unhandled.
     this.shapes.catch(() => {});
+    this.audio.volume = this.settings.volume;
+    for (const act of ['pointerdown', 'keydown'] as const) addEventListener(act, () => this.audio.wake(), { capture: true });
     this.resize();
     addEventListener('resize', () => this.resize());
     addEventListener('keydown', (event) => {
       if (event.repeat) return;
-      if (this.overlay?.keys.includes(event.code)) {
+      if (this.opening && ['KeyE', 'Space', 'Enter', 'Escape'].includes(event.code)) {
+        event.preventDefault();
+        this.getUp();
+      }
+      else if (this.overlay?.keys.includes(event.code)) {
         event.preventDefault();
         this.overlay.close();
       }
@@ -152,6 +170,10 @@ export class Game {
 
   /** Takes the current run off the stage. Its saves stay. */
   private leaveRun(): void {
+    this.sounds?.dispose();
+    this.sounds = null;
+    this.opening = null;
+    this.audio.hush(1);
     this.input.active = false;
     this.input.release();
     if (this.run) {
@@ -185,9 +207,11 @@ export class Game {
       const day = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('day')) : 0;
       if (day > 1) run.clock.advanceMinutes((day - 1) * MINUTES_PER_DAY);
       run.startedAt = run.clock.totalMinutes;
-      this.input.reset(0);
+      const [x, y, z] = BEDSIDE.at;
+      run.player.stand([x + APARTMENT_ORIGIN[0], y + APARTMENT_ORIGIN[1] + 0.02, z + APARTMENT_ORIGIN[2]]);
+      this.input.reset(BEDSIDE.yaw, BEDSIDE.pitch);
       return run;
-    }, 'current', 'sleep');
+    }, ['current', 'sleep'], true);
   }
 
   private load(entry: Entry): void { this.continueFrom(() => this.saves.load(entry.id)); }
@@ -199,13 +223,13 @@ export class Game {
       const { yaw, pitch, crouch } = state.player;
       this.input.reset(yaw, pitch, crouch);
       return run;
-    }, 'current');
+    }, ['current']);
   }
 
   /** Loads what is needed, puts a run on the stage and saves it into these slots. */
-  private async launch(make: (materials: Materials) => Promise<Run>, ...slots: Slot[]): Promise<void> {
+  private async launch(make: (materials: Materials) => Promise<Run>, slots: Slot[], wakesUp = false): Promise<void> {
     if (this.loading) return;
-    try { await this.stage(make, slots); } catch (error) {
+    try { await this.stage(make, slots, wakesUp); } catch (error) {
       this.loading = false;
       this.leaveRun();
       if (error instanceof SaveError) this.show(brokenSaveScreen(error.reason, error.message, () => this.showTitle()));
@@ -213,7 +237,7 @@ export class Game {
     }
   }
 
-  private async stage(make: (materials: Materials) => Promise<Run>, slots: Slot[]): Promise<void> {
+  private async stage(make: (materials: Materials) => Promise<Run>, slots: Slot[], wakesUp: boolean): Promise<void> {
     this.loading = true;
     // Asked for now, because browsers only allow it right after a click or key press.
     this.input.lock();
@@ -229,7 +253,7 @@ export class Game {
     this.now.set(...this.run.eye);
     this.before.copy(this.now);
     this.stride = this.sway = 0;
-    this.runView = new RunScreen(this.run, () => this.pause());
+    this.runView = new RunScreen(this.run, this.settings, () => this.pause());
     const day = dayLightAt(this.run.clock.hours);
     this.cityPower = this.run.utilities.power ? CITY_POWER : 0;
     this.backdrop.relight(day, this.cityPower, CITY_GAIN);
@@ -240,15 +264,41 @@ export class Game {
       const text = en.needs[need][state];
       if (text && !run.sleeping) runView.say(text);
     });
+    run.bus.on('phone:message', () => { if (!run.sleeping) runView.say(en.newMessage); });
+    this.heardCough = run.clock.totalMinutes > run.startedAt + 240;
     run.bus.on('clock:hour', () => { this.saveDue ||= run.difficulty.values.saving === 'autoOnly'; });
     const { skin, matte: food } = this.materials!;
     this.meal = new MealView(this.backdrop.scene, this.run.apartment.items, shapes, { skin, food }, () => this.reducedMotion.matches);
+    this.meal.onMouthful = (drink) => run.bus.emit('sound', { name: drink ? 'gulp' : 'bite', at: null, gain: 0.5 });
     await this.renderer.compileAsync(this.backdrop.scene, this.eyes);
     this.meal.prepare(this.renderer, this.eyes);
     for (const kind of ITEM_KINDS) this.icon(kind);
+    this.sounds = new Soundscape(run, this.audio, {
+      onCough: () => { if (!this.heardCough) { this.heardCough = true; runView.say(en.coughing); } },
+    });
     this.loading = false;
-    this.resume();
+    if (wakesUp) this.wakeFirst(); else this.resume();
     void this.save(...slots);
+  }
+
+  /** The first morning: darkness, a phone, a ceiling. Any key gets up at once. */
+  private wakeFirst(): void {
+    this.paused = false;
+    this.input.active = false;
+    const lids: [HTMLElement, HTMLElement] = [el('div', { className: 'lid top' }), el('div', { className: 'lid bottom' })];
+    this.opening = { seconds: 0, lids };
+    this.show({ element: el('main', { className: 'screen opening-screen', onclick: () => this.getUp() }, ...lids, el('p', { className: 'opening-hint' }, en.skipOpening)) });
+    if (!this.input.locked) this.input.lock();
+  }
+
+  private getUp(): void {
+    if (!this.opening) return;
+    this.opening = null;
+    this.now.set(...this.run!.eye);
+    this.before.copy(this.now);
+    this.resume();
+    // The first thing anyone does is look at what is buzzing.
+    this.usePhone();
   }
 
   /** Loading stopped. Says so and offers a fresh start, which fetches everything again. */
@@ -276,11 +326,15 @@ export class Game {
 
   /** Sends one texture per frame while the title shows, so starting a run is quick. */
   private warmUp(): void {
+    this.audio.prepare();
     const next = this.waiting.pop();
     if (next) this.renderer.initTexture(next);
   }
 
   private pause(): void {
+    this.opening = null;
+    this.sounds?.pause();
+    this.audio.hush(0);
     this.input.active = false;
     this.paused = true;
     this.clearOverlay();
@@ -292,6 +346,7 @@ export class Game {
     this.show(pauseScreen({
       settings: this.settings,
       onResume: () => this.resume(),
+      onVolume: () => { this.audio.volume = this.settings.volume; },
       onSave: this.run!.difficulty.values.saving === 'anytime' ? () => this.save('manual') : null,
       onQuit: async () => {
         const saved = await this.save('current');
@@ -320,6 +375,7 @@ export class Game {
 
   private resume(): void {
     this.paused = false;
+    this.audio.hush(this.run?.sleeping ? 0.12 : 1);
     this.input.sensitivity = this.settings.sensitivity;
     if (this.run?.sleeping) {
       this.goDark();
@@ -328,6 +384,34 @@ export class Game {
     if (this.runView) this.show(this.runView);
     this.input.active = true;
     if (!this.input.locked) this.input.lock();
+  }
+
+  /** P: answer, hang up, or take the phone out of the pocket and read. */
+  private usePhone(): void {
+    const { run, meal } = this;
+    if (!run || !meal) return;
+    const { call, story } = run;
+    if (call.active) return call.hangUp();
+    if (meal.busy) return;
+    if (!story.state.phone) return this.runView?.say(en.phone.none);
+    run.bus.emit('sound', { name: 'cloth', at: null, gain: 0.35 });
+    if (call.phase === 'ringing') { call.answer(); meal.takePhone('call'); return; }
+    meal.showPhone('messages', 0, story.unread);
+    meal.takePhone('look');
+    this.reading = 0.6;
+  }
+
+  /** Keeps the phone in the hand in step with the call and the message list. */
+  private holdPhone(step: number): void {
+    const { call } = this.run!, meal = this.meal!;
+    if (this.reading !== null && (this.reading -= step) <= 0) {
+      this.reading = null;
+      this.showOver(phoneScreen(this.run!, () => this.closeOverlay()), ['KeyP', 'KeyE']);
+    }
+    if (meal.phoneUse !== 'call') return;
+    // The tap comes 1.2 seconds after the hand began to move.
+    meal.showPhone(call.phase === 'answering' && call.time < 1.2 ? 'incoming' : call.active ? 'talking' : 'ended', call.phase === 'talking' ? call.time + 0.8 : 0, 0);
+    if (!call.active) meal.putAway();
   }
 
   private use(): void {
@@ -346,6 +430,7 @@ export class Game {
 
   private askSleep(): void {
     const { run } = this;
+    if (run!.call.active) return this.runView?.say(en.call.finishFirst);
     if (!run!.needs.tired) return this.runView?.say(en.sleep.notTired);
     const screen = sleepScreen(run!, (hours) => { run!.sleep(hours); this.goDark(); }, () => this.closeOverlay());
     this.showOver(screen, ['KeyE']);
@@ -356,6 +441,7 @@ export class Game {
   private goDark(): void {
     const { run } = this;
     this.input.active = false;
+    this.audio.hush(0.12, 1.5);
     this.clearOverlay();
     const inBed = run!.sleeping!.quality === 1;
     const wake = () => { if (run!.sleeping) { run!.wake(); this.wakeUp('rested'); } };
@@ -380,6 +466,8 @@ export class Game {
   private die(cause: Cause): void {
     this.input.active = false;
     this.paused = true;
+    this.sounds?.pause();
+    this.audio.hush(0, 2.5);
     this.clearOverlay();
     this.input.release();
     const run = this.run!;
@@ -451,6 +539,8 @@ export class Game {
   }
 
   private clearOverlay(): void {
+    this.reading = null;
+    if (this.meal?.phoneUse === 'look') this.meal.putAway();
     this.overlay = null;
     this.bag?.dispose();
     this.bag = null;
@@ -466,6 +556,13 @@ export class Game {
     const { run, input } = this;
     if (!run) { this.titleSeconds += step; return; }
     if (this.paused || this.loading) return;
+    this.sounds?.update(step);
+    if (this.opening) {
+      this.opening.seconds += step;
+      run.update(step, NO_INPUT, BEDSIDE.yaw, BEDSIDE.pitch);
+      if (this.opening.seconds >= (this.reducedMotion.matches ? 5.8 : OPENING_SECONDS)) this.getUp();
+      return;
+    }
     if (run.sleeping) {
       const { hours } = run.sleeping;
       const how = run.sleepOn((step * hours * 60) / (SLEEP.screenSeconds.base + SLEEP.screenSeconds.perHour * hours));
@@ -483,6 +580,7 @@ export class Game {
     run.update(step, input.active ? input.move : NO_INPUT, input.yaw, input.pitch);
     if (run.needs.died) return this.die(run.needs.died);
     if (this.saveDue) void this.save('current');
+    this.holdPhone(step);
     this.meal?.update(step);
     this.now.set(...run.eye);
     this.blend = 0;
@@ -521,9 +619,22 @@ export class Game {
     eyes.position.x += Math.cos(this.input.yaw) * side;
     eyes.position.z -= Math.sin(this.input.yaw) * side;
     eyes.rotation.set(this.input.pitch + (this.meal?.headTilt ?? 0), this.input.yaw, 0);
+    if (this.opening) this.lookFromBed();
+    this.audio.listen(eyes.position.toArray(), eyes.rotation.y, eyes.rotation.x);
     backdrop.follow(eyes, seconds);
     renderer.render(backdrop.scene, eyes);
     this.meal?.render(renderer, eyes);
+  }
+
+  private lookFromBed(): void {
+    const { seconds, lids } = this.opening!, open = eyelids(seconds);
+    lids[0].style.transform = `translateY(${-open * 135}%)`;
+    lids[1].style.transform = `translateY(${open * 135}%)`;
+    // With reduced motion the player is already up, and only the eyes open.
+    if (this.reducedMotion.matches) return;
+    const { at, yaw, pitch, roll } = openingPose(seconds);
+    this.eyes.position.set(at[0] + APARTMENT_ORIGIN[0], at[1] + APARTMENT_ORIGIN[1], at[2] + APARTMENT_ORIGIN[2]);
+    this.eyes.rotation.set(pitch, yaw, roll);
   }
 
   private resize(): void {

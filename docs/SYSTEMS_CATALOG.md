@@ -25,5 +25,10 @@
 | Room light | `world/apartment/materials.ts`, `Apartment.relight` | Verified in browser | apartment |
 | Models and soft shapes | `world/apartment/models.ts`, `shapes.ts`, `tools/` | Verified in browser | apartment, city |
 | Automatic resolution | `core/AdaptiveResolution.ts` | Tested | game |
+| Generated sounds | `audio/synth.ts`, `audio/generator.ts` | Tested, measured, not yet listened to | audio player |
+| Audio player | `audio/AudioManager.ts`, `public/voice/`, `tools/record-voices.py` | Verified in browser by measuring | game, settings |
+| What is heard where | `audio/Soundscape.ts`, `audio/hearing.ts`, `balance/ambience.ts` | Tested and measured in browser | run events, doors, power, days |
+| Opening | `core/Opening.ts`, `Game.wakeFirst` | Tested and verified in browser | game |
+| Story, messages, goals | `story/`, `ui/PhoneScreen.ts`, `world/meals/phone.ts` | Tested and verified in browser | run, saves, phone, television |
 
 Planned systems and their order: `MILESTONE_1_PLAN.md`.

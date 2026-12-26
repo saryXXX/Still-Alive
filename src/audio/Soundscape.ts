@@ -1,0 +1,163 @@
+import { ambienceAt } from '../balance/ambience';
+import type { Run } from '../core/Run';
+import { GROUND } from '../inventory/Belongings';
+import type { Vec3 } from '../physics/Physics';
+import { APARTMENT_ORIGIN as O } from '../world/apartment/Apartment';
+import type { Spoken } from '../story/broadcast';
+import type { PlayOptions, Playing, Speaker } from './AudioManager';
+import { clarity, muffle, type Place } from './hearing';
+import type { SoundName } from './synth';
+
+const world = ([x, y, z]: Vec3): Vec3 => [x + O[0], y + O[1], z + O[2]];
+const FRIDGE: Vec3 = [8.3, 0.4, 3.9];
+const STREET: Vec3 = [5.5, -6, -14];
+/** The flat behind the hall wall, where nobody should be. */
+const NEXT_DOOR: Vec3 = [6.4, 1.2, 7.4];
+/** Real seconds between two rounds of a phone nobody has looked at. */
+const RINGS = { soon: 5, later: 24, soonTimes: 7 } as const;
+
+/** Turns what happens in a run into sound: near things, muffled rooms, the city, and the player's own body. */
+export class Soundscape {
+  private readonly loops: { city: Playing; wind: Playing; hum: Playing };
+  private readonly off: (() => void)[] = [];
+  private siren = 25;
+  private cough: number;
+  private ring = 0.6;
+  private rings = 0;
+  private heart = 0;
+  private breath = 0;
+  private handled = 0;
+  private readonly voices: Record<'tv' | 'nadia', { id: string | null; playing: Playing | null }> = { tv: { id: null, playing: null }, nadia: { id: null, playing: null } };
+  private hum = 1;
+
+  constructor(
+    private readonly run: Run, private readonly speaker: Speaker,
+    private readonly options: { random?: () => number; onCough?: () => void } = {},
+  ) {
+    this.cough = 70 + this.random() * 40;
+    this.loops = {
+      city: speaker.loop('city', { gain: 0 }), wind: speaker.loop('wind', { gain: 0 }),
+      hum: speaker.loop('hum', { gain: 0, at: world(FRIDGE) }),
+    };
+    if (!run.utilities.power) this.hum = 0;
+    const { bus } = run;
+    this.off.push(
+      bus.on('sound', ({ name, at, gain, seconds }) => this.near(name, at, gain, seconds)),
+      bus.on('city:cut', ({ what }) => {
+        if (run.sleeping) return;
+        if (what === 'power') this.near('powerDown', FRIDGE, 1);
+        else speaker.play('pipes', { gain: 0.5, hz: 1400, echo: 0.3 });
+      }),
+      bus.on('player:need', ({ need, state }) => { if (need === 'food' && !run.sleeping) speaker.play('growl', { gain: state === 'low' ? 0.35 : 0.55 }); }),
+      bus.on('phone:message', () => { this.rings = 0; this.ring = 0; }),
+      bus.on('phone:call', () => { this.ring = 0; }),
+      run.belongings.listen((place) => {
+        // Values such as freshness change everywhere at once, without anyone touching anything.
+        if (place === null || this.handled > 0) return;
+        this.handled = 0.12;
+        const own = place === GROUND || run.belongings.carried.some((store) => store.id === place);
+        speaker.play(own && place !== GROUND ? 'cloth' : 'putDown', { gain: 0.4, echo: 0.1 });
+      }),
+    );
+  }
+
+  private random = (): number => (this.options.random ?? Math.random)();
+
+  /** The room the player's ears are in. */
+  private get here(): Place { const { x, z } = this.run.player.position; return this.run.apartment.roomAt(x - O[0], z - O[2]); }
+
+  private hears(from: Place): { gain: number; hz: number; clear: number } {
+    const clear = clarity(from, this.here, this.run.apartment.passages);
+    return { ...muffle(clear), clear };
+  }
+
+  /** A single sound from a place in the apartment, or from the player when no place is given. */
+  near(name: SoundName, at: Vec3 | null, gain = 1, seconds?: number): void {
+    const echo = { bathroom: 0.55, kitchen: 0.32, hall: 0.34, living: 0.2, bedroom: 0.16 }[this.here as string] ?? 0.2;
+    if (!at) return this.speaker.play(name, { gain, echo, ...(seconds ? { seconds } : {}) });
+    const { gain: through, hz } = this.hears(this.run.apartment.roomAt(at[0], at[2]));
+    this.speaker.play(name, { at: world(at), gain: gain * through, hz, echo, ...(seconds ? { seconds } : {}) });
+  }
+
+  /** `seconds` is real time. */
+  update(seconds: number): void {
+    const { run, speaker } = this;
+    this.handled -= seconds;
+    const { day, hours } = run.clock;
+    const city = ambienceAt(day, hours, run.utilities.power);
+    const window = this.hears('outside');
+    // The city comes through the glass, so it is dull everywhere and nearly gone in the hall.
+    const outside = Math.min(1, window.clear / 0.2);
+    this.loops.city.set(city.city * (0.25 + 0.75 * outside), 260 + 640 * outside);
+    this.loops.wind.set(city.wind * (0.2 + 0.8 * outside), 300 + 1500 * outside);
+
+    const fridge = this.hears('kitchen');
+    this.hum += ((run.utilities.power ? 1 : 0) - this.hum) * (1 - Math.exp(-seconds * 1.2));
+    this.loops.hum.set(0.34 * this.hum * fridge.gain, fridge.hz);
+    this.broadcast();
+    this.speak('nadia', run.call.speaking, { gain: 0.8 });
+    if (run.sleeping) return;
+
+    if (city.sirenEvery !== null && (this.siren -= seconds) <= 0) {
+      this.siren = city.sirenEvery * 60 * (0.5 + this.random());
+      const side = this.random() * 60 - 30;
+      speaker.play('siren', { at: world([STREET[0] + side, STREET[1], STREET[2]]), gain: 3.2 * window.gain, hz: 500 + 500 * outside });
+    }
+    if (city.coughEvery !== null && (this.cough -= seconds) <= 0) {
+      this.cough = city.coughEvery * 60 * (0.6 + this.random() * 0.8);
+      const wall = this.hears('neighbour');
+      speaker.play('cough', { at: world(NEXT_DOOR), gain: 2.6 * wall.gain, hz: Math.max(420, wall.hz * 1.25) });
+      // Told in words only where it can be heard.
+      if (wall.clear > 0.05) this.options.onCough?.();
+    }
+    if (run.call.phase === 'ringing') {
+      if ((this.ring -= seconds) <= 0) { this.ring = 2.6; this.pocket(); }
+    } else if (run.call.active) this.ring = 4;
+    else if (run.story.unread > 0 && run.story.network && (this.ring -= seconds) <= 0) {
+      this.rings++;
+      // Messages that come later ring twice. The first ones ring until someone looks.
+      const first = run.story.state.read === 0;
+      this.ring = first ? (this.rings < RINGS.soonTimes ? RINGS.soon : RINGS.later) : this.rings < 2 ? 2.4 : Infinity;
+      this.pocket();
+    }
+    const { health, winded, stamina } = run.needs;
+    if (health < 0.35 && (this.heart -= seconds) <= 0) {
+      this.heart = 0.75 + health;
+      speaker.play('heart', { gain: 0.75 * (1 - health / 0.35) + 0.12 });
+    }
+    if ((winded || stamina < 0.3) && (this.breath -= seconds) <= 0) {
+      this.breath = winded ? 1.15 : 1.5;
+      speaker.play('breath', { gain: winded ? 0.55 : 0.3 });
+    }
+  }
+
+  /** The phone in the trouser pocket. */
+  private pocket(): void { this.speaker.play('buzz', { gain: 0.5, hz: 1500 }); }
+
+  private broadcast(): void {
+    const { tv } = this.run.apartment, now = tv.speaking, { gain, hz } = this.hears('living');
+    // Three notes each time the programme begins again.
+    if (now && now.id !== this.voices.tv.id && now.id.endsWith('-0') && now.into < 0.5 && !this.run.sleeping) this.near('notes', tv.at, 0.5);
+    this.speak('tv', now, { at: world(tv.at), gain: 1.2 * gain * (this.run.call.active ? 0.35 : 1), hz });
+  }
+
+  /** Keeps a recording in step with its words, also after a pause or a loaded game. */
+  private speak(who: 'tv' | 'nadia', now: Spoken | null, options: PlayOptions): void {
+    const voice = this.voices[who], id = this.run.sleeping ? null : now?.id ?? null;
+    if (id === voice.id) return voice.playing?.set(options.gain ?? 1, options.hz);
+    voice.playing?.stop(0.12);
+    voice.id = id;
+    voice.playing = id ? this.speaker.voice(id, now!.into, options) : null;
+  }
+
+  /** While paused nobody speaks. The line goes on afterwards. */
+  pause(): void {
+    for (const voice of Object.values(this.voices)) { voice.playing?.stop(0.05); voice.playing = null; voice.id = null; }
+  }
+
+  dispose(): void {
+    this.pause();
+    for (const off of this.off) off();
+    for (const loop of Object.values(this.loops)) loop.stop(0.6);
+  }
+}

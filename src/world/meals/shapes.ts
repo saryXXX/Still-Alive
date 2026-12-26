@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../../physics/Physics';
 import { MORSELS, buildMorsel, type Morsel } from './bites';
-import { buildForearm, buildHand, grip, pinch } from './hands';
+import { buildForearm, buildHand, grip, holdPhone, pinch } from './hands';
 
 /** A few hand shapes fit everything to within two millimetres. */
 export const GRIPS = [0.031, 0.036, 0.044];
@@ -20,6 +20,7 @@ export function* sculptAll(part: Part): Generator<[name: string, shape: Shape]> 
   if (part === 'hands') {
     for (const size of GRIPS) yield [`grip ${size}`, buildHand(grip(size))];
     for (const size of PINCHES) yield [`pinch ${size}`, buildHand(pinch(size))];
+    yield ['phone', buildHand(holdPhone())];
     const { skin, sleeve } = buildForearm();
     yield ['forearm', { geometry: skin, wrist: NONE }];
     yield ['sleeve', { geometry: sleeve, wrist: NONE }];

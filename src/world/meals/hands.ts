@@ -38,6 +38,17 @@ export function pinch(thickness: number): Pose {
   };
 }
 
+/** A phone that faces the player: fingers behind it and around its left edge, thumb over the right edge. */
+export function holdPhone(): Pose {
+  return {
+    fingers: [0.021, 0.002, -0.0165, -0.034].map((y, i) => [
+      [0.05, y * 1.1 - 0.004, -0.027], [0.012, y + 0.004, -0.0225], [-0.027, y + 0.001, -0.0165], [-0.0445 + (i === 3 ? 0.002 : 0), y - 0.003, -0.001],
+    ]),
+    thumb: [[0.062, -0.062, -0.012], [0.055, -0.03, 0.002], [0.047, 0.001, 0.0125], [0.03, 0.02, 0.0145]],
+    wrist: [0.068, -0.112, -0.03],
+  };
+}
+
 const SKIN = rgb('#b08a73'), WARM = rgb('#a87362'), NAIL = rgb('#cfae9f'), SHADE = rgb('#7d594a');
 const FINGER = [0.0104, 0.0092, 0.0083, 0.0072], THICK = [1, 1.03, 0.98, 0.86];
 

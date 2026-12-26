@@ -1,3 +1,5 @@
+import type { SoundName } from '../audio/synth';
+import type { Vec3 } from '../physics/Physics';
 import type { Meal } from '../inventory/Belongings';
 import type { Cause, Need, NeedState } from '../player/Needs';
 
@@ -12,6 +14,11 @@ export interface GameEvents {
   /** A need fell to a worse state. */
   'player:need': { need: Need; state: Exclude<NeedState, 'fine'> };
   'player:died': { cause: Cause };
+  /** Something made a noise. `at` is in apartment coordinates, null for the player's own body. */
+  'sound': { name: SoundName; at: Vec3 | null; gain?: number; seconds?: number };
+  /** The phone received something. */
+  'phone:message': { count: number };
+  'phone:call': Record<string, never>;
 }
 
 type Listener<T> = (payload: T) => void;

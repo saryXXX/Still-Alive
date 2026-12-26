@@ -11,6 +11,8 @@ import { APARTMENT_ORIGIN, ARRIVAL, Apartment, START } from '../world/apartment/
 import { Bed, Openable, Tap, type Interactable, type UseResult } from '../world/apartment/interactables';
 import type { Materials, RoomLight } from '../world/apartment/materials';
 import { supply } from '../world/apartment/supplies';
+import { Call } from '../story/Call';
+import { Story } from '../story/Story';
 import { EventBus } from './EventBus';
 import { GameClock, MINUTES_PER_DAY } from './GameClock';
 import { Utilities } from './Utilities';
@@ -28,6 +30,10 @@ export class Run {
   readonly player: PlayerController;
   readonly utilities: Utilities;
   readonly needs: Needs;
+  readonly story: Story;
+  readonly call: Call;
+  /** Metres walked since the last footstep. */
+  private walked = 0;
   /** Set while the player sleeps. */
   sleeping: { readonly hours: number; readonly until: number; readonly quality: number } | null = null;
   /** Clock minutes when this run began, for telling how long it lasted. */
@@ -49,6 +55,9 @@ export class Run {
     this.needs = new Needs(difficulty.values.needsRate, this.bus);
     this.apartment = new Apartment(this.physics, materials, light, this.belongings);
     if (!saved) supply(this.belongings, difficulty.values, seed);
+    this.story = new Story(this.clock, this.bus, this.belongings);
+    this.call = new Call(this.story, this.bus);
+    this.apartment.onNoise = (name, at, seconds) => this.bus.emit('sound', { name, at, ...(seconds ? { seconds } : {}) });
     // Before food ages, so the hour after a cut already counts as warm.
     this.utilities = new Utilities(this.clock, this.bus, difficulty.values);
     this.bus.on('city:cut', ({ what }) => {
@@ -84,6 +93,7 @@ export class Run {
       player: { at: [x, y, z], yaw: look.yaw, pitch: look.pitch, crouch: look.crouch },
       city: { power: this.utilities.power, water: this.utilities.water },
       belongings: this.belongings.save(), things: this.apartment.save(),
+      story: this.story.state,
       bodies: this.apartment.bodies.map(({ thing, at, turn }) => ({ id: thing.id, pack: thing.pack, at, turn })),
     } satisfies RunState);
   }
@@ -98,6 +108,7 @@ export class Run {
     Object.assign(this.utilities, saved.city);
     if (!saved.city.power) this.apartment.cutPower();
     if (!saved.city.water) this.apartment.cutWater();
+    this.story.restore(saved.story);
     this.player.stand(saved.player.at, saved.player.crouch);
   }
 
@@ -114,6 +125,7 @@ export class Run {
     const earliest = clock.totalMinutes + SUCCESSOR.afterHours * 60;
     const morning = (Math.ceil((earliest - SUCCESSOR.atHour * 60) / MINUTES_PER_DAY) * 24 + SUCCESSOR.atHour) * 60;
     clock.advanceMinutes(morning - clock.totalMinutes);
+    this.story.passOn();
     needs.renew();
     this.today = { kcal: 0, ml: 0 };
     this.startedAt = clock.totalMinutes;
@@ -150,7 +162,35 @@ export class Run {
     this.apartment.update(step, player);
     const { overloaded, pace } = this.belongings;
     player.update(overloaded || needs.winded ? { ...input, run: false } : input, yaw, step, pace * needs.pace);
+    this.footsteps(step);
+    this.watch(step);
     this.focus = this.lookingAt(yaw, pitch);
+  }
+
+  private footsteps(step: number): void {
+    const { player, apartment } = this;
+    if (player.speed < 0.25) { this.walked = 0.3; return; }
+    this.walked += player.speed * step;
+    if (this.walked < (player.crouching ? 0.62 : player.speed > MOVEMENT.walk * 1.15 ? 1.08 : 0.74)) return;
+    this.walked = 0;
+    const { x, z } = player.position;
+    const gain = player.crouching ? 0.1 : 0.2 + 0.16 * Math.min(1, player.speed / MOVEMENT.run);
+    this.bus.emit('sound', { name: apartment.floorAt(x - APARTMENT_ORIGIN[0], z - APARTMENT_ORIGIN[2]), at: null, gain });
+  }
+
+  /** In the same space as a running broadcast. */
+  get hearsTelevision(): boolean {
+    const { x, z } = this.player.position;
+    const room = this.apartment.roomAt(x - APARTMENT_ORIGIN[0], z - APARTMENT_ORIGIN[2]);
+    return this.apartment.tv.on && (room === 'living' || room === 'kitchen');
+  }
+
+  /** Television, phone and messages. */
+  private watch(step: number): void {
+    const { apartment, story, clock } = this;
+    apartment.tv.play(step, clock.day);
+    story.update(step, this.hearsTelevision && apartment.tv.speaking !== null);
+    this.call.update(step);
   }
 
   /** Goes to sleep. Call `sleepOn` until it reports how the player woke up. */
@@ -178,6 +218,7 @@ export class Run {
   wake(how: Waking = 'rested'): Waking {
     const onFloor = (this.sleeping?.quality ?? 1) < 1;
     this.sleeping = null;
+    if (!onFloor) this.story.reach('sleep');
     this.needs.stamina = this.needs.mostStamina;
     this.player.rise(onFloor ? 0.3 : 0.85);
     return how;
@@ -187,7 +228,10 @@ export class Run {
   get exhausted(): boolean { return this.needs.rest <= 0 && !this.needs.died && !this.sleeping; }
   collapse(): void { this.sleep(SLEEP.collapse.hours, SLEEP.collapse.quality); }
 
-  use(): UseResult { return this.focus?.use(this.player) ?? null; }
+  use(): UseResult {
+    if (this.focus?.id === 'front-door') this.story.reach('door');
+    return this.focus?.use(this.player) ?? null;
+  }
 
   /** Opens the container in view, if there is one, and returns its name. */
   search(): string | null {

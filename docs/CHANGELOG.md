@@ -1,4 +1,11 @@
 # Changelog
+## 0.8.0 (2026-12-26)
+- A new run now begins in bed, with a phone that will not stop buzzing in your pocket. P takes it out.
+- The phone: missed calls, an emergency alert, and messages from Nadia over the first days. Your answer to her is your first decision. Say that you are coming, and she calls to tell you what to bring.
+- The television repeats a city broadcast that changes as the days pass, read by a real voice, with captions.
+- Short suggestions lead a new player through the first morning. You can switch them off.
+- Sound: footsteps, doors, water, meals, your own body, the city and the flat next door. Doors and walls muffle what is behind them.
+- Volume in the pause menu. Older saves still open.
 ## 0.7.1 (2026-12-26)
 - Fixed: the walls around the windows were almost black by day, most of all in the bedroom at the start of a run.
 ## 0.7.0 (2026-12-26)

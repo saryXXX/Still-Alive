@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { LAYER, type Physics, type Vec3 } from '../../physics/Physics';
+import type { SoundName } from '../../audio/synth';
+import type { Passage } from '../../audio/hearing';
 import { en } from '../../i18n/en';
 import { CARRY, type Climate } from '../../balance/items';
 import { Belongings } from '../../inventory/Belongings';
@@ -10,7 +12,7 @@ import { ItemViews } from '../items/ItemViews';
 import { Builder, hollow, type Colour } from './Builder';
 import { cushion, drape, duvet, garment, heap, piping, shroud, sleeve } from './shapes';
 import { BESIDE_WALL, Frame, type Facing, type Finish, type Shelf } from './Frame';
-import { Bag, Bed, Body, Curtains, Flap, Hinge, Interactable, Lamp, Note, Openable, Reply, Shutter, Slide, Tap, type NoteName, type ThingName, type Walker } from './interactables';
+import { Bag, Bed, Body, Curtains, Flap, Hinge, Interactable, Lamp, Note, Openable, Reply, Shutter, Slide, Tap, Television, type NoteName, type ThingName, type Walker } from './interactables';
 import { ROOMS, WINDOWS, lit, type Materials, type RoomLight, type RoomName } from './materials';
 import { picture } from './textures';
 
@@ -48,6 +50,24 @@ export class Apartment {
   private clockFace: { texture: THREE.CanvasTexture; context: CanvasRenderingContext2D; label: string } | null = null;
 
   readonly items: ItemViews;
+  readonly tv = new Television('tv');
+  /** Called for every sound something in the apartment makes. */
+  onNoise: (name: SoundName, at: Vec3, seconds?: number) => void = () => {};
+
+  roomAt(x: number, z: number): RoomName {
+    if (z < 4.25) return x < 3.85 ? 'bedroom' : x < 7.95 ? 'living' : 'kitchen';
+    return x < 2.65 ? 'bathroom' : 'hall';
+  }
+
+  /** Room doors, and how far each is open. */
+  get passages(): Passage[] { return this.doors.map(({ door, rooms }) => ({ rooms, open: door.openness })); }
+
+  /** What the feet land on. */
+  floorAt(x: number, z: number): 'stepWood' | 'stepStone' | 'stepSoft' {
+    if ((x > 4.5 && x < 7 && z > 1.15 && z < 2.95) || (x > 2.2 && x < 2.95 && z > 1.75 && z < 3.15)) return 'stepSoft';
+    const room = this.roomAt(x, z);
+    return room === 'kitchen' || room === 'bathroom' ? 'stepStone' : 'stepWood';
+  }
 
   constructor(physics: Physics, private readonly materials: Materials, private readonly light: RoomLight, private readonly belongings = new Belongings()) {
     this.b = new Builder(physics, materials, APARTMENT_ORIGIN);
@@ -111,6 +131,7 @@ export class Apartment {
       own[name].addScaledVector(outside, glow * (x[1] - x[0]) * (y[1] - y[0]) * 0.27);
     }
     for (const { lamp, room } of this.lamps) if (lamp.on) own[room].addScaledVector(new THREE.Vector3(1, 0.8, 0.6), lamp.power * 0.034);
+    if (this.tv.on) own.living.addScaledVector(new THREE.Vector3(0.62, 0.8, 1), 0.07);
     const total = Object.fromEntries(ROOMS.map((room) => [room, own[room].clone()])) as Record<RoomName, THREE.Vector3>;
     const share = (a: RoomName, b: RoomName, amount: number) => {
       total[a].addScaledVector(own[b], amount);
@@ -127,7 +148,7 @@ export class Apartment {
   /** The city's electricity stops: lamps and the alarm clock go dark. */
   cutPower(): void {
     this.powered = false;
-    for (const thing of this.things) if (thing instanceof Lamp) thing.cutPower();
+    for (const thing of this.things) if (thing instanceof Lamp || thing instanceof Television) thing.cutPower();
   }
 
   /** Every door, drawer and lamp, by id. */
@@ -196,6 +217,7 @@ export class Apartment {
   private add = <T extends Interactable>(thing: T): T => {
     if (this.things.some((other) => other.id === thing.id)) throw new Error(`Two things share the id ${thing.id}`);
     this.things.push(thing);
+    thing.noise = (name) => this.onNoise(name, thing.at);
     return thing;
   };
 
@@ -654,7 +676,7 @@ export class Apartment {
     });
     stream.traverse((child) => { child.castShadow = false; });
     b.root.add(stream);
-    const tap = this.add(new Tap(id, stream));
+    const tap = this.add(new Tap(id, stream, (seconds) => this.onNoise('water', spout, seconds)));
     tap.at = spout;
     b.owned({ thing: tap }, () => { b.touch(...reach); });
   }
@@ -765,7 +787,7 @@ export class Apartment {
     b.ball('gloss', '#c4b89c', [4.03, 1.19, 2.42], [0.07, 0.07, 0.07]);
     b.model('plant-small', [4.04, 1.457, 1.74], 0.6);
 
-    // Television on a low cabinet. The broadcast comes with the opening (phase 8).
+    // Television on a low cabinet, left on.
     const v = this.frame(6.3, 4.2, 'north');
     const low = 0.62, stand: Vec3 = [7.05, 0, 4.03];
     b.model('tv-cabinet', stand, Math.PI, { scale: low });
@@ -781,6 +803,9 @@ export class Apartment {
     v.box(matte('#2a2c30'), [0.82, 0.112, 0.06], [1.07, 0.16, 0.24], { round: 0.006, touch: false });
     v.box(gloss('#15171a'), [0.2, 0.49, 0.16], [1.3, 1.13, 0.2], { round: 0.008 });
     v.box(gloss('#07090b'), [0.212, 0.506, 0.2], [1.288, 1.118, 0.202], { touch: false });
+    this.add(this.tv).at = v.at(0.75, 0.81, 0.2);
+    b.owned({ thing: this.tv }, () => v.touch([0.2, 0.49, 0.15], [1.3, 1.13, 0.215]));
+    this.tvScreen(v.at(0.75, 0.812, 0.2035));
     v.box(matte('#1b1c1f'), [0.55, 0.42, 0.1], [0.95, 0.432, 0.28], { round: 0.005 });
     v.box(matte('#1b1c1f'), [0.7, 0.43, 0.16], [0.8, 0.55, 0.18]);
 
@@ -795,6 +820,46 @@ export class Apartment {
       c.fillStyle = '#c2a35d'; c.beginPath(); c.moveTo(0, ch); c.lineTo(0, ch * 0.88); c.lineTo(cw, ch * 0.7); c.lineTo(cw, ch); c.fill();
     });
     this.ceilingLamp('living', [5.75, 2.25, 2.1], 9, false, 'drum', [{ at: [5.02, 1.12, 4.2], facing: 'north' }]);
+  }
+
+  /** The broadcast is a plain card with the words being read: this city has no studio left. */
+  private tvScreen(at: Vec3): void {
+    if (!Apartment.canDraw) return;
+    const texture = picture(1024, 582, () => {});
+    texture.anisotropy = 8;
+    const c = (texture.image as HTMLCanvasElement).getContext('2d')!;
+    const material = new THREE.MeshBasicMaterial({ map: texture });
+    const mesh = this.b.mesh(new THREE.PlaneGeometry(1.076, 0.612), material, at, [0, Math.PI, 0]);
+    mesh.castShadow = mesh.receiveShadow = false;
+    mesh.visible = false;
+    this.tv.onScreen = (text, state) => {
+      mesh.visible = state !== 'off';
+      if (state === 'off') return;
+      const back = c.createLinearGradient(0, 0, 0, 582);
+      back.addColorStop(0, '#1c3346'); back.addColorStop(1, '#0e1b27');
+      c.fillStyle = state === 'on' ? back : '#101215';
+      c.fillRect(0, 0, 1024, 582);
+      const font = (size: number) => `600 ${size}px Bahnschrift, "Arial Narrow", sans-serif`;
+      c.textBaseline = 'alphabetic';
+      if (state === 'noSignal') {
+        c.fillStyle = '#7d858c'; c.font = font(44); c.textAlign = 'center';
+        c.fillText(en.broadcast.noSignal, 512, 304);
+      } else {
+        c.fillStyle = '#b8432f'; c.fillRect(0, 0, 1024, 92);
+        c.fillStyle = '#f3ede2'; c.font = font(46); c.textAlign = 'left';
+        c.fillText(en.broadcast.title, 48, 62);
+        c.font = font(50);
+        const rows: string[] = [''];
+        for (const word of (text ?? '').split(' ')) {
+          const longer = `${rows.at(-1)!} ${word}`.trim();
+          if (c.measureText(longer).width > 920) rows.push(word); else rows[rows.length - 1] = longer;
+        }
+        rows.forEach((row, i) => c.fillText(row, 48, 190 + i * 64));
+        c.fillStyle = 'rgb(243 237 226 / 0.65)'; c.font = font(30);
+        c.fillText(en.broadcast.footer, 48, 546);
+      }
+      texture.needsUpdate = true;
+    };
   }
 
   private kitchen(): void {

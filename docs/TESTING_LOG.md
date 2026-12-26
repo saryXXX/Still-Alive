@@ -1,4 +1,31 @@
 # Testing log
+## 2026-12-26, real voices and Nadia's call
+| Check | Result |
+|---|---|
+| Type check, production build | Pass |
+| Unit tests | 180 of 180 pass |
+| Recordings | All 29 exist, words equal the captions, length fits. Pronunciation signs read through, 5 corrected |
+| Browser: wake up, phone out of the pocket, answer "coming", ringing, answering, call to the end, list arrives | Pass, no errors |
+| Browser, measured above 250 Hz | News -20 dB in its room and -32 dB in the bedroom, Nadia -20 dB (both lowered by about 2 dB afterwards) |
+
+**Not tested:** the recordings were not listened to by Claude. The game was stepped by hand because the window was covered, so smoothness was not judged.
+
+## 2026-12-26, phase 8
+| Check | Result |
+|---|---|
+| Type check, production build | Pass |
+| Unit tests | 172 of 172 pass, 60 new |
+| All 36 sounds, every version | Finite, within limits, no click at either end, loops close without a jump |
+| Opening | No jump of the camera, ends exactly where the player stands, phone in view |
+| Goals | A whole first morning for staying, and packing for leaving, in the real order and out of order |
+| Saves | Story round trip; a version 0.7 save opens without the introduction |
+| Browser: new game, phone, answer, television, pause, volume, power cut, quit | Pass, no console errors |
+| Browser, measured above 250 Hz | Television -22 dB in its room, -40 dB in the bedroom behind two doors; silent when paused and after quitting |
+
+Fixed on the way: the city was as loud as the television and covered its voice.
+
+**Not tested:** nobody has listened to the sounds yet, they were only measured. The spoken English broadcast (this computer has only French voices), headphones and spatial hearing, reduced motion in a real browser, Firefox, Safari, the RTX 4060, and a player who has never seen the game.
+
 ## 2026-12-26, dark window walls
 The wall around a window got too little light bounced back from the room, and a closed curtain gave the room almost none.
 Bedroom wall in the picture (green, 0 to 255): 07:00 curtains closed 9 to 29, noon closed 17 to 45, noon open 66 to 92. Lamp at night unchanged (100, 99). Living room and kitchen looked at by eye.

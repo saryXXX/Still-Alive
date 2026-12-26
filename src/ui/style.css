@@ -113,6 +113,31 @@ p { text-wrap: pretty; }
 .bag-side .needs { grid-template-columns: 1fr 1fr; gap: 6px 18px; }
 .bag-side .need { grid-template-columns: 48px 1fr; gap: 8px; }
 
+.goal { position: absolute; left: 28px; top: 24px; max-width: min(40ch, 60vw); font-size: 1.0625rem; line-height: 1.4; }
+.caption { position: absolute; left: 50%; bottom: 22px; width: min(52ch, 40vw); transform: translateX(-50%); text-align: center; line-height: 1.4; }
+.caption:not(:empty) { padding: 6px 12px; background: rgb(6 9 13 / 0.66); border-radius: var(--radius); }
+.slider label { flex: none; min-width: 9.5em; }
+.check { display: flex; gap: 10px; align-items: center; min-height: 40px; cursor: pointer; }
+.check input { width: 20px; height: 20px; accent-color: var(--accent); }
+
+/* Waking up: two lids over the whole view. */
+.opening-screen { overflow: hidden; }
+.lid { position: absolute; left: -10%; right: -10%; height: 62%; background: #030406; box-shadow: 0 0 60px 40px #030406; }
+.lid.top { top: 0; transform-origin: top; } .lid.bottom { bottom: 0; }
+.opening-hint { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); color: var(--ink-soft); text-shadow: 0 1px 3px rgb(6 9 13 / 0.9); }
+
+.phone-screen { display: grid; place-content: safe center; justify-items: center; gap: 16px; padding: 16px; background: rgb(8 11 15 / 0.72); }
+.phone { display: flex; flex-direction: column; gap: 12px; width: min(400px, 92vw); height: min(640px, 78vh); padding: 14px 16px 16px; border: 6px solid #0c0f13; border-radius: 26px; background: #14202b; box-shadow: 0 24px 60px rgb(4 6 9 / 0.6); }
+.phone h1 { font-size: 1.5rem; }
+.phone-status { display: flex; justify-content: space-between; font-size: 0.875rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.phone-list { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; margin: 0; padding: 2px; overflow-y: auto; list-style: none; scrollbar-width: thin; scrollbar-color: #4a5d6c transparent; }
+.phone-list li { display: grid; gap: 8px; max-width: 88%; padding: 10px 12px; border-radius: 12px; background: #22313e; font-size: 0.9875rem; line-height: 1.45; }
+.phone-list .from-city { max-width: none; background: #5a2a20; }
+.phone-list .from-you { justify-self: end; margin-left: auto; background: #2f5a4c; }
+.phone-from { font-size: 0.8125rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.from-city .phone-from, .from-you .phone-from { color: #e6d9cf; }
+.phone-answers { display: grid; gap: 8px; } .phone-answers:empty { display: none; }
+
 .sleep-screen { display: grid; place-content: safe center; background: rgb(8 11 15 / 0.72); }
 .sleep-form { display: grid; gap: 18px; min-width: min(420px, 88vw); padding: 28px 32px 32px; border-radius: var(--radius); background: var(--surface); box-shadow: 0 24px 60px rgb(4 6 9 / 0.55); }
 .sleep-form h1 { font-size: 2rem; }
@@ -220,7 +245,8 @@ p { text-wrap: pretty; }
   .bag-detail { min-height: 290px; }
   .bag-detail h2 { font-size: 1.125rem; }
 }
-/* Narrow windows: messages go above the gauges and the list of keys. */
+/* Narrow windows: messages go above the gauges and the list of keys, and words from the television to the top. */
+@media (max-width: 1100px) { .caption { bottom: auto; top: 96px; width: min(52ch, 88vw); } }
 @media (max-width: 1100px) { .message { bottom: min(270px, 34%); } }
 @media (max-width: 540px) {
   .bag { grid-template-columns: minmax(0, 1fr); }

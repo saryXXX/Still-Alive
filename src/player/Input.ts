@@ -15,6 +15,7 @@ export class Input {
   active = false;
   onUse: () => void = () => {};
   onBag: () => void = () => {};
+  onPhone: () => void = () => {};
   onFill: () => void = () => {};
   /** Called when the mouse is caught or released. */
   onLockChange: (locked: boolean) => void = () => {};
@@ -29,6 +30,7 @@ export class Input {
       if (event.repeat) return;
       if (event.code === 'KeyC') this.crouch = !this.crouch;
       if (event.code === 'KeyE') this.onUse();
+      if (event.code === 'KeyP') this.onPhone();
       if (event.code === 'KeyF') this.onFill();
       if (event.code === 'Tab' || event.code === 'KeyI') this.onBag();
     });

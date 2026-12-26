@@ -1,0 +1,118 @@
+{
+ "first-0": {
+  "text": "This is the city emergency broadcast. Good morning.",
+  "seconds": 3.46
+ },
+ "first-1": {
+  "text": "A new respiratory disease is spreading in all districts. We do not yet know how it began.",
+  "seconds": 5.8
+ },
+ "first-2": {
+  "text": "Many people feel well for days before they fall ill. They can still pass it on.",
+  "seconds": 5.01
+ },
+ "first-3": {
+  "text": "Stay at home. Keep your distance from others, even if you know them.",
+  "seconds": 4.01
+ },
+ "first-4": {
+  "text": "Drink enough water, and eat fresh food before it spoils.",
+  "seconds": 3.69
+ },
+ "first-5": {
+  "text": "Count your supplies today. Shops will not be refilled this week.",
+  "seconds": 3.86
+ },
+ "first-6": {
+  "text": "Hospitals can no longer take new patients.",
+  "seconds": 2.56
+ },
+ "first-7": {
+  "text": "If you must go outside, go alone, keep it short, and wash when you return.",
+  "seconds": 4.41
+ },
+ "second-0": {
+  "text": "This is the city emergency broadcast. Here is what we know today.",
+  "seconds": 4.36
+ },
+ "second-1": {
+  "text": "Trains and buses have stopped. The station is closed.",
+  "seconds": 3.44
+ },
+ "second-2": {
+  "text": "If someone in your home is ill, open a window and stay in another room.",
+  "seconds": 4.5
+ },
+ "second-3": {
+  "text": "Fill clean containers with water while the pressure holds.",
+  "seconds": 3.51
+ },
+ "second-4": {
+  "text": "Do not call for an ambulance. Nobody will answer.",
+  "seconds": 3.25
+ },
+ "third-0": {
+  "text": "This is the city emergency broadcast. I will keep this short.",
+  "seconds": 3.83
+ },
+ "third-1": {
+  "text": "We no longer have numbers to report. Most of us here have gone home.",
+  "seconds": 4.24
+ },
+ "third-2": {
+  "text": "Electricity will be kept on for as long as the plant can run without people.",
+  "seconds": 4.59
+ },
+ "third-3": {
+  "text": "If you hear someone coughing, do not be cruel to them. Keep your distance, and leave water.",
+  "seconds": 5.28
+ },
+ "recording-0": {
+  "text": "This is an automated message.",
+  "seconds": 2.07
+ },
+ "recording-1": {
+  "text": "No new information is available.",
+  "seconds": 2.06
+ },
+ "recording-2": {
+  "text": "Stay at home. Stay apart. Stay alive.",
+  "seconds": 2.36
+ },
+ "call-0": {
+  "text": "You picked up. Oh, thank God.",
+  "seconds": 2.32
+ },
+ "call-1": {
+  "text": "You're really coming? Okay. Okay, listen, this line won't hold for long.",
+  "seconds": 4.79
+ },
+ "call-2": {
+  "text": "Don't come with empty hands. There is nothing left here. The shops are just shelves.",
+  "seconds": 5.0
+ },
+ "call-3": {
+  "text": "Bring everything you can carry. Water first. Then tins, anything that keeps.",
+  "seconds": 5.35
+ },
+ "call-4": {
+  "text": "And look in your bathroom for medicine. Nobody here has any left.",
+  "seconds": 3.66
+ },
+ "call-5": {
+  "text": "Batteries, matches, candles, take those too. People trade for them now.",
+  "seconds": 4.58
+ },
+ "call-6": {
+  "text": "Put it all in the backpack, not in bags. You'll want your hands free.",
+  "seconds": 4.0
+ },
+ "call-7": {
+  "text": "And if someone is coughing on the stairs, you wait. Promise me.",
+  "seconds": 3.55
+ },
+ "call-8": {
+  "text": "I have to go. Just, get here. Please.",
+  "seconds": 3.18
+ }
+}

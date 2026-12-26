@@ -5,6 +5,7 @@ import type { Builder } from '../apartment/Builder';
 import { boundsOf, type ModelName } from '../apartment/models';
 import type { ItemViews } from '../items/ItemViews';
 import { MORSELS, type HandFood } from './bites';
+import { PhoneModel, type PhoneFace } from './phone';
 import { GRIPS, PINCHES, type Shapes } from './shapes';
 
 /** Drawn after the room, so hands never sink into a wall or a worktop. */
@@ -25,6 +26,8 @@ interface Act {
   nods: readonly number[];
   /** Leans the head back while drinking, in radians. */
   lean?: readonly [from: number, until: number, angle: number];
+  /** Waits at this moment until it is released. */
+  hold?: number;
 }
 export type Meal = ItemKind | 'tap';
 type Contents = 'beans' | 'tomatoes' | 'jam' | 'sardines';
@@ -52,6 +55,19 @@ const SPOONED = ['beans', 'tomatoes', 'jam', 'sardines'] as const;
 /** Everything that can be eaten or drunk must be playable. */
 export const canPlay = (kind: ItemKind) => kind in TIPPED || kind in MORSELS || (SPOONED as readonly string[]).includes(kind);
 
+const POCKET: readonly [Vec3, Vec3] = [[0.16, -0.5, -0.2], [-1.1, 0, -0.25]];
+const READ: readonly [Vec3, Vec3] = [[0.012, -0.045, -0.27], [-0.2, -0.06, 0]];
+const EAR: readonly [Vec3, Vec3] = [[0.112, -0.07, -0.068], [-0.1, -1.5, 0.1]];
+const LOOK: Act = {
+  seconds: 1.15, hold: 0.62, nods: [],
+  arms: [{ hand: 'phone', props: [], keys: [[0, ...POCKET], [0.6, ...READ], [0.64, ...READ], [1.15, ...POCKET]] }],
+};
+/** Out of the pocket, a glance at the name, a tap, to the ear. Afterwards a glance again, and back. */
+const ANSWER: Act = {
+  seconds: 3.7, hold: 2, nods: [],
+  arms: [{ hand: 'phone', props: [], keys: [[0, ...POCKET], [0.6, ...READ], [1.12, ...READ], [1.2, [0.012, -0.047, -0.276], [-0.23, -0.06, 0]], [1.32, ...READ], [1.95, ...EAR], [2, ...EAR], [2.55, ...READ], [3.15, ...READ], [3.7, ...POCKET]] }],
+};
+
 /** The player's own hands while eating and drinking. */
 export class MealView {
   private readonly rig = new THREE.Group();
@@ -59,6 +75,10 @@ export class MealView {
   private arms: { arm: Arm; group: THREE.Group; forearm: THREE.Group; wrist: THREE.Vector3 }[] = [];
   private time = 0;
   private finish: (() => void) | null = null;
+  private readonly phone = new PhoneModel();
+  private released = false;
+  /** What the hand does with the phone, or null when it is in the pocket. */
+  phoneUse: 'look' | 'call' | null = null;
   private readonly skin: THREE.Material;
 
   constructor(
@@ -72,12 +92,15 @@ export class MealView {
     scene.add(this.rig);
   }
 
+  /** Called with every bite and gulp, at the moment it is seen. */
+  onMouthful: (drink: boolean) => void = () => {};
+
   get busy(): boolean { return this.act !== null; }
 
   /** Sends every shape to the graphics card ahead of time, so the first bite never causes a stutter. */
   prepare(renderer: THREE.WebGLRenderer, eyes: THREE.PerspectiveCamera): void {
-    for (const meal of [...EDIBLE, 'tap' as const]) {
-      this.play(meal, () => {});
+    for (const meal of [...EDIBLE, 'tap' as const, null]) {
+      if (meal) this.play(meal, () => {}); else this.takePhone('call');
       this.rig.traverse((child) => { child.visible = true; child.frustumCulled = false; });
       this.render(renderer, eyes, false);
       this.stop();
@@ -87,19 +110,38 @@ export class MealView {
   /** Starts the movement. `done` runs when the last bite or gulp is taken. */
   play(meal: Meal, done: () => void): boolean {
     if (this.act) return false;
-    this.act = this.plan(meal);
+    this.start(this.plan(meal), done);
+    return true;
+  }
+
+  /** Takes the phone out to read, or to answer and hold to the ear. It stays until `putAway`. */
+  takePhone(use: 'look' | 'call'): boolean {
+    if (this.act) return false;
+    this.phoneUse = use;
+    this.start(use === 'look' ? LOOK : ANSWER, null);
+    return true;
+  }
+
+  putAway(): void { if (this.phoneUse) this.released = true; }
+
+  /** What the screen of the phone shows. */
+  showPhone(face: PhoneFace, seconds: number, unread: number): void { this.phone.show(face, seconds, unread); }
+
+  private start(act: Act, done: (() => void) | null): void {
+    this.act = act.hold === undefined ? act : { ...act, arms: act.arms.map((arm) => ({ ...arm, props: [{ object: this.phone.object }] })) };
     this.finish = done;
+    this.released = false;
     this.time = 0;
     for (const arm of this.act.arms) this.arms.push(this.build(arm));
     this.rig.traverse((child) => child.layers.set(LAYER));
     this.rig.visible = true;
     this.pose();
-    return true;
   }
 
   stop(): void {
     this.act = null;
     this.finish = null;
+    this.phoneUse = null;
     this.rig.clear();
     this.arms = [];
     this.rig.visible = false;
@@ -107,7 +149,11 @@ export class MealView {
 
   update(seconds: number): void {
     if (!this.act) return;
+    const before = this.time;
     this.time += seconds;
+    const { hold } = this.act;
+    if (hold !== undefined && !this.released) this.time = Math.min(this.time, hold);
+    for (const at of this.act.nods) if (before < at + 0.1 && this.time >= at + 0.1) this.onMouthful(this.act.lean !== undefined);
     // Swallowed: what follows is only lowering the hands.
     if (this.finish && this.time >= this.act.seconds - 0.4) {
       const { finish } = this;
@@ -160,6 +206,7 @@ export class MealView {
 
   dispose(): void {
     this.stop();
+    this.phone.dispose();
     this.scene.remove(this.rig);
   }
 

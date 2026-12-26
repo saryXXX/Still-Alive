@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
+import type { SoundName } from '../../audio/synth';
+import { lineAt, programmeOn, type Spoken } from '../../story/broadcast';
 import { MOVEMENT } from '../../balance/movement';
 import type { Vec3 } from '../../physics/Physics';
 import { en } from '../../i18n/en';
@@ -24,6 +26,8 @@ export abstract class Interactable {
   get label(): string { return en.things[this.name]; }
   abstract get verb(): string;
   abstract use(player: Walker): UseResult;
+  /** Makes a sound where this is. The apartment connects it. */
+  noise: (name: SoundName) => void = () => {};
   /** Returns true while something moves, so shadows can follow. */
   update(_seconds: number, _player: Walker): boolean { return false; }
   /** What a save has to remember about it, or null when nothing changes. */
@@ -34,6 +38,12 @@ export abstract class Interactable {
 }
 
 const ease = (t: number) => t * t * (3 - 2 * t);
+
+/** Sounds of opening and of falling shut. Sliding things sound the same both ways, and as soon as they move. */
+const NOISES: Partial<Record<ThingName, readonly [open: SoundName, shut: SoundName]>> = {
+  door: ['doorOpen', 'doorShut'], drawer: ['drawerOpen', 'drawerShut'], cupboard: ['cupboardOpen', 'cupboardShut'], wardrobe: ['slideOpen', 'slideOpen'],
+  fridge: ['fridgeOpen', 'fridgeShut'], freezer: ['fridgeOpen', 'fridgeShut'], oven: ['metalOpen', 'metalShut'], washer: ['metalOpen', 'metalShut'], curtains: ['curtain', 'curtain'],
+};
 
 /** Anything that opens and closes. */
 export abstract class Openable extends Interactable {
@@ -47,6 +57,8 @@ export abstract class Openable extends Interactable {
 
   use(_player: Walker): UseResult {
     this.open = !this.open;
+    const [open, shut] = NOISES[this.name] ?? [];
+    if (open && (this.open || open === shut)) this.noise(open);
     return null;
   }
 
@@ -66,6 +78,10 @@ export abstract class Openable extends Interactable {
         this.stuck = 0;
       }
     } else this.stuck = 0;
+    if (this.amount === 0) {
+      const [open, shut] = NOISES[this.name] ?? [];
+      if (shut && shut !== open) this.noise(shut);
+    }
     return true;
   }
 
@@ -223,6 +239,7 @@ export class Lamp extends Interactable {
 
   use(): UseResult {
     this.wanted = !this.wanted;
+    this.noise('click');
     this.apply();
     return this.powered ? null : { say: en.noPower };
   }
@@ -242,14 +259,14 @@ export class Lamp extends Interactable {
 export class Note extends Interactable {
   constructor(id: string, name: ThingName, private readonly note: NoteName) { super(id, name); }
   get verb(): string { return en.verbs.read; }
-  use(): UseResult { return { note: this.note }; }
+  use(): UseResult { this.noise('paper'); return { note: this.note }; }
 }
 
 /** Something that only answers, such as the front door before the stairwell exists. */
 export class Reply extends Interactable {
   constructor(id: string, name: ThingName, private readonly text: string) { super(id, name); }
   get verb(): string { return en.verbs.try; }
-  use(): UseResult { return { say: this.text }; }
+  use(): UseResult { this.noise('locked'); return { say: this.text }; }
 }
 
 /** A door hinged along its bottom edge, like an oven. */
@@ -272,7 +289,7 @@ export class Bag extends Interactable {
   private taken = false;
   constructor(id: string, private readonly wear: () => void, private readonly hide: () => void) { super(id, 'backpack'); }
   get verb(): string { return en.verbs.take; }
-  use(): UseResult { this.wear(); this.state = 1; return { say: en.worePack }; }
+  use(): UseResult { this.noise('cloth'); this.wear(); this.state = 1; return { say: en.worePack }; }
   override get state(): number { return this.taken ? 1 : 0; }
   override set state(value: number) { this.taken = value !== 0; if (this.taken) this.hide(); }
 }
@@ -299,18 +316,66 @@ export class Bed extends Interactable {
 export class Tap extends Interactable {
   dry = false;
   private left = 0;
-  constructor(id: string, private readonly stream: THREE.Object3D) {
+  constructor(id: string, private readonly stream: THREE.Object3D, private readonly pour: (seconds: number) => void = () => {}) {
     super(id, 'tap');
     stream.visible = false;
   }
   get verb(): string { return en.verbs.drinkFrom; }
-  use(): UseResult { return this.dry ? { say: en.tapDry } : { sip: this }; }
+  use(): UseResult {
+    if (!this.dry) return { sip: this };
+    this.noise('locked');
+    return { say: en.tapDry };
+  }
 
   /** Lets the water run for a moment. */
-  run(seconds: number): void { this.left = Math.max(this.left, seconds); this.stream.visible = true; }
+  run(seconds: number): void { this.pour(seconds); this.left = Math.max(this.left, seconds); this.stream.visible = true; }
 
   override update(seconds: number): boolean {
     if (this.left > 0 && (this.left -= seconds) <= 0) this.stream.visible = false;
     return false;
+  }
+}
+
+/** The television. It was left on, and repeats the broadcast of the day. */
+export class Television extends Interactable {
+  private wanted = true;
+  private powered = true;
+  private seconds = 0;
+  private day = 1;
+  /** Shows a new line, no line between two, or a dark screen. */
+  onScreen: (text: string | null, state: 'off' | 'on' | 'noSignal') => void = () => {};
+  private shown = '';
+
+  constructor(id: string) { super(id, 'tv'); }
+  get on(): boolean { return this.wanted && this.powered; }
+  get verb(): string { return this.on ? en.verbs.turnOff : en.verbs.turnOn; }
+  override get state(): number { return this.wanted ? 1 : 0; }
+  override set state(value: number) { this.wanted = value !== 0; }
+
+  use(): UseResult {
+    this.wanted = !this.wanted;
+    this.seconds = 0;
+    this.noise('click');
+    return this.powered ? null : { say: en.noPower };
+  }
+
+  cutPower(): void { this.powered = false; }
+
+  /** What is being read, or null in a pause, without signal, or while off. */
+  get speaking(): Spoken | null {
+    const programme = programmeOn(this.day);
+    return this.on && programme ? lineAt(programme, this.seconds) : null;
+  }
+  get text(): string | null { return this.speaking?.text ?? null; }
+
+  play(seconds: number, day: number): void {
+    if (day !== this.day) { this.day = day; this.seconds = 0; }
+    if (this.on) this.seconds += seconds;
+    const state = !this.on ? 'off' : programmeOn(day) ? 'on' : 'noSignal';
+    // Between two lines the last one stays on the screen.
+    const { text } = this, key = state === 'on' && text === null ? this.shown : `${state}${text ?? ''}`;
+    if (key === this.shown) return;
+    this.shown = key;
+    this.onScreen(text, state);
   }
 }

@@ -7,9 +7,9 @@ A first-person survival game in the browser. The world didn't end with an explos
 **[Play the test version](https://saryxxx.github.io/Still-Alive/)** on a computer with a keyboard and mouse. The first start downloads about 10 MB.
 
 ## What works
-Your apartment on day 1: search it, take and store things, eat and drink, use the taps, switch lamps. Food goes bad, and one day the power and the water stop. Four difficulty levels.
+You wake up on day 1 to a buzzing phone and a voice in the next room. Your apartment: search it, take and store things, eat and drink, use the taps, switch lamps. Food goes bad, and one day the power and the water stop. Four difficulty levels.
 
-Runs are saved in your browser. There is no sound and no way outside yet.
+Runs are saved in your browser. Headphones help: sound tells you which room something is in. There is no way outside yet.
 
 | Key | Does |
 |---|---|

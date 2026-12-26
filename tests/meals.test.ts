@@ -1,14 +1,17 @@
 import * as THREE from 'three';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { ItemViews } from '../src/world/items/ItemViews';
 import { EDIBLE, MealView, canPlay } from '../src/world/meals/MealView';
 import { GRIPS, PINCHES, type Shape, type Shapes } from '../src/world/meals/shapes';
 import { MORSELS, buildMorsel, type Morsel } from '../src/world/meals/bites';
 import { run } from './apartmentHelpers';
 
+// The screen of the phone is drawn on a canvas, which only a browser has.
+vi.mock('../src/world/meals/phone', () => ({ PhoneModel: class { object = new THREE.Group(); show() {} dispose() {} } }));
+
 /** Stand-ins, because the shapes themselves take seconds to sculpt. */
 const shapes: Shapes = new Map<string, Shape>([
-  ...GRIPS.map((n) => `grip ${n}`), ...PINCHES.map((n) => `pinch ${n}`), 'forearm', 'sleeve',
+  ...GRIPS.map((n) => `grip ${n}`), ...PINCHES.map((n) => `pinch ${n}`), 'phone', 'forearm', 'sleeve',
   ...Object.entries(MORSELS).flatMap(([kind, { bites }]) => Array.from({ length: bites.length + 1 }, (_, i) => `${kind} ${i}`)),
 ].map((name) => [name, { geometry: new THREE.BufferGeometry(), wrist: [0, 0, 0] }]));
 
@@ -72,3 +75,17 @@ function volume(geometry: THREE.BufferGeometry): number {
   for (let i = 0; i < array.length; i += 3) sum += a.fromBufferAttribute(p, array[i]!).dot(b.fromBufferAttribute(p, array[i + 1]!).cross(c.fromBufferAttribute(p, array[i + 2]!))) / 6;
   return sum * 1e6;
 }
+
+it('the phone waits in the hand until it is put away, for reading and for a call', () => {
+  const material = new THREE.MeshBasicMaterial();
+  const view = new MealView(new THREE.Scene(), run.apartment.items as ItemViews, shapes, { skin: material, food: material }, () => false);
+  for (const [use, holds, ends] of [['look', 0.62, 1.15], ['call', 2, 3.7]] as const) {
+    expect(view.takePhone(use)).toBe(true);
+    expect(view.play('apple', () => {})).toBe(false);
+    for (let t = 0; t < 30; t += 0.1) view.update(0.1);
+    expect(view.phoneUse).toBe(use);
+    view.putAway();
+    for (let t = 0; t < ends - holds + 0.2; t += 0.1) view.update(0.1);
+    expect([view.phoneUse, view.busy]).toEqual([null, false]);
+  }
+});

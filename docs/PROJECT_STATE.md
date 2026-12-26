@@ -2,9 +2,9 @@
 Updated 2026-12-26
 
 - **Milestone:** 1, playable survival prototype
-- **Phases done:** 1 foundation, 2 difficulty core, 3 movement, 4 apartment and look rework, 5 items and inventory, plus eating animations, taps, power and water cuts, expiry dates, 6 needs, sleep and death, 7 saving and death rules
-- **Now:** the user tries phase 7
-- **Next:** phase 8, opening and sound, only when the user says so
+- **Phases done:** 1 foundation, 2 difficulty core, 3 movement, 4 apartment and look rework, 5 items and inventory, plus eating animations, taps, power and water cuts, expiry dates, 6 needs, sleep and death, 7 saving and death rules, 8 opening and sound
+- **Now:** playtest B: does the opening pull you in, and are the needs fair?
+- **Next:** phase 9, city district, only when the user says so
 
 ## Works
 - Title, difficulty choice, game clock, day and night light, pause with mouse sensitivity, quit and restart.
@@ -20,6 +20,12 @@ Updated 2026-12-26
 - Runs are saved in the browser and continue exactly where they stopped: person, items, cupboards, doors, lamps, clock, power and water. Leaving or closing the page saves.
 - Continue, load and delete on the title screen. A damaged save shows a message and leaves the others alone.
 - Death rules: Story loads any save, Survivor returns to the last waking, Harsh goes on as someone new who can find the body and its belongings, Still Alive deletes the save.
+- A new run opens in bed: darkness, a phone buzzing in your pocket, a voice behind the wall. E gets up at once. Then the hand takes the phone out.
+- The phone stays in the pocket; P takes it out. If the player says they are coming, Nadia calls: the hand answers and holds the phone to the ear, and she says what to bring. The player can walk meanwhile, or hang up.
+- Phone with missed calls, a city alert and messages from Nadia over the first five days. The first decision, stay or leave, is the answer to her. It is final, saved, and changes later messages and suggestions.
+- The television is on from the start. Its broadcast changes on days 2, 3 and 6 and ends after day 9. Captions on screen. It can be switched off and goes dark with the power.
+- One suggestion at a time shows a new player what to do next. It can be switched off in the pause menu.
+- Sound for steps on three floors, everything that opens, taps, meals, breath, heartbeat, wind, city, distant sirens, and a cough next door. Closed doors muffle. The city falls silent over the days. Volume in the pause menu.
 - Seven difficulty settings now act in the game and are shown to players: supplies you find, freshness of food, speed of needs, and the days on which electricity and water stop.
 
 ## Partial
@@ -29,8 +35,9 @@ Updated 2026-12-26
 - Painkillers, bandages, soap, candles, matches and batteries can be carried but not used yet.
 - Spoiled food is refused; illness from it comes with diseases.
 - Dishes, pots, clothes on hangers and shoes are still scenery. The oven, washing machine, TV cupboard and first shoe cupboard hold no items.
-- The television is off until phase 8. The front door only answers until phase 9.
-- No sound until phase 8.
+- The front door only answers until phase 9, also after deciding to leave. Staying or leaving changes messages and suggestions, not yet the world.
+- The news and Nadia are recordings of a computer voice (Kokoro). The other messages are text only. The phone is not an item: it cannot be dropped, and someone new after a death on Harsh has none.
+- Rain, generator, radio and other people come with weather, the city and the first survivors.
 
 ## Known issues
 - On the Intel GPU a full-resolution frame takes 12 to 21 ms by day and up to 27 ms with every lamp on, so the game lowers its resolution by itself. Not measured on the RTX 4060.

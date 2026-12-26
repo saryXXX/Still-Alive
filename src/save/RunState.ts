@@ -2,9 +2,10 @@ import { SETTING_KEYS, createProfile, type Choices } from '../balance/difficulty
 import { ITEMS } from '../balance/items';
 import type { Stack } from '../inventory/Store';
 import type { Vec3 } from '../physics/Physics';
+import { GOAL_IDS, type StoryState } from '../story/Story';
 
 /** Raise this when the shape of `RunState` changes, and add the step from the old version to MIGRATIONS. */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 3;
 
 export interface BelongingsState {
   nextUid: number;
@@ -36,14 +37,20 @@ export interface RunState {
   /** Doors, drawers, lamps and so on, by id. */
   things: Record<string, number>;
   bodies: BodyState[];
+  story: StoryState;
 }
 
 export class SaveError extends Error {
   constructor(readonly reason: 'damaged' | 'newer', detail: string) { super(detail); }
 }
 
-/** Steps that turn a save of version N into version N + 1. Empty while only version 1 exists. */
-const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {};
+/** Steps that turn a save of version N into version N + 1. */
+const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {
+  // Version 1 knew no phone or broadcast. Whoever played before needs no introduction, but the messages wait for them.
+  1: (old) => ({ ...old, version: 2, story: { read: 0, plan: null, plannedAt: 0, reached: [], guided: false } }),
+  // Version 2 had the phone beside the bed, and Nadia did not call.
+  2: (old) => ({ ...old, version: 3, story: { ...(old.story as object), calledAt: null, phone: true } }),
+};
 
 type Check = (value: unknown, path: string) => void;
 const bad = (path: string): never => { throw new SaveError('damaged', `Unexpected value at ${path}`); };
@@ -51,6 +58,7 @@ const number = (min = -Infinity, max = Infinity): Check => (v, path) => { if (ty
 const whole = (min = 0, max = Number.MAX_SAFE_INTEGER): Check => (v, path) => { number(min, max)(v, path); if (!Number.isInteger(v)) bad(path); };
 const flag: Check = (v, path) => { if (typeof v !== 'boolean') bad(path); };
 const text: Check = (v, path) => { if (typeof v !== 'string' || !v) bad(path); };
+const oneOf = (values: readonly string[]): Check => (v, path) => { if (!values.includes(v as string)) bad(path); };
 const maybe = (check: Check): Check => (v, path) => { if (v !== null) check(v, path); };
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const shape = (fields: Record<string, Check>): Check => (v, path) => {
@@ -83,6 +91,7 @@ const state = shape({
   city: shape({ power: flag, water: flag }),
   belongings: shape({ nextUid: whole(1), unpowered: maybe(number(0)), pack: flag, stores: each(list(stack)), loose: list(shape({ stack, at: point, turn: number() })) }),
   things: each(number()),
+  story: shape({ read: whole(), plan: maybe(oneOf(['stay', 'leave'])), plannedAt: number(0), calledAt: maybe(number(0)), phone: flag, reached: list(oneOf(GOAL_IDS)), guided: flag }),
   bodies: list(shape({ id: text, at: point, turn: number(), pack: flag })),
 });
 

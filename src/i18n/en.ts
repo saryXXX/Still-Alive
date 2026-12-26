@@ -1,5 +1,7 @@
 import type { LevelChoice, SettingKey } from '../balance/difficulty';
 import type { ItemKind, Quality } from '../balance/items';
+import type { MessageId, Plan } from '../story/messages';
+import type { GoalId } from '../story/Story';
 
 interface SettingText { label: string; options: readonly string[]; }
 
@@ -39,18 +41,22 @@ export const en = {
     },
   },
   sensitivity: 'Mouse sensitivity',
+  volume: 'Sound',
+  soundOff: 'Off',
+  showGoals: 'Show what I could do next',
+  skipOpening: 'E  Get up',
   controls: 'Controls',
-  controlList: { move: 'Move', look: 'Look around', use: 'Use', run: 'Run', crouch: 'Crouch', bag: 'Inventory', pause: 'Pause' },
+  controlList: { move: 'Move', look: 'Look around', use: 'Use', run: 'Run', crouch: 'Crouch', bag: 'Inventory', phone: 'Phone', pause: 'Pause' },
   mouse: 'Mouse',
   orClick: 'or click',
   clickToLook: 'Click to look around',
   putBack: 'Put back',
   loading: 'You wake up.',
-  verbs: { open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', read: 'Read', try: 'Open', take: 'Take', drinkFrom: 'Drink from', sleepIn: 'Sleep in', search: 'Search' },
+  verbs: { open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', read: 'Read', try: 'Open', take: 'Take', drinkFrom: 'Drink from', sleepIn: 'Sleep in', search: 'Search', lookAt: 'Look at' },
   things: {
     door: 'door', drawer: 'drawer', cupboard: 'cupboard', fridge: 'fridge', freezer: 'freezer', wardrobe: 'wardrobe',
     curtains: 'curtains', light: 'light', lamp: 'lamp', oven: 'oven', washer: 'washing machine', frontDoor: 'front door',
-    postcard: 'postcard', list: 'shopping list', notice: 'notice', leaflet: 'leaflet', neighbour: 'folded note', backpack: 'backpack', item: 'item', tap: 'tap', bed: 'bed', body: 'body',
+    postcard: 'postcard', list: 'shopping list', notice: 'notice', leaflet: 'leaflet', neighbour: 'folded note', backpack: 'backpack', item: 'item', tap: 'tap', bed: 'bed', body: 'body', tv: 'television',
   },
   search: 'Search',
   fill: 'Fill bottles',
@@ -63,6 +69,91 @@ export const en = {
   },
   gauges: { health: 'Health', food: 'Food', water: 'Water', rest: 'Rest' },
   breath: 'Breath',
+  goals: {
+    phone: 'Your phone is buzzing in your pocket. Press P.',
+    broadcast: 'Someone is talking in the living room. Go and listen to the television.',
+    drink: 'Your mouth is dry. Drink something: the kitchen tap still runs.',
+    pack: 'Your backpack hangs in the hall. Put it on.',
+    answer: 'Nadia is waiting for an answer. Press P for your phone.',
+    eat: 'You are staying. Eat what will not keep, and save the tins.',
+    sleep: 'Make the day last. When you are tired, sleep in your bed.',
+    supplies: 'You are leaving. Pack two litres to drink and food for a day, and whatever people could trade for.',
+    door: 'You are packed. Try the front door.',
+  } satisfies Record<GoalId, string>,
+  coughing: 'Someone is coughing behind the wall. 9B is supposed to be empty.',
+  newMessage: 'Your phone buzzes in your pocket. Press P.',
+  phone: {
+    title: 'Messages', putAway: 'Put away', none: 'You have no phone.', network: 'Network busy', noNetwork: 'No service', you: 'You', answerNadia: 'Answer Nadia',
+    senders: { nadia: 'Nadia', city: 'City health service', calls: 'Missed calls' },
+    messages: {
+      missed: 'Nadia called 7 times. No voice message.',
+      alert: 'EMERGENCY ALERT\n\nStay at home from 06:00 today. Do not go to a hospital unless you cannot breathe. Turn on your television for instructions.',
+      awake: 'Are you awake? Turn on the television. Please.',
+      choose: 'I have been calling since two. The lines keep dropping.\n\nDad says come to the coast while you still can. I think you should lock the door and wait. I do not know which of us is right.\n\nJust tell me what you are going to do.',
+      stayReply: 'Good. I think so too. Fill everything that holds water, today, while it still runs.\n\nI will write every evening.',
+      leaveReply: 'The line cut out. So you do not forget:\n\nWater, two litres. Food for a day. Medicine. Batteries, matches, candles. The backpack.\n\nAnd listen to the stairs first.',
+      stayEvening: 'We can see the hospital from here. All the windows are lit, and nobody is going in any more.\n\nI am glad you are inside.',
+      leaveEvening: 'They closed the road behind the last buses. If you come, it will be on foot, and not soon.\n\nYour bed is made up. It can wait.',
+      trains: 'All trains and buses have stopped. Do not travel to the station. It is not a shelter.',
+      dad: 'Dad coughed all night. He says it is the dust from the attic.\n\nHe has not been in the attic.',
+      lastDay: 'This service will end tonight. Keep this message. Boil water from the tap if it looks cloudy. Leave a cloth on the door if someone inside is ill.',
+      goodbye: 'One bar left on the mast and none on me. If this is the last one: I am with him, I am fine, I am washing my hands until they crack.\n\nStay alive. That is all you have to do.',
+    } satisfies Record<MessageId, string>,
+    answers: {
+      stay: { label: 'I am staying here', text: 'I am staying here. The door is locked.' },
+      leave: { label: 'I am coming to you', text: 'I am coming to you. I have to pack first.' },
+    } satisfies Record<Plan, { label: string; text: string }>,
+  },
+  /** Nadia's call after the player says they are coming. Every line is a recording: see tools/record-voices.py. */
+  call: {
+    name: 'Nadia', incoming: 'Incoming call', ended: 'Call ended', ringing: 'Nadia is calling. Press P to answer.', talking: 'On the phone with Nadia. Press P to hang up.', finishFirst: 'Finish the call first.',
+    lines: [
+      'You picked up. Oh, thank God.',
+      "You're really coming? Okay. Okay, listen, this line won't hold for long.",
+      "Don't come with empty hands. There is nothing left here. The shops are just shelves.",
+      'Bring everything you can carry. Water first. Then tins, anything that keeps.',
+      'And look in your bathroom for medicine. Nobody here has any left.',
+      'Batteries, matches, candles, take those too. People trade for them now.',
+      "Put it all in the backpack, not in bags. You'll want your hands free.",
+      'And if someone is coughing on the stairs, you wait. Promise me.',
+      'I have to go. Just, get here. Please.',
+    ],
+  },
+  broadcast: {
+    title: 'CITY EMERGENCY BROADCAST',
+    footer: 'This message repeats.',
+    noSignal: 'NO SIGNAL',
+    programmes: {
+      first: [
+        'This is the city emergency broadcast. Good morning.',
+        'A new respiratory disease is spreading in all districts. We do not yet know how it began.',
+        'Many people feel well for days before they fall ill. They can still pass it on.',
+        'Stay at home. Keep your distance from others, even if you know them.',
+        'Drink enough water, and eat fresh food before it spoils.',
+        'Count your supplies today. Shops will not be refilled this week.',
+        'Hospitals can no longer take new patients.',
+        'If you must go outside, go alone, keep it short, and wash when you return.',
+      ],
+      second: [
+        'This is the city emergency broadcast. Here is what we know today.',
+        'Trains and buses have stopped. The station is closed.',
+        'If someone in your home is ill, open a window and stay in another room.',
+        'Fill clean containers with water while the pressure holds.',
+        'Do not call for an ambulance. Nobody will answer.',
+      ],
+      third: [
+        'This is the city emergency broadcast. I will keep this short.',
+        'We no longer have numbers to report. Most of us here have gone home.',
+        'Electricity will be kept on for as long as the plant can run without people.',
+        'If you hear someone coughing, do not be cruel to them. Keep your distance, and leave water.',
+      ],
+      recording: [
+        'This is an automated message.',
+        'No new information is available.',
+        'Stay at home. Stay apart. Stay alive.',
+      ],
+    },
+  },
   needs: {
     food: { low: 'Your stomach growls.', critical: 'You are weak with hunger.', empty: 'You are starving. Eat something, or this will kill you.' },
     water: { low: 'Your mouth is dry.', critical: 'Your head pounds. You need water.', empty: 'You are badly dehydrated. Drink something, or this will kill you.' },
