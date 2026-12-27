@@ -12,12 +12,12 @@ export const NEEDS = {
   /** Use while running, compared with being awake. */
   running: 3,
   /** State on the first morning, 0 to 1. */
-  start: { health: 1, food: 0.6, water: 0.5, rest: 0.9 },
+  start: { health: 1, food: 0.6, water: 0.5, rest: 0.9, warmth: 1, wet: 0 },
   /** Below these the player is warned, 0 to 1. */
   low: 0.3,
   critical: 0.12,
   /** Health lost per day while this is completely used up. */
-  harm: { food: 0.14, water: 0.45 },
+  harm: { food: 0.14, water: 0.45, warmth: 2.6 },
   /** Health regained per day while no need is low. */
   healing: { awake: 0.1, asleep: 0.3 },
 } as const;
@@ -48,7 +48,7 @@ export const STAMINA = {
 } as const;
 
 /** Least strength after dying and waking up where the player last slept, so no save is a dead end. */
-export const SECOND_CHANCE = { health: 0.4, food: 0.2, water: 0.25, rest: 0.4 } as const;
+export const SECOND_CHANCE = { health: 0.4, food: 0.2, water: 0.25, rest: 0.4, warmth: 0.6 } as const;
 
 /** Where a death hands the world to someone new: they arrive in the morning, at least this many hours later. */
 export const SUCCESSOR = { afterHours: 12, atHour: 7 } as const;

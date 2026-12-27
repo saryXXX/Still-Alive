@@ -9,7 +9,9 @@ import type { Materials } from '../apartment/materials';
 import type { Site } from '../apartment/Site';
 import { Grocery } from './Grocery';
 import { HOME, KERB, districtAt, type Outside } from './layout';
-import { lightAt } from './light';
+import { lightAt, type PlaceLight } from './light';
+import { weatherAir } from '../air';
+import type { Conditions } from '../../core/Weather';
 import type { DistrictPlace, PlaceParts } from './Place';
 import { Pharmacy } from './Pharmacy';
 import { Stairwell } from './Stairwell';
@@ -104,6 +106,22 @@ export class District {
 
   /** How bright the outside is drawn, as for the city behind it. */
   brighten(gain: number): void { this.places.street.light.uGain.value = gain; }
+
+  /** Light of the street, for whatever falls there. */
+  get outdoors(): PlaceLight { return this.places.street.light; }
+  /** Rain, fog and snow in the street. */
+  weather(conditions: Conditions, seconds: number, here: string | null): void {
+    const { outdoors, places } = this;
+    weatherAir(outdoors, conditions, seconds);
+    // The air inside a house is clear, but not the air in front of its windows.
+    for (const name of ['stairs', 'teo', 'grocery', 'pharmacy'] as const) {
+      const { light } = places[name], window = name === 'grocery' || name === 'pharmacy' ? here !== name : here === 'street';
+      light.uHorizon.value.copy(outdoors.uHorizon.value);
+      light.uGain.value = outdoors.uGain.value;
+      light.uHaze.value = outdoors.uHaze.value;
+      light.uFog.value = window ? outdoors.uFog.value : 0;
+    }
+  }
 
   relight(day: DayLight): void { for (const site of this.sites) if (site.visible) site.relight(day); }
 

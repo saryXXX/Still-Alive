@@ -43,7 +43,9 @@ import { districtAt } from '../world/district/layout';
 import { createMaterials, createRoomLight, loadLibrary, type Library, type Materials } from '../world/apartment/materials';
 import { APARTMENT_ORIGIN, ARRIVAL } from '../world/apartment/Apartment';
 import { CityBackdrop } from '../world/CityBackdrop';
-import { dayLightAt } from '../world/dayLight';
+import { asEquinox, dayLightAt, throughWeather, type DayLight } from '../world/dayLight';
+import { Flashes, Precipitation } from '../world/Precipitation';
+import { daylightAt } from './Weather';
 import { MENU_LIGHT, MenuRoom } from '../world/MenuRoom';
 import { AdaptiveResolution } from './AdaptiveResolution';
 import { GameLoop } from './GameLoop';
@@ -117,6 +119,9 @@ export class Game {
   private lostInSleep: 'power' | 'water' | null = null;
   private readonly icons: ItemIcons;
   private meal: MealView | null = null;
+  private falling: Precipitation | null = null;
+  private readonly flashes = new Flashes();
+  private flash = 0;
   private cityPower = CITY_POWER;
   private lastChoices: Choices = choicesFor(DEFAULT_LEVEL);
   /** Seconds on the title screen. Windows across the city slowly go dark. */
@@ -223,8 +228,12 @@ export class Game {
       this.backdrop.open(false);
       this.roomLight.uAway.value.w = 0;
       this.meal?.dispose();
+      if (this.falling) this.backdrop.scene.remove(this.falling.root);
+      this.falling?.dispose();
+      this.backdrop.weather(null);
       this.run.dispose();
     }
+    this.falling = null;
     this.meal = null;
     this.run = null;
     this.runView = null;
@@ -314,18 +323,28 @@ export class Game {
     this.now.set(...this.run.eye);
     this.before.copy(this.now);
     this.runView = new RunScreen(this.run, this.settings, () => this.pause());
-    const day = dayLightAt(this.run.clock.hours);
+    const day = this.daylight(this.run);
+    const falling = this.falling = new Precipitation(this.run.district.outdoors);
+    this.backdrop.scene.add(falling.root);
     this.cityPower = this.run.utilities.power ? CITY_POWER : 0;
     this.backdrop.relight(day, this.cityPower, CITY_GAIN);
     this.run.apartment.relight(day, this.run.clock.label);
     this.run.district.brighten(CITY_GAIN);
     this.run.district.relight(day);
     const { runView, run } = this;
+    run.bus.on('weather:lightning', ({ near }) => { if (!this.reducedMotion.matches) this.flashes.strike(near); });
+    run.bus.on('step', ({ fall }) => {
+      if (run.here !== 'street' || run.sky.cover < 0.25) return;
+      const { x, y, z } = run.player.position;
+      falling.print(x, y, z, this.input.yaw, fall.foot);
+    });
     run.bus.on('city:cut', ({ what }) => { if (run.sleeping) this.lostInSleep = what; else runView.say(en.cuts[what]); });
     run.bus.on('player:need', ({ need, state }) => {
       const text = en.needs[need][state];
       if (text && !run.sleeping) runView.say(text);
     });
+    run.bus.on('weather:turn', ({ name }) => { if (!run.sleeping) runView.say(en.weather.turns[name]); });
+    run.bus.on('weather:signs', ({ name }) => { if (!run.sleeping && name in en.weather.signs) runView.say(en.weather.signs[name as keyof typeof en.weather.signs]); });
     run.bus.on('phone:message', () => { if (!run.sleeping) runView.say(en.newMessage); });
     this.heardCough = run.clock.totalMinutes > run.startedAt + 240;
     run.bus.on('clock:hour', () => { this.saveDue ||= run.difficulty.values.saving === 'autoOnly'; });
@@ -334,7 +353,9 @@ export class Game {
     this.meal.fit(innerWidth, innerHeight);
     this.meal.onMouthful = (drink) => run.bus.emit('sound', { name: drink ? 'gulp' : 'bite', at: null, gain: 0.5 });
     await progress.begin('light');
+    falling.warm(true);
     await this.renderer.compileAsync(this.backdrop.scene, this.eyes);
+    falling.warm(false);
     await progress.begin('hands');
     this.meal.prepare(this.renderer, this.eyes);
     for (const kind of ITEM_KINDS) this.icon(kind);
@@ -746,9 +767,14 @@ export class Game {
     this.bag?.needs.refresh();
     this.night?.refresh();
     this.runView?.refresh(this.paused ? 0 : seconds, this.input.locked);
-    const day = dayLightAt(run.clock.hours);
+    const passed = this.paused ? 0 : seconds;
+    this.flash = this.flashes.update(passed);
+    const day = this.daylight(run);
     this.cityPower += ((run.utilities.power ? CITY_POWER : 0) - this.cityPower) * (1 - Math.exp(-seconds * 1.4));
     backdrop.relight(day, this.cityPower, CITY_GAIN);
+    // Clouds stand still for whoever asked for less movement.
+    backdrop.weather(run.sky, this.reducedMotion.matches ? 0 : passed);
+    run.district.weather(run.sky, passed, run.here);
     run.apartment.visible = run.district.look(run.at, run.frontDoor);
     run.apartment.relight(day, run.clock.label);
     run.district.relight(day);
@@ -770,9 +796,15 @@ export class Game {
     if (this.opening) this.lookFromBed();
     this.audio.listen(eyes.position.toArray(), eyes.rotation.y, eyes.rotation.x);
     backdrop.follow(eyes, seconds);
+    this.falling?.update(run.sky, eyes.position, passed, run.here === 'street', this.reducedMotion.matches);
     renderer.render(backdrop.scene, eyes);
     this.meal?.render(renderer, eyes);
     if (this.phoneFace) { this.phoneFace.refresh(); this.meal?.dress(this.phoneFace.face, eyes); }
+  }
+
+  /** Light of this hour, season and weather. */
+  private daylight({ clock, sky }: Run): DayLight {
+    return throughWeather(dayLightAt(asEquinox(clock.hours, daylightAt(clock.totalMinutes))), sky, this.flash);
   }
 
   private lookFromBed(): void {

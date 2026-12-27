@@ -1,4 +1,18 @@
 # Changelog
+## 0.11.0 (2026-12-27)
+- Four seasons of twelve days, beginning in early autumn. Days get shorter and longer, and the temperature follows.
+- Clear sky, clouds, rain, fog, wind, thunderstorms, snow, snowstorms and heatwaves. Rain leaves puddles that mirror the street, snow covers the ground and keeps footprints, fog hides the end of the street. All of it can be seen from the windows too.
+- New gauge: warmth. Rain soaks clothes, wet clothes chill, wind makes it worse. Being cold uses up more food, and freezing kills. Clothes dry indoors.
+- Heat makes thirsty and short of breath, and food goes bad faster in a warm room. In a cold room it keeps longer.
+- The heating stops together with the city's electricity, and the flat slowly cools down.
+- Deep snow and storms slow the way outside.
+- A barometer in the hall shows the temperatures and what may be coming. The sky gives signs before severe weather. Both can be wrong, and some storms come without a sign.
+- Rain, drops on the glass, gusts, and thunder after its lightning. Heavy rain covers the cough next door, and snow quietens the city.
+- Two more difficulty settings act and are shown: how often severe weather comes, and how early it can be foreseen.
+- The state of the body names cold, wet and heat, and the season stands next to the time.
+- Fixed: nothing outside the flat ever mirrored anything. Cars, glass and floors now do.
+- Older saves keep running and get the weather.
+
 ## 0.10.0 (2026-12-27)
 - The front door opens. Nine floors of stairs lead down to the lobby and the street, and back up.
 - One block of the city to walk: a street and the mouth of an avenue between barriers, with abandoned cars, notices, street lamps that go out with the city's power, and the painted city beyond.

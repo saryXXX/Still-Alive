@@ -7,7 +7,7 @@ import { HOME } from '../district/layout';
 import { hollow, type Colour } from './Builder';
 import { cushion, drape, duvet, garment, heap, piping, sleeve } from './shapes';
 import { BESIDE_WALL, Frame, type Facing, type Finish } from './Frame';
-import { Bag, Bed, Curtains, Flap, Hinge, Interactable, Lamp, Openable, Shutter, Slide, Tap, Television } from './interactables';
+import { Bag, Barometer, Bed, Curtains, Flap, Hinge, Interactable, Lamp, Openable, Shutter, Slide, Tap, Television } from './interactables';
 import { ROOMS, WINDOWS, lit, type Materials, type RoomLight, type RoomName } from './materials';
 import { DOOR_TOP, Site, cloth, gloss, matte, metal, wood, wool, type Ground, type Opening } from './Site';
 import { picture } from './textures';
@@ -131,6 +131,32 @@ export class Apartment extends Site {
   }
 
   // ---------------------------------------------------------------- helpers
+
+  barometer!: Barometer;
+  private hangBarometer([x, y, z]: Vec3): void {
+    const { b } = this, flat: Vec3 = [Math.PI / 2, 0, 0];
+    b.tube('wood', WALNUT, [x, y, z + 0.014], 0.028, 0.1, 0.104, { turn: flat, touch: false });
+    b.tube('metal', '#c0a869', [x, y, z + 0.031], 0.01, 0.084, 0.088, { turn: flat, touch: false });
+    const face = this.printed(256, 256, (c, w = 256) => {
+      c.fillStyle = '#e9e2cd'; c.fillRect(0, 0, w, w);
+      c.translate(w / 2, w / 2);
+      for (let i = -10; i <= 10; i++) { c.save(); c.rotate((i / 10) * 1.9); c.fillStyle = i < -5 ? '#8c2f24' : '#2d2923'; c.fillRect(-1.5, -112, 3, i % 5 ? 12 : 24); c.restore(); }
+      // A cloud, half a sun and a sun, so nothing has to be read.
+      const cloud = (cx: number, cy: number) => { c.beginPath(); for (const [dx, dy, r] of [[-12, 0, 9], [0, -7, 12], [12, 0, 9]] as const) { c.moveTo(cx + dx + r, cy + dy); c.arc(cx + dx, cy + dy, r, 0, 7); } c.fill(); };
+      c.fillStyle = '#5d5a55'; cloud(-62, 22); for (const dx of [-12, 0, 12]) c.fillRect(-63 + dx, 36, 2.5, 12);
+      c.fillStyle = '#c08a2a'; c.beginPath(); c.arc(62, 26, 12, 0, 7); c.fill();
+      for (let i = 0; i < 8; i++) { c.save(); c.translate(62, 26); c.rotate((i * Math.PI) / 4); c.fillRect(-1.5, 15, 3, 7); c.restore(); }
+    }, 0.4);
+    b.mesh(new THREE.CircleGeometry(0.084, 40), face, [x, y, z + 0.0365], [0, 0, 0]);
+    const hand = new THREE.BoxGeometry(0.004, 0.07, 0.0015).translate(0, 0.026, 0);
+    const needle = b.mesh(hand, this.materials.matte, [x, y, z + 0.039], [0, 0, 0]);
+    const own = new Float32Array(hand.getAttribute('position').count * 3).fill(0.02);
+    hand.setAttribute('color', new THREE.BufferAttribute(own, 3));
+    b.ball('metal', '#c0a869', [x, y, z + 0.04], [0.007, 0.007, 0.004]);
+    const thing = this.barometer = this.add(new Barometer('barometer', needle));
+    thing.at = [x, y, z];
+    b.owned({ thing }, () => b.touch([x - 0.11, y - 0.11, z - 0.02], [x + 0.11, y + 0.11, z + 0.045]));
+  }
 
   private hangCurtains(name: 'bedroom' | 'living', colour: Colour, drop: number, open: boolean): void {
     const { b } = this;
@@ -842,6 +868,7 @@ export class Apartment extends Site {
     b.solid([9.57, 0, 5.62], [10.3, 0.57, 5.9]);
     b.model('photo-wall', [8.55, 1.4, 4.318]);
     this.paper('building-notice', 'notice', 'notice', [6.72, 1.5, 4.302], [0, 0, -0.03], 0.2, 0.28, '#e4dcc4');
+    this.hangBarometer([7.35, 1.52, 4.3]);
     this.print([4.5, 1.6, 5.9], 'north', 0.62, 0.44, '#2f2b28', (c, cw, ch) => {
       // Old city map, unlabelled.
       c.fillStyle = '#d8cba9'; c.fillRect(0, 0, cw, ch);

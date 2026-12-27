@@ -1,4 +1,6 @@
 import type { Run } from '../core/Run';
+import { BODY } from '../balance/climate';
+import { partOfSeason, seasonAt } from '../core/Weather';
 import { en } from '../i18n/en';
 import { stateOf } from '../player/Needs';
 import { el, keycap } from './dom';
@@ -10,13 +12,19 @@ export type BodyState = keyof typeof en.condition.states;
 /** What matters most about the body right now. Only things the game really simulates. */
 export function bodyState({ needs, belongings }: Pick<Run, 'needs' | 'belongings'>): BodyState {
   if (needs.health < 0.35) return 'failing';
+  if (needs.warmth <= 0) return 'freezing';
   if (needs.water <= 0) return 'dehydrated';
   if (needs.food <= 0) return 'starving';
+  if (stateOf(needs.warmth) === 'critical') return 'cold';
   if (stateOf(needs.water) === 'critical') return 'thirsty';
   if (stateOf(needs.food) === 'critical') return 'hungry';
   if (needs.winded) return 'winded';
   if (stateOf(needs.rest) === 'critical') return 'exhausted';
+  if (needs.wet >= BODY.soaked) return 'soaked';
   if (belongings.overloaded) return 'overloaded';
+  if (stateOf(needs.warmth) !== 'fine') return 'chilly';
+  if (needs.heat > 0.15) return 'hot';
+  if (needs.wet >= BODY.damp) return 'damp';
   if (needs.health < 0.75) return 'weak';
   return [needs.food, needs.water, needs.rest].some((value) => stateOf(value) !== 'fine') ? 'worn' : 'fine';
 }
@@ -49,7 +57,7 @@ export class ConditionPanel {
   refresh(visible: boolean): void {
     this.needs.refresh();
     this.dangers.refresh();
-    const { clock } = this.run, state = bodyState(this.run), time = `${en.day} ${clock.day}, ${clock.label}`;
+    const { clock } = this.run, state = bodyState(this.run), time = `${en.day} ${clock.day}, ${clock.label}  \u00b7  ${en.season.label(partOfSeason(clock.totalMinutes), en.season.names[seasonAt(clock.totalMinutes)])}`;
     const key = `${visible} ${state} ${time}`;
     if (key === this.shown) return;
     this.shown = key;

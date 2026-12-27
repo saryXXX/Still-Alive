@@ -276,6 +276,18 @@ export class Reply extends Interactable {
   use(): UseResult { this.noise('locked'); return { say: this.text }; }
 }
 
+/** Hangs in the hall and needs no electricity. It says what the air is up to, as far as a needle can know. */
+export class Barometer extends Interactable {
+  /** What it shows. The run fills this in. */
+  report: () => string = () => '';
+  constructor(id: string, private readonly needle: THREE.Object3D) { super(id, 'barometer'); }
+  get verb(): string { return en.verbs.lookAt; }
+  override get touch(): Touch { return 'press'; }
+  use(): UseResult { this.noise('click'); return { say: this.report() }; }
+  /** 1 fair to -1 storm. */
+  point(pressure: number): void { this.needle.rotation.z = -pressure * 1.9; }
+}
+
 /** A door hinged along its bottom edge, like an oven. */
 export class Flap extends Openable {
   constructor(id: string, name: ThingName, private readonly part: Part, private readonly outward: readonly [number, number]) {

@@ -11,6 +11,9 @@ export interface Ambience {
 /** Days after which each sound is gone. */
 export const FADES = { city: 24, sirens: 18, neighbour: 6 } as const;
 
+/** What rain and storm do to it. Rain covers coughs, and snow swallows the city. */
+export const WEATHER_SOUND = { rain: 0.62, glass: 0.4, wind: 0.5, gustEvery: [7, 22], hides: 0.65, snowMutes: 0.5, thunderDelay: [0.4, 7] } as const;
+
 export function ambienceAt(day: number, hour: number, power: boolean): Ambience {
   const night = hour < 6 || hour >= 22;
   const left = (until: number) => Math.max(0, 1 - (day - 1) / until);

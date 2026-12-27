@@ -80,3 +80,9 @@
 | 2026-12-27 | Nothing is taken from home | Losing the safe place without a warning would feel unfair; raids come with other people | Taking from everywhere |
 | 2026-12-27 | Open cars are built by code | Poly Haven only has a covered one | Paid car models |
 | 2026-12-27 | A save outside waits for the street, one at home does not | Nobody should wait for what cannot be seen yet | Waiting for everything |
+| 2026-12-27 | Weather follows from the seed alone; a save only remembers what the player noticed | It is the same after a reload, and nothing can drift apart | Saving the state of the sky |
+| 2026-12-27 | The temperature of the flat depends on the city's electricity | It gives the power cut a second meaning in winter | A heating system of its own |
+| 2026-12-27 | A barometer instead of a radio for forecasts | It works without electricity and needs no new voices; the radio comes later | A spoken forecast now |
+| 2026-12-27 | Cold lowers warmth and in the end health, never causes the disease | game.md section 31 | Catching a cold from rain |
+| 2026-12-27 | Rain, snow and wet ground are worked out by the graphics card | A storm then costs about as much to draw as a clear day | Moving every drop in the program |
+| 2026-12-27 | No lightning flashes and a third of the drops with reduced motion | Flashes can hurt | The same picture for everyone |

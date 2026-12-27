@@ -89,7 +89,7 @@ export class SaveBook {
   /** The last waking, with enough strength to do better than last time. */
   async lastSleep(run: string): Promise<RunState> {
     const state = await this.load(`${run}:sleep`);
-    for (const key of ['health', 'food', 'water', 'rest'] as const) state.needs[key] = Math.max(state.needs[key], SECOND_CHANCE[key]);
+    for (const key of ['health', 'food', 'water', 'rest', 'warmth'] as const) state.needs[key] = Math.max(state.needs[key], SECOND_CHANCE[key]);
     return state;
   }
 }

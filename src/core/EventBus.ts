@@ -3,6 +3,7 @@ import type { SoundName } from '../audio/synth';
 import type { Vec3 } from '../physics/Physics';
 import type { Meal } from '../inventory/Belongings';
 import type { Cause, Need, NeedState } from '../player/Needs';
+import type { Outlook, WeatherName } from './Weather';
 
 /** Every event in the game and its payload. Add new events here so listeners stay typed. */
 export interface GameEvents {
@@ -19,6 +20,11 @@ export interface GameEvents {
   'sound': { name: SoundName; at: Vec3 | null; gain?: number; seconds?: number };
   /** A foot of the player comes down on this kind of floor. */
   'step': { floor: 'stepWood' | 'stepStone' | 'stepSoft'; fall: Footfall };
+  /** The player notices that the weather has turned, or what is coming. */
+  'weather:turn': { name: WeatherName };
+  'weather:signs': Outlook;
+  /** Lightning, 0 far to 1 close. `side` is where it strikes, in radians. */
+  'weather:lightning': { near: number; side: number };
   /** The phone received something. */
   'phone:message': { count: number };
   'phone:call': Record<string, never>;

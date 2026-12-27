@@ -42,5 +42,10 @@
 | City district | `world/district/` (`District`, `layout`, one file for each place, `cars`) | Tested and verified in browser | run, game |
 | Light outside the flat | `world/district/light.ts`, `world/air.ts` | Verified in browser | district, city |
 | Supplies outside, others who take them | `world/district/loot.ts`, `balance/district.ts` | Tested | run, clock, difficulty |
+| Calendar and weather | `core/Weather.ts`, `balance/climate.ts` | Tested | run, light, needs, food, sound |
+| Warmth, wet clothes, heat | `player/Needs.ts` (`weather`), `Run.air` | Tested | weather, gauges, saves |
+| Forecasts | `story/forecast.ts`, `Barometer` in `interactables.ts`, `Run.watchSky` | Tested and verified in browser | weather, difficulty |
+| Rain, snow, footprints, lightning | `world/Precipitation.ts` | Verified in browser | game, street light |
+| Light through weather, wet and snowy ground | `world/dayLight.ts`, `world/air.ts`, `weathered` in `world/district/light.ts` | Tested (light), verified in browser | city, district |
 
 Planned systems and their order: `MILESTONE_1_PLAN.md`.

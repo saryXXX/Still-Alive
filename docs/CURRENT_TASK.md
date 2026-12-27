@@ -1,9 +1,12 @@
-# Current task: playtest of the city district
-Status: phase 9 finished. Version 0.10.0 (city district) is online.
+# Current task: playtest of the weather
+Status: phase 10 finished. Version 0.11.0 (weather and seasons) is online.
 
 To see a later day in the development build: open `/?day=60`. The run starts on that day at 07:00, with food aged as if the days had passed.
 
 ## To judge while playing (start a new game, with headphones if possible)
+- Does the weather look and sound real? Is a storm frightening enough, and is it too dark outside at night?
+- Is the cold fair? Does the power cut make winter hard, but not hopeless?
+- Does the barometer help? Did you find it?
 - Is it clear that the front door opens now, and how to find the key to 9B?
 - Do the stairs feel too long? Nine floors take about a minute each way.
 - Is there too much or too little to find in the market, the pharmacy and the cars?
@@ -33,5 +36,8 @@ To see a later day in the development build: open `/?day=60`. The run starts on 
 - Every place outside belongs to `world/district/layout.ts` (`districtAt`). A new place needs its box there, its links in `audio/hearing.ts` and its visibility in `District.look`.
 - Stop and restart the dev server after adding files to `public/`: the list of files is made when it starts.
 
-## Phase 10, weather and seasons (Planned, see MILESTONE_1_PLAN.md)
+- Weather is never saved: it must follow from seed and time alone (`core/Weather.ts`). Changing `balance/climate.ts` changes the weather of running saves.
+- Anything lit outdoors gets rain and snow through `weathered` in `world/district/light.ts`. A new house needs its walls in `Precipitation.ts` (`covered`), or it rains inside.
+
+## Phase 11, disease (Planned, see MILESTONE_1_PLAN.md)
 Start only when the user says so.

@@ -5,7 +5,7 @@ import type { Vec3 } from '../physics/Physics';
 import { GOAL_IDS, type StoryState } from '../story/Story';
 
 /** Raise this when the shape of `RunState` changes, and add the step from the old version to MIGRATIONS. */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export interface BelongingsState {
   nextUid: number;
@@ -28,7 +28,7 @@ export interface RunState {
   startedAt: number;
   survivor: number;
   today: { kcal: number; ml: number };
-  needs: { health: number; food: number; water: number; rest: number; stamina: number; winded: boolean };
+  needs: { health: number; food: number; water: number; rest: number; warmth: number; wet: number; stamina: number; winded: boolean };
   sleeping: { hours: number; until: number; quality: number } | null;
   /** Feet in world coordinates, and where the player looks. */
   player: { at: Vec3; yaw: number; pitch: number; crouch: boolean };
@@ -40,6 +40,8 @@ export interface RunState {
   /** False for a run from before there was a city outside. It is filled when the run continues. */
   stocked: boolean;
   story: StoryState;
+  /** Spells of weather the player has noticed: the one around them, and the last one they saw coming. The weather itself follows from the seed. */
+  weather: { seen: number; told: number };
 }
 
 export class SaveError extends Error {
@@ -54,6 +56,8 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
   2: (old) => ({ ...old, version: 3, story: { ...(old.story as object), calledAt: null, phone: true } }),
   // Version 3 ended at the front door.
   3: (old) => ({ ...old, version: 4, stocked: false }),
+  // Version 4 knew no weather. The body is warm and dry when it begins.
+  4: (old) => ({ ...old, version: 5, needs: { ...(old.needs as object), warmth: 1, wet: 0 }, weather: { seen: -1, told: -1 } }),
 };
 
 type Check = (value: unknown, path: string) => void;
@@ -89,13 +93,14 @@ const state = shape({
   choices: shape(Object.fromEntries(SETTING_KEYS.map((key) => [key, whole()]))),
   seed: whole(), minutes: number(0), startedAt: number(0), survivor: whole(1),
   today: shape({ kcal: number(0), ml: number(0) }),
-  needs: shape({ health: number(Number.MIN_VALUE, 1), food: share, water: share, rest: share, stamina: share, winded: flag }),
+  needs: shape({ health: number(Number.MIN_VALUE, 1), food: share, water: share, rest: share, warmth: share, wet: share, stamina: share, winded: flag }),
   sleeping: maybe(shape({ hours: number(0), until: number(0), quality: share })),
   player: shape({ at: point, yaw: number(), pitch: number(-1.6, 1.6), crouch: flag }),
   city: shape({ power: flag, water: flag }),
   belongings: shape({ nextUid: whole(1), unpowered: maybe(number(0)), pack: flag, stores: each(list(stack)), loose: list(shape({ stack, at: point, turn: number() })) }),
   things: each(number()), stocked: flag,
   story: shape({ read: whole(), plan: maybe(oneOf(['stay', 'leave'])), plannedAt: number(0), calledAt: maybe(number(0)), phone: flag, reached: list(oneOf(GOAL_IDS)), guided: flag }),
+  weather: shape({ seen: whole(-1), told: whole(-1) }),
   bodies: list(shape({ id: text, at: point, turn: number(), pack: flag })),
 });
 

@@ -168,7 +168,7 @@ kbd { display: inline-grid; place-items: center; min-width: 1.75em; min-height: 
 .condition-panel { display: grid; gap: 8px; transition: opacity 200ms var(--ease-out), transform 240ms var(--ease-out), visibility 0s; }
 .condition .need { grid-template-columns: 20px 58px 118px; }
 .body-state { margin-top: 2px; color: #e9d9bf; }
-.body-state:is([data-state='failing'], [data-state='starving'], [data-state='dehydrated'], [data-state='exhausted'], [data-state='winded']) { color: #ff9a8a; font-weight: 600; }
+.body-state:is([data-state='failing'], [data-state='freezing'], [data-state='cold'], [data-state='starving'], [data-state='dehydrated'], [data-state='exhausted'], [data-state='winded']) { color: #ff9a8a; font-weight: 600; }
 /* Put away: it slides out, and only gauges in danger stay on screen. */
 .condition.away .condition-panel { position: absolute; bottom: 44px; opacity: 0; transform: translateX(-28px); visibility: hidden; transition: opacity 180ms var(--ease-out), transform 220ms var(--ease-out), visibility 0s 220ms; }
 .condition .dangers { display: none; }
@@ -201,7 +201,7 @@ kbd { display: inline-grid; place-items: center; min-width: 1.75em; min-height: 
 .need[data-state='critical'] i, .need[data-state='empty'] i { border-color: #ff8a78; }
 .need[data-state='empty'] i { background: rgb(150 40 28 / 0.7); }
 .bag-side .needs { grid-template-columns: 1fr 1fr; gap: 12px 28px; }
-.bag-side .need { grid-template-columns: 24px 52px 1fr; gap: 10px; font-size: 1.0625rem; }
+.bag-side .need { grid-template-columns: 24px 62px 1fr; gap: 10px; font-size: 1.0625rem; }
 .bag-side .need .icon { width: 24px; height: 24px; }
 .bag-side .need i { height: 15px; border-radius: 8px; box-shadow: 0 0 12px rgb(255 160 74 / 0.16); }
 

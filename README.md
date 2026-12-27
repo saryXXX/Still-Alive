@@ -9,7 +9,7 @@ A first-person survival game in the browser. The world didn't end with an explos
 ## What works
 You wake up on day 1 to a buzzing phone and a voice in the next room. Your apartment: search it, take and store things, eat and drink, use the taps, switch lamps. Food goes bad, and one day the power and the water stop. Four difficulty levels.
 
-Runs are saved in your browser. Headphones help: sound tells you which room something is in. There is no way outside yet.
+Runs are saved in your browser. Headphones help: sound tells you which room something is in. The front door opens: a street, a market and a pharmacy can be searched, in every weather from fog to snowstorm.
 
 | Key | Does |
 |---|---|

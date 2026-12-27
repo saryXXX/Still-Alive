@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { seeded } from '../core/random';
 import { loadTexture, type Models } from './apartment/models';
-import { AIR } from './air';
+import type { Conditions } from '../core/Weather';
+import { AIR, airUniforms, weatherAir } from './air';
 import type { DayLight, Rgb } from './dayLight';
 import { FRONT, HOLES } from './district/layout';
 
@@ -156,9 +157,15 @@ const FRAGMENT = /* glsl */ `
       float band = step(mod(cell.y, 3.0), 0.5) * step(p.y, 0.07) * step(0.5, cell.y);
       color = mix(color, color * 1.5, band * (1.0 - mask.r));
     }
+    float snow = vNormalW.y > 0.5 ? snowAt(vWorld) : 0.0;
+    color *= 1.0 - uWet * (kind == 2.0 ? 0.45 : 0.22);
     // Weathered walls: broad stains, and streaks running down.
     float stain = 0.55 * smoothNoise(grime * 0.23 + seed) + 0.45 * smoothNoise(grime * vec2(1.7, 0.16) + seed * 3.0);
-    color *= (0.6 + 0.65 * stain) * shade * shine(n);
+    color *= mix(0.6 + 0.65 * stain, 1.0, snow);
+    color = mix(color, vec3(0.62, 0.66, 0.72), snow);
+    color *= shade * shine(n);
+    // The wet avenue mirrors the end of the street.
+    if (kind == 2.0) color += uHorizon * uWet * (1.0 - snow) * 0.75 * pow(1.0 - abs(normalize(cameraPosition - vWorld).y), 5.0);
 
     if (wall && mask.r > 0.01) {
       float small = max(length(dx), length(dy));
@@ -210,7 +217,7 @@ const FIXTURE_FRAGMENT = /* glsl */ `
 
 const SKY_FRAGMENT = /* glsl */ `
   uniform vec3 uHorizon, uZenith;
-  uniform float uGain, uClouds, uTime;
+  uniform float uGain, uClouds, uTime, uFog, uDusk;
   varying vec3 vDirection;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   float smoothNoise(vec2 p) {
@@ -228,9 +235,10 @@ const SKY_FRAGMENT = /* glsl */ `
       for (int i = 0; i < 5; i++) { thick += gain * smoothNoise(p); p = p * 2.07 + 3.1; gain *= 0.5; }
       float cover = smoothstep(0.36, 0.68, thick) * smoothstep(0.02, 0.2, up);
       // Dark undersides, and edges that still catch the evening.
-      vec3 cloud = mix(uHorizon * vec3(1.15, 0.85, 0.95), uZenith * 0.75 + uHorizon * 0.12, smoothstep(0.42, 0.78, thick));
+      vec3 cloud = mix(uHorizon * mix(vec3(1.0), vec3(1.15, 0.85, 0.95), uDusk), uZenith * 0.75 + uHorizon * 0.12, smoothstep(0.42, 0.78, thick));
       color = mix(color, cloud, cover * 0.85 * uClouds);
     }
+    color = mix(color, uHorizon * 0.92, uFog);
     color *= uGain;
     color += (hash(gl_FragCoord.xy) - 0.5) / 160.0;
     gl_FragColor = vec4(color, 1.0);
@@ -265,7 +273,8 @@ export class CityBackdrop {
     uHorizon: colour(), uZenith: colour(), uSun: colour(), uAmbient: colour(),
     uReady: { value: 0 }, uColour: { value: null as THREE.Texture | null }, uRelief: { value: null as THREE.Texture | null }, uMask: { value: null as THREE.Texture | null },
     uHoleMin: { value: HOLES.map(() => new THREE.Vector3()) }, uHoleMax: { value: HOLES.map(() => new THREE.Vector3()) },
-    uPower: { value: 0.3 }, uDark: { value: 1 }, uGain: { value: 1 }, uClouds: { value: 0 }, uTime: { value: 0 },
+    uPower: { value: 0.3 }, uDark: { value: 1 }, uGain: { value: 1 }, uClouds: { value: 0 }, uTime: { value: 0 }, uDusk: { value: 1 },
+    ...airUniforms(),
   };
   private readonly sky: THREE.Mesh;
   private time = 0;
@@ -380,6 +389,16 @@ export class CityBackdrop {
     this.uniforms.uPower.value = power;
     // Lamps are hard to see in daylight.
     this.uniforms.uDark.value = 1 - 0.85 * Math.min(1, light.ambient[1] / 0.17);
+  }
+
+  /** Weather of a run. Without it the air is dry and clear, as the menu and the news need it. `seconds` moves the clouds. */
+  weather(conditions: Conditions | null, seconds = 0): void {
+    const u = this.uniforms;
+    u.uDusk.value = conditions ? 0 : 1;
+    if (!conditions) { u.uHaze.value = 1; u.uFog.value = u.uWet.value = u.uSnow.value = u.uRain.value = 0; return; }
+    weatherAir(u, conditions, seconds);
+    u.uClouds.value = conditions.cloud;
+    u.uTime.value = this.time += seconds * (1 + 5 * conditions.wind);
   }
 
   /** Keeps the sky around whichever camera is drawing. */

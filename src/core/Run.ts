@@ -19,10 +19,14 @@ import type { Site } from '../world/apartment/Site';
 import type { Materials, RoomLight } from '../world/apartment/materials';
 import { supply } from '../world/apartment/supplies';
 import { Call } from '../story/Call';
+import { forecast, pressure } from '../story/forecast';
 import { Story } from '../story/Story';
+import { CUT_HOUR } from '../balance/time';
+import { HOUSE, LIGHTNING, TRAVEL } from '../balance/climate';
 import { EventBus } from './EventBus';
 import { GameClock, MINUTES_PER_DAY } from './GameClock';
 import { Utilities } from './Utilities';
+import { ROOM_AIR, Weather, spoiling, type Air, type Conditions, type Outlook } from './Weather';
 
 /** Ends of a sleep. `woken` means the body would not let the player sleep on. */
 export type Waking = 'rested' | 'woken' | 'floor';
@@ -39,6 +43,12 @@ export class Run {
   readonly player: PlayerController;
   readonly utilities: Utilities;
   readonly needs: Needs;
+  readonly weather: Weather;
+  /** The weather of this moment. */
+  sky: Conditions;
+  private noticed = { seen: -1, told: -1 };
+  /** Real seconds until the next flash. */
+  private untilFlash = 6;
   readonly story: Story;
   readonly call: Call;
   /** How the body moves while walking, and when each foot comes down. */
@@ -64,6 +74,8 @@ export class Run {
   constructor(readonly difficulty: DifficultyProfile, materials: Materials, light: RoomLight, readonly seed = 1, saved?: RunState) {
     this.id = saved?.run ?? crypto.randomUUID();
     this.needs = new Needs(difficulty.values.needsRate, this.bus);
+    this.weather = new Weather(seed, difficulty.values.severeWeather);
+    this.sky = this.weather.at(this.clock.totalMinutes);
     this.apartment = new Apartment(this.physics, materials, light, this.belongings, (at) => (districtAt(at) ? null : at));
     this.district = new District(this.physics, materials, this.belongings);
     this.district.share(this.thing('front-door') as Hinge);
@@ -72,6 +84,7 @@ export class Run {
     this.call = new Call(this.story, this.bus);
     const noise = (name: SoundName, at: Vec3, seconds?: number) => this.bus.emit('sound', { name, at, ...(seconds ? { seconds } : {}) });
     this.apartment.onNoise = noise;
+    this.apartment.barometer.report = () => forecast(this);
     this.district.onNoise(noise);
     // Before food ages, so the hour after a cut already counts as warm.
     this.utilities = new Utilities(this.clock, this.bus, difficulty.values);
@@ -81,7 +94,7 @@ export class Run {
       this.district.cutPower();
       this.belongings.cutPower();
     });
-    this.bus.on('clock:hour', () => { this.belongings.pass(1); takenByOthers(this.belongings, difficulty.values.lootTaken, seed, Math.floor(this.clock.totalMinutes / 60), this.here, this.district.teoOpened); });
+    this.bus.on('clock:hour', () => { this.belongings.spoiling = spoiling(this.indoors); this.belongings.pass(1); takenByOthers(this.belongings, difficulty.values.lootTaken, seed, Math.floor(this.clock.totalMinutes / 60), this.here, this.district.teoOpened); });
     this.bus.on('clock:day', () => { this.today = { kcal: 0, ml: 0 }; });
     this.player = new PlayerController(this.physics, [0, 1, 2].map((i) => APARTMENT_ORIGIN[i]! + START[i]!) as unknown as Vec3);
     if (saved) {
@@ -100,16 +113,16 @@ export class Run {
 
   /** Everything needed to continue from exactly here. */
   save(look: { yaw: number; pitch: number; crouch: boolean }): RunState {
-    const { health, food, water, rest, stamina, winded } = this.needs;
+    const { health, food, water, rest, warmth, wet, stamina, winded } = this.needs;
     const { x, y, z } = this.player.position;
     return structuredClone({
       version: SAVE_VERSION, run: this.id, choices: this.difficulty.choices, seed: this.seed,
       minutes: this.clock.totalMinutes, startedAt: this.startedAt, survivor: this.survivor, today: this.today,
-      needs: { health, food, water, rest, stamina, winded }, sleeping: this.sleeping,
+      needs: { health, food, water, rest, warmth, wet, stamina, winded }, sleeping: this.sleeping,
       player: { at: [x, y, z], yaw: look.yaw, pitch: look.pitch, crouch: look.crouch },
       city: { power: this.utilities.power, water: this.utilities.water },
       belongings: this.belongings.save(), things: { ...this.apartment.save(), ...this.district.save() }, stocked: true,
-      story: this.story.state,
+      story: this.story.state, weather: { ...this.noticed },
       bodies: this.bodies.map(({ thing, at, turn }) => ({ id: thing.id, pack: thing.pack, at, turn })),
     } satisfies RunState);
   }
@@ -128,6 +141,9 @@ export class Run {
     if (!saved.city.water) this.apartment.cutWater();
     this.story.restore(saved.story);
     this.player.stand(saved.player.at, saved.player.crouch);
+    this.noticed = { ...saved.weather };
+    this.belongings.spoiling = spoiling(this.indoors);
+    this.feelWeather();
   }
 
   /** A run from before there was a city outside: things are there now, less what others took meanwhile. */
@@ -175,11 +191,73 @@ export class Run {
     clock.advanceMinutes(morning - clock.totalMinutes);
     this.story.passOn();
     needs.renew();
+    this.noticed = { seen: -1, told: -1 };
     this.today = { kcal: 0, ml: 0 };
     this.startedAt = clock.totalMinutes;
     const [x, y, z] = ARRIVAL.at;
     player.stand([x + APARTMENT_ORIGIN[0], y + APARTMENT_ORIGIN[1] + 0.02, z + APARTMENT_ORIGIN[2]]);
   }
+
+  /** Hours since the heating stopped with the city's electricity, or null while it runs. */
+  private get unheated(): number | null {
+    const { utilities, clock, difficulty: { values } } = this;
+    return utilities.power ? null : clock.totalMinutes / 60 - ((values.powerOff - 1) * 24 + CUT_HOUR.power);
+  }
+  /** Degrees in the flat. */
+  get indoors(): number { return this.weather.indoors(this.clock.totalMinutes, this.unheated); }
+
+  /** The air where the player is. */
+  get air(): Air {
+    const { here, sky } = this;
+    if (here === 'street') return { degrees: sky.temperature, wind: sky.wind, rain: sky.rain, snow: sky.snow, sheltered: false, bed: false };
+    const cool = here === 'stairs' || here === 'grocery' || here === 'pharmacy' ? HOUSE.hall : 0;
+    return { ...ROOM_AIR, degrees: this.warmth - cool, bed: this.sleeping?.quality === 1 };
+  }
+
+  /** The sky can be seen: outside, or through a window. */
+  get seesSky(): boolean { return !['hall', 'bathroom', 'stairs'].includes(this.here); }
+  /** What the sky and a barometer say about the hours ahead. */
+  outlook: Outlook | null = null;
+  private lookedAt = -1;
+  private warmth = 20;
+
+  private feelWeather(): void {
+    // The weather moves slowly: a few looks each second are enough.
+    const now = this.clock.totalMinutes;
+    if (Math.abs(now - this.lookedAt) >= 0.1) {
+      this.lookedAt = now;
+      this.sky = this.weather.at(now);
+      this.warmth = this.weather.indoors(now, this.unheated);
+      this.outlook = this.weather.outlook(now, this.difficulty.values.stormWarning);
+      this.apartment.barometer.point(pressure(this));
+    }
+    this.needs.air = this.air;
+  }
+
+  /** Lightning, and what the player notices about the sky. */
+  private watchSky(step: number): void {
+    const { sky, weather, clock, bus, noticed } = this, now = clock.totalMinutes, spell = weather.spellAt(now);
+    if (sky.thunder > 0.3 && (this.untilFlash -= step) <= 0) {
+      this.untilFlash = (LIGHTNING[0] + (LIGHTNING[1] - LIGHTNING[0]) * Math.random()) / sky.thunder;
+      bus.emit('weather:lightning', { near: Math.random(), side: Math.random() * 2 * Math.PI });
+    }
+    if (!this.seesSky) return;
+    // The first spell is simply the weather the player finds.
+    if (spell.index !== noticed.seen && now - spell.from > 20) {
+      const first = noticed.seen < 0;
+      noticed.seen = spell.index;
+      if (!first) return bus.emit('weather:turn', { name: sky.name });
+    }
+    const coming = this.outlook;
+    if (!coming || coming.hours < 0 || !(coming.name === 'storm' || coming.name === 'snowstorm' || coming.name === 'heat')) return;
+    const { index } = weather.spellAt(now + coming.hours * 60 + 1);
+    if (index === noticed.told) return;
+    noticed.told = index;
+    bus.emit('weather:signs', coming);
+  }
+
+  /** Deep snow and a storm slow the player down outside. */
+  private get going(): number { return this.here === 'street' ? (1 - TRAVEL.snow * this.sky.cover) * (1 - TRAVEL.storm * this.sky.storm) : 1; }
 
   /** Free floor for someone lying down, as close as possible to where they fell. */
   private restingPlace(): { at: Vec3; turn: number } {
@@ -206,15 +284,17 @@ export class Run {
     clock.advanceSeconds(step);
     // Faster than walking on their own feet, not merely holding the key against a wall.
     const running = player.running && player.speed > MOVEMENT.walk;
-    needs.pass(clock.totalMinutes - before, running ? 'running' : 'awake');
+    this.feelWeather();
+    needs.pass(clock.totalMinutes - before, running ? 'running' : player.speed > 0.5 ? 'walking' : 'awake');
     needs.breathe(step, running);
     this.physics.step(step);
     this.apartment.update(step, player);
     this.district.update(step, player);
     const { overloaded, pace } = this.belongings;
-    player.update(overloaded || needs.winded ? { ...input, run: false } : input, yaw, step, pace * needs.pace);
+    player.update(overloaded || needs.winded ? { ...input, run: false } : input, yaw, step, pace * needs.pace * this.going);
     this.footsteps(step, yaw);
     this.watch(step);
+    this.watchSky(step);
     this.focus = this.lookingAt(yaw, pitch);
   }
 
@@ -227,7 +307,7 @@ export class Run {
     }, step);
     if (!landed) return;
     const { at } = this;
-    this.bus.emit('step', { floor: this.district.floorAt(at) ?? this.apartment.floorAt(at[0], at[2]), fall: landed });
+    this.bus.emit('step', { floor: this.here === 'street' && this.sky.cover > 0.35 ? 'stepSoft' : this.district.floorAt(at) ?? this.apartment.floorAt(at[0], at[2]), fall: landed });
   }
 
   /** In the same space as a running broadcast. */
@@ -257,11 +337,12 @@ export class Run {
     // Minute by minute, so thirst wakes the player at the right time.
     for (let left = Math.min(minutes, sleeping.until - clock.totalMinutes); left > 0; left -= 1) {
       const step = Math.min(left, 1);
-      const had = needs.water > 0 && needs.food > 0;
+      const had = needs.water > 0 && needs.food > 0 && needs.warmth > 0;
       clock.advanceMinutes(step);
+      this.feelWeather();
       needs.pass(step, 'asleep', sleeping.quality);
       if (needs.died) { this.sleeping = null; return null; }
-      if (had && (needs.water <= 0 || needs.food <= 0)) return this.wake('woken');
+      if (had && (needs.water <= 0 || needs.food <= 0 || needs.warmth <= 0)) return this.wake('woken');
     }
     return clock.totalMinutes >= sleeping.until - 1e-6 ? this.wake(onFloor ? 'floor' : 'rested') : null;
   }

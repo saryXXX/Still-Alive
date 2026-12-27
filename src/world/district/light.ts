@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { AIR } from '../air';
+import { CORNER, FRONT, WEST_HOUSE } from './layout';
+import { AIR, airUniforms, type AirUniforms } from '../air';
 import type { DayLight } from '../dayLight';
 import type { Vec3 } from '../../physics/Physics';
 
@@ -7,7 +8,7 @@ const OPENINGS = 3, LAMPS = 4;
 const vectors = (n: number) => ({ value: Array.from({ length: n }, () => new THREE.Vector3()) });
 
 /** Light of one place outside the flat: what bounces around, daylight through openings, and lamps. No lights of the 3D engine are used there. */
-export interface PlaceLight {
+export interface PlaceLight extends AirUniforms {
   /** Under the open sky. */
   outdoor: boolean;
   /** Corners in the world. */
@@ -31,7 +32,7 @@ export function createPlaceLight(min: Vec3, max: Vec3, { outdoor = false, repeat
     uOpenAt: vectors(OPENINGS), uOpenHalf: vectors(OPENINGS), uOpenTo: { value: Array.from({ length: OPENINGS }, () => new THREE.Vector3(0, 0, 1)) }, uOpenLight: vectors(OPENINGS),
     uLampAt: vectors(LAMPS), uLampLight: vectors(LAMPS),
     uContact: { value: null }, uContactArea: { value: new THREE.Vector4(min[0], min[2], max[0] - min[0], max[2] - min[2]) },
-    uHorizon: v(), uZenith: v(), uSun: v(), uAmbient: v(), uGain: { value: 1 }, uReady: { value: 1 },
+    uHorizon: v(), uZenith: v(), uSun: v(), uAmbient: v(), uGain: { value: 1 }, uReady: { value: 1 }, ...airUniforms(),
   };
 }
 
@@ -58,6 +59,7 @@ export function lightAt(light: PlaceLight, p: THREE.Vector3): THREE.Vector3 {
   return sum;
 }
 
+const n = (value: number) => value.toFixed(3);
 const INSIDE = /* glsl */ `
   varying vec3 vApartment;
   uniform vec3 uMin, uMax, uRoom, uZenith;
@@ -139,8 +141,61 @@ const OUTDOOR = /* glsl */ `
     // Houses stand all around, so low reflections show dark walls.
     vec3 walls = uAmbient * 0.5 + uSun * 0.06;
     vec3 sharp = mix(walls, sky, smoothstep(0.12, 0.5 + 0.4 * rough, r.y));
+    if (rough < 0.4 && uWet > 0.01) {
+      // Water shows where the houses end and the open street begins.
+      float t = (r.z > 0.0 ? ${n(FRONT)} - vApartment.z : vApartment.z - ${n(CORNER.front)}) / max(abs(r.z), 0.001);
+      vec3 hit = vApartment + r * t;
+      float open = r.z > 0.0 ? 0.0 : smoothstep(${n(WEST_HOUSE.x[1])} - 1.0, ${n(WEST_HOUSE.x[1])}, hit.x) * smoothstep(${n(CORNER.x[0])} + 1.0, ${n(CORNER.x[0])}, hit.x);
+      float roof = mix(36.0, 14.0, open), far = 1.0 - exp(-pow(t * 0.0043 * uHaze, 1.35));
+      vec2 pane = abs(fract(vec2(hit.x / 3.1, hit.y / 3.6)) - 0.5);
+      vec3 wall = shine(vec3(0.0, 0.0, -sign(r.z))) * vec3(0.5, 0.42, 0.38) * (0.85 + 0.55 * max(1.0 - 3.0 * rough, 0.0) * step(pane.x, 0.2) * step(pane.y, 0.27) * step(0.35, hash(floor(vec2(hit.x / 3.1, hit.y / 3.6)))) * (1.0 - open));
+      wall = mix(wall, sky, max(far, smoothstep(60.0, 130.0, t)));
+      sharp = mix(sharp, mix(wall, sky, smoothstep(roof - 1.5, roof + 1.5, hit.y)), 1.0 - rough);
+    }
     // Rough metal shows everything around it at once.
-    return mix(sharp, shine(r) + lamps(vApartment, r) * 0.32, rough);
+    vec3 seen = mix(sharp, shine(r) + lamps(vApartment, r) * 0.32, rough);
+    // A smooth surface, such as wet asphalt, shows the lamps themselves.
+    float gloss = 1.0 - rough;
+    if (gloss > 0.5) for (int i = 0; i < ${LAMPS}; i++) {
+      if (uLampLight[i].r <= 0.0) continue;
+      vec3 to = uLampAt[i] - vApartment;
+      float near = max(dot(r, normalize(to)), 0.0), k = gloss * gloss * gloss;
+      seen += uLampLight[i] * (0.9 * pow(near, mix(24.0, 1600.0, k * k)) + 0.1 * pow(near, 40.0)) * k / (1.0 + 0.012 * dot(to, to));
+    }
+    return seen;
+  }
+
+  /** Rain and snow on everything that faces the sky. "up" is the sky as the eye sees it. */
+  void weathered(inout vec3 colour, inout float rough, inout float metal, inout vec3 normal, vec3 flatNormal, vec3 up) {
+    float facing = smoothstep(0.55, 0.92, dot(flatNormal, up));
+    vec3 p = vApartment;
+    if (uWet > 0.01) {
+      float low = facing * (1.0 - smoothstep(0.17, 0.2, p.y)), damp = uWet * mix(0.4, 1.0, facing);
+      float level = 0.68 * patches(p.xz * 0.42 + 3.0) + 0.32 * patches(p.xz * 1.9), edge = 1.02 - 0.5 * uWet;
+      float puddle = low * smoothstep(edge, edge + 0.07, level);
+      colour *= 1.0 - 0.48 * damp - 0.2 * puddle;
+      rough = mix(mix(rough, min(rough, 0.36), damp * facing), 0.045, puddle);
+      vec3 water = up;
+      if (uRain > 0.02 && puddle > 0.0) {
+        // Rings of drops that just fell.
+        vec2 cell = floor(p.xz * 7.0), f = fract(p.xz * 7.0) - 0.5;
+        float t = uClock * 1.7 + hash(cell) * 9.0, age = fract(t);
+        vec2 off = f - (vec2(hash(cell + floor(t)), hash(cell - floor(t))) - 0.5) * 0.5;
+        float d = length(off), ring = sin((d - age * 0.5) * 42.0) * smoothstep(0.12, 0.0, abs(d - age * 0.5)) * (1.0 - age);
+        water = normalize(up + 0.16 * uRain * ring * (viewMatrix * vec4(off.x / max(d, 0.01), 0.0, off.y / max(d, 0.01), 0.0)).xyz);
+      }
+      normal = normalize(mix(normal, water, puddle));
+    }
+    // Litter and paint that lie on the ground disappear under it, sides and all.
+    if (p.y < 0.05 || (p.y > 0.12 && p.y < 0.2)) facing = max(facing, uSnow);
+    float snow = facing * snowAt(p);
+    if (snow > 0.0) {
+      float grain = patches(p.xz * 5.0) * 0.5 + patches(p.xz * 23.0) * 0.5;
+      colour = mix(colour, vec3(0.64, 0.68, 0.74) * (0.88 + 0.2 * grain), snow);
+      rough = mix(rough, 0.92, snow);
+      metal *= 1.0 - snow;
+      normal = normalize(mix(normal, up, 0.7 * snow));
+    }
   }
 `;
 
@@ -166,11 +221,19 @@ export function placeLit<T extends THREE.MeshStandardMaterial>(material: T, ligh
         vec3 geometryNormal = normal;
         vec3 geometryViewDir = normalize(vViewPosition);
         vec3 geometryClearcoatNormal = vec3(0.0);
+        // Three works this out in the part that is replaced here. Without it nothing mirrors anything.
+        material.dfg = textureLod(dfgLUT, vec2(material.roughness, saturate(dot(geometryNormal, geometryViewDir))), 0.0).rg;
         vec3 iblIrradiance = vec3(0.0), clearcoatRadiance = vec3(0.0);
         vec3 irradiance = placeLight(inverseTransformDirection(geometryNormal, viewMatrix));
         vec3 radiance = placeReflection(inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix), material.roughness);`)
       .replace('#include <lights_fragment_maps>', '');
-    if (outdoor) shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = throughAir(gl_FragColor.rgb);');
+    // Fog between the player in the street and a lit shop.
+    if (!outdoor) shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uHorizon; uniform float uHaze, uFog, uGain;')
+      .replace('#include <tonemapping_fragment>', '#include <tonemapping_fragment>\nif (uFog > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, uHorizon * 0.92 * uGain, (1.0 - exp(-pow(length(vApartment - cameraPosition) * 0.0043 * uHaze, 1.35))) * 0.96);');
+    if (outdoor) shader.fragmentShader = shader.fragmentShader
+      .replace('#include <lights_physical_fragment>', 'weathered(diffuseColor.rgb, roughnessFactor, metalnessFactor, normal, nonPerturbedNormal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);\n#include <lights_physical_fragment>')
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = throughAir(gl_FragColor.rgb);');
   };
   material.customProgramCacheKey = () => (outdoor ? 'street' : 'place');
   return material;

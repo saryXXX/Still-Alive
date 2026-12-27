@@ -26,6 +26,8 @@ export class Belongings {
   private nextUid = 1;
   /** Hours since the power went out, or null while it is on. */
   private unpowered: number | null = null;
+  /** How fast food goes bad in a room now: 1 at a normal temperature. */
+  spoiling = 1;
 
   addStore(store: Store): Store {
     if (this.stores.has(store.id) || store.id === GROUND) throw new Error(`Two stores share the id ${store.id}`);
@@ -267,10 +269,10 @@ export class Belongings {
     if (!keeps) return Infinity;
     const left = Math.max(0, keeps - (stack.age ?? 0));
     const climate = place === GROUND ? 'room' : this.store(place).climate;
-    const rate = AGEING[climate];
+    const { spoiling } = this, rate = climate === 'room' ? spoiling : AGEING[climate];
     if (this.unpowered === null) return left / rate;
     const cold = Math.max(0, STAYS_COLD[climate] - this.unpowered);
-    return left <= cold * rate ? left / rate : cold + (left - cold * rate) / AGEING.room;
+    return left <= cold * rate ? left / rate : cold + (left - cold * rate) / spoiling;
   }
 
   /** Fills carried bottles and canisters, as far as the player can carry the weight. Returns millilitres. */
@@ -296,9 +298,9 @@ export class Belongings {
   /** Food ages everywhere, more slowly in the cold. */
   pass(hours: number): void {
     const grow = (stack: Stack, rate: number) => { if (stack.age !== undefined) stack.age += hours * rate; };
-    const rate = (climate: Climate) => (this.unpowered !== null && this.unpowered >= STAYS_COLD[climate] ? AGEING.room : AGEING[climate]);
+    const rate = (climate: Climate) => (climate === 'room' || (this.unpowered !== null && this.unpowered >= STAYS_COLD[climate]) ? this.spoiling : AGEING[climate]);
     for (const store of this.stores.values()) for (const stack of store.stacks) grow(stack, rate(store.climate));
-    for (const { stack } of this.loose.values()) grow(stack, AGEING.room);
+    for (const { stack } of this.loose.values()) grow(stack, this.spoiling);
     if (this.unpowered !== null) this.unpowered += hours;
     this.tell(null);
   }

@@ -1,4 +1,22 @@
 # Testing log
+## 2026-12-27, version 0.11.0: weather and seasons
+| Check | Result |
+|---|---|
+| Type check, production build | Pass |
+| Unit tests | 273 of 273 pass |
+| Simulated years, four seeds on each of four levels | Winter about 0 degrees, summer about 22, snow only in the cold half, heat only in summer, storms below 30 % of any season, more storms on harder levels |
+| Changes within a minute, twenty days | Rain, snow, fog, clouds and temperature never jump |
+| Forecasts one hour ahead | Mostly right, sometimes wrong or missing |
+| Rain and cold in the game: only outside; wet clothes chill faster; six hours at 16 degrees do no harm; two hours at -6 do not kill, two days do | Pass |
+| Saved on a frozen day with snow, page reloaded, Continue | Same weather, snow, wet clothes and warmth |
+| Saves of version 4 | Open warm and dry |
+| Browser, looked at: rain, storm by day and night, lightning, fog, snow, snowstorm, footprints, view from the window, barometer, gauges, shops and stairs | Pass after fixes below |
+| Drawing one picture in the street, 1600x1000, Intel UHD | Clear 25 to 34 ms, storm 25 to 27 ms |
+
+Fixed on the way: puddles without reflections (a value was missing in the light outside the flat since phase 9), shops shining through fog, dark lines of litter under snow, the weather being worked out sixty times a second.
+
+**Not tested:** 60 pictures per second on the RTX 4060 (the test browser uses the Intel GPU, where a storm is no slower than a clear day, but both are below 60 at full resolution), listening to the new sounds, a whole winter played by hand, Firefox, Safari.
+
 ## 2026-12-27, version 0.10.0: city district
 | Check | Result |
 |---|---|

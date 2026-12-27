@@ -2,6 +2,8 @@ import type { LevelChoice, SettingKey } from '../balance/difficulty';
 import type { ItemKind, Quality } from '../balance/items';
 import type { MessageId, Plan } from '../story/messages';
 import type { GoalId } from '../story/Story';
+import type { Season } from '../balance/climate';
+import type { WeatherName } from '../core/Weather';
 
 interface SettingText { label: string; options: readonly string[]; }
 
@@ -46,7 +48,7 @@ export const en = {
     show: 'Show body', hide: 'Hide', setting: 'Show body and time (H)',
     states: {
       fine: 'You feel well', worn: 'You are getting worn', weak: 'You are weak', overloaded: 'You carry too much', winded: 'You are out of breath',
-      exhausted: 'You are exhausted', thirsty: 'You are very thirsty', hungry: 'You are very hungry', starving: 'You are starving', dehydrated: 'You are badly dehydrated', failing: 'Your body is failing',
+      exhausted: 'You are exhausted', freezing: 'You are freezing to death', cold: 'You are very cold', soaked: 'Your clothes are soaked', damp: 'Your clothes are wet', chilly: 'You are cold', hot: 'The heat wears you down', thirsty: 'You are very thirsty', hungry: 'You are very hungry', starving: 'You are starving', dehydrated: 'You are badly dehydrated', failing: 'Your body is failing',
     },
   },
   showGoals: 'Show what I could do next',
@@ -75,7 +77,7 @@ export const en = {
     door: 'door', drawer: 'drawer', cupboard: 'cupboard', fridge: 'fridge', freezer: 'freezer', wardrobe: 'wardrobe',
     curtains: 'curtains', light: 'light', lamp: 'lamp', oven: 'oven', washer: 'washing machine', frontDoor: 'front door',
     postcard: 'postcard', list: 'shopping list', notice: 'notice', leaflet: 'leaflet', neighbour: 'folded note', backpack: 'backpack', item: 'item', tap: 'tap', bed: 'bed', body: 'body', tv: 'television',
-    houseDoor: 'house door', shopDoor: 'shop door', neighbourDoor: 'neighbour\u2019s door', letterbox: 'letterbox', shelf: 'shelves', counter: 'counter', cooler: 'cooler', medicine: 'medicine drawers', car: 'car', crate: 'crate', firstAid: 'first-aid box', barrier: 'barrier', sign: 'sign', letter: 'letter', lift: 'lift',
+    houseDoor: 'house door', shopDoor: 'shop door', neighbourDoor: 'neighbour\u2019s door', letterbox: 'letterbox', shelf: 'shelves', counter: 'counter', cooler: 'cooler', medicine: 'medicine drawers', car: 'car', crate: 'crate', firstAid: 'first-aid box', barrier: 'barrier', sign: 'sign', letter: 'letter', lift: 'lift', barometer: 'barometer',
   },
   search: 'Search',
   fill: 'Fill bottles',
@@ -86,7 +88,7 @@ export const en = {
     power: 'Everything goes quiet. The power is out, and this time it does not come back.',
     water: 'Somewhere in the wall a pipe rattles, then stops. The water is off.',
   },
-  gauges: { health: 'Health', food: 'Food', water: 'Water', rest: 'Rest', stamina: 'Breath' },
+  gauges: { health: 'Health', food: 'Food', water: 'Water', rest: 'Rest', warmth: 'Warmth', stamina: 'Breath' },
   breath: 'Breath',
   goals: {
     phone: 'Your phone is buzzing in your pocket. Press P.',
@@ -213,6 +215,27 @@ export const en = {
     food: { low: 'Your stomach growls.', critical: 'You are weak with hunger.', empty: 'You are starving. Eat something, or this will kill you.' },
     water: { low: 'Your mouth is dry.', critical: 'Your head pounds. You need water.', empty: 'You are badly dehydrated. Drink something, or this will kill you.' },
     rest: { low: 'Your eyes are getting heavy.', critical: 'You can hardly stay awake. Lie down before you fall down.', empty: '' },
+    warmth: { low: 'You are shivering. Get out of the cold.', critical: 'You cannot feel your hands any more. You need to get warm.', empty: 'You have stopped shivering. That is a bad sign. Get warm now, or this will kill you.' },
+  },
+  season: {
+    names: { autumn: 'autumn', winter: 'winter', spring: 'spring', summer: 'summer' } satisfies Record<Season, string>,
+    label: (part: 0 | 1 | 2, season: string) => `${['Early', 'Mid', 'Late'][part]} ${season}`,
+  },
+  weather: {
+    /** When the weather turns before the player's eyes. */
+    turns: {
+      clear: 'The sky is clearing.', overcast: 'Clouds have closed over the city.', rain: 'It has started to rain.', fog: 'Fog is rolling in between the houses.', wind: 'The wind is picking up.',
+      storm: 'The storm is here. This is no time to be outside.', heat: 'The air stands still. It is going to be very hot.', snow: 'It has started to snow.', snowstorm: 'A snowstorm has swallowed the street. This is no time to be outside.',
+    } satisfies Record<WeatherName, string>,
+    /** What the sky gives away beforehand. It can be wrong. */
+    signs: { storm: 'Dark towers of cloud stand behind the roofs. A storm may be coming.', snowstorm: 'The sky has gone yellow grey, and it smells of snow. A snowstorm may be coming.', heat: 'Not a cloud, and the haze hangs low already. Great heat may be coming.' },
+    barometer: {
+      degrees: (outside: number, inside: number) => `${outside}\u00b0 outside, ${inside}\u00b0 in here.`,
+      steady: 'The needle stands still. No change for now.',
+      falls: (what: string, hours: number) => `The needle has dropped a long way: ${what}, perhaps within ${hours} ${hours === 1 ? 'hour' : 'hours'}.`,
+      moves: (what: string, hours: number) => `The needle is moving: ${what}, perhaps within ${hours} ${hours === 1 ? 'hour' : 'hours'}.`,
+      names: { clear: 'clear sky', overcast: 'clouds', rain: 'rain', fog: 'fog', wind: 'wind', storm: 'a storm', heat: 'great heat', snow: 'snow', snowstorm: 'a snowstorm' } satisfies Record<WeatherName, string>,
+    },
   },
   sleep: {
     title: 'Sleep', hours: 'Hours', confirm: 'Sleep', cancel: 'Not now', wake: 'E  Wake up',
@@ -232,7 +255,7 @@ export const en = {
   },
   died: {
     title: 'You died',
-    causes: { thirst: 'You had nothing left to drink.', hunger: 'You had nothing left to eat.' },
+    causes: { thirst: 'You had nothing left to drink.', hunger: 'You had nothing left to eat.', cold: 'You froze.' },
     lasted: (days: number, hours: number) => `You stayed alive for ${days} ${days === 1 ? 'day' : 'days'} and ${hours} ${hours === 1 ? 'hour' : 'hours'}.`,
     rules: {
       reload: 'Load a save and try again.',

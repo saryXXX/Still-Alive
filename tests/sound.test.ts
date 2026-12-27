@@ -174,3 +174,33 @@ describe('hearing', () => {
     expect(month.wind).toBeGreaterThan(first.wind);
   });
 });
+
+describe('the sound of the weather', () => {
+  const sky = { name: 'storm', cloud: 1, rain: 1, snow: 0, fog: 0, wind: 0.9, thunder: 0, storm: 1, temperature: 12, wet: 1, cover: 0 } as const;
+
+  it('is duller at home than in the street, and rain taps on the glass only there', () => {
+    const { loops, speaker } = recorder(), sounds = new Soundscape(run, speaker);
+    both(sounds, 0.1);
+    expect(loops.get('rain')!.gain).toBe(0);
+    run.weather.at = () => sky;
+    run.clock.advanceMinutes(1);
+    both(sounds, 0.2);
+    const home = { ...loops.get('rain')! };
+    expect(home.gain).toBeGreaterThan(0);
+    expect(loops.get('drops')!.gain).toBeGreaterThan(0);
+    run.player.stand([4, 0.18, -3]);
+    both(sounds, 0.2);
+    expect(loops.get('rain')!.gain).toBeGreaterThan(home.gain * 1.5);
+    expect(loops.get('rain')!.hz).toBeGreaterThan(home.hz * 2);
+    expect(loops.get('drops')!.gain).toBe(0);
+  });
+
+  it('lets thunder follow its lightning, sooner when it is near', () => {
+    const { names, speaker } = recorder(), sounds = new Soundscape(run, speaker);
+    const until = (near: number) => { const before = names().filter((n) => n === 'thunder').length; run.bus.emit('weather:lightning', { near, side: 0 }); let t = 0; while (names().filter((n) => n === 'thunder').length === before && t < 15) { both(sounds, 0.1); t += 0.1; } return t; };
+    const near = until(1), far = until(0);
+    expect(near).toBeGreaterThan(0.2);
+    expect(far).toBeGreaterThan(near + 3);
+    expect(far).toBeLessThan(10);
+  });
+});

@@ -1,4 +1,4 @@
-import { ambienceAt } from '../balance/ambience';
+import { WEATHER_SOUND as W, ambienceAt } from '../balance/ambience';
 import type { Run } from '../core/Run';
 import { GROUND } from '../inventory/Belongings';
 import type { Vec3 } from '../physics/Physics';
@@ -19,7 +19,10 @@ const RINGS = { soon: 5, later: 24, soonTimes: 7 } as const;
 
 /** Turns what happens in a run into sound: near things, muffled rooms, the city, and the player's own body. */
 export class Soundscape {
-  private readonly loops: { city: Playing; wind: Playing; hum: Playing };
+  private readonly loops: { city: Playing; wind: Playing; hum: Playing; rain: Playing; drops: Playing };
+  /** Thunder on its way: light is faster than sound. */
+  private rolling: { in: number; near: number; side: number }[] = [];
+  private gust = 9;
   private readonly off: (() => void)[] = [];
   private siren = 25;
   private cough: number;
@@ -38,7 +41,7 @@ export class Soundscape {
     this.cough = 70 + this.random() * 40;
     this.loops = {
       city: speaker.loop('city', { gain: 0 }), wind: speaker.loop('wind', { gain: 0 }),
-      hum: speaker.loop('hum', { gain: 0, at: world(FRIDGE) }),
+      hum: speaker.loop('hum', { gain: 0, at: world(FRIDGE) }), rain: speaker.loop('rain', { gain: 0 }), drops: speaker.loop('drops', { gain: 0 }),
     };
     if (!run.utilities.power) this.hum = 0;
     const { bus } = run;
@@ -51,6 +54,7 @@ export class Soundscape {
         else speaker.play('pipes', { gain: 0.5, hz: 1400, echo: 0.3 });
       }),
       bus.on('player:need', ({ need, state }) => { if (need === 'food' && !run.sleeping) speaker.play('growl', { gain: state === 'low' ? 0.35 : 0.55 }); }),
+      bus.on('weather:lightning', ({ near, side }) => { this.rolling.push({ in: W.thunderDelay[0] + (1 - near) * (W.thunderDelay[1] - W.thunderDelay[0]), near, side }); }),
       bus.on('phone:message', () => { this.rings = 0; this.ring = 0; }),
       bus.on('phone:call', () => { this.ring = 0; }),
       run.belongings.listen((place) => {
@@ -100,8 +104,11 @@ export class Soundscape {
     const outside = Math.min(1, window.clear / 0.2);
     // Under the open sky nothing dampens it.
     const free = Math.max(0, (window.clear - 0.2) / 0.8);
-    this.loops.city.set(city.city * (0.25 + 0.75 * outside + 0.7 * free), 260 + 640 * outside + 5200 * free);
-    this.loops.wind.set(city.wind * (0.2 + 0.8 * outside + 0.9 * free), 300 + 1500 * outside + 3200 * free);
+    const { rain, wind, cover } = run.sky;
+    this.loops.city.set(city.city * (1 - W.snowMutes * cover) * (0.25 + 0.75 * outside + 0.7 * free), 260 + 640 * outside + 5200 * free);
+    this.loops.rain.set(W.rain * rain ** 0.7 * (0.16 + 0.42 * outside + 0.55 * free), 380 + 2300 * outside + 9000 * free);
+    this.loops.drops.set(W.glass * rain ** 0.8 * Math.max(0, outside - free) * (run.seesSky ? 1 : 0.1), 4200);
+    this.loops.wind.set((city.wind + W.wind * wind ** 1.6) * (0.2 + 0.8 * outside + 0.9 * free), 300 + 1500 * outside + 3200 * free);
 
     const fridge = this.hears('kitchen');
     this.hum += ((run.utilities.power ? 1 : 0) - this.hum) * (1 - Math.exp(-seconds * 1.2));
@@ -109,6 +116,7 @@ export class Soundscape {
     this.broadcast();
     this.speak('nadia', run.call.speaking, { gain: 0.8 });
     if (run.sleeping) return;
+    this.storm(seconds, outside, free, wind);
 
     if (city.sirenEvery !== null && (this.siren -= seconds) <= 0) {
       this.siren = city.sirenEvery * 60 * (0.5 + this.random());
@@ -117,10 +125,10 @@ export class Soundscape {
     }
     if (city.coughEvery !== null && (this.cough -= seconds) <= 0) {
       this.cough = city.coughEvery * 60 * (0.6 + this.random() * 0.8);
-      const wall = this.hears('neighbour');
-      speaker.play('cough', { at: world(NEXT_DOOR), gain: 2.6 * wall.gain, hz: Math.max(420, wall.hz * 1.25) });
+      const wall = this.hears('neighbour'), hidden = 1 - W.hides * rain * outside;
+      speaker.play('cough', { at: world(NEXT_DOOR), gain: 2.6 * wall.gain * hidden, hz: Math.max(420, wall.hz * 1.25) });
       // Told in words only where it can be heard.
-      if (wall.clear > 0.05 && run.at[1] > -4) this.options.onCough?.();
+      if (wall.clear * hidden > 0.05 && run.at[1] > -4) this.options.onCough?.();
     }
     if (run.call.phase === 'ringing') {
       if ((this.ring -= seconds) <= 0) { this.ring = 2.6; this.pocket(); }
@@ -141,6 +149,18 @@ export class Soundscape {
       this.breath = winded ? 1.15 : 1.5;
       speaker.play('breath', { gain: winded ? 0.55 : 0.3 });
     }
+  }
+
+  /** Thunder after its lightning, and gusts around the house. */
+  private storm(seconds: number, outside: number, free: number, wind: number): void {
+    for (const one of this.rolling) if ((one.in -= seconds) <= 0) {
+      const { near, side } = one, { x, y, z } = this.run.player.position;
+      this.speaker.play('thunder', { at: [x + Math.cos(side) * 5, y + 4, z - Math.abs(Math.sin(side)) * 5], gain: (0.9 + 2.4 * near) * (0.45 + 0.55 * outside), hz: 240 + (500 + 2600 * near ** 2) * (0.3 + 0.7 * Math.max(outside * 0.6, free)), echo: 0.12 });
+    }
+    this.rolling = this.rolling.filter((one) => one.in > 0);
+    if (wind < 0.45 || (this.gust -= seconds) > 0) return;
+    this.gust = W.gustEvery[0] + (W.gustEvery[1] - W.gustEvery[0]) * this.random();
+    this.speaker.play('gust', { gain: (0.2 + 0.7 * (wind - 0.45)) * (0.35 + 0.65 * outside), hz: 500 + 1100 * outside + 3000 * free, pan: this.random() * 1.2 - 0.6 });
   }
 
   /** The phone in the trouser pocket. */

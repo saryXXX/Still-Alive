@@ -2,9 +2,9 @@
 Updated 2026-12-27
 
 - **Milestone:** 1, playable survival prototype
-- **Phases done:** 1 foundation, 2 difficulty core, 3 movement, 4 apartment and look rework, 5 items and inventory, plus eating animations, taps, power and water cuts, expiry dates, 6 needs, sleep and death, 7 saving and death rules, 8 opening and sound, 9 city district
-- **Now:** playtest of the city district (version 0.10.0)
-- **Next:** phase 10, weather and seasons, only when the user says so
+- **Phases done:** 1 foundation, 2 difficulty core, 3 movement, 4 apartment and look rework, 5 items and inventory, plus eating animations, taps, power and water cuts, expiry dates, 6 needs, sleep and death, 7 saving and death rules, 8 opening and sound, 9 city district, 10 weather and seasons
+- **Now:** playtest of the weather (version 0.11.0)
+- **Next:** phase 11, disease, only when the user says so
 
 ## Works
 - Title, difficulty choice with icons and arrows in front of a rainy window with a burning lamp, game clock, day and night light, pause with mouse sensitivity, quit and restart.
@@ -33,7 +33,9 @@ Updated 2026-12-27
 - The menu has its own storm, room and music.
 - One click moves items between bag and container, Shift takes the whole stack.
 - Gauges, breath, state of the body and time can be hidden with H. Dangers still show.
-- Eight difficulty settings now act in the game and are shown to players: supplies you find, how fast others take supplies, freshness of food, speed of needs, and the days on which electricity and water stop.
+- Weather for a whole year of 48 days, decided by the seed of the run: four seasons, length of day, temperature, rain, fog, wind, thunderstorms, snow and heat, with wet and snowy ground, puddles, footprints, lightning and sound.
+- Warmth and wet clothes. Cold can kill, heat costs water and breath. The flat cools down once the power is gone. A barometer and the sky give forecasts that can be wrong.
+- Ten difficulty settings now act in the game and are shown to players: severe weather, warning before it, supplies you find, how fast others take supplies, freshness of food, speed of needs, and the days on which electricity and water stop.
 
 ## Partial
 - Difficulty: the other settings wait for their systems and are shown in development builds only.
@@ -48,7 +50,8 @@ Updated 2026-12-27
 - The state of the body has no diseases yet, because diseases are not in the game yet.
 - The news shows no presenter: the reporter speaks by telephone, because a drawn or generated face would look false.
 - The news and Nadia are recordings of a computer voice (Kokoro). The other messages are text only. The phone is not an item: it cannot be dropped, and someone new after a death on Harsh has none.
-- Rain, generator, radio and other people come with weather, the first survivors.
+- Weather: the only clothes are the ones worn, so there is nothing warmer to put on and no way to light a fire. Forecasts by radio and by other people, rain water, plants, and power cuts by storms are not in the game yet. Footprints are not saved, and there are none of others.
+- Generator, radio and other people come later.
 
 ## Known issues
 - On the Intel GPU a full-resolution frame takes 12 to 21 ms by day and up to 27 ms with every lamp on, so the game lowers its resolution by itself. Not measured on the RTX 4060.

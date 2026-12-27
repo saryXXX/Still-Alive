@@ -53,9 +53,9 @@ export const SETTINGS = {
   /** Day on which running water stops for good. */
   waterOff: setting('active', [100, 70, 40, 10]),
   /** Multiplier on how often severe weather happens. */
-  severeWeather: setting('next', [0.5, 1, 1.6], [0, 1, 2, 2]),
+  severeWeather: setting('active', [0.5, 1, 1.6], [0, 1, 2, 2]),
   /** Game hours of warning before severe weather. */
-  stormWarning: setting('next', [24, 12, 5, 2]),
+  stormWarning: setting('active', [24, 12, 5, 2]),
   /** Multiplier on how readily clans use threats and force. */
   clanAggression: setting('later', [0.6, 1, 1.4, 1.8]),
   trustGain: setting('later', [1.3, 1, 0.9, 0.8]),

@@ -3,9 +3,9 @@ import { stateOf, type Needs } from '../player/Needs';
 import { el } from './dom';
 import { icon, type IconName } from './icons';
 
-const GAUGES = ['health', 'food', 'water', 'rest', 'stamina'] as const;
+const GAUGES = ['health', 'food', 'water', 'rest', 'warmth', 'stamina'] as const;
 type Row = (typeof GAUGES)[number];
-const ICONS = { health: 'heart', food: 'apple', water: 'drop', rest: 'moon', stamina: 'lungs' } as const satisfies Record<Row, IconName>;
+const ICONS = { health: 'heart', food: 'apple', water: 'drop', rest: 'moon', warmth: 'thermometer', stamina: 'lungs' } as const satisfies Record<Row, IconName>;
 
 /** The gauges of the body, with breath when asked for. They stay quiet until something runs low. */
 export class NeedsPanel {
