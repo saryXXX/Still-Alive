@@ -1,4 +1,14 @@
 # Testing log
+## 2026-12-27, version 0.16.0: photographed skies (branch `graphics-2-skies`)
+| Check | Result |
+|---|---|
+| Type check, production build | Pass |
+| Unit tests | 331 of 331 pass |
+| Looked at: sunrise, noon with clouds, evening, dusk, night, rain, storm, snow, view from the window | Pass after finer stars and calmer shade |
+| Time for one picture with and without the photos, taken in turns, Fast, four views | No difference beyond the noise (under 1 ms) |
+| Brightness and contrast in fog, at night, at noon and in the evening, with and without the photos | Within 2 % |
+
+**Not tested:** the RTX 4060, Firefox, Safari, a walk with real mouse and keyboard.
 ## 2026-12-27, version 0.15.0: light, shadows and picture levels (branch `graphics-1-light`)
 | Check | Result |
 |---|---|

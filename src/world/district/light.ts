@@ -62,7 +62,7 @@ export function lightAt(light: PlaceLight, p: THREE.Vector3): THREE.Vector3 {
 const n = (value: number) => value.toFixed(3);
 const INSIDE = /* glsl */ `
   varying vec3 vApartment;
-  uniform vec3 uMin, uMax, uRoom, uZenith;
+  uniform vec3 uMin, uMax, uRoom;
   uniform float uRepeat;
   uniform vec3 uOpenAt[${OPENINGS}], uOpenHalf[${OPENINGS}], uOpenTo[${OPENINGS}], uOpenLight[${OPENINGS}];
   uniform vec3 uLampAt[${LAMPS}], uLampLight[${LAMPS}];
@@ -137,7 +137,8 @@ const OUTDOOR = /* glsl */ `
     return PI * shine(n) * contactAt(vApartment + n * 0.06, n) + lamps(vApartment, n);
   }
   vec3 placeReflection(vec3 r, float rough) {
-    vec3 sky = mix(uHorizon * 0.92, uZenith, pow(smoothstep(0.0, 0.62, max(r.y, 0.0)), 0.62));
+    // Clouds can be seen in water and on smooth cars.
+    vec3 sky = skyAt(r, 1.0 + 7.0 * rough, 1.0 - smoothstep(0.3, 0.55, rough));
     // Houses stand all around, so low reflections show dark walls.
     vec3 walls = uAmbient * 0.5 + uSun * 0.06;
     vec3 sharp = mix(walls, sky, smoothstep(0.12, 0.5 + 0.4 * rough, r.y));

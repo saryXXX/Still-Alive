@@ -1,8 +1,9 @@
 import type { Conditions } from '../core/Weather';
+import { SKY, SKY_LIGHT, SKY_LOOK } from './skies';
 import { SUN, SUN_GLOW, SUN_SHADE } from './sun';
 
 /** What the weather changes in the picture of everything outside. */
-export const airUniforms = () => ({ uHaze: { value: 1 }, uFog: { value: 0 }, uWet: { value: 0 }, uSnow: { value: 0 }, uRain: { value: 0 }, uClock: { value: 0 }, ...SUN });
+export const airUniforms = () => ({ uHaze: { value: 1 }, uFog: { value: 0 }, uWet: { value: 0 }, uSnow: { value: 0 }, uRain: { value: 0 }, uClock: { value: 0 }, ...SUN, ...SKY });
 export type AirUniforms = ReturnType<typeof airUniforms>;
 
 /** How thick the air is: 1 on a clear day. In dense fog the other side of the street is a shadow. */
@@ -17,12 +18,14 @@ export function weatherAir(u: AirUniforms, conditions: Conditions, seconds = 0):
 
 /** Light and haze of the city, shared by the far buildings and the street. */
 export const AIR = /* glsl */ `
-  uniform vec3 uHorizon, uSun, uAmbient;
+  uniform vec3 uHorizon, uZenith, uSun, uAmbient;
   uniform float uGain, uReady, uHaze, uFog, uWet, uSnow, uRain, uClock;
   uniform vec3 uSunTo;
   uniform float uSunOn;
   varying vec3 vWorld;
   ${SUN_GLOW}
+  ${SKY_LOOK}
+  ${SKY_LIGHT}
   ${SUN_SHADE}
 
   float hash(vec2 p) {
@@ -47,7 +50,7 @@ export const AIR = /* glsl */ `
     float side = max(dot(n, uSunTo), 0.0);
     // Streets are darker near the ground.
     float occlusion = mix(0.52, 1.0, smoothstep(0.0, 24.0, vWorld.y));
-    vec3 around = uAmbient * (1.45 + 0.35 * n.y);
+    vec3 around = skyShine(n);
     if (uSunShade <= 0.0) return (around + uSun * side) * occlusion;
     // What the lit walls and the ground throw back keeps the shade from going grey.
     around += uSun * uSunOn * (0.075 - 0.03 * n.y);

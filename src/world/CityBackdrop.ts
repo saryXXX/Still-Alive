@@ -6,6 +6,7 @@ import type { Conditions } from '../core/Weather';
 import { AIR, airUniforms, weatherAir } from './air';
 import type { DayLight, Rgb } from './dayLight';
 import { CASTS, SUN_GLOW } from './sun';
+import { PHOTOS, setSky, sharesOf, SKY, SKY_FILE, SKY_LOOK } from './skies';
 import { FRONT, HOLES } from './district/layout';
 
 /** Small repeatable random generator: the same seed always builds the same city. */
@@ -221,6 +222,7 @@ const SKY_FRAGMENT = /* glsl */ `
   uniform vec3 uHorizon, uZenith, uSun, uSunTo;
   uniform float uSunOn;
   ${SUN_GLOW}
+  ${SKY_LOOK}
   uniform float uGain, uClouds, uTime, uFog, uDusk;
   varying vec3 vDirection;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -232,15 +234,16 @@ const SKY_FRAGMENT = /* glsl */ `
   void main() {
     vec3 way = normalize(vDirection);
     float up = clamp(way.y, 0.0, 1.0);
-    vec3 color = mix(uHorizon * 0.92, uZenith, pow(smoothstep(0.0, 0.62, up), 0.62));
-    if (uClouds > 0.0) {
+    vec3 color = skyAt(way, 0.0, 1.0);
+    // Painted clouds, until the photographed ones are here.
+    if (uClouds > 0.0 && uSkyOn < 1.0) {
       vec2 p = way.xz / (up + 0.16) * 1.3 + vec2(uTime * 0.012, uTime * 0.004);
       float thick = 0.0, gain = 0.52;
       for (int i = 0; i < 5; i++) { thick += gain * smoothNoise(p); p = p * 2.07 + 3.1; gain *= 0.5; }
       float cover = smoothstep(0.36, 0.68, thick) * smoothstep(0.02, 0.2, up);
       // Dark undersides, and edges that still catch the evening.
       vec3 cloud = mix(uHorizon * mix(vec3(1.0), vec3(1.15, 0.85, 0.95), uDusk), uZenith * 0.75 + uHorizon * 0.12, smoothstep(0.42, 0.78, thick));
-      color = mix(color, cloud, cover * 0.85 * uClouds);
+      color = mix(color, cloud, cover * 0.85 * uClouds * (1.0 - uSkyOn));
     }
     if (uSunOn > 0.0) {
       float near = dot(way, uSunTo);
@@ -257,13 +260,13 @@ const SKY_FRAGMENT = /* glsl */ `
 `;
 
 /** Loads a strip of square pictures as layers, so neighbours never bleed into each other. */
-async function loadLayers(file: string): Promise<THREE.DataArrayTexture> {
+async function loadLayers(file: string, count?: number): Promise<THREE.DataArrayTexture> {
   const image = (await loadTexture(file)).image as ImageBitmap;
   const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
   const context = canvas.getContext('2d', { willReadFrequently: true })!;
   context.drawImage(image, 0, 0);
   const { data } = context.getImageData(0, 0, image.width, image.height);
-  const layers = new THREE.DataArrayTexture(new Uint8Array(data.buffer), image.width, image.width, image.height / image.width);
+  const layers = new THREE.DataArrayTexture(new Uint8Array(data.buffer), image.width, count ? image.height / count : image.width, count ?? image.height / image.width);
   layers.wrapS = layers.wrapT = THREE.RepeatWrapping;
   layers.minFilter = THREE.LinearMipmapLinearFilter;
   layers.magFilter = THREE.LinearFilter;
@@ -289,6 +292,9 @@ export class CityBackdrop {
   private readonly sky: THREE.Mesh;
   private time = 0;
   private walls = false;
+  private skies = false;
+  /** Fades the photos in, 0 to 1. */
+  private photos = 0;
   /** Done when the buildings can be seen. */
   readonly ready: Promise<void>;
   private fixtures = false;
@@ -337,11 +343,21 @@ export class CityBackdrop {
   }
 
   private async loadWalls(): Promise<void> {
-    const [colour, relief, mask] = await Promise.all(['city_c', 'city_n', 'city_m'].map(loadLayers));
+    const [colour, relief, mask] = await Promise.all(['city_c', 'city_n', 'city_m'].map((file) => loadLayers(file)));
     Object.assign(this.uniforms.uColour, { value: colour });
     Object.assign(this.uniforms.uRelief, { value: relief });
     Object.assign(this.uniforms.uMask, { value: mask });
     this.walls = true;
+  }
+
+  /** Fetches the photographed skies. Until then, and if they never come, the sky is painted. */
+  loadSkies(): void {
+    if (this.skies) return;
+    this.skies = true;
+    loadLayers(SKY_FILE, PHOTOS.length).then((layers) => {
+      layers.wrapT = THREE.ClampToEdgeWrapping;
+      SKY.uSkies.value = layers;
+    }, () => { this.skies = false; });
   }
 
   /** Hangs fire escapes and air conditioners on the buildings close to the window. */
@@ -401,14 +417,16 @@ export class CityBackdrop {
     this.uniforms.uDark.value = 1 - 0.85 * Math.min(1, light.ambient[1] / 0.17);
   }
 
-  /** Weather of a run. Without it the air is dry and clear, as the menu and the news need it. `seconds` moves the clouds. */
-  weather(conditions: Conditions | null, seconds = 0): void {
+  /** Weather of a run, at this hour of an equinox day. Without it the air is dry and clear, as the menu and the news need it. `seconds` moves the clouds. */
+  weather(conditions: Conditions | null, seconds = 0, equinox = 12): void {
     const u = this.uniforms;
     u.uDusk.value = conditions ? 0 : 1;
-    if (!conditions) { u.uHaze.value = 1; u.uFog.value = u.uWet.value = u.uSnow.value = u.uRain.value = 0; return; }
+    if (!conditions) { SKY.uSkyOn.value = this.photos = 0; u.uHaze.value = 1; u.uFog.value = u.uWet.value = u.uSnow.value = u.uRain.value = 0; return; }
     weatherAir(u, conditions, seconds);
     u.uClouds.value = conditions.cloud;
     u.uTime.value = this.time += seconds * (1 + 5 * conditions.wind);
+    if (SKY.uSkies.value) this.photos = Math.min(1, this.photos + 1 / 90);
+    setSky(sharesOf(equinox, conditions), this.photos * this.photos * (3 - 2 * this.photos), this.time, equinox < 12);
   }
 
   /** Keeps the sky around whichever camera is drawing. */

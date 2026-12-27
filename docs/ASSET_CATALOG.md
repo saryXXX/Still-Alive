@@ -1,4 +1,8 @@
 # Assets
+## Skies (8 items)
+From Poly Haven (polyhaven.com), license CC0. Downloaded as 4k HDR on 2026-12-27 (146 MB), checksums verified, with the user's approval. `tools/pack-skies.py` packs them into `public/world/skies.webp` (0.24 MB) and `src/world/skies.json`. The originals are not in the repository.
+Each name ends in `_puresky`: `kloofendal_43d_clear`, `kloofendal_48d_partly_cloudy`, `kloofendal_overcast`, `mud_road`, `qwantani_sunrise`, `belfast_sunset`, `qwantani_dusk_2`, `qwantani_night`.
+
 ## Models and surfaces (35 items)
 All from Poly Haven (polyhaven.com), license CC0: free for commercial use, no credit required. Checksums verified on 2026-12-26.
 Page of an item: `https://polyhaven.com/a/<name>`.

@@ -480,6 +480,7 @@ export class Game {
     library.district.catch((error: unknown) => { this.missing = error; });
     this.materials = createMaterials(this.roomLight, library);
     this.backdrop.addFixtures(library.models);
+    library.district.finally(() => this.backdrop.loadSkies()).catch(() => {});
     this.menuRoom.furnish(library.surfaces.wood, library.surfaces.wall);
     const all = [...Object.values(library.models).flat().map((part) => part.material), ...Object.values(this.materials)]
       .filter((material) => material instanceof THREE.MeshStandardMaterial);
@@ -817,7 +818,7 @@ export class Game {
     this.cityPower += ((run.utilities.power ? CITY_POWER : 0) - this.cityPower) * (1 - Math.exp(-seconds * 1.4));
     backdrop.relight(day, this.cityPower, CITY_GAIN);
     // Clouds stand still for whoever asked for less movement.
-    backdrop.weather(run.sky, this.reducedMotion.matches ? 0 : passed);
+    backdrop.weather(run.sky, this.reducedMotion.matches ? 0 : passed, asEquinox(run.clock.hours, daylightAt(run.clock.totalMinutes)));
     run.district.weather(run.sky, passed, run.here);
     run.apartment.visible = run.district.look(run.at, run.frontDoor);
     run.apartment.relight(day, run.clock.label);

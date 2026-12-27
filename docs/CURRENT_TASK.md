@@ -1,5 +1,5 @@
 # Current task: playtest C
-Status: 0.15.0 is online with the first part of the graphics work. Waiting for what the user sees. Next part: rest of G2 in `GRAPHICS_PLAN.md` (skies and bounced light), which needs free downloads: show the list and sizes first.
+Status: 0.16.0 is online with moving sun, shadows, picture levels and photographed skies. Waiting for what the user sees. Next part: bounced light in rooms (rest of G2), then G4 (fog, beams, smoke, wind), which needs no downloads. G3 needs some: show the list and sizes first.
 
 To see a later day in the development build: open `/?day=60`. The run starts on that day at 07:00, with food aged as if the days had passed.
 
@@ -52,3 +52,4 @@ To see a later day in the development build: open `/?day=60`. The run starts on 
 - People may only stand where `people/Ways.ts` found room. It tries the real collision shapes, so a new obstacle in the street needs one. Bodies: `figure.ts` uses the joints of `JOINTS`, and `pose.ts` turns them.
 - A new thing in the street or on a house casts a shadow only on layer `CASTS` (`world/sun.ts`). New materials with holes, glass or stickers must say so (`alphaTest`, `transparent`, `polygonOffset`), or `world/solid.ts` hides what is behind them.
 - A picture level may never change what can be seen. Compare fog and night on all three after changes.
+- `world/skies.ts` decides which sky photo is seen. Photos bring clouds and colours only; how bright it is belongs to `dayLight.ts`. Never test shared uniforms through a second `import()` in the browser: after an edit it is another copy. Use `game.backdrop.uniforms`.

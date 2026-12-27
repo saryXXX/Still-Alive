@@ -101,3 +101,5 @@
 | 2026-12-27 | The level is guessed from the name of the chip, then corrected by how fast pictures really come | Right from the first picture, without a test at the start | A speed test before the menu, which makes everyone wait |
 | 2026-12-27 | Distances are drawn before colours | Light is the expensive part. The hall went from 22 to 9 ms in a trial, with not one pixel changed in ten views | Fewer lamps, simpler rooms |
 | 2026-12-27 | Balanced smooths edges afterwards, only Beautiful looks at every edge | The better way costs about 20 ms on the Intel chip | One way for all |
+| 2026-12-27 | The sun, its glare and the brightness at each height are taken out of the sky photos | Our sun moves and the weather decides how bright it is; a photo must never contradict them | Showing the photos as they are, with a sun that stands still |
+| 2026-12-27 | Skies are 2048 pixels wide and arrive after the flat | 0.24 MB instead of 146, and no longer wait at the start. Until then the sky is painted | Full size, or loading before the game starts |

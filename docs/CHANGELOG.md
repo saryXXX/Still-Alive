@@ -1,4 +1,9 @@
 # Changelog
+## 0.16.0 (2026-12-27)
+- Real photographed skies: clear, partly cloudy, overcast, heavy clouds, sunrise, sunset, dusk and a night with stars. They blend with the hour and the weather, and clouds drift with the wind.
+- The colours of these skies light the street and the houses, more from the side of the sun.
+- Puddles and smooth cars mirror the real clouds.
+
 ## 0.15.0 (2026-12-27)
 - The sun and the moon move across the sky over the street. Houses, cars, lamps and luggage cast shadows that turn and grow with the hour, and low sun shines along the street in the morning and late afternoon.
 - The sun can be seen, with a glow in the sky and in the haze.
