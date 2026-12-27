@@ -13,6 +13,14 @@ export const MOVEMENT = {
   stop: 10,
   stepHeight: 0.3,
   reach: 1.9,
+  /**
+   * How high the feet get, in metres: enough for a bed or a low table, not for a counter or a railing.
+   * `steer` is how much of the control over the legs is left in the air. `early` and `late` are the moments in seconds in which
+   * a jump still counts just before landing and just after a ledge. `breath` is what it costs, 0 to 1.
+   */
+  jump: { height: 0.42, steer: 0.22, early: 0.14, late: 0.1, breath: 0.07 },
+  /** How deep the knees give when landing: metres for each metre per second, and at most. */
+  landing: { give: 0.03, most: 0.16 },
 } as const;
 
 /** How the head moves with the body: metres and radians at full walking and running speed. */

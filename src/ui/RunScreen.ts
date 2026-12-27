@@ -109,8 +109,8 @@ export class RunScreen implements Screen {
 const keysOf = (text: string): (Node | string)[] => (text === en.mouse ? [text] : text.split(' ').map((part) => (/^[a-z]/.test(part) ? ` ${part}` : keycap(part))));
 
 function controls(className: string): HTMLElement {
-  const { move, look, use, run, crouch, bag, phone, gauges, pause } = en.controlList;
-  const rows = [[moveKeys, move], [en.mouse, look], [`E ${en.orClick}`, use], ['Shift', run], ['C', crouch], ['Tab', bag], ['P', phone], ['H', gauges], ['Esc', pause]];
+  const { move, look, use, run, crouch, jump, bag, phone, gauges, pause } = en.controlList;
+  const rows = [[moveKeys, move], [en.mouse, look], [`E ${en.orClick}`, use], ['Shift', run], ['C', crouch], [en.space, jump], ['Tab', bag], ['P', phone], ['H', gauges], ['Esc', pause]];
   return el('dl', { className: `controls ${className}` }, ...rows.map(([key, text]) => el('div', {}, el('dt', {}, ...keysOf(key!)), el('dd', {}, text!))));
 }
 

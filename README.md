@@ -18,7 +18,7 @@ Runs are saved in your browser. Headphones help: sound tells you which room some
 | E or click | Use |
 | F | Fill bottles at a tap |
 | Tab | Inventory, search a cupboard |
-| Shift, C | Run, crouch |
+| Shift, C, Space | Run, crouch, jump |
 | Esc | Pause |
 
 ## Development

@@ -88,10 +88,10 @@ export class Stairwell extends DistrictPlace {
       const edge = down ? x0 + TREAD : x0;
       b.box('matte', '#3b3733', [edge - 0.022, y, z + 0.02], [edge + 0.022, y + 0.002, z + WIDE - 0.02], no);
     }
-    // Undersides of the flights.
+    // Undersides of the flights, a little narrower than the steps, or both would flicker where they meet.
     for (const [from, to, z] of [[S.landing, S.turn, NORTH], [S.turn, S.landing, WELL1]] as const) {
       const long = Math.hypot(S.turn - S.landing, HALF), lean = Math.atan2(-HALF, to - from), top = z === NORTH ? 0 : -HALF;
-      b.box('wall', CEILING, [(from + to) / 2 - long / 2, top - HALF / 2 - 0.36, z], [(from + to) / 2 + long / 2, top - HALF / 2 - 0.26, z + WIDE],
+      b.box('wall', CEILING, [(from + to) / 2 - long / 2, top - HALF / 2 - 0.36, z + 0.004], [(from + to) / 2 + long / 2, top - HALF / 2 - 0.26, z + WIDE - 0.004],
         { touch: false, turn: [0, 0, lean > -Math.PI / 2 ? lean : lean + Math.PI] });
     }
     // Walls, green below and cream above. The green follows the stairs.
@@ -298,7 +298,7 @@ export class Stairwell extends DistrictPlace {
       g.setAttribute('uv', new THREE.Float32BufferAttribute(order.flatMap((i) => [p[i]![0]!, p[i]![1]!]), 2));
       b.shape('wall', colour, g, [0, 0, z]);
     };
-    slope(WELL0, 1, STOREY - 0.2, HALF - 0.2, CREAM); slope(WELL1 + 0.004, -1, 0.02, HALF - 0.1, CREAM);
+    slope(WELL0 + 0.004, 1, STOREY - 0.2, HALF - 0.2, CREAM); slope(WELL1 + 0.004, -1, 0.02, HALF - 0.1, CREAM);
     b.box('wall', CREAM, [S.turn, y, WELL0], [S.turn + 0.1, y + HALF - 0.15, WELL1], { touch: false });
   }
 
@@ -337,7 +337,10 @@ export class Stairwell extends DistrictPlace {
     const lift = this.add(new Reply(`lift-${floor}`, 'lift', en.lift));
     lift.at = [11.5, y + 1.1, SOUTH];
     b.owned({ thing: lift }, () => { b.touch([10.9, y, SOUTH - 0.06], [12.35, y + 2.2, SOUTH]); });
-    b.touch([WEST - 0.02, y, NORTH], [WEST + 0.02, y + 3, SOUTH]);
+    // The front door of the player's flat hangs in this wall. Hands have to reach it from the landing, or nobody gets back in.
+    const wall: [Vec3, Vec3][] = floor < FLOORS ? [[[WEST - 0.02, y, NORTH], [WEST + 0.02, y + 3, SOUTH]]]
+      : [[[WEST - 0.02, y, NORTH], [WEST + 0.02, y + 3, DOORS.C[0]]], [[WEST - 0.02, y, DOORS.C[1]], [WEST + 0.02, y + 3, SOUTH]], [[WEST - 0.02, y + DOOR_TOP, DOORS.C[0]], [WEST + 0.02, y + 3, DOORS.C[1]]]];
+    for (const [min, max] of wall) b.touch(min, max);
     this.board([WEST + 0.024, y + 1.72, 6.08], Math.PI / 2, 0.3, 0.3, (c, w, h) => { c.clearRect(0, 0, w, h); letters(c, String(floor), w / 2, h / 2, h * 0.95, 'rgb(62 74 66 / 0.85)'); }, { pixels: 128, clear: true });
     // Mats, not all of them straight.
     for (const [k, [x, z, along]] of ([[WEST + 0.33, (DOORS.C[0] + DOORS.C[1]) / 2, true], [WEST + 0.33, (DOORS.A[0] + DOORS.A[1]) / 2, true], [(DOORS.B[0] + DOORS.B[1]) / 2, NORTH + 0.33, false]] as const).entries()) {
@@ -406,9 +409,9 @@ export class Stairwell extends DistrictPlace {
   private top(): void {
     const { b } = this, high = STOREY - 0.2;
     b.box('wall', CEILING, [WEST, high, NORTH], [EAST, high + 0.2, SOUTH], { touch: false });
-    // The walls of a storey end below the next turn, and above the last one there is none.
-    for (const [z0, z1, y0] of [[NORTH - 0.1, NORTH + 0.018, HALF - 0.3], [SOUTH - 0.018, SOUTH + 0.1, -0.1]] as const) b.box('wall', CREAM, [S.landing, y0, z0], [S.turn, high, z1], { touch: false });
-    for (const [z0, z1] of [[NORTH - 0.1, NORTH + 0.02], [SOUTH - 0.02, SOUTH + 0.1]] as const) b.box('wall', CREAM, [S.turn, HALF - 0.2, z0], [EAST, high, z1], { touch: false });
+    // The walls of a storey end below the next turn, and above the last one there is none. They stay inside the wall of 9B, whose rooms are on the other side.
+    for (const [z0, z1, y0] of [[NORTH - 0.05, NORTH + 0.018, HALF - 0.3], [SOUTH - 0.018, SOUTH + 0.1, -0.1]] as const) b.box('wall', CREAM, [S.landing, y0, z0], [S.turn, high, z1], { touch: false });
+    for (const [z0, z1] of [[NORTH - 0.05, NORTH + 0.02], [SOUTH - 0.02, SOUTH + 0.1]] as const) b.box('wall', CREAM, [S.turn, HALF - 0.2, z0], [EAST, high, z1], { touch: false });
     b.box('wall', CREAM, [EAST - 0.02, HALF - 0.2, NORTH], [EAST + 0.1, high, SOUTH], { touch: false });
     b.solid([S.landing - 0.03, 0, WELL1], [S.landing + 0.05, 1.05, SOUTH]);
   }
@@ -430,14 +433,14 @@ export class Stairwell extends DistrictPlace {
     };
     wall(at(WEST - 0.1, 0, n), at(WEST + 0.01, high, SOUTH));
     // It goes on until the last flight, so that nobody looks behind the stairs.
-    wall(at(S.landing, 0, n), at(S.landing + 0.12, high, WELL1 - 0.02));
+    wall(at(S.landing - 0.004, 0, n), at(S.landing + 0.12, high, WELL1 - 0.02));
     wall(at(WEST, 0, SOUTH - 0.01), at(S.landing, high, SOUTH + 0.1));
     // House door with a pane of glass, and the wall around it.
     const [d0, d1] = [11.1, 12.08];
     wall(at(WEST, 0, n), at(d0, high, n + 0.118)); wall(at(d1, 0, n), at(S.landing, high, n + 0.118));
-    b.box('wall', CREAM, at(d0, DOOR_TOP, n), at(d1, high, n + 0.118));
+    b.box('wall', CREAM, at(d0, DOOR_TOP - 0.004, n), at(d1, high, n + 0.118));
     b.solid(at(d0, DOOR_TOP, n), at(d1, high, n + 0.118));
-    for (const x of [d0 - 0.05, d1]) b.box('wood', '#7f9a8b', at(x, 0, n - 0.03), at(x + 0.05, DOOR_TOP + 0.05, n + 0.13));
+    for (const x of [d0 - 0.046, d1 - 0.004]) b.box('wood', '#7f9a8b', at(x, 0, n - 0.03), at(x + 0.05, DOOR_TOP + 0.05, n + 0.13));
     this.door('house-door', 'x', n + 0.05, d0, d1, ['stairs', 'street'], { floor: y, colour: '#7f9a8b', material: 'wood', name: 'houseDoor', glass: true });
     // Letterboxes, some of them forced open.
     for (let row = 0; row < 4; row++) for (let i = 0; i < 7; i++) {

@@ -119,6 +119,43 @@ describe('people', () => {
     expect(one.life.doing).not.toBe('ask');
   });
 
+  it('still takes it when the player comes back with it later, whatever they do by then', () => {
+    for (const doing of ['stand', 'sit', 'search', 'walk'] as const) {
+      outside([0, 0.18, -3]);
+      stay();
+      const one = meet([1.5, 0.18, -3], { mood: 'asks', wish: 'medicine' }, 'stand', Math.PI / 2);
+      pass(2);
+      expect(one.use()).toEqual({ say: 'You have no painkillers with you.' });
+      pass(25);
+      expect(one.life.doing).not.toBe('ask');
+      // They wait no longer. Now the player has some.
+      one.way = [];
+      Object.assign(one.life, { at: [1.5, 0.18, -3], doing, left: 30 });
+      run.belongings.stock('pockets', 'painkillers', 1);
+      pass(0.2);
+      expect(one.verb, doing).toBe('Give painkillers to');
+      expect(one.use()).toBeNull();
+      expect(one.life.given).toBe(true);
+      expect(run.belongings.store('pockets').stacks.some(({ kind }) => kind === 'painkillers')).toBe(false);
+      pass(0.5);
+      expect(one.speaking?.id).toMatch(/thanks$/);
+      expect(one.verb).toBe('Talk to');
+    }
+  });
+
+  it('who was refused waits again when spoken to, and does not leave at once', () => {
+    outside([0, 0.18, -3]);
+    stay();
+    const one = meet([1.5, 0.18, -3], { mood: 'asks', wish: 'medicine' }, 'stand', Math.PI / 2);
+    one.life.errands = 0;
+    pass(25);
+    expect(one.life.doing).not.toBe('leave');
+    one.way = [];
+    Object.assign(one.life, { at: [1.5, 0.18, -3], doing: 'stand', left: 30 });
+    expect(one.use()).toHaveProperty('say');
+    expect(one.life.doing).toBe('ask');
+  });
+
   it('who is wary keeps away and never comes closer', () => {
     outside([0, 0.18, -3]);
     stay();

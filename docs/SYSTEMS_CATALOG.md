@@ -9,7 +9,7 @@
 | Menu window, lamp and rain | `world/MenuRoom.ts` | Verified in browser | title, new game, load |
 | Screens | `ui/`, `ui/icons.ts`, `ui/stepper.ts` | Verified in browser | title, new game, run, note, pause |
 | Physics | `physics/Physics.ts` | Tested | player, doors, looking at things |
-| Movement | `player/PlayerController.ts`, `balance/movement.ts` | Tested | run |
+| Movement, jumping | `player/PlayerController.ts`, `balance/movement.ts` | Tested | run |
 | Keyboard and mouse | `player/Input.ts` | Keys verified in browser, mouse capture not | game |
 | Needs, breath, death | `player/Needs.ts`, `balance/needs.ts`, `ui/NeedsPanel.ts` | Tested and verified in browser | run, movement, inventory; later disease, saves |
 | Saves | `save/RunState.ts` (format, checks, migrations), `save/SaveBook.ts` (rules), `save/browserFiles.ts` (IndexedDB), `Run.save`, `Run.from`, `ui/SavesScreen.ts` | Tested and verified in browser | everything that changes during a run |

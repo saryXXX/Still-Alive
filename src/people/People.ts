@@ -157,7 +157,7 @@ export class People {
     const world = this.surroundings();
     for (const person of this.all) {
       person.live(step, world);
-      person.offer = person.waiting && this.offerFor(person.traits.wish) !== null ? 'water' : null;
+      person.offer = person.needy && this.offerFor(person.traits.wish) !== null ? 'water' : null;
     }
     this.keepApart(world);
     this.breathe(step);

@@ -106,20 +106,22 @@ export class Person extends Interactable {
   // ---------------------------------------------------------------- the player speaks to them
 
   get waiting(): boolean { return this.life.doing === 'ask' && !this.life.given && this.speed < 0.1; }
+  /** Still needs something. What the player did not have at first can be given later as well, whatever they are doing by then. */
+  get needy(): boolean { return this.traits.mood === 'asks' && !this.life.given; }
   override get touch(): Touch | null { return null; }
-  get verb(): string { return this.waiting && this.offer ? en.people.give[this.traits.wish] : en.verbs.talkTo; }
+  get verb(): string { return this.needy && this.offer ? en.people.give[this.traits.wish] : en.verbs.talkTo; }
   use(): UseResult {
     const { traits, life } = this;
-    // Giving works at once, also in the middle of their sentence.
-    if (this.saying && !this.waiting) return null;
-    if (this.waiting) {
-      if (!this.give(this)) return { say: en.people.nothing[traits.wish] };
-      life.given = true;
-      life.left = 9;
-      this.say('thanks');
-      return null;
+    // Giving works at once, also in the middle of their sentence, and long after they asked.
+    if (this.needy) {
+      const stopped = life.doing === 'ask';
+      if (this.give(this)) { this.way = []; Object.assign(life, { doing: 'ask', left: 9, given: true }); this.say('thanks'); return null; }
+      // Spoken to again, they stop and wait once more.
+      if (!stopped) { this.way = []; Object.assign(life, { doing: 'ask', left: P.waits }); this.say(askFor(traits.wish)); }
+      return { say: en.people.nothing[traits.wish] };
     }
-    this.say(life.given ? 'thanks' : traits.mood === 'asks' ? askFor(traits.wish) : traits.mood === 'wary' ? 'back' : traits.weak > 0.5 ? 'fine' : life.id % 2 ? 'sister' : 'buses');
+    if (this.saying) return null;
+    this.say(life.given ? 'thanks' : traits.mood === 'wary' ? 'back' : traits.weak > 0.5 ? 'fine' : life.id % 2 ? 'sister' : 'buses');
     this.quiet = 25;
     return null;
   }
@@ -230,7 +232,8 @@ export class Person extends Interactable {
       Object.assign(s, this.on === 'street' ? { doing: 'stand', left: 4 + random() * 10 } : { doing: 'search', left: 14 + random() * 26 });
       return;
     }
-    if (--s.errands < 0) {
+    // Whoever has just asked stays a while, so that there is time to fetch it.
+    if ((!this.needy || s.asked <= 0) && --s.errands < 0) {
       const exit = [...EXITS].sort((a, b) => apart(a, this.spot) - apart(b, this.spot))[Math.floor(random() * 2)]!;
       return this.go(world, exit, 'leave');
     }

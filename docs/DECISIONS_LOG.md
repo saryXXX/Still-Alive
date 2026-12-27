@@ -112,3 +112,4 @@
 | 2026-12-27 | Cars from OpenX Assets and people from Microsoft Rocketbox (user approved 610 MB). Replaces cars and people made in code | The user found both unconvincing. Free, unbranded, and with captured movement | Better shapes in code |
 | 2026-12-27 | Originals stay on the computer, 4 MB go into the game. Walks follow the metres walked, not the time | Short loading, no sliding feet | Shipping the original files; playing movements by time |
 | 2026-12-27 | People sit on the ground with a pose worked out from sitting on a chair | The library has no such movement, and there are no chairs in the street | Another download |
+| 2026-12-27 | A jump lifts the feet 42 cm, and nobody climbs or jumps on from an edge | Real people jump about that high. Counters, railings and barriers stay limits | Higher jumps; climbing onto things, a feature of its own |

@@ -9,6 +9,8 @@ export interface MoveInput {
   forward: number;
   run: boolean;
   crouch: boolean;
+  /** Held down. Every press is one jump. */
+  jump?: boolean;
 }
 
 export const NO_INPUT: MoveInput = { side: 0, forward: 0, run: false, crouch: false };
@@ -27,6 +29,20 @@ export class PlayerController {
   readonly moving = { x: 0, z: 0 };
   /** Trying to run, whether or not something is in the way. */
   running = false;
+  /** Off the ground after a jump, until the feet are down again. */
+  airborne = false;
+  /** How fast the feet came down in this moment, after a jump. 0 at any other time. */
+  landed = 0;
+  /** Lifted off in this moment. */
+  leapt = false;
+  /** How far the knees still give after landing. */
+  private bent = 0;
+  /** Whether steps are climbed now. Not from a jump until there is a real floor below again: from an edge, nobody climbs or jumps on. */
+  private steps = true;
+  private wantsJump = 0;
+  private jumpHeld = false;
+  /** Seconds since the feet were on the ground. */
+  private sinceFloor = 0;
   private rising = 0;
   /** As the player faces: turning while walking changes the way at once, without sliding. */
   private pace = { side: 0, forward: 0 };
@@ -47,8 +63,7 @@ export class PlayerController {
       this.body,
     );
     this.controller = physics.world.createCharacterController(SKIN);
-    this.controller.enableAutostep(M.stepHeight, 0.12, false);
-    this.controller.enableSnapToGround(M.stepHeight);
+    this.useSteps(true);
     this.controller.setMaxSlopeClimbAngle(0.85);
     this.place();
     physics.step(1 / 60);
@@ -64,10 +79,11 @@ export class PlayerController {
     this.running = input.run && forward > 0.1 && !this.crouching;
     const top = (this.crouching ? M.crouch : this.running ? M.run : M.walk) * pace;
     const own = this.pace, slower = Math.hypot(side, forward) * top < Math.hypot(own.side, own.forward);
-    const blend = 1 - Math.exp(-(slower ? M.stop : M.start) * seconds);
+    const blend = 1 - Math.exp(-(slower ? M.stop : M.start) * (this.airborne ? M.jump.steer : 1) * seconds);
     own.side += (side * top - own.side) * blend;
     own.forward += (forward * top - own.forward) * blend;
     this.falling = Math.max(this.falling - 9.81 * seconds, -25);
+    this.leap(input.jump ?? false, seconds);
 
     const x = own.side * Math.cos(yaw) - own.forward * Math.sin(yaw), z = -own.side * Math.sin(yaw) - own.forward * Math.cos(yaw);
     // Someone who stands still stays where they are, also on a slope, down which the weight would push them bit by bit.
@@ -76,16 +92,60 @@ export class PlayerController {
     const resting = this.settled > 6 && this.hasFloor();
     const moved = resting ? { x: 0, y: 0, z: 0 } : this.move(x * seconds, this.falling * seconds, z * seconds);
     if (resting) this.falling = 0;
-    else if (this.grounded = this.controller.computedGrounded()) this.falling = 0;
+    else {
+      // On the way up the floor is still close, but the feet have left it. A ceiling ends the jump.
+      const up = this.airborne && this.falling > 0;
+      if (up && moved.y < this.falling * seconds * 0.5) this.falling = 0;
+      if (this.grounded = !up && this.controller.computedGrounded()) this.land();
+    }
+    this.sinceFloor = this.grounded ? 0 : this.sinceFloor + seconds;
     this.speed = Math.hypot(moved.x, moved.z) / seconds;
     this.moving.x = moved.x / seconds;
     this.moving.z = moved.z / seconds;
 
-    const eye = (this.crouching ? M.crouchHeight : M.standHeight) - M.eyeDrop;
+    this.bent *= Math.exp(-6 * seconds);
+    const eye = (this.crouching ? M.crouchHeight : M.standHeight) - M.eyeDrop - this.bent;
     // Steps lift the feet at once, and even on a flat floor the body trembles by millimetres. The eyes follow both gently.
-    if (this.falling > -1 && Math.abs(moved.y) <= M.stepHeight + SKIN) this.eyeHeight -= moved.y;
+    if (!this.airborne && !this.landed && this.falling > -1 && Math.abs(moved.y) <= M.stepHeight + SKIN) this.eyeHeight -= moved.y;
     this.rising = Math.max(0, this.rising - seconds);
     this.eyeHeight += (eye - this.eyeHeight) * (1 - Math.exp(-(this.rising ? 2.2 : 11) * seconds));
+  }
+
+  private leap(pressed: boolean, seconds: number): void {
+    this.landed = 0;
+    this.leapt = false;
+    this.wantsJump = pressed && !this.jumpHeld ? M.jump.early : this.wantsJump - seconds;
+    this.jumpHeld = pressed;
+    if (this.wantsJump <= 0 || !this.steps || this.crouching || this.sinceFloor > M.jump.late) return;
+    this.wantsJump = 0;
+    this.airborne = this.leapt = true;
+    this.grounded = false;
+    this.settled = 0;
+    this.falling = Math.sqrt(2 * 9.81 * M.jump.height);
+    // In the air nobody climbs a step, and the ground does not pull the feet back.
+    this.useSteps(false);
+  }
+
+  private land(): void {
+    if (this.airborne) {
+      this.landed = Math.max(0.01, -this.falling);
+      this.bent = Math.min(M.landing.most, this.landed * M.landing.give);
+      this.airborne = false;
+    }
+    // Caught on an edge, nobody steps up from there. That would lift them onto things far higher than they can jump.
+    this.falling = 0;
+    if (this.steps) return;
+    if (this.hasFloor()) return this.useSteps(true);
+    // They slip off again instead of hanging there.
+    const edge = this.edge(), { x, z } = edge ?? { x: 0, z: 0 };
+    this.falling = -0.8;
+    if (edge) this.move(x * 0.014, -0.004, z * 0.014);
+  }
+
+  private useSteps(on: boolean): void {
+    this.steps = on;
+    if (on) { this.controller.enableAutostep(M.stepHeight, 0.12, false); this.controller.enableSnapToGround(M.stepHeight); }
+    else { this.controller.disableAutostep(); this.controller.disableSnapToGround(); }
   }
 
   /** Gets up slowly from lying at this eye height. */
@@ -98,6 +158,9 @@ export class PlayerController {
     this.falling = 0;
     this.grounded = false;
     this.settled = 0;
+    this.airborne = this.leapt = false;
+    this.landed = this.bent = this.wantsJump = this.sinceFloor = 0;
+    this.useSteps(true);
     this.crouching = crouch;
     this.collider.setHalfHeight(this.halfHeight(this.height));
     this.eyeHeight = this.height - M.eyeDrop;
@@ -135,6 +198,15 @@ export class PlayerController {
     this.position.z += moved.z;
     this.place();
     return moved;
+  }
+
+  /** Which way leads off the edge that the feet have caught on. */
+  private edge(): { x: number; z: number } | null {
+    for (let i = 0; i < this.controller.numComputedCollisions(); i++) {
+      const normal = this.controller.computedCollision(i)?.normal1, flat = normal ? Math.hypot(normal.x, normal.z) : 0;
+      if (normal && flat > 0.05) return { x: normal.x / flat, z: normal.z / flat };
+    }
+    return null;
   }
 
   /** Which way the upright thing faces that was in the way of the last move, if there was one. */

@@ -32,6 +32,37 @@ describe('the way out', () => {
     expect(run.here).toBe('hall');
   }, 120_000);
 
+  it('lets the player back in after shutting the front door from outside', () => {
+    toLanding();
+    const door = run.thing('front-door') as unknown as { open: boolean };
+    run.use(run.thing('front-door')!);
+    wait(1.2);
+    expect(door.open).toBe(false);
+    for (const [x, z] of [[11.4, 5.08], [11.8, 5.6], [11.5, 4.75]] as const) for (const [y, at] of [[1.0, 4.76], [1.5, 5.1], [0.5, 5.2]] as const) {
+      place(x, 0, z); wait(0.2);
+      expect(lookAt(10.49, y, at), `${x} ${z} ${y}`).toBe('front-door');
+    }
+    run.use();
+    wait(1.2);
+    expect(door.open).toBe(true);
+    go([11.4, 5.05], [9.6, 5.05]);
+    expect(run.here).toBe('hall');
+  });
+
+  it('cannot be left by jumping, neither the stairs nor the street', () => {
+    const hop = (seconds: number, yaw: number, check: () => void) => { for (let i = 0; i < seconds * 60; i++) { run.needs.stamina = 1; run.needs.winded = false; run.update(FIXED_STEP, { ...NO_INPUT, forward: 1, run: true, jump: i % 8 < 4 }, yaw + Math.sin(i / 40) * 0.7, 0); if (i % 10 === 0) check(); } };
+    toLanding();
+    run.use(run.thing('front-door')!); wait(1);
+    for (let i = 0; i < 24; i++) hop(2.5, i * 1.9, () => expect(run.here, run.at.join(' ')).toBe('stairs'));
+    for (const [x, z] of [[-19, -2], [-19, -13], [-19, -26], [21, -2], [21, -13], [21, -25], [-3, -30], [4, -30], [0, -30]] as const) for (let i = 0; i < 6; i++) {
+      run.player.stand([x, 0.3, z]);
+      hop(3, i * 1.05, () => {
+        const { x: X, y, z: Z } = run.player.position;
+        expect(X, `${X} ${y} ${Z}`).toBeGreaterThan(-20.6); expect(X, `${X} ${y} ${Z}`).toBeLessThan(22.6); expect(Z, `${X} ${y} ${Z}`).toBeGreaterThan(-32); expect(y, `${X} ${y} ${Z}`).toBeGreaterThan(-0.1); expect(y).toBeLessThan(2.6);
+      });
+    }
+  }, 120_000);
+
   it('never lets anyone fall or climb out of the stairwell', () => {
     toLanding();
     for (let i = 0; i < 40; i++) {

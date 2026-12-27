@@ -260,7 +260,7 @@ export abstract class Site {
       bar(x - 0.03, x + 0.03, y0 + t, y1 - t);
     }
     b.box('glass', '#b9ccd2', [x0 + t, y0 + t, -0.172], [x1 - t, y1 - t, -0.168]);
-    b.box('matte', frame, [x0 - 0.06, y0 - 0.03, -0.14], [x1 + 0.06, y0, 0.06], { round: 0.006 });
+    b.box('matte', frame, [x0 - 0.06, y0 - 0.03, -0.14], [x1 + 0.06, y0 + 0.004, 0.06], { round: 0.006 });
   }
 
   protected around([x, y, z]: Vec3, r: number): [Vec3, Vec3] { return [[x - r, y - r, z - r], [x + r, y + r, z + r]]; }

@@ -1,4 +1,16 @@
 # Testing log
+## 2026-12-27, 0.19.2: jumping, front door, late gifts, flicker
+| Check | Result |
+|---|---|
+| The new tests for the front door and for flicker, run against the stairwell of 0.19.1 | Both fail, as they should; pass now |
+| Real keys: open the front door, step out, shut it (by script), look at it from the landing, E, walk in | Pass |
+| Real keys: ask a stranger without painkillers, come back after 20 seconds with some, E | "Give painkillers to", she thanks |
+| Real keys: one jump in the hall | feet 0.46 m, eyes 0.44 m |
+| Teo's bedroom from the place of the user's picture | No flicker |
+| Jumping against the ends of the street and all around the landing (automatic) | Nobody gets out |
+
+**Not tested:** how a jump feels and sounds to a person, jumping onto every piece of furniture, other browsers.
+
 ## 2026-12-27, 0.19.1: play test on the user's PC
 Chrome with an empty profile, real key presses and a captured mouse, 1902x984.
 

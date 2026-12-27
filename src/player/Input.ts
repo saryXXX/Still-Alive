@@ -22,6 +22,8 @@ export class Input {
   onLockChange: (locked: boolean) => void = () => {};
   private readonly down = new Set<string>();
   private crouch = false;
+  /** Until when a short press still counts, however slow the pictures are. */
+  private jumpUntil = 0;
 
   constructor(private readonly view: HTMLElement) {
     addEventListener('keydown', (event) => {
@@ -30,6 +32,10 @@ export class Input {
       this.down.add(event.code);
       if (event.repeat) return;
       if (event.code === 'KeyC') this.crouch = !this.crouch;
+      if (event.code === 'Space') {
+        // Whoever crouches gets up first.
+        if (this.crouch) { this.crouch = false; this.down.delete('Space'); } else this.jumpUntil = performance.now() + 60;
+      }
       if (event.code === 'KeyE') this.onUse();
       if (event.code === 'KeyP') this.onPhone();
       if (event.code === 'KeyF') this.onFill();
@@ -69,6 +75,7 @@ export class Input {
     this.pitch = pitch;
     this.crouch = crouch;
     this.down.clear();
+    this.jumpUntil = 0;
   }
 
   turn(x: number, y: number): void {
@@ -86,6 +93,7 @@ export class Input {
       forward: held(KEYS.forward) - held(KEYS.back),
       run: held(KEYS.run) === 1,
       crouch: this.crouch,
+      jump: this.down.has('Space') || performance.now() < this.jumpUntil,
     };
   }
 }

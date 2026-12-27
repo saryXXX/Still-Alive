@@ -1,5 +1,5 @@
 # Current task: playtest C
-Status: 0.19.1 is online. Every point of the first playtest of 0.17.0 has been worked on: vanishing furniture, doors, stairs, key to 9B, stairwell, and now the cars, the people and their movement. The user has not judged them yet.
+Status: 0.19.2 is online, with fixes for what the user found in 0.19.1 (flickering wall, front door, late gifts) and jumping. Every point of the first playtest of 0.17.0 has been worked on: vanishing furniture, doors, stairs, key to 9B, stairwell, and now the cars, the people and their movement. The user has not judged them yet.
 Next: G3, which needs downloads: show the list and sizes first.
 
 To see a later day in the development build: open `/?day=60`. The run starts on that day at 07:00, with food aged as if the days had passed.
@@ -8,6 +8,7 @@ To see a later day in the development build: open `/?day=60`. The run starts on 
 - Which chip does the pause menu name, and is the picture smooth on each level?
 - Is the street beautiful at about 8:00, 17:00 and 19:00? Do shadows look right, also while time passes?
 - Are the corners of the rooms too dark on Balanced or Beautiful?
+- Does a jump feel right: high enough, heavy enough?
 - Do the people look and behave like people? Are they unsettling without being monsters? Too many or too few?
 - Is asking for help touching or annoying? Do their voices sound real?
 - Is it clear enough that something is wrong with the body, without being told what?

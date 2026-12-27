@@ -151,4 +151,70 @@ describe('PlayerController', () => {
     expect(player.crouching).toBe(false);
     expect(player.position.z).toBeLessThan(-4);
   });
+
+  describe('jumping', () => {
+    const JUMP: MoveInput = { ...NO_INPUT, jump: true };
+    /** Highest point of the feet, and seconds in the air. */
+    const leap = (one: ReturnType<typeof room>, input: MoveInput, seconds = 1.2, yaw = 0) => {
+      let top = -9, air = 0;
+      for (let i = 0; i < seconds * 60; i++) { one.walk(FIXED_STEP, input, yaw); top = Math.max(top, one.player.position.y); if (one.player.airborne) air += FIXED_STEP; }
+      return { top, air };
+    };
+
+    it('lifts the feet as high as intended, once for each press', () => {
+      const one = room();
+      one.walk(0.3, NO_INPUT);
+      const from = one.player.position.y, { top, air } = leap(one, JUMP, 3);
+      expect(top - from).toBeGreaterThan(MOVEMENT.jump.height * 0.9);
+      expect(top - from).toBeLessThan(MOVEMENT.jump.height * 1.08);
+      expect(air).toBeGreaterThan(0.5);
+      expect(air).toBeLessThan(0.7);
+      expect(one.player.airborne).toBe(false);
+      one.walk(0.1, NO_INPUT);
+      expect(leap(one, JUMP).air).toBeGreaterThan(0.5);
+    });
+
+    it('moves the eyes along, without any jolt', () => {
+      const one = room();
+      one.walk(0.3, NO_INPUT);
+      let last = one.player.position.y + one.player.eyeHeight, jolt = 0, high = 0, speed = 0;
+      const from = last;
+      for (let i = 0; i < 90; i++) {
+        one.walk(FIXED_STEP, JUMP);
+        const eyes = one.player.position.y + one.player.eyeHeight, now = eyes - last;
+        if (i) jolt = Math.max(jolt, Math.abs(now - speed));
+        speed = now; last = eyes; high = Math.max(high, eyes - from);
+      }
+      expect(high).toBeGreaterThan(0.35);
+      expect(jolt).toBeLessThan(0.07);
+      one.walk(1, NO_INPUT);
+      expect(one.player.position.y + one.player.eyeHeight).toBeCloseTo(from, 2);
+    });
+
+    it('reaches a low table but never a counter, also with a run-up', () => {
+      const onto = (high: number) => { const one = room([[[-3, 0, -19.9], [3, high, -1.5]]]); one.walk(0.2, NO_INPUT); for (let i = 0; i < 12; i++) { one.walk(0.25, { ...FORWARD, run: true, jump: true }); one.walk(0.1, { ...FORWARD, run: true }); } one.walk(1, NO_INPUT); return one.player.position.y; };
+      for (const high of [0.36, 0.5]) expect(onto(high)).toBeGreaterThan(high - 0.02);
+      // Not hanging on their edges either.
+      for (const high of [0.7, 0.75, 0.8, 0.9]) expect(onto(high)).toBeLessThan(0.05);
+      for (let high = 0.4; high < 0.7; high += 0.02) { const at = onto(high); expect(Math.min(Math.abs(at - high), at), `${high} ${at}`).toBeLessThan(0.05); }
+    });
+
+    it('stops at a ceiling, and not while crouching', () => {
+      const low = room([[[-2, 1.9, -2], [2, 2.2, 2]]]);
+      low.walk(0.3, NO_INPUT);
+      expect(leap(low, JUMP).top).toBeLessThan(0.17);
+      const down = room();
+      down.walk(0.3, { ...NO_INPUT, crouch: true });
+      expect(leap(down, { ...JUMP, crouch: true }).air).toBe(0);
+    });
+
+    it('carries on in the direction of the run', () => {
+      const one = room();
+      one.walk(1, { ...FORWARD, run: true });
+      const from = one.player.position.z;
+      one.walk(FIXED_STEP, { ...FORWARD, run: true, jump: true });
+      while (one.player.airborne) one.walk(FIXED_STEP, NO_INPUT);
+      expect(from - one.player.position.z).toBeGreaterThan(1);
+    });
+  });
 });

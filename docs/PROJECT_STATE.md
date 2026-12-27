@@ -1,7 +1,7 @@
 # Project state
 Updated 2026-12-27
 
-- **Online:** 0.19.1 (`main`) at https://saryxxx.github.io/Still-Alive/, published 2026-12-27
+- **Online:** 0.19.2 (`main`) at https://saryxxx.github.io/Still-Alive/, published 2026-12-27
 - **Milestone 1, playable survival prototype: built.** Phases done: 1 foundation, 2 difficulty core, 3 movement, 4 apartment and look rework, 5 items and inventory, plus eating animations, taps, power and water cuts, expiry dates, 6 needs, sleep and death, 7 saving and death rules, 8 opening and sound, 9 city district, 10 weather and seasons, 11 disease, 12 people, 13 balance and full test
 - **Milestone 2, a safe base: planned, not started.** Ten phases, 14 to 23, in `MILESTONE_2_PLAN.md`, waiting for approval
 - **Now:** playtest C by the user and a friend is still open (`CURRENT_TASK.md`). What works and what does not: `MILESTONE_1_STATUS.md`
@@ -10,7 +10,7 @@ Updated 2026-12-27
 
 ## Works
 - Title, difficulty choice with icons and arrows in front of a rainy window with a burning lamp, game clock, day and night light, pause with mouse sensitivity, quit and restart.
-- Walking, running, crouching, collisions, stairs.
+- Walking, running, crouching, jumping, collisions, stairs.
 - Five furnished rooms with photographed surfaces and real furniture models, brick city outside. Doors, drawers, cupboards, wardrobe, curtains, fridge, oven and washing machine open and close. Lamps switch on and off. Five notes can be read.
 - The way out: front door, nine floors of stairs, lobby, street. The street ends at barriers.
 - Corner Market, Linden Pharmacy, three cars and flat 9B can be searched. The key to 9B lies behind the letterbox of 9A.

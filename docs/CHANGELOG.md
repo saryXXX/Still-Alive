@@ -1,4 +1,10 @@
 # Changelog
+## 0.19.2 (2026-12-27)
+- Jumping with Space: high enough for a bed or a low table, not for a counter or a railing. It costs some breath, the knees give on landing, and both feet are heard. Not while crouching, out of breath, overloaded or too ill to run.
+- The front door can be opened again from the landing. An unseen surface of the stairwell lay in front of it.
+- Someone who asked for something still takes it later. Before, they forgot about it after 15 seconds. Whoever asked also stays in the district a while longer, and waits again when spoken to.
+- The wall at Teo's no longer flickers, nor do spots on the stairs, in the doorway of the house and on window sills.
+
 ## 0.19.1 (2026-12-27)
 Fixes from a play test with keyboard and mouse on the RTX 4060:
 - No more freezes on the first way down the stairs. The bedside lamp vanished together with the flat, and the graphics card then built every surface again: nine stops of up to 3.4 seconds.

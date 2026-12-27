@@ -360,7 +360,8 @@ export class Run {
     this.apartment.update(step, player);
     this.district.update(step, player);
     const { overloaded, pace } = this.belongings;
-    player.update(overloaded || needs.winded || !this.illness.canRun ? { ...input, run: false } : input, yaw, step, pace * needs.pace * this.going);
+    player.update(overloaded || needs.winded || !this.illness.canRun ? { ...input, run: false, jump: false } : input, yaw, step, pace * needs.pace * this.going);
+    if (player.leapt) needs.strain(MOVEMENT.jump.breath);
     this.footsteps(step, yaw);
     this.people.update(step);
     this.watch(step);
@@ -375,10 +376,13 @@ export class Run {
     const landed = this.gait.update({
       speed: player.speed, side: vx * Math.cos(yaw) - vz * Math.sin(yaw), forward: -vx * Math.sin(yaw) - vz * Math.cos(yaw), yaw, crouching: player.crouching,
       strain: Math.max(needs.winded ? 1 : Math.max(0, 1 - needs.stamina / 0.6), this.belongings.overloaded ? 0.5 : 0),
+      airborne: player.airborne,
     }, step);
-    if (!landed) return;
-    const { at } = this;
-    this.bus.emit('step', { floor: this.here === 'street' && this.sky.cover > 0.35 ? 'stepSoft' : this.district.floorAt(at) ?? this.apartment.floorAt(at[0], at[2]), fall: landed });
+    const { at } = this, floor = () => (this.here === 'street' && this.sky.cover > 0.35 ? 'stepSoft' : this.district.floorAt(at) ?? this.apartment.floorAt(at[0], at[2]));
+    // Pushing off, and both feet coming down.
+    if (player.leapt) this.bus.emit('step', { floor: floor(), fall: { foot: 1, force: 0.45 } });
+    else if (player.landed) for (const foot of [-1, 1] as const) this.bus.emit('step', { floor: floor(), fall: { foot, force: Math.min(1, 0.35 + player.landed * 0.2) } });
+    else if (landed) this.bus.emit('step', { floor: floor(), fall: landed });
   }
 
   /** In the same space as a running broadcast. */

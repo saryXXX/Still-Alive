@@ -107,6 +107,13 @@ export class Needs {
     if (this.stamina >= STAMINA.again) this.winded = false;
   }
 
+  /** One short effort, such as a jump. */
+  strain(breath: number): void {
+    this.sinceRun = 0;
+    this.stamina = Math.max(0, this.stamina - breath);
+    if (this.stamina === 0) this.winded = true;
+  }
+
   /** How well the player looks after themselves: fed, watered, rested and warm. 0 to 1. */
   get care(): number { return ([this.food, this.water, this.rest, this.warmth] as const).reduce((sum, value) => sum * Math.min(1, value / 0.5) ** 0.5, 1); }
   /** 1 when well, down to 0 when any need or health is used up. */

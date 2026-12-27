@@ -10,6 +10,8 @@ export interface Motion {
   crouching: boolean;
   /** 0 to 1: out of breath, or carrying too much. */
   strain: number;
+  /** Both feet are off the ground. */
+  airborne?: boolean;
 }
 
 /** A foot that has just come down: -1 left or 1 right, and how hard, from 0 to 1. */
@@ -72,9 +74,9 @@ export class Gait {
   }
 
   /** Returns the foot that comes down in this moment, if one does. */
-  update({ speed, forward, side, yaw, crouching, strain }: Motion, seconds: number): Footfall | null {
+  update({ speed, forward, side, yaw, crouching, strain, airborne = false }: Motion, seconds: number): Footfall | null {
     Object.assign(this.before, this.head);
-    const { walk: walking, run: fastest } = MOVEMENT, moving = speed >= 0.25;
+    const { walk: walking, run: fastest } = MOVEMENT, moving = speed >= 0.25 && !airborne;
     let landed: Footfall | null = null;
     if (moving) {
       const count = Math.floor(this.steps);
@@ -84,6 +86,9 @@ export class Gait {
         landed = { foot: this.foot, force: crouching ? 0.12 : 0.25 + 0.75 * Math.min(1, speed / fastest) };
       }
       if (landed || this.closing !== null) this.closing = 0;
+    } else if (airborne) {
+      // Both feet come down together: nothing is left to draw up.
+      this.closing = null;
     } else {
       // The leg that is still behind joins the other one, quietly.
       if (this.closing !== null && (this.closing += seconds) >= CLOSE) {
