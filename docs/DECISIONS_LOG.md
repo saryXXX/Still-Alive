@@ -96,3 +96,4 @@
 | 2026-12-27 | At most six people, none in the stairwell | The computer time goes into how they look and behave, not into their number | A crowd |
 | 2026-12-27 | Giving is rewarded with true information, not with items | It fits people who have nothing, and helps without becoming a shop | Trade, a reputation score |
 | 2026-12-27 | After hours asleep or upstairs others are about | Cheaper than following everybody all the time, and nobody can notice | Simulating every person all day |
+| 2026-12-27 | About half of the people carry the disease, and a trip among them doubles the risk of an empty street | Measured with a bot on three levels. People have to matter, but the weather, the body and the air have to matter as well | A higher risk, where every trip looks the same in the end |

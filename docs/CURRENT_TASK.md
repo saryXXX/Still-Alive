@@ -1,5 +1,5 @@
-# Current task: the rest of milestone 1
-Status: phases 11 and 12 finished on the branches `phase-11-disease` and `phase-12-people`, not published. Version 0.11.0 is online.
+# Current task: playtest C
+Status: phases 11, 12 and 13 finished on the branches `phase-11-disease`, `phase-12-people` and `phase-13-balance` (each contains the one before), not published. Version 0.11.0 is online.
 
 To see a later day in the development build: open `/?day=60`. The run starts on that day at 07:00, with food aged as if the days had passed.
 

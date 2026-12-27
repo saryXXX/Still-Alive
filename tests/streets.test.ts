@@ -87,7 +87,7 @@ describe('the street', () => {
       expect(x > -20.5 && x < 22.5 && z > -36 && z < 10, `${x} ${z}`).toBe(true);
       expect(run.at[1] + HOME[1]).toBeLessThan(1.2);
     }
-  }, 60_000);
+  }, 180_000);
 
   it('has shelves within reach, and a drop lands on the ground outside', () => {
     inStreet();

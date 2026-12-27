@@ -36,6 +36,7 @@ export class People {
   private readonly random = (): number => { this.dice = (this.dice + 0x6d2b79f5) >>> 0; return seeded(this.dice)(); };
 
   get ways(): Ways { return explored ??= new Ways(this.run.physics); }
+  prepare(): void { explored ??= this.ways; }
 
   /** How many should be about at this hour. */
   get wanted(): number {
@@ -101,7 +102,11 @@ export class People {
     return {
       ways: this.ways, player: this.down, random: this.random, sees: (from, to) => run.physics.isOpen(from, to),
       sight: (P.sees + (P.night - P.sees) * dark) * (1 - fog) + P.fog * fog,
-      door: (id) => run.district.thing(id) as Openable, floor: (at, near) => this.floor(at, near),
+      door: (id) => run.district.thing(id) as Openable,
+      clear: ({ outside, inside }, who) => {
+        const x = (outside[0] + inside[0]) / 2, z = (outside[1] + inside[1]) / 2, down = this.down;
+        return !this.all.some(({ life: { at } }) => at !== who.life.at && Math.hypot(at[0] - x, at[2] - z) < 2) && !(down && Math.hypot(down[0] - x, down[2] - z) < 2.4);
+      }, floor: (at, near) => this.floor(at, near),
       indoors: P.indoors[0] + (P.indoors[1] - P.indoors[0]) * Math.max(sky.rain, sky.snow, sky.storm),
       watched: (at) => this.watched(at),
       noise: (name, at, gain) => {

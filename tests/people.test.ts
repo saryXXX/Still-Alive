@@ -65,6 +65,8 @@ describe('people', () => {
     stay();
     const walkers = ['lost', 'wary', 'asks', 'lost', 'wary'].map((mood, i) => meet([ways.spots.street[i * 211]![0], 0.1, ways.spots.street[i * 211]![1]], { mood: mood as Traits['mood'], weak: i / 5 }));
     for (const one of walkers) one.life.errands = 999;
+    let shut = 0;
+    run.bus.on('sound', ({ name }) => { if (/close|shut/i.test(name)) shut++; });
     const places = walkers.map(() => new Set<string>()), idle = walkers.map(() => 0);
     let worst = 0;
     pass(1800, () => walkers.forEach((one, i) => {
@@ -75,6 +77,7 @@ describe('people', () => {
       expect(run.physics.isClear([at[0], 0.98, at[2]], [0.2, 1.4, 0.2], 0) || Math.min(...GATES.map(({ outside: o }) => Math.hypot(o[0] - at[0], o[1] - at[2]))) < 3.2, String(at)).toBe(true);
       expect(at[1]).toBeGreaterThan(-0.05); expect(at[1]).toBeLessThan(0.5);
     }));
+    expect(shut).toBeGreaterThan(0);
     expect(worst).toBeLessThan(6);
     for (const one of walkers) expect(one.walked).toBeGreaterThan(80);
     expect(new Set(places.flatMap((one) => [...one])).size).toBe(3);
@@ -103,7 +106,8 @@ describe('people', () => {
     const heard = new Set<string>();
     pass(2);
     expect(one.verb).toBe('Give water to');
-    pass(5);
+    // While they still ask.
+    expect(one.speaking).not.toBeNull();
     one.use();
     expect(bottle.left).toBe(3);
     pass(9, () => { if (one.speaking) heard.add(one.speaking.id.split('-')[2]!); });

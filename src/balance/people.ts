@@ -3,13 +3,13 @@ export const PEOPLE = {
   /** About at the busiest hour of the worst days, before the difficulty multiplies it, and never more than this. */
   busiest: 3.6, most: 6,
   /** Share of them that carry the disease. Healthy people cough as well, and some of the ill do not look it. */
-  ill: 0.7,
+  ill: 0.55,
   /** Strength of what an ill person breathes out, 0 to 1. */
   strength: [0.35, 0.9],
   /** How much closeness adds to the air of the place, and how much more for a moment after a cough. */
-  close: 3, coughing: { times: 2.5, seconds: 4 },
+  close: 2.4, coughing: { times: 2.5, seconds: 4 },
   /** What they leave in the air of a room: for each game hour, and for each cough. */
-  leaves: { perHour: 0.12, cough: 0.012 },
+  leaves: { perHour: 0.1, cough: 0.012 },
   /** Metres per second, for well people and for the weakest. */
   walk: [1.25, 0.62],
   /** How far away they notice the player: normally, in the thickest fog and at night. */

@@ -1,4 +1,12 @@
 # Changelog
+## 0.14.0 (2026-12-27)
+- Being near people is a little less dangerous than first built. One trip through both shops without ever stepping back leads to an infection in about 2 % of cases on Story, 6 % on Survivor and 12 % on Still Alive, about twice as often as in empty streets.
+- Fewer of the people are ill, so a stranger is a question and not a certainty.
+- People shut shop doors behind them, so the air inside stays as bad as it was.
+- The way through the district is explored while the game loads, not when it starts.
+- Something can be given at once, also while the other one is still speaking.
+- A list of what works, partly works and is missing: `docs/MILESTONE_1_STATUS.md`.
+
 ## 0.13.0 (2026-12-27)
 - Other people are in the street, the market and the pharmacy. They walk, rest against walls and cars, search shelves, open doors, cough, and leave the district again.
 - They are ordinary people. Some notice the player and come to ask for water, food or painkillers, some keep their distance and say so, some are busy with themselves. Nobody attacks.

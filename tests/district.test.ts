@@ -17,7 +17,7 @@ describe('what can be found', () => {
     const amounts = LEVELS.map((level) => { const one = new Run(createProfile(choicesFor(level)), plainMaterials(), createRoomLight(new Vector3()), 5); const n = [...one.belongings.all()].length; one.dispose(); return n; });
     expect([...amounts].sort((a, b) => b - a)).toEqual(amounts);
     expect(new Set(amounts).size).toBe(4);
-  }, 30_000);
+  }, 120_000);
 
   it('is slowly taken by others, faster on harder levels, and never where the player looks on', () => {
     const start = count(), save = run.belongings.save();

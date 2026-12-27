@@ -1,4 +1,18 @@
 # Testing log
+## 2026-12-27, version 0.14.0: balance and full test (branch `phase-13-balance`)
+| Check | Result |
+|---|---|
+| Type check, production build | Pass |
+| Unit tests | 313 of 313 pass |
+| The whole loop on foot in one test: flat, stairs, street, market, taking things, risky air, home, sleep, save, reload | Pass, the loaded run is identical |
+| Every level starts, runs and saves | Pass |
+| Browser: take food in the market, sleep through the menu, reload the page, Continue | Same time, place, body and items |
+| Browser: someone asks for water, giving it | One portion gone, thanks, a true hint |
+| Risk and supplies on three levels | See `MILESTONE_1_STATUS.md` |
+| Drawing, 1800x1012, Intel UHD | 20 to 25 ms |
+
+**Not tested:** real mouse and keyboard for a whole trip (the test browser cannot capture the mouse), listening, the RTX 4060, Firefox, Safari.
+
 ## 2026-12-27, version 0.13.0: people (branch `phase-12-people`)
 | Check | Result |
 |---|---|

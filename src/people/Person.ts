@@ -6,7 +6,7 @@ import type { Vec3 } from '../physics/Physics';
 import { lineSeconds, type Spoken } from '../story/broadcast';
 import { Interactable, type Openable, type Touch, type UseResult } from '../world/apartment/interactables';
 import { STREET } from '../world/district/layout';
-import { floorOf, type Floor, type Spot, type Step, type Ways } from './Ways';
+import { floorOf, type Floor, type Gate, type Spot, type Step, type Ways } from './Ways';
 
 export type Mood = 'asks' | 'wary' | 'lost';
 export type Wish = 'water' | 'food' | 'medicine';
@@ -50,6 +50,8 @@ export interface Surroundings {
   readonly sight: number;
   sees(from: Vec3, to: Vec3): boolean;
   door(id: string): Openable;
+  /** Nobody else is about to go through this door. */
+  clear(gate: Gate, who: Person): boolean;
   floor(at: Spot, near: number): number;
   random(): number;
   /** Share of the errands that lead indoors. */
@@ -108,7 +110,8 @@ export class Person extends Interactable {
   get verb(): string { return this.waiting && this.offer ? en.people.give[this.traits.wish] : en.verbs.talkTo; }
   use(): UseResult {
     const { traits, life } = this;
-    if (this.saying) return null;
+    // Giving works at once, also in the middle of their sentence.
+    if (this.saying && !this.waiting) return null;
     if (this.waiting) {
       if (!this.give(this)) return { say: en.people.nothing[traits.wish] };
       life.given = true;
@@ -265,7 +268,11 @@ export class Person extends Interactable {
         const step = Math.min(far, this.speed * seconds);
         if (far > 1e-6) { const x = s.at[0] + ((next.at[0] - s.at[0]) / far) * step, z = s.at[2] + ((next.at[1] - s.at[2]) / far) * step; s.at = [x, world.floor([x, z], s.at[1]), z]; }
         this.walked += step;
-        if (far - step < 0.05) { way.shift(); this.stuck = 0; }
+        if (far - step < 0.05) {
+          way.shift(); this.stuck = 0;
+          // Shuts it behind them, unless somebody is in the way. The warm air stays in, and so does the rest.
+          if (door?.open && next.gate && world.clear(next.gate, this)) door.use({ position: { x: s.at[0], z: s.at[2] }, nudge() {} });
+        }
         if ((this.stride += step) > 0.62) { this.stride = 0; world.noise('stepStone', s.at, 0.32 + 0.2 * traits.weak); }
         // Held up by somebody for long: looks for another way.
         this.stuck += seconds;

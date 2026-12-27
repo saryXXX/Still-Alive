@@ -322,6 +322,8 @@ export class Game {
     this.run = await make(this.materials!, progress);
     this.run.apartment.items.prepare();
     this.menuRoom.rest();
+    // Explores the district now, not during the first moments of play.
+    this.run.people.prepare();
     this.crowd = new Crowd(this.run);
     this.backdrop.scene.add(this.run.apartment.root, this.run.district.root, this.crowd.root);
     this.backdrop.open(true);

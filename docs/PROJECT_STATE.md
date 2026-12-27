@@ -2,9 +2,9 @@
 Updated 2026-12-27
 
 - **Milestone:** 1, playable survival prototype
-- **Phases done:** 1 foundation, 2 difficulty core, 3 movement, 4 apartment and look rework, 5 items and inventory, plus eating animations, taps, power and water cuts, expiry dates, 6 needs, sleep and death, 7 saving and death rules, 8 opening and sound, 9 city district, 10 weather and seasons, 11 disease
-- **Now:** versions 0.12.0 (disease, branch `phase-11-disease`) and 0.13.0 (people, branch `phase-12-people`) wait for approval. Online is 0.11.0
-- **Next:** phase 13, balance, polish and full test
+- **Phases done:** 1 foundation, 2 difficulty core, 3 movement, 4 apartment and look rework, 5 items and inventory, plus eating animations, taps, power and water cuts, expiry dates, 6 needs, sleep and death, 7 saving and death rules, 8 opening and sound, 9 city district, 10 weather and seasons, 11 disease, 12 people, 13 balance and full test
+- **Now:** versions 0.12.0 (disease, branch `phase-11-disease`), 0.13.0 (people, branch `phase-12-people`) and 0.14.0 (balance and full test, branch `phase-13-balance`, holds everything) wait for approval. Online is 0.11.0
+- **Next:** playtest C by the user, then milestone 2. What works and what does not: `MILESTONE_1_STATUS.md`
 
 ## Works
 - Title, difficulty choice with icons and arrows in front of a rainy window with a burning lamp, game clock, day and night light, pause with mouse sensitivity, quit and restart.
