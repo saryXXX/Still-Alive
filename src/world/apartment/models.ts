@@ -60,7 +60,7 @@ export async function fetchDistrict(models: Models): Promise<void> {
   ]);
 }
 
-const isLater = (file: string): boolean => file === 'world/district.mesh' || file === 'world/skies.webp' || /^world\/(asphalt|pavement|terrazzo|brick|concrete)_/.test(file)
+const isLater = (file: string): boolean => file === 'world/district.mesh' || file === 'world/cars.mesh' || file.startsWith('world/people') || file === 'world/skies.webp' || /^world\/(asphalt|pavement|terrazzo|brick|concrete)_/.test(file)
   || Object.entries(MATERIALS).some(([id, m]) => [m.colour, m.normal, m.rough].some((t) => `world/${t}.webp` === file) && Object.values(MODELS).every((model) => model.district || model.meshes.every((mesh) => mesh.material !== id)));
 /** Files the flat can do without. */
 export const DISTRICT_FILES: readonly string[] = Object.keys(FILES).filter(isLater);

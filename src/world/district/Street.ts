@@ -5,7 +5,7 @@ import type { DayLight } from '../dayLight';
 import { CASTS } from '../sun';
 import type { Colour } from '../apartment/Builder';
 import { Reply, type Shelving } from '../apartment/interactables';
-import { buildCar, CARS, type CarName, type CarOptions } from './cars';
+import { CARS, carMaterials, makeCar, type CarName, type CarOptions } from './cars';
 import { CORNER, FRONT, GROCERY, HOME, KERB, PHARMACY, STAIRS, STREET, WEST_HOUSE } from './layout';
 import { createPlaceLight } from './light';
 import { DistrictPlace, letters, weather, type PlaceParts } from './Place';
@@ -206,23 +206,23 @@ export class Street extends DistrictPlace {
   }
 
   private cars(): void {
-    const { b } = this;
+    const { b } = this, materials = carMaterials(this.light);
     const park = (name: CarName, at: Vec3, turn: number, options: CarOptions, id?: string) => {
-      const { width, height, length } = CARS[name], group = b.detached(() => buildCar(b, name, options));
+      const { width, height, length } = CARS[name], group = makeCar(name, options, materials);
       group.position.set(...at); group.rotation.y = turn; b.root.add(group);
       const owner: { thing?: Shelving } = {};
       if (id) owner.thing = this.container(id, 'car', [at[0], 0.9, at[2]], 6, 3);
       b.block(at, [width, height, length], turn, id ? owner : undefined);
     };
     const S = Math.PI / 2;
-    park('saloon', [-14.2, 0, -5.9], S + 0.03, { colour: '#5e2a24' });
-    park('hatch', [-6.9, 0, -6.6], S - 0.16, { colour: '#8d9690', flat: [1] }, 'car-hatch');
-    park('van', [6.2, 0, -7.4], -S + 0.24, { colour: '#a8a496', flat: [0, 3] }, 'car-van');
+    park('estate', [-14.2, 0, -5.9], S + 0.03, { colour: '#6a2c22' });
+    park('hatch', [-6.9, 0, -6.6], S - 0.16, { colour: '#a3aaa4', flat: [1] }, 'car-hatch');
+    park('van', [6.2, 0, -7.4], -S + 0.24, { colour: '#c9c6ba', flat: [0, 3] }, 'car-van');
     park('saloon', [-3.4, 0, -16.6], 2.35, { colour: '#2f4450' }, 'car-saloon');
-    park('hatch', [0.4, 0, -19.3], 1.72, { colour: '#6d6f5a' });
-    park('saloon', [15.6, 0, -22.7], -S - 0.04, { colour: '#3b3d3c', flat: [2] });
-    park('saloon', [5.6, 0, -27.8], 0.12, { colour: '#7f7b70' });
-    park('hatch', [-8.6, 0, -34.4], 3.3, { colour: '#41515b' }); park('van', [27, 0, -12], S + 0.4, { colour: '#59664f' }); park('saloon', [-25.6, 0, -10.4], S - 0.3, { colour: '#77675a' });
+    park('sport', [0.4, 0, -19.3], 1.72, { colour: '#5d6a4c' });
+    park('limousine', [15.6, 0, -22.7], -S - 0.04, { colour: '#1f2223', flat: [2] });
+    park('coupe', [5.6, 0, -27.8], 0.12, { colour: '#8d887a' });
+    park('hatch', [-8.6, 0, -34.4], 3.3, { colour: '#41515b' }); park('van', [27, 0, -12], S + 0.4, { colour: '#59664f' }); park('coupe', [-25.6, 0, -10.4], S - 0.3, { colour: '#77675a' });
     for (const [x, z, turn] of [[17.4, -6.0, S], [-16.6, -22.9, S + 0.05]] as const) { b.model('covered-car', [x, 0, z], turn, { touch: false }); b.block([x, 0, z], [1.78, 1.4, 4.36], turn); }
   }
 
