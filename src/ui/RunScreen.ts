@@ -153,6 +153,8 @@ export function pauseScreen({ settings, onResume, onVolume, picture, onSave, onQ
   goals.addEventListener('change', () => { settings.goals = goals.checked; storeSettings(settings); });
   const steps = el('input', { type: 'checkbox', id: 'head-movement', checked: settings.headMovement });
   steps.addEventListener('change', () => { settings.headMovement = steps.checked; storeSettings(settings); });
+  const blur = el('input', { type: 'checkbox', id: 'motion-blur', checked: settings.motionBlur });
+  blur.addEventListener('change', () => { settings.motionBlur = blur.checked; storeSettings(settings); });
   const gauges = el('input', { type: 'checkbox', id: 'gauges', checked: settings.gauges });
   gauges.addEventListener('change', () => { settings.gauges = gauges.checked; storeSettings(settings); });
   const quality = el('select', { id: 'quality' }), automatic = el('option', { value: 'auto' });
@@ -186,7 +188,7 @@ export function pauseScreen({ settings, onResume, onVolume, picture, onSave, onQ
     el('h1', {}, en.paused),
     el('div', { className: 'panel' },
     el('div', { className: 'sliders' }, el('div', { className: 'slider' }, icon('mouse'), el('label', { htmlFor: slider.id }, en.sensitivity), slider, value), ...soundSliders(settings, onVolume)),
-    el('div', { className: 'checks' }, el('label', { className: 'check', htmlFor: goals.id }, goals, en.showGoals), el('label', { className: 'check', htmlFor: steps.id }, steps, en.headMovement), el('label', { className: 'check', htmlFor: gauges.id }, gauges, en.condition.setting)),
+    el('div', { className: 'checks' }, el('label', { className: 'check', htmlFor: goals.id }, goals, en.showGoals), el('label', { className: 'check', htmlFor: steps.id }, steps, en.headMovement), el('label', { className: 'check', htmlFor: blur.id }, blur, en.motionBlur), el('label', { className: 'check', htmlFor: gauges.id }, gauges, en.condition.setting)),
     el('div', { className: 'picture-choice' }, el('label', { htmlFor: quality.id }, en.picture.title), quality,
       picture.chip ? el('p', { className: 'rule' }, `${en.picture.chip(picture.chip)}${isBuiltIn(picture.chip) ? ` ${en.picture.slow}` : ''}`) : null),
     el('h2', {}, en.controls),

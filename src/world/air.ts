@@ -58,7 +58,14 @@ export const AIR = /* glsl */ `
   }
 
   vec3 throughAir(vec3 color) {
-    float haze = 1.0 - exp(-pow(length(vWorld - cameraPosition) * 0.0043 * uHaze, 1.35));
+    float thick = uHaze;
+    if (uFog > 0.02) {
+      // Fog lies low and comes in banks that drift. On average it hides as much as even fog.
+      vec3 between = mix(cameraPosition, vWorld, 0.6);
+      float bank = 0.65 * patches(between.xz * 0.05 - uClock * vec2(0.035, 0.012)) + 0.35 * patches(between.xz * 0.17 - uClock * vec2(0.07, 0.02) + 7.0);
+      thick *= mix(1.0, (0.5 + 0.56 * exp(-max(between.y, 0.0) * 0.045)) * (0.55 + 0.9 * bank), min(uFog * 1.3, 1.0));
+    }
+    float haze = 1.0 - exp(-pow(length(vWorld - cameraPosition) * 0.0043 * thick, 1.35));
     float low = exp(-max(vWorld.y, 0.0) * 0.022);
     color = mix(color, uHorizon * 0.92 + sunGlow(normalize(vWorld - cameraPosition)) * (1.0 - 0.8 * uFog), clamp(max(haze * (0.62 + 0.5 * max(low, uFog)), 1.0 - uReady), 0.0, 1.0));
     color *= uGain;

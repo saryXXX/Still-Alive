@@ -5,8 +5,8 @@ const KEY = 'still-alive.settings';
 /** Loudness from 0 to 1. The first applies to all the others. */
 export interface Levels { master: number; music: number; ambience: number; effects: number; }
 export const LEVELS = ['master', 'music', 'ambience', 'effects'] as const satisfies readonly (keyof Levels)[];
-export interface Settings { sensitivity: number; levels: Levels; /** The gauges for body and time are on screen. */ gauges: boolean; /** Show what could be done next. */ goals: boolean; /** The view moves with every step. */ headMovement: boolean; /** How much the graphics chip has to do. */ quality: QualityChoice; }
-const DEFAULTS: Settings = { sensitivity: 1, levels: { master: 0.8, music: 0.7, ambience: 0.9, effects: 0.9 }, gauges: true, goals: true, headMovement: true, quality: 'auto' };
+export interface Settings { sensitivity: number; levels: Levels; /** The gauges for body and time are on screen. */ gauges: boolean; /** Show what could be done next. */ goals: boolean; /** The view moves with every step. */ headMovement: boolean; /** Fast movement smears a little. */ motionBlur: boolean; /** How much the graphics chip has to do. */ quality: QualityChoice; }
+const DEFAULTS: Settings = { sensitivity: 1, levels: { master: 0.8, music: 0.7, ambience: 0.9, effects: 0.9 }, gauges: true, goals: true, headMovement: true, motionBlur: true, quality: 'auto' };
 
 export function loadSettings(): Settings {
   try {
@@ -21,6 +21,7 @@ export function loadSettings(): Settings {
       gauges: stored.gauges !== false,
       goals: stored.goals !== false,
       headMovement: stored.headMovement !== false,
+      motionBlur: stored.motionBlur !== false,
       quality: LEVELS_OF_QUALITY.find((level) => level === stored.quality) ?? 'auto',
     };
   } catch {

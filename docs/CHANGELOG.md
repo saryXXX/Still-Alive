@@ -1,4 +1,11 @@
 # Changelog
+## 0.17.0 (2026-12-27)
+- Fog has depth: it lies low and drifts through the street in banks.
+- Sunlight breaks over the roofs in shafts, most of all in mist (Balanced and Beautiful). Street lamps have a halo that grows with fog.
+- Fires in the city from the first days on, each with its own beginning and end. Their smoke leans with the wind and glows at night.
+- Steam from the manholes in the cold. Leaves and paper blow over the street, barrier tape streams, cables sway: all with the real wind of the game. Dust floats by the windows at home.
+- Light motion blur on Balanced and Beautiful, with a switch in the pause menu. Off for whoever asked the system for less movement.
+
 ## 0.16.0 (2026-12-27)
 - Real photographed skies: clear, partly cloudy, overcast, heavy clouds, sunrise, sunset, dusk and a night with stars. They blend with the hour and the weather, and clouds drift with the wind.
 - The colours of these skies light the street and the houses, more from the side of the sun.

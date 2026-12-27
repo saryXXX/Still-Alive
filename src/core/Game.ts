@@ -45,6 +45,7 @@ import { createMaterials, createRoomLight, loadLibrary, type Library, type Mater
 import { APARTMENT_ORIGIN, ARRIVAL } from '../world/apartment/Apartment';
 import { CityBackdrop } from '../world/CityBackdrop';
 import { asEquinox, dayLightAt, throughWeather, type DayLight } from '../world/dayLight';
+import { Airborne } from '../world/airborne';
 import { Flashes, Precipitation } from '../world/Precipitation';
 import { daylightAt } from './Weather';
 import { MENU_LIGHT, MenuRoom } from '../world/MenuRoom';
@@ -52,7 +53,7 @@ import { AdaptiveResolution } from './AdaptiveResolution';
 import { below, chipName, levelFor, QUALITY, type QualityLevel } from './quality';
 import { beamAt, SunShadows } from '../world/sun';
 import { drawWorld, markSolid } from '../world/solid';
-import { Finish, gradeFor } from '../world/finish';
+import { beamsIn, blurFor, Finish, gradeFor } from '../world/finish';
 import { GameLoop } from './GameLoop';
 import { Run, type Waking } from './Run';
 import type { Cause } from '../player/Needs';
@@ -104,6 +105,7 @@ export class Game {
   /** What this computer can do. Goes down when even the smallest picture comes too slowly. */
   private able: QualityLevel;
   private readonly sunShadows = new SunShadows();
+  private readonly sunlit = new THREE.Vector3();
   private finish: Finish | null = null;
   private get level(): QualityLevel { return this.settings.quality === 'auto' ? this.able : this.settings.quality; }
   private screen: Screen | null = null;
@@ -132,6 +134,7 @@ export class Game {
   private readonly icons: ItemIcons;
   private meal: MealView | null = null;
   private falling: Precipitation | null = null;
+  private airborne: Airborne | null = null;
   private readonly flashes = new Flashes();
   private flash = 0;
   private cityPower = CITY_POWER;
@@ -249,6 +252,9 @@ export class Game {
       this.meal?.dispose();
       if (this.falling) this.backdrop.scene.remove(this.falling.root);
       this.falling?.dispose();
+      if (this.airborne) this.backdrop.scene.remove(this.airborne.root);
+      this.airborne?.dispose();
+      this.airborne = null;
       this.backdrop.weather(null);
       this.run.dispose();
     }
@@ -350,6 +356,8 @@ export class Game {
     const day = this.daylight(this.run);
     const falling = this.falling = new Precipitation(this.run.district.outdoors);
     this.backdrop.scene.add(falling.root);
+    this.airborne = new Airborne(this.run.district.outdoors);
+    this.backdrop.scene.add(this.airborne.root);
     this.cityPower = this.run.utilities.power ? CITY_POWER : 0;
     this.backdrop.relight(day, this.cityPower, CITY_GAIN);
     this.run.apartment.relight(day, this.run.clock.label);
@@ -392,6 +400,7 @@ export class Game {
     this.meal.onMouthful = (drink) => run.bus.emit('sound', { name: drink ? 'gulp' : 'bite', at: null, gain: 0.5 });
     await progress.begin('light');
     falling.warm(true);
+    this.airborne?.warm();
     await this.renderer.compileAsync(this.backdrop.scene, this.eyes);
     falling.warm(false);
     await progress.begin('hands');
@@ -843,9 +852,14 @@ export class Game {
     this.audio.listen(eyes.position.toArray(), eyes.rotation.y, eyes.rotation.x);
     backdrop.follow(eyes, seconds);
     this.falling?.update(run.sky, eyes.position, passed, run.here === 'street', this.reducedMotion.matches);
-    const quality = QUALITY[this.level];
-    if (run.district.streetSeen) this.sunShadows.update(renderer, backdrop.scene, beamAt(run.clock.hours, daylightAt(run.clock.totalMinutes)), seconds, quality.sunEvery);
-    if (this.finish) this.finish.render(renderer, backdrop.scene, eyes, gradeFor(day, run.sky, run.here !== 'street'), run.here === 'street' ? Math.min(1, run.sky.fog + run.sky.snow * 0.5) : 0);
+    const quality = QUALITY[this.level], still = this.reducedMotion.matches, { streetSeen } = run.district, beam = beamAt(run.clock.hours, daylightAt(run.clock.totalMinutes));
+    this.airborne?.update(run.sky, eyes.position, { days: run.clock.totalMinutes / 1440 + 1, night: Math.max(0, 1 - day.ambient[1] / 0.09), streetSeen, home: !run.here, daylight: this.sunlit.set(...day.horizon).multiplyScalar(0.8) }, passed, still);
+    if (streetSeen) this.sunShadows.update(renderer, backdrop.scene, beam, seconds, quality.sunEvery);
+    if (this.finish) this.finish.render(renderer, backdrop.scene, eyes, gradeFor(day, run.sky, run.here !== 'street'), {
+      fog: run.here === 'street' ? Math.min(1, run.sky.fog + run.sky.snow * 0.5) : 0,
+      beams: run.here === 'street' ? beamsIn(run.sky, beam.to[1], beam.strength) : 0, beamColour: day.sun,
+      blur: this.settings.motionBlur && !still && !this.paused ? blurFor(seconds) : 0,
+    });
     else drawWorld(renderer, backdrop.scene, eyes);
     this.meal?.render(renderer, eyes);
     if (this.phoneFace) { this.phoneFace.refresh(); this.meal?.dress(this.phoneFace.face, eyes); }

@@ -8,7 +8,7 @@ const DROPS = 5200, FLAKES = 9000, SPLASHES = 420, PRINTS = 220;
 const f = (n: number) => n.toFixed(3);
 
 /** Where houses keep the sky off. Everything falls outside of them, also when it is watched from inside. */
-const OPEN_SKY = /* glsl */ `
+export const OPEN_SKY = /* glsl */ `
   bool covered(vec3 p) {
     return p.z > ${f(FRONT - 0.12)} || (p.x > ${f(CORNER.x[0])} && p.z < ${f(CORNER.front)}) || (p.x < ${f(WEST_HOUSE.x[1])} && p.z < ${f(WEST_HOUSE.front)});
   }
@@ -16,7 +16,7 @@ const OPEN_SKY = /* glsl */ `
     return p.z > ${f(STREET.road[0])} || (p.x > 9.6 && p.z < ${f(STREET.road[1])}) || (p.x < -12.1 && p.z < ${f(STREET.road[1] - 1.9)}) ? ${f(KERB)} : 0.0;
   }
 `;
-const COLOUR = /* glsl */ `
+export const COLOUR = /* glsl */ `
   uniform vec3 uHorizon, uAmbient, uLampAt[4], uLampLight[4];
   uniform float uGain;
   vec3 lightOn(vec3 p) {

@@ -54,6 +54,7 @@
 | Picture levels | `core/quality.ts`, `Game.draw`, `core/AdaptiveResolution.ts` | Tested and verified in browser | settings, pause menu |
 | Sun, moon and shadows outside | `world/sun.ts`, `world/air.ts` | Tested (path), verified in browser | clock, street, people |
 | Photographed skies and their light | `world/skies.ts`, `tools/pack-skies.py` | Tested, verified in browser | clock, weather, street, city |
+| Smoke, steam, halos, leaves, tape, cables, dust | `world/airborne.ts`, `balance/outbreak.ts` | Tested, verified in browser | clock, weather, street |
 | Dark corners, edges, mood | `world/finish.ts` | Tested (mood), verified in browser | weather, day light |
 | Quick drawing | `world/solid.ts`, `world/simplify.ts` | Tested and verified in browser | city, flat, district |
 

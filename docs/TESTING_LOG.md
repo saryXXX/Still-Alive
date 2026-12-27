@@ -1,4 +1,14 @@
 # Testing log
+## 2026-12-27, version 0.17.0: fog, beams, smoke, wind, motion blur (branch `graphics-3-air`)
+| Check | Result |
+|---|---|
+| Type check, production build | Pass |
+| Unit tests | 341 of 341 pass |
+| Looked at: fog in the morning, mist with sun, sunset with wind, noon, night with fires, cold morning with steam, a fast turn | Pass after thicker smoke, softer steam and halos, stronger shafts |
+| Time for one picture, 1800x1012, Intel UHD, four views | Fast 12 to 15 ms, Balanced 18 to 21, Beautiful 42 to 45. The new things cost 3 ms at most on Fast |
+| Brightness and contrast in mist, fog, dense fog and foggy night on all levels | Brightness within 3 %, contrast within 10 % |
+
+**Not tested:** the RTX 4060, Firefox, Safari, a walk with real mouse and keyboard.
 ## 2026-12-27, version 0.16.0: photographed skies (branch `graphics-2-skies`)
 | Check | Result |
 |---|---|

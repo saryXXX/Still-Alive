@@ -55,6 +55,7 @@ export const en = {
   },
   showGoals: 'Show what I could do next',
   headMovement: 'Move the view with every step',
+  motionBlur: 'Blur fast movement (not on Fast)',
   picture: {
     title: 'Picture', auto: (level: string) => `Automatic (${level})`, levels: { low: 'Fast', medium: 'Balanced', high: 'Beautiful' },
     chip: (name: string) => `Drawn by: ${name}.`,

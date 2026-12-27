@@ -1,5 +1,5 @@
 # Current task: playtest C
-Status: 0.16.0 is online with moving sun, shadows, picture levels and photographed skies. Waiting for what the user sees. Next part: bounced light in rooms (rest of G2), then G4 (fog, beams, smoke, wind), which needs no downloads. G3 needs some: show the list and sizes first.
+Status: 0.17.0 is online with fog banks, light shafts, smoke, wind and motion blur (G4). Waiting for what the user sees. Next part: bounced light in rooms (rest of G2), then G3, which needs downloads: show the list and sizes first.
 
 To see a later day in the development build: open `/?day=60`. The run starts on that day at 07:00, with food aged as if the days had passed.
 
