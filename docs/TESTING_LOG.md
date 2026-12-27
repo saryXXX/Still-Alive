@@ -1,4 +1,13 @@
 # Testing log
+## 2026-12-27, version 0.17.2: stairwell and hall (branch `stairs-0.17.2`)
+| Check | Result |
+|---|---|
+| Type check, production build | Pass |
+| Unit tests | 344 of 344 pass |
+| Looked at: ninth and eighth floor, turns, lobby, hall, on Beautiful and Fast, by day and at night, without power | Pass after closing seams and frames |
+| Walk by script from the ninth floor to the lobby, Balanced, Intel UHD | Middle 9 ms, slowest 52 ms |
+
+**Not tested:** the RTX 4060, Firefox, Safari, a walk with real mouse and keyboard.
 ## 2026-12-27, version 0.17.1: fixes from the playtest (branch `fix-0.17.1`)
 | Check | Result |
 |---|---|

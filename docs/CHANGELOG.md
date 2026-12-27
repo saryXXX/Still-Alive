@@ -1,4 +1,9 @@
 # Changelog
+## 0.17.2 (2026-12-27)
+- The stairs look like a lived-in old house: cement tiles, painted walls with a dark line, stone skirting, moulded door frames, panelled doors with brass, bells, doormats, radiators, ribbed glass in bigger windows, posts with brass balls.
+- Downstairs is closed off properly. Nobody looks through a gap behind the stairs into the street any more.
+- The hall of the flat is 55 cm wider.
+
 ## 0.17.1 (2026-12-27)
 Fixes from the playtest:
 - Furniture, paintings and curtains no longer vanish, and light no longer flickers, while the hands or the phone can be seen (walking, running, using things). Broken since 0.15.0.

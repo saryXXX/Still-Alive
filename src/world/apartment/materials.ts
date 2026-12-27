@@ -7,6 +7,8 @@ const NAMES = ['boards', 'slate', 'wood', 'wall', 'tile', 'cloth', 'wool', 'carp
 export type MaterialName = (typeof NAMES)[number];
 export type Materials = Record<MaterialName, THREE.Material> & { models: Models | null; /** The same surfaces for another place. */ under(light: PlaceLight): Materials; };
 
+/** The south wall of the hall. Wide enough to pass somebody, or an open door. */
+export const HALL_SOUTH = 6.45;
 export const ROOMS = ['bedroom', 'living', 'kitchen', 'bathroom', 'hall'] as const;
 export type RoomName = (typeof ROOMS)[number];
 
@@ -101,7 +103,7 @@ const LIGHT_FUNCTIONS = /* glsl */ `
     float contact = texture2D(uContact, vec2(p.x / 10.4, 1.0 - p.z / 7.0)).r;
     float open = mix(contact, 1.0, smoothstep(0.02, n.y > 0.5 ? 0.12 : 0.7, p.y));
     float ceiling = mix(0.72, 1.0, smoothstep(0.0, 0.35, 2.7 - p.y + (n.y < -0.5 ? 0.35 : 0.0)));
-    vec4 room = p.z < 4.25 ? (p.x < 3.85 ? vec4(0.0, 3.8, 0.0, 4.2) : vec4(3.9, 10.4, 0.0, 4.2)) : (p.x < 2.65 ? vec4(0.0, 2.6, 4.3, 7.0) : vec4(2.7, 10.4, 4.3, 5.9));
+    vec4 room = p.z < 4.25 ? (p.x < 3.85 ? vec4(0.0, 3.8, 0.0, 4.2) : vec4(3.9, 10.4, 0.0, 4.2)) : (p.x < 2.65 ? vec4(0.0, 2.6, 4.3, 7.0) : vec4(2.7, 10.4, 4.3, ${HALL_SOUTH.toFixed(2)}));
     return light * open * ceiling * corner(p, n, room);
   }
 

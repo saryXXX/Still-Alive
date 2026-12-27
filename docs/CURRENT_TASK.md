@@ -1,5 +1,6 @@
 # Current task: playtest C
-Status: 0.17.1 is online with the urgent fixes from the first playtest of 0.17.0 (vanishing furniture, doors, stairs, key to 9B). Still open from that playtest, in this order: a better stairwell, doors and ground floor (one looks through a gap under the last flight), cars that look real, people and their animations.
+Status: 0.17.2 is online with the fixes from the first playtest of 0.17.0 (vanishing furniture, doors, stairs, key to 9B) and a new stairwell. Still open from that playtest: cars that look real, people and their animations.
+Found for both, free, waiting for the user's yes to download: OpenX Assets (github.com/vevalabs/openx-assets, unbranded "generic" cars, MPL-2.0 and CC-BY-4.0) and Microsoft Rocketbox (github.com/microsoft/Microsoft-Rocketbox, people and captured movement, MIT).
 After that: bounced light in rooms (rest of G2, begun, kept in a git stash named "room light in progress"), then G3, which needs downloads: show the list and sizes first.
 
 To see a later day in the development build: open `/?day=60`. The run starts on that day at 07:00, with food aged as if the days had passed.

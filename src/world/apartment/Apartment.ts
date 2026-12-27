@@ -8,7 +8,7 @@ import { hollow, type Colour } from './Builder';
 import { cushion, drape, duvet, garment, heap, piping, sleeve } from './shapes';
 import { BESIDE_WALL, Frame, type Facing, type Finish } from './Frame';
 import { Bag, Barometer, Bed, Curtains, Flap, Hinge, Interactable, Lamp, Openable, Shutter, Slide, Tap, Television } from './interactables';
-import { ROOMS, WINDOWS, lit, type Materials, type RoomLight, type RoomName } from './materials';
+import { ROOMS, WINDOWS, lit, type Materials, type RoomLight, type RoomName, HALL_SOUTH } from './materials';
 import { DOOR_TOP, Site, cloth, gloss, matte, metal, wood, wool, type Ground, type Opening } from './Site';
 import { picture } from './textures';
 
@@ -264,7 +264,7 @@ export class Apartment extends Site {
     floor('boards', '#fff6ea', 0, 7.95, 0, 4.25);
     floor('slate', '#e8e2da', 7.95, 10.4, 0, 4.25);
     floor('tile', '#7f8c8b', 0, 2.65, 4.25, 7);
-    floor('boards', '#fff6ea', 2.65, 10.4, 4.25, 5.95);
+    floor('boards', '#fff6ea', 2.65, 10.4, 4.25, HALL_SOUTH + 0.05);
     b.box('wood', WALNUT, [7.92, 0, 1.6], [7.98, 0.006, 3.6], { grain: 2 });
     b.solid([-0.3, -0.2, -0.3], [10.7, 0, 7.2]);
     b.footprints.length = 0; // The floor itself casts no contact shadow.
@@ -281,13 +281,13 @@ export class Apartment extends Site {
     this.wall('z', 3.8, 3.9, 0, 4.2, [PAINT.bedroom, PAINT.living]);
     this.wall('z', 7.9, 8, 0, 4.2, [PAINT.living, PAINT.kitchen], [{ from: 1.6, to: 3.6, y0: 0, y1: 2.25 }]);
     this.wall('z', 10.4, 10.6, 0, 4.25, [PAINT.kitchen, null]);
-    this.wall('z', 10.4, 10.6, 4.25, 6, [PAINT.hall, null], [{ from: 4.62, to: 5.54, y0: 0, y1: DOOR_TOP }]);
+    this.wall('z', 10.4, 10.6, 4.25, HALL_SOUTH + 0.1, [PAINT.hall, null], [{ from: 4.62, to: 5.54, y0: 0, y1: DOOR_TOP }]);
     this.wall('x', 4.2, 4.3, -0.15, 2.65, [PAINT.bedroom, PAINT.bathroom]);
     this.wall('x', 4.2, 4.3, 2.65, 3.85, [PAINT.bedroom, PAINT.hall], [{ from: 2.82, to: 3.67, y0: 0, y1: DOOR_TOP }]);
     this.wall('x', 4.2, 4.3, 3.85, 7.95, [PAINT.living, PAINT.hall], [{ from: 5.2, to: 6.05, y0: 0, y1: DOOR_TOP }]);
     this.wall('x', 4.2, 4.3, 7.95, 10.55, [PAINT.kitchen, PAINT.hall]);
     this.wall('z', 2.6, 2.7, 4.3, 7.1, [PAINT.bathroom, PAINT.hall], [{ from: 4.75, to: 5.55, y0: 0, y1: DOOR_TOP }]);
-    this.wall('x', 5.9, 6, 2.7, 10.6, [PAINT.hall, null]);
+    this.wall('x', HALL_SOUTH, HALL_SOUTH + 0.1, 2.7, 10.6, [PAINT.hall, null]);
     this.wall('x', 7, 7.1, 0, 2.6, [PAINT.bathroom, null]);
 
     this.door('bedroom-door', 'x', 4.25, 2.82, 3.67, ['bedroom', 'hall']);
@@ -799,7 +799,7 @@ export class Apartment extends Site {
   }
 
   private hall(): void {
-    const { b } = this;
+    const { b } = this, S = HALL_SOUTH;
     // Front door. It opens into the hall.
     const leave: { thing?: Interactable } = {};
     const part = b.part([10.43, 0, 5.528], leave, () => {
@@ -831,7 +831,7 @@ export class Apartment extends Site {
     this.paper('neighbour-note', 'neighbour', 'neighbour', [10.05, 0.022, 5.2], [-Math.PI / 2, 0, 0.7], 0.14, 0.2);
 
     // Shoe cabinet.
-    const s = this.frame(7.0, 5.9, 'north');
+    const s = this.frame(7.0, S, 'north');
     s.carcass(wood(OAK), [0, 0.08], [0.9, 0.8], 0.3, [0.42]);
     s.box(wood(OAK), [-0.01, 0.8, 0], [0.91, 0.825, 0.33], { round: 0.006 });
     s.box(matte('#2b2f2d'), [0.03, 0, 0.02], [0.87, 0.08, 0.26]);
@@ -846,12 +846,12 @@ export class Apartment extends Site {
       }
     };
     shoes(s, 0.06, 0.098, 0.03, '#3b2f2a'); shoes(s, 0.6, 0.098, 0.03, '#6f7f86'); shoes(s, 0.1, 0.436, 0.03, '#a45f3f');
-    b.tube('gloss', '#50707a', [7.28, 0.845, 5.75], 0.04, 0.09, 0.055, { open: true, touch: false });
-    b.box('metal', '#c0a869', [7.26, 0.832, 5.74], [7.3, 0.838, 5.755], { touch: false, turn: [0, 0.6, 0] });
-    b.box('cloth', '#d9dcd8', [7.55, 0.826, 5.68], [7.7, 0.842, 5.78], { round: 0.006, turn: [0, 0.2, 0], touch: false });
+    b.tube('gloss', '#50707a', [7.28, 0.845, S - 0.15], 0.04, 0.09, 0.055, { open: true, touch: false });
+    b.box('metal', '#c0a869', [7.26, 0.832, S - 0.16], [7.3, 0.838, S - 0.145], { touch: false, turn: [0, 0.6, 0] });
+    b.box('cloth', '#d9dcd8', [7.55, 0.826, S - 0.22], [7.7, 0.842, S - 0.12], { round: 0.006, turn: [0, 0.2, 0], touch: false });
 
     // Coats.
-    const k = this.frame(8.4, 5.9, 'north');
+    const k = this.frame(8.4, S, 'north');
     k.box(wood(WALNUT), [0, 1.62, 0], [1.0, 1.72, 0.02], { round: 0.004 });
     [0.1, 0.36, 0.62, 0.88].forEach((u) => k.box(metal('#7d776a'), [u, 1.65, 0.02], [u + 0.015, 1.665, 0.09], { touch: false }));
     const coat = (u: number, colour: Colour, long: number) => {
@@ -861,15 +861,15 @@ export class Apartment extends Site {
     };
     coat(0.12, '#3d4a45', 0.98); coat(0.64, '#8a6a3f', 0.8);
     this.backpack(k.at(0.888, 1.655, 0));
-    b.model('boots', [8.72, 0, 5.72], Math.PI + 0.1, { scale: 0.92 });
-    b.model('box', [8.12, 0, 5.64], 0.06, { scale: 0.92 });
-    b.solid([7.92, 0, 5.4], [8.32, 0.7, 5.9]);
-    b.model('suitcase-stickers', [9.93, 0, 5.75], Math.PI - 0.05);
-    b.solid([9.57, 0, 5.62], [10.3, 0.57, 5.9]);
+    b.model('boots', [8.72, 0, S - 0.18], Math.PI + 0.1, { scale: 0.92 });
+    b.model('box', [8.12, 0, S - 0.26], 0.06, { scale: 0.92 });
+    b.solid([7.92, 0, S - 0.5], [8.32, 0.7, S]);
+    b.model('suitcase-stickers', [9.93, 0, S - 0.15], Math.PI - 0.05);
+    b.solid([9.57, 0, S - 0.28], [10.3, 0.57, S]);
     b.model('photo-wall', [8.55, 1.4, 4.318]);
     this.paper('building-notice', 'notice', 'notice', [6.72, 1.5, 4.302], [0, 0, -0.03], 0.2, 0.28, '#e4dcc4');
     this.hangBarometer([7.35, 1.52, 4.3]);
-    this.print([4.5, 1.6, 5.9], 'north', 0.62, 0.44, '#2f2b28', (c, cw, ch) => {
+    this.print([4.5, 1.6, S], 'north', 0.62, 0.44, '#2f2b28', (c, cw, ch) => {
       // Old city map, unlabelled.
       c.fillStyle = '#d8cba9'; c.fillRect(0, 0, cw, ch);
       c.strokeStyle = '#8a7657'; c.lineWidth = 3;
@@ -877,7 +877,7 @@ export class Apartment extends Site {
       for (let i = 0; i < 8; i++) { c.beginPath(); c.moveTo(0, i * 50); c.lineTo(cw, i * 46 + 22); c.stroke(); }
       c.strokeStyle = '#6d8b93'; c.lineWidth = 26; c.beginPath(); c.moveTo(0, ch * 0.75); c.bezierCurveTo(cw * 0.3, ch * 0.4, cw * 0.6, ch * 0.95, cw, ch * 0.3); c.stroke();
     });
-    this.ceilingLamp('hall', [6.4, 2.55, 5.1], 7, true, 'globe', [{ at: [4.55, 1.12, 4.3], facing: 'south' }, { at: [10.4, 1.12, 5.72], facing: 'west' }]);
+    this.ceilingLamp('hall', [6.4, 2.55, 5.35], 7, true, 'globe', [{ at: [4.55, 1.12, 4.3], facing: 'south' }, { at: [10.4, 1.12, 5.74], facing: 'west' }]);
   }
 
   /** Hangs from its hook until the player puts it on. `at` is the hook on the wall. */
