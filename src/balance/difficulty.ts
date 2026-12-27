@@ -41,7 +41,7 @@ export const SETTINGS = {
   /** How clearly symptoms are reported. Higher means more false alarms. */
   symptomNoise: setting('active', [0, 0.15, 0.3, 0.45]),
   /** Multiplier on the number of infected people. */
-  infectedPeople: setting('next', [0.5, 1, 1.6], [0, 1, 2, 2]),
+  infectedPeople: setting('active', [0.5, 1, 1.6], [0, 1, 2, 2]),
   /** Multiplier on loot placed when the world is created. Loot never respawns. */
   startingLoot: setting('active', [1.5, 1, 0.7, 0.5]),
   /** Multiplier on how fast other people empty unsearched places. */

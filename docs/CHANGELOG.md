@@ -1,4 +1,15 @@
 # Changelog
+## 0.13.0 (2026-12-27)
+- Other people are in the street, the market and the pharmacy. They walk, rest against walls and cars, search shelves, open doors, cough, and leave the district again.
+- They are ordinary people. Some notice the player and come to ask for water, food or painkillers, some keep their distance and say so, some are busy with themselves. Nobody attacks.
+- Giving something helps them, and they say where something can still be found. What they say is true.
+- Some of them are ill. Being close, staying long and closed rooms make it worse, and a cough near you most of all. Nobody shows for certain whether they are ill: healthy people cough too, and some who are ill look well.
+- Fewer people at night and in storms, more on harder levels and as the outbreak grows. Bad weather drives them indoors. In fog and darkness they notice the player later.
+- Every person has their own coat, trousers, hat or hood, mask, face and voice. All of it is made by code, nothing was downloaded.
+- 26 spoken lines in two voices, with subtitles.
+- One more difficulty setting acts and is shown: how many infected people there are.
+- Older saves keep running.
+
 ## 0.12.0 (2026-12-27)
 - The disease is in the city. It hangs in the air of the stairs, the shops and flat 9B, and behind the doors with a cloth on the handle. Breathing it is a risk, never a certainty, and the game never says that it happened.
 - The risk grows with time, thick air, running, a worn-out body, winter and the difficulty. An open door clears the air, frost keeps it in.

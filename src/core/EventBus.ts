@@ -22,6 +22,8 @@ export interface GameEvents {
   'player:sign': { sign: Sign };
   /** The player coughs, 0 lightly to 1 hard. */
   'player:cough': { force: number };
+  /** Somebody else coughs, in apartment coordinates. */
+  'person:cough': { at: Vec3 };
   /** The air of this place smells of people. */
   'air:stale': { place: Place };
   /** Something made a noise. `at` is in apartment coordinates, null for the player's own body. */

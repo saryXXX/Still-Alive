@@ -54,7 +54,7 @@ def save(name: str, audio: np.ndarray, sound: str) -> None:
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', '24000', '-ac', '1', '-i', '-', '-af', sound + ',loudnorm=I=-18:TP=-2,aresample=24000',
                     '-c:a', 'libmp3lame', '-b:a', '48k', str(ROOT / 'public/voice' / f'{name}.mp3')], input=audio.astype(np.float32).tobytes(), check=True)
 
-script = "import('./src/i18n/en.ts').then(({en}) => process.stdout.write(JSON.stringify({news: en.broadcast.programmes, call: en.call.lines, night: en.news.lines, warning: en.news.warning.spoken})))"
+script = "import('./src/i18n/en.ts').then(({en}) => process.stdout.write(JSON.stringify({news: en.broadcast.programmes, call: en.call.lines, street: en.people.lines, night: en.news.lines, warning: en.news.warning.spoken})))"
 texts = json.loads(subprocess.run(['node', '--experimental-strip-types', '--no-warnings', '-e', script], cwd=ROOT, capture_output=True, check=True).stdout)
 # The television has small speakers. The phone only carries the middle of a voice, a little overdriven.
 TV = 'highpass=f=130,lowpass=f=7500,acompressor=threshold=-20dB:ratio=3:attack=8:release=120'
@@ -66,6 +66,9 @@ jobs = [(f'{name}-{i}', [text], michael, 0.95, TV) for name, lines in texts['new
 # Someone who is out of breath stops between sentences.
 jobs += [(f'call-{i}', re.split(r'(?<=[.?!]) ', text), heart, 0.9, PHONE) for i, text in enumerate(texts['call'])]
 jobs += [('warning-0', [texts['warning']], michael, 0.95, TV)]
+# People in the street, each line in two voices, a little hoarse and with nothing between them and the listener.
+STREET = 'highpass=f=90,acompressor=threshold=-22dB:ratio=2.5:attack=8:release=120'
+jobs += [(f'street-{who}-{name}', re.split(r'(?<=[.?!]) ', text), voice, 0.88, STREET) for who, voice in (('m', michael), ('f', bella)) for name, text in texts['street'].items()]
 # The newsreader slows down as the night goes on.
 jobs += [(f'news-{i}', re.split(r'(?<=[.?!]) ', text), bella, [1.08, 1.08, 1.06, 1.06, 1.06, 1.0, 0.96, 0.9][i], TV if i < 5 else TV + ',highpass=f=240,lowpass=f=4600') for i, text in enumerate(texts['night'])]
 only = sys.argv[3] if len(sys.argv) > 3 else ''

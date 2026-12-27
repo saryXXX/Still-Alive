@@ -91,3 +91,8 @@
 | 2026-12-27 | Loading the same save rolls the same numbers | Loading again and again would otherwise cure everyone | Fresh numbers after each load |
 | 2026-12-27 | Air is kept for five places, not for every room | Doors between them decide what the player can do about it; more would not be noticed | A simulation of air currents |
 | 2026-12-27 | False alarms cost breath and rest, never health | They should unsettle, not punish | Only texts without effect, which players would see through |
+| 2026-12-27 | People are made by code, with masks, hoods and gloves | Free, no download, everyone looks different, and covered faces fit the story and hide what code cannot do well | Free character models, which all look alike and come with game-hero bodies |
+| 2026-12-27 | Nobody says or shows for certain that someone is ill | game.md: the threat stays unseen; a cough is a hint | A mark on the infected |
+| 2026-12-27 | At most six people, none in the stairwell | The computer time goes into how they look and behave, not into their number | A crowd |
+| 2026-12-27 | Giving is rewarded with true information, not with items | It fits people who have nothing, and helps without becoming a shop | Trade, a reputation score |
+| 2026-12-27 | After hours asleep or upstairs others are about | Cheaper than following everybody all the time, and nobody can notice | Simulating every person all day |

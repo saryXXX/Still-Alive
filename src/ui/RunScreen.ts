@@ -69,7 +69,8 @@ export class RunScreen implements Screen {
     const goal = call.phase === 'ringing' ? en.call.ringing : call.active ? en.call.talking : next ? en.goals[next] : '';
     if (this.goal.textContent !== goal) this.goal.textContent = goal;
     const nadia = call.speaking;
-    const caption = nadia ? `${en.call.name}: ${nadia.text}` : call.active ? '' : this.run.hearsTelevision ? this.run.apartment.tv.text ?? '' : '';
+    const someone = this.run.people.speaker;
+    const caption = nadia ? `${en.call.name}: ${nadia.text}` : call.active ? '' : someone ? `${en.people.names[someone.traits.voice]}: ${someone.speaking!.text}` : this.run.hearsTelevision ? this.run.apartment.tv.text ?? '' : '';
     if (this.caption.textContent !== caption) this.caption.textContent = caption;
     const prompt = !locked ? en.clickToLook : focus ? `${focus.verb} ${focus.label}` : '';
     const more = !locked ? null : focus?.storage ? ['Tab', en.search] as const : this.run.canFill ? ['F', en.fill] as const : null;

@@ -150,5 +150,109 @@
  "news-7": {
   "text": "Most of my colleagues have gone home. I will stay as long as there is power. If you are alone tonight,",
   "seconds": 5.98
+ },
+ "street-m-askWater": {
+  "text": "Excuse me. Please. Do you have some water? Only a little.",
+  "seconds": 5.21
+ },
+ "street-m-askFood": {
+  "text": "Sorry. I have not eaten in two days. Do you have anything?",
+  "seconds": 4.66
+ },
+ "street-m-askMedicine": {
+  "text": "Please. Do you have anything for a fever? It is not for me.",
+  "seconds": 4.83
+ },
+ "street-m-thanks": {
+  "text": "Thank you. I will not forget that.",
+  "seconds": 2.7
+ },
+ "street-m-sorry": {
+  "text": "All right. I understand.",
+  "seconds": 2.32
+ },
+ "street-m-hintMarket": {
+  "text": "There is still something left in the market. Not much.",
+  "seconds": 3.53
+ },
+ "street-m-hintPharmacy": {
+  "text": "The pharmacy is not empty yet. Hardly anyone looks in the drawers.",
+  "seconds": 4.7
+ },
+ "street-m-hintCars": {
+  "text": "There are things left in the cars. Nobody came back for them.",
+  "seconds": 3.96
+ },
+ "street-m-hintNone": {
+  "text": "There is nothing left on this street. I looked everywhere.",
+  "seconds": 3.6
+ },
+ "street-m-back": {
+  "text": "Stay back. Please. I do not know if you are ill.",
+  "seconds": 4.06
+ },
+ "street-m-fine": {
+  "text": "I am fine. It is only a cough.",
+  "seconds": 2.66
+ },
+ "street-m-sister": {
+  "text": "I am waiting for my sister. She said this corner.",
+  "seconds": 3.25
+ },
+ "street-m-buses": {
+  "text": "Did the buses come? They said there would be buses.",
+  "seconds": 3.5
+ },
+ "street-f-askWater": {
+  "text": "Excuse me. Please. Do you have some water? Only a little.",
+  "seconds": 4.62
+ },
+ "street-f-askFood": {
+  "text": "Sorry. I have not eaten in two days. Do you have anything?",
+  "seconds": 4.04
+ },
+ "street-f-askMedicine": {
+  "text": "Please. Do you have anything for a fever? It is not for me.",
+  "seconds": 4.23
+ },
+ "street-f-thanks": {
+  "text": "Thank you. I will not forget that.",
+  "seconds": 2.31
+ },
+ "street-f-sorry": {
+  "text": "All right. I understand.",
+  "seconds": 2.06
+ },
+ "street-f-hintMarket": {
+  "text": "There is still something left in the market. Not much.",
+  "seconds": 3.27
+ },
+ "street-f-hintPharmacy": {
+  "text": "The pharmacy is not empty yet. Hardly anyone looks in the drawers.",
+  "seconds": 4.23
+ },
+ "street-f-hintCars": {
+  "text": "There are things left in the cars. Nobody came back for them.",
+  "seconds": 3.46
+ },
+ "street-f-hintNone": {
+  "text": "There is nothing left on this street. I looked everywhere.",
+  "seconds": 3.06
+ },
+ "street-f-back": {
+  "text": "Stay back. Please. I do not know if you are ill.",
+  "seconds": 3.65
+ },
+ "street-f-fine": {
+  "text": "I am fine. It is only a cough.",
+  "seconds": 2.45
+ },
+ "street-f-sister": {
+  "text": "I am waiting for my sister. She said this corner.",
+  "seconds": 2.83
+ },
+ "street-f-buses": {
+  "text": "Did the buses come? They said there would be buses.",
+  "seconds": 2.93
  }
 }

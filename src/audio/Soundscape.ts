@@ -34,7 +34,7 @@ export class Soundscape {
   private heart = 0;
   private breath = 0;
   private handled = 0;
-  private readonly voices: Record<'tv' | 'nadia', { id: string | null; playing: Playing | null }> = { tv: { id: null, playing: null }, nadia: { id: null, playing: null } };
+  private readonly voices: Record<'tv' | 'nadia' | 'person', { id: string | null; playing: Playing | null }> = { tv: { id: null, playing: null }, nadia: { id: null, playing: null }, person: { id: null, playing: null } };
   private hum = 1;
 
   constructor(
@@ -119,6 +119,9 @@ export class Soundscape {
     this.loops.hum.set(0.34 * this.hum * fridge.gain, fridge.hz);
     this.broadcast();
     this.speak('nadia', run.call.speaking, { gain: 0.8 });
+    const someone = run.people.speaker;
+    if (someone) { const { gain, hz } = this.hears(run.placeAt(someone.at)), { at } = someone.life; this.speak('person', someone.speaking, { at: [at[0], at[1] + 1.5, at[2]], gain: 1.3 * gain, hz, rate: 0.95 + 0.1 * ((someone.traits.look % 97) / 97) }); }
+    else this.speak('person', null, {});
     if (run.sleeping) return;
     this.storm(seconds, outside, free, wind);
 
@@ -185,7 +188,7 @@ export class Soundscape {
   }
 
   /** Keeps a recording in step with its words, also after a pause or a loaded game. */
-  private speak(who: 'tv' | 'nadia', now: Spoken | null, options: PlayOptions): void {
+  private speak(who: 'tv' | 'nadia' | 'person', now: Spoken | null, options: PlayOptions): void {
     const voice = this.voices[who], id = this.run.sleeping ? null : now?.id ?? null;
     if (id === voice.id) return voice.playing?.set(options.gain ?? 1, options.hz);
     voice.playing?.stop(0.12);

@@ -1,3 +1,4 @@
+import { Crowd } from '../people/Crowd';
 import * as THREE from 'three';
 import { DEFAULT_LEVEL, choicesFor, type Choices, type DifficultyProfile } from '../balance/difficulty';
 import { Input } from '../player/Input';
@@ -129,6 +130,7 @@ export class Game {
   private pausedAt = 0;
   /** 1 when the head moves with every step, 0 when it stays level. */
   private get movement(): number { return this.reducedMotion.matches || !this.settings.headMovement ? 0 : 1; }
+  private crowd: Crowd | null = null;
   private readonly before = new THREE.Vector3();
   private readonly now = new THREE.Vector3();
   private blend = 0;
@@ -224,6 +226,8 @@ export class Game {
     this.input.active = false;
     this.input.release();
     if (this.run) {
+      this.crowd?.dispose();
+      this.crowd = null;
       this.backdrop.scene.remove(this.run.apartment.root, this.run.district.root);
       this.backdrop.open(false);
       this.roomLight.uAway.value.w = 0;
@@ -318,7 +322,8 @@ export class Game {
     this.run = await make(this.materials!, progress);
     this.run.apartment.items.prepare();
     this.menuRoom.rest();
-    this.backdrop.scene.add(this.run.apartment.root, this.run.district.root);
+    this.crowd = new Crowd(this.run);
+    this.backdrop.scene.add(this.run.apartment.root, this.run.district.root, this.crowd.root);
     this.backdrop.open(true);
     this.now.set(...this.run.eye);
     this.before.copy(this.now);
@@ -348,6 +353,13 @@ export class Game {
       if (run.sleeping) return;
       const advice = run.difficulty.values.symptomNoise === 0 ? ` ${en.signAdvice[Math.min(2, Math.floor(run.illness.felt))]}` : '';
       runView.say(pick(en.feelings[sign]) + advice);
+    });
+    let quietUntil = 0;
+    run.bus.on('person:cough', ({ at }) => {
+      const near = run.placeAt(at) === run.here && Math.hypot(...run.at.map((v, i) => v - at[i]!)) < 5, now = performance.now();
+      if (!near || now < quietUntil) return;
+      quietUntil = now + 90_000;
+      runView.say(en.people.cough);
     });
     run.bus.on('air:stale', () => { if (!run.sleeping) runView.say(pick(en.stale)); });
     run.bus.on('weather:turn', ({ name }) => { if (!run.sleeping) runView.say(en.weather.turns[name]); });
@@ -785,6 +797,7 @@ export class Game {
     run.apartment.visible = run.district.look(run.at, run.frontDoor);
     run.apartment.relight(day, run.clock.label);
     run.district.relight(day);
+    this.crowd?.refresh(passed);
     const away = run.district.shineOn(run.at, this.eyes.position);
     if (away) this.roomLight.uAway.value.set(away.x, away.y, away.z, 1); else this.roomLight.uAway.value.w = 0;
 

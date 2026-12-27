@@ -2,12 +2,14 @@ import { SETTING_KEYS, createProfile, type Choices } from '../balance/difficulty
 import { ITEMS } from '../balance/items';
 import type { Stack } from '../inventory/Store';
 import { ROOMS, type AirState } from '../core/Contagion';
+import type { PeopleState } from '../people/People';
+import { DOINGS } from '../people/Person';
 import type { IllnessState } from '../player/Illness';
 import type { Vec3 } from '../physics/Physics';
 import { GOAL_IDS, type StoryState } from '../story/Story';
 
 /** Raise this when the shape of `RunState` changes, and add the step from the old version to MIGRATIONS. */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export interface BelongingsState {
   nextUid: number;
@@ -47,6 +49,8 @@ export interface RunState {
   /** Hidden from the player, as everything about the disease. */
   illness: IllnessState;
   air: AirState;
+  /** Everybody else in the district. Who they are follows from the seed. */
+  people: PeopleState;
 }
 
 export class SaveError extends Error {
@@ -65,6 +69,8 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
   4: (old) => ({ ...old, version: 5, needs: { ...(old.needs as object), warmth: 1, wet: 0 }, weather: { seen: -1, told: -1 } }),
   // Version 5 knew no disease. Everyone starts healthy, in the air of the first day.
   5: (old) => ({ ...old, version: 6, illness: { luck: 0.7, stage: null, waiting: 0, speed: 1, turned: null, care: 0, careHours: 0, recovered: 0, bad: 0, quiet: 0, dice: Math.floor(old.minutes as number) }, air: { home: 0, stairs: 0.12, grocery: 0.2, pharmacy: 0.3, teo: 0.4 } }),
+  // Version 6 was alone in the city.
+  6: (old) => ({ ...old, version: 7, people: { next: 0, dice: 1, until: 0, here: [] } }),
 };
 
 type Check = (value: unknown, path: string) => void;
@@ -110,6 +116,10 @@ const state = shape({
   weather: shape({ seen: whole(-1), told: whole(-1) }),
   illness: shape({ luck: number(), stage: maybe(number(0, 4)), waiting: number(0), speed: number(0.1, 5), turned: maybe(oneOf(['better', 'worse'])), care: share, careHours: number(0), recovered: whole(), bad: number(0), quiet: number(0), dice: whole() }),
   air: shape(Object.fromEntries(ROOMS.map((room) => [room, share]))),
+  people: shape({
+    next: whole(), dice: whole(), until: number(0),
+    here: list(shape({ id: whole(), at: point, yaw: number(), doing: oneOf(DOINGS), left: number(), goal: maybe(list(number(-1000, 1000))), errands: number(), given: flag, asked: number(), cough: number() })),
+  }),
   bodies: list(shape({ id: text, at: point, turn: number(), pack: flag })),
 });
 

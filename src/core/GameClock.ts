@@ -20,6 +20,9 @@ export class GameClock {
     this.rate = MINUTES_PER_DAY / (options.dayLengthMinutes * 60);
   }
 
+  /** Game minutes in one real second. */
+  get minutesPerSecond(): number { return this.rate; }
+
   /** Sets the time of a loaded run. Reports nothing, because nothing passes. */
   restore(minutes: number): void { this.total = minutes; }
 

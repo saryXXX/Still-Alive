@@ -47,6 +47,8 @@
 | Forecasts | `story/forecast.ts`, `Barometer` in `interactables.ts`, `Run.watchSky` | Tested and verified in browser | weather, difficulty |
 | Rain, snow, footprints, lightning | `world/Precipitation.ts` | Verified in browser | game, street light |
 | Light through weather, wet and snowy ground | `world/dayLight.ts`, `world/air.ts`, `weathered` in `world/district/light.ts` | Tested (light), verified in browser | city, district |
+| People in the district | `people/People.ts`, `people/Person.ts`, `people/Ways.ts`, `balance/people.ts` | Tested and verified in browser | run, physics, doors, disease, weather, inventory, saves |
+| Bodies and movement of people | `people/figure.ts`, `people/pose.ts`, `people/Crowd.ts` | Tested and verified in browser | materials of each place, people |
 | Disease in the city and its air | `core/Contagion.ts`, `balance/disease.ts` | Tested | run, doors, weather, saves |
 | Illness of the player | `player/Illness.ts`, `burden` in `player/Needs.ts`, `Run.breathe`, `Run.feelIll` | Tested and verified in browser | needs, saves, texts, sound, sight |
 

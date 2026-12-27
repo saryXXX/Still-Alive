@@ -60,6 +60,13 @@ export class Physics {
     return far < 0.01 || !this.world.castRay(new RAPIER.Ray({ x: from[0], y: from[1], z: from[2] }, { x: d[0] / far, y: d[1] / far, z: d[2] / far }), far, true, undefined, WALK_QUERY);
   }
 
+  /** Height of the floor somebody would stand on below this point, or null when there is none that near. */
+  floorBelow([x, y, z]: Vec3, far: number): number | null {
+    const hit = this.world.castRay(new RAPIER.Ray({ x, y, z }, { x: 0, y: -1, z: 0 }), far, true, undefined, WALK_QUERY);
+    // Starting inside something, such as a door that swings past, says nothing about the floor.
+    return hit && hit.timeOfImpact > 0.01 ? y - hit.timeOfImpact : null;
+  }
+
   removeBox(collider: RAPIER.Collider): void {
     this.owners.delete(collider.handle);
     this.world.removeCollider(collider, false);

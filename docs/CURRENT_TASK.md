@@ -1,9 +1,11 @@
 # Current task: the rest of milestone 1
-Status: phase 11 finished on the branch `phase-11-disease`, not published. Version 0.11.0 is online.
+Status: phases 11 and 12 finished on the branches `phase-11-disease` and `phase-12-people`, not published. Version 0.11.0 is online.
 
 To see a later day in the development build: open `/?day=60`. The run starts on that day at 07:00, with food aged as if the days had passed.
 
 ## To judge while playing (start a new game, with headphones if possible)
+- Do the people look and behave like people? Are they unsettling without being monsters? Too many or too few?
+- Is asking for help touching or annoying? Do their voices sound real?
 - Is it clear enough that something is wrong with the body, without being told what?
 - Is the disease frightening but fair? Does looking after yourself feel worth it?
 - Does the weather look and sound real? Is a storm frightening enough, and is it too dark outside at night?
@@ -43,3 +45,5 @@ To see a later day in the development build: open `/?day=60`. The run starts on 
 
 - Everything about the disease is hidden. No text, sound or gauge may say that the player was exposed or infected. `tests/disease.test.ts` checks the words.
 - Dice of the illness are part of the save (`dice`). Do not use `Math.random` in `player/Illness.ts` or `core/Contagion.ts`.
+- What a person is like (`traitsOf`) follows from seed and number and is not saved. Changing it changes the people in running saves.
+- People may only stand where `people/Ways.ts` found room. It tries the real collision shapes, so a new obstacle in the street needs one. Bodies: `figure.ts` uses the joints of `JOINTS`, and `pose.ts` turns them.

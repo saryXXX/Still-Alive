@@ -1,0 +1,232 @@
+import type { Source } from '../core/Contagion';
+import { PEOPLE as P } from '../balance/people';
+import type { ItemKind } from '../balance/items';
+import type { Run } from '../core/Run';
+import { seeded } from '../core/random';
+import { LAYER, type Vec3 } from '../physics/Physics';
+import type { Openable } from '../world/apartment/interactables';
+import { APARTMENT_ORIGIN as O } from '../world/apartment/Apartment';
+import { EXITS, Person, type LineName, type PersonState, type Surroundings, type Wish } from './Person';
+import { Ways, floorOf, type Spot } from './Ways';
+
+export interface PeopleState { next: number; dice: number; until: number; here: PersonState[]; }
+
+/** Items that help with each wish, the most fitting first. */
+const HELPS: Record<Wish, readonly ItemKind[]> = {
+  water: ['water', 'canister'], medicine: ['painkillers'],
+  food: ['pear', 'apple', 'orange', 'tomato', 'pepper', 'carrot', 'sardines', 'bread', 'crackers', 'beans', 'tomatoes', 'jerky', 'chocolate', 'apricots', 'cereal', 'cheese', 'jam'],
+};
+
+/** The same streets for every run, so they are explored once. */
+let explored: Ways | null = null;
+
+/** Everybody who is in the district now. They come and go at its ends, never where the player sees it. */
+export class People {
+  readonly all: Person[] = [];
+  private next = 0;
+  private dice: number;
+  /** Clock minutes until the next one may come. */
+  private until = 0;
+  private seen = -1;
+  private readonly bodies = new Map<Person, ReturnType<Run['physics']['addMovingBody']>>();
+  private rest = 0;
+
+  constructor(private readonly run: Run) { this.dice = (run.seed ^ 0x6a09e667) >>> 0; }
+
+  private readonly random = (): number => { this.dice = (this.dice + 0x6d2b79f5) >>> 0; return seeded(this.dice)(); };
+
+  get ways(): Ways { return explored ??= new Ways(this.run.physics); }
+
+  /** How many should be about at this hour. */
+  get wanted(): number {
+    const { clock, contagion, sky, difficulty: { values } } = this.run, { hours } = clock;
+    const day = hours < 5.5 || hours > 22.5 ? 0.15 : Math.min(1, 0.4 + 0.6 * Math.sin((Math.PI * (hours - 5.5)) / 17));
+    const weather = 1 - 0.65 * Math.max(sky.storm, sky.snow * 0.7, sky.rain * 0.45);
+    return Math.min(P.most, P.busiest * values.infectedPeople * (0.45 + 0.55 * contagion.level(clock.totalMinutes)) * day * weather);
+  }
+
+  save(): PeopleState { return { next: this.next, dice: this.dice, until: this.until, here: this.all.map(({ life }) => ({ ...life })) }; }
+  restore(saved: PeopleState): void {
+    Object.assign(this, { next: saved.next, dice: saved.dice, until: saved.until });
+    for (const state of saved.here) this.add({ ...state });
+    this.seen = this.run.clock.totalMinutes;
+    if (this.all.length) { const world = this.surroundings(); for (const one of this.all) one.resume(world); }
+  }
+
+  private add(state: PersonState): Person {
+    const { physics } = this.run, person = new Person(this.run.seed, state), body = physics.addMovingBody(state.at);
+    person.give = (one) => this.hand(one);
+    physics.addBox([-0.24, 0, -0.24], [0.24, 1.72, 0.24], LAYER.touch, { thing: person }, body);
+    this.bodies.set(person, body);
+    this.all.push(person);
+    this.place(person);
+    return person;
+  }
+  private remove(person: Person): void {
+    this.all.splice(this.all.indexOf(person), 1);
+    this.run.physics.world.removeRigidBody(this.bodies.get(person)!);
+    this.bodies.delete(person);
+  }
+  private place(person: Person): void {
+    const [x, y, z] = person.life.at;
+    this.bodies.get(person)!.setTranslation({ x, y, z }, true);
+    person.at = [x - O[0], y - O[1] + 1.3, z - O[2]];
+  }
+
+  private newcomer(spot: Spot): Person {
+    const id = this.next++, at: Vec3 = [spot[0], this.floor(spot, 0.2), spot[1]];
+    const person = this.add({ id, at, yaw: this.random() * 6.28, doing: 'stand', left: 0, goal: null, errands: 0, given: false, asked: 0, cough: 3 + this.random() * 20 });
+    person.life.errands = person.traits.errands;
+    return person;
+  }
+
+  private floor([x, z]: Spot, near: number): number { return this.run.physics.floorBelow([x, near + 0.7, z], 1.6) ?? near; }
+
+  /** The player is on the same ground: in the street or in a shop. */
+  private get down(): Vec3 | null {
+    const { x, y, z } = this.run.player.position;
+    return y < 3 && this.run.here !== 'stairs' ? [x, y, z] : null;
+  }
+
+  private watched(at: Vec3): boolean {
+    const { eye, here, physics } = this.run;
+    if (here === 'stairs' || here === 'hall' || here === 'bathroom') return false;
+    const far = Math.hypot(eye[0] - at[0], eye[1] - at[1], eye[2] - at[2]);
+    return far < P.unseen && physics.isOpen(eye, [at[0], at[1] + 1.3, at[2]]);
+  }
+
+  private surroundings(): Surroundings {
+    const { run } = this, { sky, clock } = run, dark = Math.min(1, Math.max(0, Math.abs(clock.hours - 13) - 6.5));
+    const fog = sky.name === 'fog' ? 1 : 0;
+    return {
+      ways: this.ways, player: this.down, random: this.random, sees: (from, to) => run.physics.isOpen(from, to),
+      sight: (P.sees + (P.night - P.sees) * dark) * (1 - fog) + P.fog * fog,
+      door: (id) => run.district.thing(id) as Openable, floor: (at, near) => this.floor(at, near),
+      indoors: P.indoors[0] + (P.indoors[1] - P.indoors[0]) * Math.max(sky.rain, sky.snow, sky.storm),
+      watched: (at) => this.watched(at),
+      noise: (name, at, gain) => {
+        // Nine floors up, or behind the door of the house, nobody hears them.
+        if (!this.down) return;
+        const place: Vec3 = [at[0] - O[0], at[1] - O[1] + (name === 'cough' ? 1.5 : 0.1), at[2] - O[2]];
+        run.bus.emit('sound', { name, at: place, gain });
+        if (name === 'cough') run.bus.emit('person:cough', { at: place });
+      },
+      hint: () => this.hint(),
+    };
+  }
+
+  /** Something true about what is left. */
+  private hint(): LineName {
+    const left = { grocery: 0, pharmacy: 0, car: 0 };
+    for (const [id, stacks] of this.run.belongings.byPlace()) { const kind = id.split('-')[0] as keyof typeof left; if (kind in left) left[kind] += stacks.length; }
+    const best = (Object.entries(left) as [keyof typeof left, number][]).sort((a, b) => b[1] - a[1])[0]!;
+    return best[1] < 2 ? 'hintNone' : best[0] === 'grocery' ? 'hintMarket' : best[0] === 'pharmacy' ? 'hintPharmacy' : 'hintCars';
+  }
+
+  /** What the player carries that would help with this, or null. */
+  private offerFor(wish: Wish): number | null {
+    const { belongings } = this.run;
+    for (const kind of HELPS[wish]) for (const store of belongings.carried) for (const stack of store.stacks) if (stack.kind === kind && stack.left !== 0 && belongings.isGood(stack.uid)) return stack.uid;
+    return null;
+  }
+  private hand(person: Person): boolean {
+    const uid = this.offerFor(person.traits.wish);
+    if (uid === null) return false;
+    this.run.belongings.handOver(uid);
+    return true;
+  }
+
+  update(seconds: number): void {
+    const { clock } = this.run, now = clock.totalMinutes;
+    // Hours have passed at once: others are about now.
+    if (this.seen < 0 || now - this.seen > 45) this.scatter();
+    this.seen = now;
+    const near = this.down !== null;
+    // From far away a few looks each second are enough.
+    this.rest += seconds;
+    if (!near && this.rest < 0.1) return;
+    const step = this.rest;
+    this.rest = 0;
+    this.comeAndGo(now);
+    if (!this.all.length) return;
+    const world = this.surroundings();
+    for (const person of this.all) {
+      person.live(step, world);
+      person.offer = person.waiting && this.offerFor(person.traits.wish) !== null ? 'water' : null;
+    }
+    this.keepApart(world);
+    this.breathe(step);
+    for (const person of this.all) this.place(person);
+  }
+
+  /** A fresh set of people, spread over the district. */
+  private scatter(): void {
+    for (const person of [...this.all]) this.remove(person);
+    this.until = 0;
+    const { spots } = this.ways, n = Math.floor(this.wanted + this.random());
+    for (let i = 0; i < n; i++) for (let tries = 0; tries < 20; tries++) {
+      const from = this.random() < 0.75 ? spots.street : this.random() < 0.6 ? spots.grocery : spots.pharmacy, spot = from[Math.floor(this.random() * from.length)]!;
+      const { x, z } = this.run.player.position;
+      if (this.watched([spot[0], 0.2, spot[1]]) || (this.down && Math.hypot(x - spot[0], z - spot[1]) < 10)) continue;
+      this.newcomer(spot);
+      break;
+    }
+  }
+
+  private comeAndGo(now: number): void {
+    for (const person of [...this.all]) if (person.life.doing === 'leave' && !person.way.length && !person.speaking) {
+      if (!this.watched(person.life.at)) this.remove(person); else { person.life.doing = 'stand'; person.life.left = 6; person.life.errands = 1; }
+    }
+    if (now < this.until || this.all.length >= Math.round(this.wanted)) return;
+    this.until = now + 8 + this.random() * 30;
+    const exit = EXITS[Math.floor(this.random() * EXITS.length)]!, spot = this.ways.find([0, -8], exit)?.at(-1)?.at;
+    if (spot && !this.watched([spot[0], 0.2, spot[1]])) this.newcomer(spot);
+  }
+
+  private keepApart({ ways }: Surroundings): void {
+    const { all, run } = this;
+    for (let i = 0; i < all.length; i++) for (let k = i + 1; k < all.length; k++) {
+      const a = all[i]!, b = all[k]!, x = a.life.at[0] - b.life.at[0], z = a.life.at[2] - b.life.at[2], far = Math.hypot(x, z) || 0.01;
+      if (far > 0.65) continue;
+      const push = ((0.65 - far) / far) * 0.1;
+      a.shift(x * push, z * push, ways); b.shift(-x * push, -z * push, ways);
+    }
+    const player = this.down;
+    if (!player) return;
+    for (const person of all) {
+      const { at } = person.life, x = player[0] - at[0], z = player[2] - at[2], far = Math.hypot(x, z) || 0.01;
+      if (far > 0.5 || Math.abs(player[1] - at[1]) > 1.6) continue;
+      const push = (0.5 - far) / far;
+      // Both make room, so nobody can be locked in.
+      person.shift(-x * push * 0.35, -z * push * 0.35, ways);
+      run.player.nudge(x * push * 0.4, z * push * 0.4);
+    }
+  }
+
+  /** The ill leave some of it in the air of a room. */
+  private breathe(seconds: number): void {
+    const hours = (seconds * this.run.clock.minutesPerSecond) / 60;
+    for (const { traits, on, sinceCough } of this.all) if (traits.ill && on !== 'street') {
+      this.run.contagion.breatheOut(on, traits.ill * (P.leaves.perHour * hours + (sinceCough < seconds ? P.leaves.cough : 0)));
+    }
+  }
+
+  /** Where it comes from right now, near the player, in apartment coordinates. */
+  get sources(): Source[] {
+    const player = this.down;
+    if (!player) return [];
+    const floor = floorOf([player[0], player[2]]);
+    return this.all.filter((one) => one.traits.ill && one.on === floor).map(({ traits, sinceCough, life: { at } }) => ({
+      at: [at[0] - O[0], player[1] - O[1], at[2] - O[2]], strength: traits.ill * P.close * (sinceCough < P.coughing.seconds ? P.coughing.times : 1),
+    }));
+  }
+
+  /** Whoever speaks closest to the player, for sound and captions. */
+  get speaker(): Person | null {
+    const player = this.down;
+    if (!player) return null;
+    let best: Person | null = null, least = 12;
+    for (const one of this.all) { const far = Math.hypot(one.life.at[0] - player[0], one.life.at[2] - player[2]); if (one.speaking && far < least) { least = far; best = one; } }
+    return best;
+  }
+}

@@ -1,4 +1,25 @@
 # Testing log
+## 2026-12-27, version 0.13.0: people (branch `phase-12-people`)
+| Check | Result |
+|---|---|
+| Type check, production build | Pass |
+| Unit tests | 311 of 311 pass |
+| Five people walking for half an hour, street and both shops, through doors | Nobody stuck for longer than 6 seconds, nobody inside a wall or in the air |
+| 25 random ways through the district | Never through anything |
+| Asking | Comes to talking distance and no closer, says the need, gives up after about 15 seconds |
+| Giving | One portion leaves the bag, thanks, then a true hint |
+| Wary people | Never closer than their distance |
+| Noticing | Not through walls, from behind, or in thick fog |
+| Coming and going, 20 game hours watched from the middle of the street | Nobody appears or vanishes in view |
+| Risk | Closer, longer and indoors are each worse; healthy people add nothing |
+| Saves of version 6 | Open, with an empty district that fills again |
+| Browser, looked at: faces, coats, walking, coughing, searching, sitting, asking, market | Pass |
+| Six people in view, 1024x768, Intel UHD | About 2 ms more per picture |
+
+Fixed on the way: doors stopped nobody who walked, people jumped onto a swinging door, faces were turned inside out.
+
+**Not tested:** listening to the voices, a long walk among people by hand, the RTX 4060, whether their number feels right.
+
 ## 2026-12-27, version 0.12.0: disease (branch `phase-11-disease`)
 | Check | Result |
 |---|---|

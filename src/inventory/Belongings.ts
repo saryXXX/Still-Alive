@@ -252,6 +252,17 @@ export class Belongings {
     return { kind: stack.kind, drink: !!info.drink, kcal, ml };
   }
 
+  /** Somebody else could eat or drink this now. */
+  isGood(uid: number): boolean { const found = this.find(uid); return !!found && freshness(found.stack) !== 'spoiled'; }
+
+  /** Gives it to somebody: a glass out of a bottle, otherwise one whole piece. */
+  handOver(uid: number): void {
+    const { stack, place } = this.find(uid)!;
+    if (infoOf(stack).empty !== undefined && stack.left) stack.left--;
+    else this.reduce(stack, place, 1);
+    this.tell(place);
+  }
+
   /** Fridges and freezers start to warm up. */
   cutPower(): void {
     this.unpowered ??= 0;

@@ -12,7 +12,7 @@ export type AirState = Record<AirRoom, number>;
 export const airRoom = (place: Place): AirRoom | 'street' =>
   place === 'street' || place === 'outside' ? 'street' : (ROOMS as readonly string[]).includes(place) ? (place as AirRoom) : 'home';
 
-/** Someone who breathes out the disease. `strength` runs from 0 to 1. */
+/** Someone who breathes out the disease, and how much. */
 export interface Source { at: Vec3; strength: number; }
 export interface Around { minutes: number; sky: Conditions; degrees: number; passages: readonly Passage[]; here: Place; }
 
@@ -85,15 +85,16 @@ export class Contagion {
     return this.shutIn.filter((_, i) => day < this.silent[i]!);
   }
 
-  /** What the player breathes at this spot, 0 to 1. */
+  /** What the player breathes at this spot: 0 to 1 from the air of the place, and more right beside somebody ill. */
   breathed(place: Place, at: Vec3, minutes: number, sky: Conditions, people: readonly Source[] = []): number {
     const room = airRoom(place), outside = room === 'street';
     let clean = 1 - (outside ? AIR.street * Math.min(1, this.people) * this.level(minutes) * (1 - 0.6 * sky.rain) : this.air[room]);
-    const near = (source: Vec3, strength: number, half: number) => { const d2 = (source[0] - at[0]) ** 2 + (source[1] - at[1]) ** 2 + (source[2] - at[2]) ** 2; clean *= 1 - strength / (1 + d2 / half ** 2); };
-    if (place === 'stairs') for (const door of this.behindDoors(minutes)) near(door, SHUT_IN.strength, SHUT_IN.half);
+    const near = (source: Vec3, strength: number, half: number) => strength / (1 + ((source[0] - at[0]) ** 2 + (source[1] - at[1]) ** 2 + (source[2] - at[2]) ** 2) / half ** 2);
+    if (place === 'stairs') for (const door of this.behindDoors(minutes)) clean *= 1 - near(door, SHUT_IN.strength, SHUT_IN.half);
     // Wind and rain carry it off at once under the open sky.
-    for (const one of people) near(one.at, one.strength * (outside ? 0.55 * (1 - 0.5 * sky.wind) * (1 - 0.3 * sky.rain) : 1), 1.7);
-    return clamp(1 - clean);
+    let close = 0;
+    for (const one of people) close += near(one.at, one.strength * (outside ? 0.55 * (1 - 0.5 * sky.wind) * (1 - 0.3 * sky.rain) : 1), 1.7);
+    return clamp(1 - clean) + close;
   }
 }
 

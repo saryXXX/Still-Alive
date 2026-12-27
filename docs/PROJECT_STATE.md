@@ -3,8 +3,8 @@ Updated 2026-12-27
 
 - **Milestone:** 1, playable survival prototype
 - **Phases done:** 1 foundation, 2 difficulty core, 3 movement, 4 apartment and look rework, 5 items and inventory, plus eating animations, taps, power and water cuts, expiry dates, 6 needs, sleep and death, 7 saving and death rules, 8 opening and sound, 9 city district, 10 weather and seasons, 11 disease
-- **Now:** version 0.12.0 (disease) waits on the branch `phase-11-disease`. Online is 0.11.0
-- **Next:** phase 12, infected people
+- **Now:** versions 0.12.0 (disease, branch `phase-11-disease`) and 0.13.0 (people, branch `phase-12-people`) wait for approval. Online is 0.11.0
+- **Next:** phase 13, balance, polish and full test
 
 ## Works
 - Title, difficulty choice with icons and arrows in front of a rainy window with a burning lamp, game clock, day and night light, pause with mouse sensitivity, quit and restart.
@@ -36,7 +36,8 @@ Updated 2026-12-27
 - Weather for a whole year of 48 days, decided by the seed of the run: four seasons, length of day, temperature, rain, fog, wind, thunderstorms, snow and heat, with wet and snowy ground, puddles, footprints, lightning and sound.
 - Warmth and wet clothes. Cold can kill, heat costs water and breath. The flat cools down once the power is gone. A barometer and the sky give forecasts that can be wrong.
 - A fictional disease: hidden exposure through the air of places, a chance of infection, incubation, four stages, a turning point, recovery or death. Shown only as things a body feels, with false alarms by difficulty.
-- Thirteen difficulty settings now act in the game and are shown to players: infection risk, recovery, symptoms, severe weather, warning before it, supplies you find, how fast others take supplies, freshness of food, speed of needs, and the days on which electricity and water stop.
+- Other people in the street and both shops: they walk, rest, search, cough, notice the player, ask for help, keep their distance, take what is given and leave again. Some carry the disease; distance, time and air decide the risk.
+- Fourteen difficulty settings now act in the game and are shown to players: infected people, infection risk, recovery, symptoms, severe weather, warning before it, supplies you find, how fast others take supplies, freshness of food, speed of needs, and the days on which electricity and water stop.
 
 ## Partial
 - Difficulty: the other settings wait for their systems and are shown in development builds only.
@@ -46,12 +47,12 @@ Updated 2026-12-27
 - Spoiled food is refused; illness from it is not in the game yet. Neither are other illnesses, tests, medicine or masks: only care, fresh air and distance help.
 - Dishes, pots, clothes on hangers and shoes are still scenery. The oven, washing machine, TV cupboard and first shoe cupboard hold no items.
 - Staying or leaving changes messages and suggestions, not yet the world. Leaving the district is not possible yet.
-- Others are never seen: only what they took is missing. Neighbours' doors, the lift and the back door of the market only answer.
+- People never come into the stairwell, take nothing before the player's eyes, do not remember the player after they left, and cannot trade. Neighbours' doors, the lift and the back door of the market only answer.
 - No light to carry yet: the stairwell is almost black at night once the power is gone.
 - The news shows no presenter: the reporter speaks by telephone, because a drawn or generated face would look false.
 - The news and Nadia are recordings of a computer voice (Kokoro). The other messages are text only. The phone is not an item: it cannot be dropped, and someone new after a death on Harsh has none.
 - Weather: the only clothes are the ones worn, so there is nothing warmer to put on and no way to light a fire. Forecasts by radio and by other people, rain water, plants, and power cuts by storms are not in the game yet. Footprints are not saved, and there are none of others.
-- Generator, radio and other people come later.
+- Generator and radio come later.
 
 ## Known issues
 - On the Intel GPU a full-resolution frame takes 12 to 21 ms by day and up to 27 ms with every lamp on, so the game lowers its resolution by itself. Not measured on the RTX 4060.

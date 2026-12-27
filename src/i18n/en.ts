@@ -74,9 +74,9 @@ export const en = {
     steps: {
       street: 'Fetching the street outside', signal: 'Tuning in', rooms: 'Building the rooms', light: 'Setting the light', hands: 'Laying out your things' },
   },
-  verbs: { open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', read: 'Read', try: 'Open', take: 'Take', drinkFrom: 'Drink from', sleepIn: 'Sleep in', search: 'Search', lookAt: 'Look at', reachInto: 'Reach into' },
+  verbs: { open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', read: 'Read', try: 'Open', take: 'Take', drinkFrom: 'Drink from', sleepIn: 'Sleep in', search: 'Search', lookAt: 'Look at', reachInto: 'Reach into', talkTo: 'Talk to' },
   things: {
-    door: 'door', drawer: 'drawer', cupboard: 'cupboard', fridge: 'fridge', freezer: 'freezer', wardrobe: 'wardrobe',
+    stranger: 'stranger', door: 'door', drawer: 'drawer', cupboard: 'cupboard', fridge: 'fridge', freezer: 'freezer', wardrobe: 'wardrobe',
     curtains: 'curtains', light: 'light', lamp: 'lamp', oven: 'oven', washer: 'washing machine', frontDoor: 'front door',
     postcard: 'postcard', list: 'shopping list', notice: 'notice', leaflet: 'leaflet', neighbour: 'folded note', backpack: 'backpack', item: 'item', tap: 'tap', bed: 'bed', body: 'body', tv: 'television',
     houseDoor: 'house door', shopDoor: 'shop door', neighbourDoor: 'neighbour\u2019s door', letterbox: 'letterbox', shelf: 'shelves', counter: 'counter', cooler: 'cooler', medicine: 'medicine drawers', car: 'car', crate: 'crate', firstAid: 'first-aid box', barrier: 'barrier', sign: 'sign', letter: 'letter', lift: 'lift', barometer: 'barometer',
@@ -115,6 +115,27 @@ export const en = {
   /** Added where the player asked for advice along with the symptoms. */
   signAdvice: ['Drink, eat something, and go to bed early.', 'Stay in and rest until it passes. Drink more than usual.', 'Stay in bed. Keep warm, and keep water within reach.'],
   stale: ['The air in here is thick, as if many people had just left.', 'It smells of breath and old clothes in here. A door to the open would help.', 'Someone was here not long ago. The air has not moved since.'],
+  /** People in the district. Every line is a recording in two voices: see tools/record-voices.py. */
+  people: {
+    names: { m: 'Man', f: 'Woman' }, cough: 'Someone coughs close to you.',
+    give: { water: 'Give water to', food: 'Give food to', medicine: 'Give painkillers to' },
+    nothing: { water: 'You have no water with you to give.', food: 'You have nothing with you that could be eaten now.', medicine: 'You have no painkillers with you.' },
+    lines: {
+      askWater: 'Excuse me. Please. Do you have some water? Only a little.',
+      askFood: 'Sorry. I have not eaten in two days. Do you have anything?',
+      askMedicine: 'Please. Do you have anything for a fever? It is not for me.',
+      thanks: 'Thank you. I will not forget that.',
+      sorry: 'All right. I understand.',
+      hintMarket: 'There is still something left in the market. Not much.',
+      hintPharmacy: 'The pharmacy is not empty yet. Hardly anyone looks in the drawers.',
+      hintCars: 'There are things left in the cars. Nobody came back for them.',
+      hintNone: 'There is nothing left on this street. I looked everywhere.',
+      back: 'Stay back. Please. I do not know if you are ill.',
+      fine: 'I am fine. It is only a cough.',
+      sister: 'I am waiting for my sister. She said this corner.',
+      buses: 'Did the buses come? They said there would be buses.',
+    },
+  },
   coughing: 'Someone is coughing behind the wall. 9B is supposed to be empty.',
   newMessage: 'Your phone buzzes in your pocket. Press P.',
   phone: {

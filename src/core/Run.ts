@@ -26,6 +26,7 @@ import { Story } from '../story/Story';
 import { CUT_HOUR } from '../balance/time';
 import { HOUSE, LIGHTNING, TRAVEL } from '../balance/climate';
 import { AIR, ILLNESS } from '../balance/disease';
+import { People } from '../people/People';
 import { Contagion, airRoom, susceptibility, type Source } from './Contagion';
 import { EventBus } from './EventBus';
 import { GameClock, MINUTES_PER_DAY } from './GameClock';
@@ -53,6 +54,8 @@ export class Run {
   /** Where the disease is, and whether the player has it. Hidden: the game only shows what a body feels. */
   readonly contagion: Contagion;
   readonly illness: Illness;
+  /** Everybody else in the district. */
+  readonly people: People;
   /** Real seconds until the next cough of the player, and what was last breathed in. */
   private untilCough = 20;
   breathing = 0;
@@ -111,6 +114,7 @@ export class Run {
     });
     this.bus.on('clock:hour', () => { this.belongings.spoiling = spoiling(this.indoors); this.belongings.pass(1); takenByOthers(this.belongings, difficulty.values.lootTaken, seed, Math.floor(this.clock.totalMinutes / 60), this.here, this.district.teoOpened); });
     this.bus.on('clock:day', () => { this.today = { kcal: 0, ml: 0 }; });
+    this.people = new People(this);
     this.player = new PlayerController(this.physics, [0, 1, 2].map((i) => APARTMENT_ORIGIN[i]! + START[i]!) as unknown as Vec3);
     if (saved) {
       try { this.restore(saved); } catch (error) {
@@ -138,7 +142,7 @@ export class Run {
       player: { at: [x, y, z], yaw: look.yaw, pitch: look.pitch, crouch: look.crouch },
       city: { power: this.utilities.power, water: this.utilities.water },
       belongings: this.belongings.save(), things: { ...this.apartment.save(), ...this.district.save() }, stocked: true,
-      story: this.story.state, weather: { ...this.noticed }, illness: this.illness.state, air: this.contagion.air,
+      story: this.story.state, weather: { ...this.noticed }, illness: this.illness.state, air: this.contagion.air, people: this.people.save(),
       bodies: this.bodies.map(({ thing, at, turn }) => ({ id: thing.id, pack: thing.pack, at, turn })),
     } satisfies RunState);
   }
@@ -158,6 +162,7 @@ export class Run {
     this.story.restore(saved.story);
     this.player.stand(saved.player.at, saved.player.crouch);
     this.noticed = { ...saved.weather };
+    this.people.restore(saved.people);
     this.illness.state = { ...saved.illness };
     this.contagion.air = { ...saved.air };
     this.needs.burden = this.illness;
@@ -274,7 +279,7 @@ export class Run {
   private airing = 0;
   private moveAir(): void { this.contagion.pass(this.airing, this.around); this.airing = 0; }
   /** People close by who breathe it out. */
-  get sources(): readonly Source[] { return []; }
+  get sources(): readonly Source[] { return this.people.sources; }
 
   /** Coughing, falling, and the smell of a room: what can be noticed without knowing what it means. */
   private feelIll(step: number, minutes: number): void {
@@ -355,6 +360,7 @@ export class Run {
     const { overloaded, pace } = this.belongings;
     player.update(overloaded || needs.winded || !this.illness.canRun ? { ...input, run: false } : input, yaw, step, pace * needs.pace * this.going);
     this.footsteps(step, yaw);
+    this.people.update(step);
     this.watch(step);
     this.watchSky(step);
     this.feelIll(step, passed);
