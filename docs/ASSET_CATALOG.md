@@ -80,6 +80,12 @@ Packing, only after changing an original:
 
 Everything else (walls, bed, sofa, fridge, cupboards, clothes, curtains, city layout, wall pictures) is made by code. No fonts or sounds.
 
+## Cars (7 items, downloaded on 2026-12-27 with approval)
+**OpenX Assets**, release 20261015, https://github.com/vevalabs/openx-assets: `generic_sedan_1990`, `_1995`, `_1998`, `generic_hatchback_2007`, `_2011`, `generic_van_1992`, `generic_wagon_1980`. Licence MPL-2.0 and CC-BY-4.0: (c) 2026 Dogan Ulus, (c) 2020-2025 Daniel Zhabotinsky (https://sketchfab.com/DanielZhabotinsky). **Both must be named**: in the credits of the title menu and in `public/world/cars.LICENSE.txt`. Changed by `tools/pack-cars.mjs`: simplified, letters on the plates removed, own paint and dirt.
+
+## People and movement (8 people, 29 movements, downloaded on 2026-12-27 with approval)
+**Microsoft Rocketbox**, https://github.com/microsoft/Microsoft-Rocketbox, MIT, Copyright (c) 2020 Microsoft: Female_Adult_04, 07, 09, 14, Male_Adult_03, 05, 07, 12. 26 of the movements are in the game. Licence text in `public/world/people.LICENSE.txt`. Changed by `tools/pack-people.mjs` and `.py`: 25 joints instead of 80, smaller pictures, a simpler shape for far away, masks added, sitting on the ground derived from sitting on a chair.
+
 ## Packages
 | Package | License | Use |
 |---|---|---|

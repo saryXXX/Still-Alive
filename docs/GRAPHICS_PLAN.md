@@ -9,7 +9,7 @@ Written 2026-12-27. The user chose these 29 techniques. "Now" is the state of 0.
 | Wet shaders, rain particles | In the game | Puddles, rings of drops, rain, snow | - |
 | Instanced particles | In the game: rain, snow, leaves, paper, dust, steam | Rain and snow. Later sparks, dust, leaves in the air | G4 |
 | Aerial perspective | In the game | Far houses fade into haze | - |
-| Procedural modelling | In the game | City, cars, shops, people, much furniture | - |
+| Procedural modelling | In the game | City, shops, much furniture | - |
 | Fresnel reflection | In the game | Part of the materials; wet road | - |
 | Shadow maps | In the game: flat, street, houses; people on Beautiful | Sun and moon shadows in the street | G2 |
 | HDRI lighting | In the game outside. Rooms keep their own light | Street and rooms | G2 |

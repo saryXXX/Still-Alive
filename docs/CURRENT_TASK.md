@@ -1,7 +1,6 @@
 # Current task: playtest C
-Status: 0.17.2 is online with the fixes from the first playtest of 0.17.0 (vanishing furniture, doors, stairs, key to 9B) and a new stairwell. Still open from that playtest: cars that look real, people and their animations.
-Found for both, free, waiting for the user's yes to download: OpenX Assets (github.com/vevalabs/openx-assets, unbranded "generic" cars, MPL-2.0 and CC-BY-4.0) and Microsoft Rocketbox (github.com/microsoft/Microsoft-Rocketbox, people and captured movement, MIT).
-After that: bounced light in rooms (rest of G2, begun, kept in a git stash named "room light in progress"), then G3, which needs downloads: show the list and sizes first.
+Status: 0.18.0 is online. Every point of the first playtest of 0.17.0 has been worked on: vanishing furniture, doors, stairs, key to 9B, stairwell, and now the cars, the people and their movement. The user has not judged them yet.
+Next: bounced light in rooms (rest of G2, begun, kept in a git stash named "room light in progress"), then G3, which needs downloads: show the list and sizes first.
 
 To see a later day in the development build: open `/?day=60`. The run starts on that day at 07:00, with food aged as if the days had passed.
 
@@ -51,7 +50,7 @@ To see a later day in the development build: open `/?day=60`. The run starts on 
 - Everything about the disease is hidden. No text, sound or gauge may say that the player was exposed or infected. `tests/disease.test.ts` checks the words.
 - Dice of the illness are part of the save (`dice`). Do not use `Math.random` in `player/Illness.ts` or `core/Contagion.ts`.
 - What a person is like (`traitsOf`) follows from seed and number and is not saved. Changing it changes the people in running saves.
-- People may only stand where `people/Ways.ts` found room. It tries the real collision shapes, so a new obstacle in the street needs one. Bodies: `figure.ts` uses the joints of `JOINTS`, and `pose.ts` turns them.
+- People may only stand where `people/Ways.ts` found room. It tries the real collision shapes, so a new obstacle in the street needs one. Bodies: `bodies.ts` reads shapes and movements, `pose.ts` mixes the movements and puts the lowest foot on the ground, `Crowd.ts` draws them. To change people or cars: put the originals into `assets-source/`, run `tools/pack-people.mjs` and `tools/pack-people.py`, or `tools/pack-cars.mjs`, and start the server again.
 - A new thing in the street or on a house casts a shadow only on layer `CASTS` (`world/sun.ts`). New materials with holes, glass or stickers must say so (`alphaTest`, `transparent`, `polygonOffset`), or `world/solid.ts` hides what is behind them.
 - A picture level may never change what can be seen. Compare fog and night on all three after changes.
 - `world/skies.ts` decides which sky photo is seen. Photos bring clouds and colours only; how bright it is belongs to `dayLight.ts`. Never test shared uniforms through a second `import()` in the browser: after an edit it is another copy. Use `game.backdrop.uniforms`.

@@ -44,6 +44,18 @@ export const en = {
     },
   },
   sensitivity: 'Mouse sensitivity',
+  credits: {
+    title: 'Credits', intro: 'This game uses free work by these people. Thank you.',
+    list: [
+      { what: 'People and their movements', who: 'Microsoft Rocketbox, made smaller, masks added', licence: 'MIT', url: 'https://github.com/microsoft/Microsoft-Rocketbox' },
+      { what: 'Cars', who: 'Daniel Zhabotinsky and Dogan Ulus (OpenX Assets), simplified and repainted', licence: 'CC BY 4.0, MPL 2.0', url: 'https://github.com/vevalabs/openx-assets' },
+      { what: 'Furniture, surfaces and skies', who: 'Poly Haven', licence: 'CC0', url: 'https://polyhaven.com' },
+      { what: 'Hands', who: 'Amazon, WebXR Input Profiles, changed', licence: 'MIT', url: 'https://github.com/immersive-web/webxr-input-profiles' },
+      { what: 'Footsteps', who: 'Red Library, USC Cinema and Sunset Editorial', licence: 'CC0', url: 'https://archive.org/details/Red_Library_Footsteps_1' },
+      { what: 'Footsteps on carpet', who: 'Kenney', licence: 'CC0', url: 'https://kenney.nl/assets/impact-sounds' },
+      { what: 'Voices', who: 'Kokoro-82M', licence: 'Apache 2.0', url: 'https://huggingface.co/hexgrad/Kokoro-82M' },
+    ],
+  },
   sound: { title: 'Sound', off: 'Off', master: 'Everything', music: 'Music', ambience: 'Surroundings', effects: 'Effects and voices' },
   condition: {
     show: 'Show body', hide: 'Hide', setting: 'Show body and time (H)',

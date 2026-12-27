@@ -48,8 +48,6 @@ export abstract class Site {
     this.items = new ItemViews(this.b, physics, belongings, shine, (at) => this.disturb(at), ground);
   }
 
-  /** What things here are made of, in the light of this place. */
-  get made(): Materials { return this.materials; }
 
   /** Doors, and how far each is open. */
   get passages(): Passage[] { return this.doors.map(({ door, rooms }) => ({ rooms, open: door.openness })); }

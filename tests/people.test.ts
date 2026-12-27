@@ -1,11 +1,14 @@
+import * as THREE from 'three';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PEOPLE as P } from '../src/balance/people';
 import { FIXED_STEP } from '../src/core/GameLoop';
 import type { Vec3 } from '../src/physics/Physics';
 import { EXITS, traitsOf, type Person } from '../src/people/Person';
 import { GATES, Ways, floorOf, type Spot } from '../src/people/Ways';
-import { JOINTS, makeFigure } from '../src/people/figure';
-import { footAt, stanceOf } from '../src/people/pose';
+import { existsSync, readFileSync } from './handFile';
+import { BODIES, CLIPS, JOINTS, PARTS, has, readBodies, readMoves, restOf, shapes } from '../src/people/bodies';
+import { applyPose, groundOf, makePose, poseOf, stand, strideOf, undoOf, type Motion } from '../src/people/pose';
+import { unzip } from '../src/core/download';
 import { readState } from '../src/save/RunState';
 import { run } from './apartmentHelpers';
 
@@ -214,33 +217,58 @@ describe('distance, time and airflow', () => {
   });
 });
 
-describe('bodies', () => {
-  it('have clothes for everybody: whole numbers of points, weights that add up, nobody the same', () => {
-    for (let look = 1; look < 9; look++) {
-      const { cloth, skin } = makeFigure(look * 7919, look % 2 ? 'm' : 'f');
-      for (const one of [cloth, skin]) {
-        const p = one.getAttribute('position').array, w = one.getAttribute('skinWeight').array, j = one.getAttribute('skinIndex').array;
-        expect(p.every(Number.isFinite)).toBe(true);
-        expect(one.getAttribute('normal').array.every(Number.isFinite)).toBe(true);
-        for (let i = 0; i < w.length; i += 4) expect(w[i]! + w[i + 1]! + w[i + 2]! + w[i + 3]!).toBeCloseTo(1, 4);
-        expect(Math.max(...j)).toBeLessThan(JOINTS.length);
+describe('bodies', async () => {
+  readBodies(await unzip(new Uint8Array(readFileSync('public/world/people.mesh'))));
+  readMoves(await unzip(new Uint8Array(readFileSync('public/world/people.moves'))));
+  const still: Motion = { speed: 0, walked: 0, weak: 0, sit: 0, ask: 0, search: 0, cough: 0, speak: 0, sinceCough: 99, look: 0, nod: 0, time: 0 };
+  const JOINT = JOINTS.map(() => new THREE.Matrix4());
+
+  it('come in both voices, with pictures, whole numbers of points, and weights that add up', () => {
+    for (const voice of ['f', 'm']) expect(BODIES.filter((name) => name.startsWith(voice)).length).toBeGreaterThanOrEqual(4);
+    for (const name of BODIES) {
+      for (const kind of has(name, 'hair') ? 'cnh' : 'cn') expect(existsSync(`public/world/people_${name}_${kind}.webp`), `${name} ${kind}`).toBe(true);
+      const [near, far] = shapes[name], triangles = (one: typeof near) => PARTS.reduce((n, part) => n + one![part].index!.count / 3, 0);
+      expect(triangles(near)).toBeLessThan(12000);
+      expect(triangles(far)).toBeLessThan(2600);
+      for (const level of [near, far]) for (const part of PARTS) {
+        const { attributes, index } = level![part], weights = attributes.skinWeight?.array ?? [], joints = attributes.skinIndex?.array ?? [];
+        for (let i = 0; i < weights.length; i += 4) if (weights[i]! + weights[i + 1]! + weights[i + 2]! + weights[i + 3]! !== 127) throw new Error(`${name} ${part} would shrink`);
+        for (const j of joints) if (j < 0 || j >= JOINTS.length) throw new Error(`${name} has no joint ${j}`);
+        for (const i of index!.array) if (i >= attributes.position!.count) throw new Error(`${name} ${part} points nowhere`);
       }
-      cloth.computeBoundingBox();
-      expect(cloth.boundingBox!.max.y).toBeGreaterThan(1.6);
-      expect(cloth.boundingBox!.max.y).toBeLessThan(1.85);
-      expect(cloth.index!.count / 3 + skin.index!.count / 3).toBeLessThan(30000);
+    }
+  });
+
+  it('move without coming apart, whatever they do', () => {
+    const pose = makePose(), all: Partial<Motion>[] = [{}, { speed: 1.2 }, { speed: 0.6, weak: 1 }, { sit: 1 }, { sit: 0.5, cough: 1, sinceCough: 0.4 }, { search: 1 }, { ask: 1, speak: 1 }, { look: 1.1, nod: 0.3 }, { cough: 1, sinceCough: 1 }];
+    for (const name of BODIES) {
+      const rest = restOf(name), undo = undoOf(rest), voice = name[0] as 'f' | 'm';
+      for (const some of all) for (let time = 0; time < 12; time += 1.7) {
+        const m = { ...still, ...some, time, walked: time }, world = stand(poseOf(m, voice, pose), rest, m, groundOf(undo));
+        applyPose(world, undo, JOINT);
+        for (const joint of JOINT) { expect(joint.elements.every(Number.isFinite)).toBe(true); expect(joint.determinant()).toBeCloseTo(1, 2); }
+        const heights = world.map((w) => w.elements[13]!);
+        // Nobody sinks into the ground or floats above it.
+        expect(Math.min(...heights), `${name} ${JSON.stringify(some)}`).toBeGreaterThan(-0.06);
+        expect(Math.min(heights[JOINTS.indexOf('L_Foot')]!, heights[JOINTS.indexOf('R_Foot')]!), `${name} ${JSON.stringify(some)}`).toBeLessThan(0.17);
+      }
     }
   });
 
   it('stand on their feet without sliding while they walk', () => {
-    const stride = 1.1, steps = [0.05, 0.2, 0.4, 0.55].map((p) => footAt(p, stride, 0.07));
-    for (const foot of steps) expect(foot.up).toBe(0);
-    // The standing foot moves back as fast as the body goes on.
-    expect((steps[0]!.front - steps[2]!.front) / 0.35).toBeCloseTo(stride, 3);
-    for (const weak of [0, 1]) for (let walked = 0; walked < 3; walked += 0.07) {
-      const { angles } = stanceOf({ speed: 1, walked, weak, sit: 0, ask: 0, search: 0, cough: 0, look: 0, nod: 0, time: walked });
-      for (const [x, y, z] of angles) for (const v of [x, y, z]) expect(Number.isFinite(v)).toBe(true);
-      expect(angles[4]![0]).toBeLessThanOrEqual(0);
+    const pose = makePose();
+    for (const name of BODIES) for (const weak of [0, 0.3, 0.7, 1]) {
+      const voice = name[0] as 'f' | 'm', rest = restOf(name), ground = groundOf(undoOf(rest)), stride = strideOf(voice, weak), toe = JOINTS.indexOf('L_Toe0');
+      let slid = 0, stood = 0, last: number | null = null;
+      for (let walked = 0; walked < stride; walked += stride / 60) {
+        const m = { ...still, speed: 1.2, weak, walked }, foot = stand(poseOf(m, voice, pose), rest, m, ground)[toe]!.elements;
+        // They walk towards negative Z, and the ground stays.
+        const at = foot[14]! + walked * -1;
+        if (foot[13]! < ground + 0.012) { if (last !== null) { slid += Math.abs(at - last); stood++; } last = at; } else last = null;
+      }
+      expect(stood, name).toBeGreaterThan(15);
+      expect(slid, `${name} ${weak}`).toBeLessThan(0.08);
     }
+    expect(CLIPS.size).toBe(26);
   });
 });

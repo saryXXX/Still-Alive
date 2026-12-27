@@ -39,6 +39,7 @@ import { brokenSaveScreen, deathScreen, loadScreen } from '../ui/SavesScreen';
 import { darkScreen, sleepScreen } from '../ui/SleepScreen';
 import { RunScreen, noteScreen, pauseScreen } from '../ui/RunScreen';
 import { loadSettings } from '../ui/settings';
+import { creditsScreen } from '../ui/CreditsScreen';
 import { titleScreen } from '../ui/TitleScreen';
 import { DISTRICT_FILES } from '../world/apartment/models';
 import { districtAt } from '../world/district/layout';
@@ -228,6 +229,7 @@ export class Game {
       onContinue: (entry) => this.load(entry),
       onLoad: (entries) => this.showSaves(entries),
       onSound: () => this.show(soundScreen(this.settings, () => this.audio.mix(this.settings.levels), () => this.showTitle())),
+      onCredits: () => this.show(creditsScreen(() => this.showTitle())),
     }));
   }
 
@@ -411,7 +413,7 @@ export class Game {
     for (const kind of ITEM_KINDS) this.icon(kind);
     // Its pictures and models may still be on their way.
     this.warmer = null;
-    library.district.then(() => { if (this.run === run) this.warmer = new Warmer([run.district.root, this.crowd!.root]); }, () => {});
+    library.district.then(() => { if (this.run === run) this.warmer = new Warmer([run.district.root]); }, () => {});
     this.sounds = new Soundscape(run, this.audio, {
       onCough: () => { if (!this.heardCough) { this.heardCough = true; runView.say(en.coughing); } },
     });
@@ -861,6 +863,7 @@ export class Game {
     const quality = QUALITY[this.level], still = this.reducedMotion.matches, { streetSeen } = run.district, beam = beamAt(run.clock.hours, daylightAt(run.clock.totalMinutes));
     this.airborne?.update(run.sky, eyes.position, { days: run.clock.totalMinutes / 1440 + 1, night: Math.max(0, 1 - day.ambient[1] / 0.09), streetSeen, home: !run.here, daylight: this.sunlit.set(...day.horizon).multiplyScalar(0.8) }, passed, still);
     if (streetSeen) this.sunShadows.update(renderer, backdrop.scene, beam, seconds, quality.sunEvery);
+    if (this.warmer && this.crowd?.fresh.length) this.warmer.add(this.crowd.fresh.splice(0));
     if (!this.paused && this.warmer && !this.warmer.done) this.warmer.step(renderer, backdrop.scene, this.finish?.picture ?? null);
     if (this.finish) this.finish.render(renderer, backdrop.scene, eyes, gradeFor(day, run.sky, run.here !== 'street'), {
       fog: run.here === 'street' ? Math.min(1, run.sky.fog + run.sky.snow * 0.5) : 0,

@@ -68,8 +68,8 @@ export class District {
   /** Bodies come later, so they are looked for as well. */
   thing(id: string): Interactable | undefined { return this.byId.get(id) ?? this.bodies.find(({ thing }) => thing.id === id)?.thing; }
   siteAt(at: Vec3): DistrictPlace | null { const place = districtAt(at); return place && this.places[place]; }
-  /** What things in this place are made of, in its light. */
-  made(place: Outside): Materials { return this.places[place].made; }
+  /** The light of this place, for those who walk around in it. */
+  lightOf(place: Outside): PlaceLight { return this.places[place].light; }
   get passages(): Passage[] { return this.sites.flatMap((site) => site.passages); }
   get bodies(): Site['bodies'] { return this.sites.flatMap((site) => site.bodies); }
   /** Teo's key has been found, so his door no longer keeps anyone out. */

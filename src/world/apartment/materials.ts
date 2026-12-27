@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fetchPeople, pictures } from '../../people/bodies';
 import { fetchCars } from '../district/cars';
 import { placeLit, type PlaceLight } from '../district/light';
 import { fetchDistrict, laterTexture, loadModels, loadTexture, type ModelName, type Models } from './models';
@@ -171,7 +172,8 @@ async function loadSurface(name: Photo): Promise<SurfaceMaps> {
 export async function loadLibrary(): Promise<Library> {
   const names = Object.keys(PHOTOS) as Photo[];
   const [models, ...maps] = await Promise.all([loadModels(), ...names.map(loadSurface)]);
-  const district = Promise.all([fetchDistrict(models), fetchCars()]).then(() => {});
+  pictures(); // Has to be known before the pictures are fetched.
+  const district = Promise.all([fetchDistrict(models), fetchCars(), fetchPeople()]).then(() => {});
   district.catch(() => {}); // Reported when somebody goes there.
   return { tile: paint.tiles(), district, models, surfaces: Object.fromEntries(names.map((name, i) => [name, maps[i]])) as Library['surfaces'] };
 }

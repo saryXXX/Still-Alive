@@ -108,3 +108,6 @@
 | 2026-12-27 | Every drawing layer has a name in one list, `src/world/layers.ts` | Two features used the same number, and furniture vanished whenever hands were drawn. A test now refuses doubles | Numbers where they are used |
 | 2026-12-27 | Room doors always open into the room, and a leaf that stands open blocks nobody. Replaces the swing away from the player | The hall is 1.6 m wide: the leaf filled it and came back at whoever stood there | A wider hall, planned as well |
 | 2026-12-27 | Unseen places go to the graphics card a few pieces per picture | The first look at the street took up to 0.7 s | All at once while loading, which makes everyone wait longer |
+| 2026-12-27 | Cars from OpenX Assets and people from Microsoft Rocketbox (user approved 610 MB). Replaces cars and people made in code | The user found both unconvincing. Free, unbranded, and with captured movement | Better shapes in code |
+| 2026-12-27 | Originals stay on the computer, 4 MB go into the game. Walks follow the metres walked, not the time | Short loading, no sliding feet | Shipping the original files; playing movements by time |
+| 2026-12-27 | People sit on the ground with a pose worked out from sitting on a chair | The library has no such movement, and there are no chairs in the street | Another download |

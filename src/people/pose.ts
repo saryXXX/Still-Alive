@@ -1,90 +1,137 @@
 import * as THREE from 'three';
-import { ANKLE, HIP, JOINTS, KNEE, PARENTS, PIVOTS } from './figure';
+import { clipOf, JOINTS, PARENTS, type Clip, type ClipName } from './bodies';
+import type { Voice } from './Person';
 
 /** What the body is doing, each from 0 to 1 and free to mix. */
 export interface Motion {
   /** Metres per second, and metres walked so far. */
   speed: number; walked: number;
   weak: number;
-  sit: number; ask: number; search: number; cough: number;
+  sit: number; ask: number; search: number; cough: number; speak: number;
+  /** Seconds since the last cough began. */
+  sinceCough: number;
   /** Turn of the head towards something, in radians. */
   look: number; nod: number;
-  /** Seconds, for breathing and swaying. */
+  /** Seconds, different for everybody. */
   time: number;
 }
 
-const THIGH = HIP.y - KNEE, SHIN = KNEE - ANKLE;
+const COUNT = JOINTS.length, J = (name: string) => JOINTS.indexOf(name);
+const CHEST = J('Spine1'), NECK = J('Neck'), HEAD = J('Head'), JAW = J('MJaw'), LEFT_LEG = J('L_Thigh');
+/** Coughing moves the back, the head and the arms, never the legs. */
+const UPPER = JOINTS.map((_, i) => (i >= J('Spine') && i < LEFT_LEG ? 1 : 0));
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-/** Share of a full stride during which a foot stands. */
-const STANCE = 0.62;
 
-/** Length of a full stride, two steps, at this speed. Weak people take short ones. */
-export const strideOf = (speed: number, weak: number): number => mix(1.15, 0.82, weak) * Math.max(0.35, Math.sqrt(speed / 1.2));
+/** Turns of all joints as seen from the one above, and the place of the hips. */
+export interface Pose { turns: Float32Array; hips: Float32Array; }
+export const makePose = (): Pose => ({ turns: new Float32Array(COUNT * 4), hips: new Float32Array(3) });
 
-/** Where a foot is within a stride: metres in front of the hip, metres above the ground, and its tilt. A standing foot moves back exactly as fast as the body moves on. */
-export function footAt(phase: number, stride: number, lift: number): { front: number; up: number; tilt: number } {
-  const p = phase - Math.floor(phase), half = (stride * STANCE) / 2;
-  if (p < STANCE) { const t = p / STANCE; return { front: half - 2 * half * t, up: 0, tilt: t < 0.12 ? 0.22 * (1 - t / 0.12) : 0 }; }
-  const t = (p - STANCE) / (1 - STANCE), e = t * t * (3 - 2 * t);
-  return { front: -half + 2 * half * e, up: lift * Math.sin(Math.PI * t), tilt: mix(-0.55, 0.22, e) * Math.sin(Math.PI * Math.min(1, t + 0.25)) };
+/** A movement at some moment, between two of its pictures. Its end leads into its beginning. */
+export function sample({ frames, seconds, turns, hips }: Clip, time: number, out: Pose): Pose {
+  const at = (((time / seconds) % 1) + 1) % 1 * frames, a = Math.floor(at) % frames, b = (a + 1) % frames, t = at - Math.floor(at);
+  for (let j = 0; j < COUNT; j++) {
+    const p = (a * COUNT + j) * 4, q = (b * COUNT + j) * 4, o = j * 4;
+    const sign = turns[p]! * turns[q]! + turns[p + 1]! * turns[q + 1]! + turns[p + 2]! * turns[q + 2]! + turns[p + 3]! * turns[q + 3]! < 0 ? -1 : 1;
+    for (let k = 0; k < 4; k++) out.turns[o + k] = (turns[p + k]! * (1 - t) + turns[q + k]! * t * sign) / 32767;
+  }
+  for (let k = 0; k < 3; k++) out.hips[k] = (hips[a * 3 + k]! * (1 - t) + hips[b * 3 + k]! * t) / 10000;
+  return out;
 }
 
-export type Angles = readonly [x: number, y: number, z: number];
-/** Turn of every joint, and how far the hips have moved from standing. */
-export interface Stance { angles: Angles[]; hips: [number, number, number]; }
-
-export function stanceOf(m: Motion): Stance {
-  const go = clamp(m.speed / 0.25, 0, 1) * (1 - m.sit), stride = strideOf(Math.max(m.speed, 0.3), m.weak), phase = m.walked / stride, w = phase * 2 * Math.PI;
-  const angles: Angles[] = JOINTS.map(() => [0, 0, 0] as const), breath = Math.sin(m.time * (1.5 + m.weak * 0.9));
-  // A cough comes in pushes.
-  const push = m.cough * (0.65 + 0.35 * Math.abs(Math.sin(m.time * 9)));
-  const drop = m.sit * -0.79 - (1 - m.sit) * (0.004 + 0.012 * m.weak + go * (0.016 + 0.014 * Math.cos(2 * w)) + 0.014 * push);
-  const sway = (1 - go) * (1 - m.sit) * 0.012 * Math.sin(m.time * 0.55), hips: Stance['hips'] = [sway + go * 0.016 * Math.sin(w), drop, 0];
-  const lean = -(0.03 + 0.17 * m.weak * (1 - m.sit)) - 0.4 * push + m.sit * 0.16 - 0.1 * m.search;
-  angles[0] = [m.sit * 0.12 - 0.02 * go, go * 0.07 * Math.cos(w), 0];
-  angles[1] = [lean - angles[0][0] + breath * 0.008, -go * 0.12 * Math.cos(w) + 0.08 * m.search * Math.sin(m.time * 0.6), sway * 1.5];
-  angles[2] = [-lean * 0.55 - 0.16 * m.weak - 0.25 * push + m.nod - 0.22 * m.search, clamp(m.look, -1.1, 1.1) * 0.85, 0.05 * Math.sin(m.time * 0.37)];
-  for (const [side, thigh] of [[-1, 3], [1, 6]] as const) {
-    const foot = footAt(phase + (side < 0 ? 0 : 0.5), stride, mix(0.075, 0.035, m.weak));
-    const stand = side < 0 ? 0.03 : -0.05;
-    // Sitting: feet on the ground in front, knees up.
-    const front = mix(mix(stand, foot.front, go), 0.56 + side * 0.05, m.sit), up = foot.up * go;
-    const down = HIP.y + drop - ANKLE - up, reach = clamp(Math.hypot(front, down), 0.2, THIGH + SHIN - 0.002);
-    const knee = Math.PI - Math.acos(clamp((THIGH ** 2 + SHIN ** 2 - reach ** 2) / (2 * THIGH * SHIN), -1, 1));
-    const lift = Math.atan2(front, down) + Math.acos(clamp((THIGH ** 2 + reach ** 2 - SHIN ** 2) / (2 * THIGH * reach), -1, 1));
-    const turned = angles[0][0];
-    angles[thigh] = [lift - turned, 0, side * (0.02 + 0.09 * m.sit)];
-    angles[thigh + 1] = [-knee, 0, 0];
-    angles[thigh + 2] = [knee - lift + foot.tilt * go, 0, 0];
+/** Moves a pose towards another one, for all joints or only for some. */
+export function blend(into: Pose, other: Pose, share: number, only?: readonly number[]): void {
+  if (share <= 0) return;
+  for (let j = 0; j < COUNT; j++) {
+    const t = share * (only ? only[j]! : 1), o = j * 4, a = into.turns, b = other.turns;
+    if (!t) continue;
+    const sign = a[o]! * b[o]! + a[o + 1]! * b[o + 1]! + a[o + 2]! * b[o + 2]! + a[o + 3]! * b[o + 3]! < 0 ? -1 : 1;
+    let long = 0;
+    for (let k = 0; k < 4; k++) { a[o + k] = a[o + k]! * (1 - t) + b[o + k]! * sign * t; long += a[o + k]! ** 2; }
+    for (let k = 0, by = 1 / Math.sqrt(long || 1); k < 4; k++) a[o + k]! *= by;
   }
-  for (const [side, arm] of [[-1, 9], [1, 12]] as const) {
-    const swing = -go * mix(0.42, 0.2, m.weak) * Math.cos(w) * -side, right = side > 0;
-    let x = swing + 0.04 + 0.05 * m.weak, z = side * 0.06, y = 0, bend = 0.2 + go * 0.16 + 0.1 * m.weak + Math.max(0, swing) * 0.4;
-    // Arms on the knees while sitting.
-    x = mix(x, 0.72, m.sit); bend = mix(bend, 0.75, m.sit);
-    // One open hand held out.
-    if (right) { x = mix(x, 0.62, m.ask); bend = mix(bend, 0.95, m.ask); y = mix(y, 0.12, m.ask); }
-    else { x = mix(x, 0.3, m.ask); bend = mix(bend, 1.5, m.ask); y = mix(y, -0.7, m.ask); }
-    // Both hands among the shelves, one after the other.
-    x = mix(x, 1.0 + 0.3 * Math.sin(m.time * 0.9 + side), m.search); bend = mix(bend, 0.75 - 0.3 * Math.sin(m.time * 0.9 + side), m.search);
-    // Coughs into the elbow, the other hand on the chest.
-    x = mix(x, right ? 1.38 : 0.55, m.cough); bend = mix(bend, right ? 2.0 : 1.75, m.cough); y = mix(y, right ? 0.75 : -0.75, m.cough);
-    angles[arm] = [x, y, z];
-    angles[arm + 1] = [bend, 0, 0];
-    angles[arm + 2] = [right ? mix(0.05, 0.25, m.ask) : 0.05, right ? -1.3 * m.ask : 0, 0];
-  }
-  return { angles, hips };
+  if (!only) for (let k = 0; k < 3; k++) into.hips[k] = into.hips[k]! * (1 - share) + other.hips[k]! * share;
 }
 
-const local = new THREE.Matrix4(), turn = new THREE.Matrix4(), euler = new THREE.Euler();
-/** How every joint has moved from its rest, for the graphics card. `out` holds one matrix for each. */
-export function applyStance({ angles, hips }: Stance, out: THREE.Matrix4[]): void {
-  for (let i = 0; i < JOINTS.length; i++) {
-    const [px, py, pz] = PIVOTS[i]!, [x, y, z] = angles[i]!;
-    turn.makeRotationFromEuler(euler.set(x, y, z, 'YXZ'));
-    local.makeTranslation(px, py, pz).multiply(turn).multiply(turn.makeTranslation(-px, -py, -pz));
-    const parent = PARENTS[i]!;
-    if (parent < 0) out[i]!.makeTranslation(...hips).multiply(local); else out[i]!.multiplyMatrices(out[parent]!, local);
-  }
+/** The walks around someone's strength: which two, and how far between them. */
+function gait(voice: Voice, weak: number): { a: Clip; b: Clip; t: number; stride: number } {
+  const w = clamp(weak, 0, 1) * 2, [from, to]: [ClipName, ClipName] = w < 1 ? ['walk', 'slow'] : ['slow', 'hurt'], a = clipOf(voice, from)!, b = clipOf(voice, to)!, t = w < 1 ? w : w - 1;
+  return { a, b, t, stride: a.stride * (1 - t) + b.stride * t };
 }
+/** Metres of a full stride, two steps. */
+export const strideOf = (voice: Voice, weak: number): number => gait(voice, weak).stride;
+
+/** Calm things one after the other. All of them begin and end in the same pose. */
+function calm(voice: Voice, names: readonly ClipName[], time: number, out: Pose): Pose {
+  const clips = names.map((name) => clipOf(voice, name)!), round = clips.reduce((sum, clip) => sum + clip.seconds, 0);
+  let left = time % round;
+  for (const clip of clips) { if (left < clip.seconds) return sample(clip, left, out); left -= clip.seconds; }
+  return sample(clips[0]!, 0, out);
+}
+
+const extra = makePose(), other = makePose(), third = makePose();
+/** The whole body at this moment. */
+export function poseOf(m: Motion, voice: Voice, out: Pose): Pose {
+  calm(voice, ['idle', 'look', 'breathe'], m.time, out);
+  if (m.ask > 0) {
+    sample(clipOf(voice, 'listen')!, m.time, extra);
+    // The talking hands belong to words.
+    blend(extra, sample(clipOf(voice, 'ask')!, m.time, other), m.speak);
+    blend(out, extra, m.ask);
+  }
+  if (m.search > 0) blend(out, sample(clipOf(voice, 'search')!, m.time, extra), m.search);
+  if (m.sit > 0) blend(out, calm(voice, ['sit', 'sitlook'], m.time, extra), m.sit);
+  const go = clamp(m.speed / 0.4, 0, 1) * (1 - m.sit) * (1 - m.search);
+  if (go > 0) {
+    // By the metres they have come, not by time: so the standing foot stays where it is.
+    const { a, b, t, stride } = gait(voice, m.weak), phase = m.walked / stride;
+    sample(a, phase * a.seconds, extra);
+    blend(extra, sample(b, phase * b.seconds, other), t);
+    blend(out, extra, go);
+  }
+  if (m.cough > 0) {
+    // The hand is already on its way when the cough is heard.
+    const into = 0.55 + m.sinceCough;
+    sample(clipOf(voice, 'cough')!, Math.min(into, 3.6), extra);
+    blend(extra, sample(clipOf(voice, 'sitcough')!, Math.min(into, 3.4), third), m.sit);
+    blend(out, extra, m.cough, UPPER);
+  }
+  return out;
+}
+
+const turn = new THREE.Quaternion(), more = new THREE.Quaternion(), where = new THREE.Vector3(), full = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
+/** How a body stands without any movement, turned around: what has to be undone before it can be moved. */
+export function undoOf(rest: readonly (readonly number[])[]): THREE.Matrix4[] {
+  const world: THREE.Matrix4[] = [];
+  rest.forEach(([x, y, z, a, b, c, d], i) => { const m = new THREE.Matrix4().compose(where.set(x!, y!, z!), turn.set(a!, b!, c!, d!), full); world.push(PARENTS[i]! < 0 ? m : m.premultiply(world[PARENTS[i]!]!)); });
+  return world.map((m) => m.clone().invert());
+}
+
+const world = JOINTS.map(() => new THREE.Matrix4()), about = new THREE.Matrix4();
+const TOES = [J('L_Toe0'), J('R_Toe0')] as const;
+/** Where every joint is, in metres around the feet. `ground` is how high the toes are when somebody just stands. */
+export function stand(pose: Pose, rest: readonly (readonly number[])[], m: Pick<Motion, 'look' | 'nod' | 'weak' | 'speak' | 'time' | 'sit'>, ground: number): readonly THREE.Matrix4[] {
+  for (let j = 0; j < COUNT; j++) {
+    const [x, y, z] = rest[j]!, o = j * 4, parent = PARENTS[j]!;
+    turn.set(pose.turns[o]!, pose.turns[o + 1]!, pose.turns[o + 2]!, pose.turns[o + 3]!).normalize();
+    if (parent < 0) { world[j]!.compose(where.set(pose.hips[0]!, pose.hips[1]!, pose.hips[2]!), turn, full); continue; }
+    world[j]!.compose(where.set(x!, y!, z!), turn, full).premultiply(world[parent]!);
+    // On top of the movement: they look at somebody, hang their heads, and open their mouths.
+    const aside = j === CHEST ? 0.18 : j === NECK ? 0.3 : j === HEAD ? 0.45 : 0, down = j === CHEST ? 0.13 * m.weak * (1 - m.sit) : j === NECK ? 0.12 * m.weak + m.nod * 0.4 : j === HEAD ? m.nod * 0.6 : j === JAW ? m.speak * (0.09 + 0.09 * Math.sin(m.time * 17) * Math.sin(m.time * 7.3)) : 0;
+    if (!aside && !down) continue;
+    where.setFromMatrixPosition(world[j]!);
+    more.setFromAxisAngle(Y, clamp(m.look, -1.2, 1.2) * aside).multiply(turn.setFromAxisAngle(X, -down));
+    about.makeRotationFromQuaternion(more);
+    const { x: px, y: py, z: pz } = where;
+    world[j]!.setPosition(0, 0, 0).premultiply(about).setPosition(px, py, pz);
+  }
+  // One foot is always on the ground, also halfway between two movements and with longer legs.
+  const up = ground - Math.min(...TOES.map((j) => world[j]!.elements[13]!));
+  for (const one of world) one.elements[13]! += up;
+  return world;
+}
+/** For the graphics card: how every joint has moved from its rest. */
+export function applyPose(world: readonly THREE.Matrix4[], undo: readonly THREE.Matrix4[], out: readonly THREE.Matrix4[]): void {
+  for (let j = 0; j < COUNT; j++) out[j]!.multiplyMatrices(world[j]!, undo[j]!);
+}
+/** Height of the toes at rest, from what undoes the rest. */
+export const groundOf = (undo: readonly THREE.Matrix4[]): number => Math.min(...TOES.map((j) => where.setFromMatrixPosition(about.copy(undo[j]!).invert()).y));

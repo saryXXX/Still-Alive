@@ -1,4 +1,10 @@
 # Changelog
+## 0.18.0 (2026-12-27)
+- Real cars: seven models with interiors, lamps, wheels and mirrors stand in the street, with dirt and dust of their own. A simpler shape is drawn far away.
+- Real people: four women and four men made from photographs, most with a mask. Never the same person twice at once, as long as there is somebody else.
+- They move like people: walking (well, slow or hurt), standing, looking around, coughing, crouching to search, sitting on the ground, listening and talking were captured from real people. Feet stay where they stand.
+- Credits in the title menu.
+
 ## 0.17.2 (2026-12-27)
 - The stairs look like a lived-in old house: cement tiles, painted walls with a dark line, stone skirting, moulded door frames, panelled doors with brass, bells, doormats, radiators, ribbed glass in bigger windows, posts with brass balls.
 - Downstairs is closed off properly. Nobody looks through a gap behind the stairs into the street any more.

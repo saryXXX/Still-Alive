@@ -1,4 +1,15 @@
 # Testing log
+## 2026-12-27, version 0.18.0: cars and people (branch `cars-people-0.18`)
+| Check | Result |
+|---|---|
+| Type check, production build | Pass |
+| Unit tests | 345 of 345 pass. New: bodies are whole, nobody sinks or floats in any movement, standing feet slide less than 8 cm in a full stride |
+| Looked at: all cars, all eight people, every movement, on each picture level, at night, in rain and fog, in the shop | Pass after closing masks and correcting how people sit |
+| Six people and the cars in view, 1280 x 960, Intel UHD | At most about 4 ms more than without people, close to the noise of the measurement |
+| Somebody new appears | Slowest picture 52 ms, once 147 |
+| Preparing everything after the start | One picture of 165 ms |
+
+**Not tested:** the RTX 4060, Firefox, Safari, a real walk with mouse and keyboard.
 ## 2026-12-27, version 0.17.2: stairwell and hall (branch `stairs-0.17.2`)
 | Check | Result |
 |---|---|

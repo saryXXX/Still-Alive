@@ -6,22 +6,28 @@ const EACH = { meshes: 5, corners: 60_000 } as const;
 
 /** Sends places nobody has seen yet to the graphics card, a little before each drawing, so that the first look at them does not stutter. */
 export class Warmer {
-  private readonly textures: THREE.Texture[];
+  private readonly textures: THREE.Texture[] = [];
   private readonly meshes: THREE.Mesh[] = [];
   private readonly eyes = new THREE.PerspectiveCamera();
 
+  private readonly known = new Set<unknown>();
+
   constructor(roots: readonly THREE.Object3D[]) {
-    const textures = new Set<THREE.Texture>(), known = new Set<unknown>();
+    this.eyes.layers.set(LAYERS.warm);
+    this.add(roots);
+  }
+
+  /** Something new that will soon be seen. */
+  add(roots: readonly THREE.Object3D[]): void {
+    const { known } = this;
     for (const root of roots) root.traverse((object) => {
       if (!(object instanceof THREE.Mesh) || Array.isArray(object.material)) return;
-      for (const value of Object.values(object.material as object)) if (value instanceof THREE.Texture) textures.add(value);
+      for (const value of Object.values(object.material as object)) if (value instanceof THREE.Texture && !known.has(value)) { known.add(value); this.textures.push(value); }
       // Shapes and materials that are used in many places are only sent once.
       if (known.has(object.geometry) && known.has(object.material)) return;
       known.add(object.geometry).add(object.material);
       this.meshes.push(object);
     });
-    this.textures = [...textures];
-    this.eyes.layers.set(LAYERS.warm);
   }
 
   get done(): boolean { return !this.textures.length && !this.meshes.length; }

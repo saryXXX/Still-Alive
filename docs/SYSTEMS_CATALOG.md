@@ -48,7 +48,9 @@
 | Rain, snow, footprints, lightning | `world/Precipitation.ts` | Verified in browser | game, street light |
 | Light through weather, wet and snowy ground | `world/dayLight.ts`, `world/air.ts`, `weathered` in `world/district/light.ts` | Tested (light), verified in browser | city, district |
 | People in the district | `people/People.ts`, `people/Person.ts`, `people/Ways.ts`, `balance/people.ts` | Tested and verified in browser | run, physics, doors, disease, weather, inventory, saves |
-| Bodies and movement of people | `people/figure.ts`, `people/pose.ts`, `people/Crowd.ts` | Tested and verified in browser | materials of each place, people |
+| Bodies and movement of people | `people/bodies.ts`, `people/people.json`, `people/pose.ts`, `people/Crowd.ts`, `tools/pack-people.*` | Tested and verified in browser | materials of each place, people |
+| Cars in the street | `world/district/cars.ts`, `cars.json`, `tools/pack-cars.mjs` | Tested and verified in browser | street |
+| Credits | `ui/CreditsScreen.ts`, `en.credits` | Verified in browser | title |
 | Disease in the city and its air | `core/Contagion.ts`, `balance/disease.ts` | Tested | run, doors, weather, saves |
 | Illness of the player | `player/Illness.ts`, `burden` in `player/Needs.ts`, `Run.breathe`, `Run.feelIll` | Tested and verified in browser | needs, saves, texts, sound, sight |
 | Picture levels | `core/quality.ts`, `Game.draw`, `core/AdaptiveResolution.ts` | Tested and verified in browser | settings, pause menu |
