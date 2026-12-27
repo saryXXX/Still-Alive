@@ -1,6 +1,7 @@
 import type { Run } from '../core/Run';
 import { en } from '../i18n/en';
 import type { NoteName } from '../world/apartment/interactables';
+import { isBuiltIn, LEVELS_OF_QUALITY, type QualityChoice, type QualityLevel } from '../core/quality';
 import { el, keycap, type Screen } from './dom';
 import { icon } from './icons';
 import { ConditionPanel } from './ConditionPanel';
@@ -129,6 +130,8 @@ interface PauseOptions {
   settings: Settings;
   onResume: () => void;
   onVolume: () => void;
+  /** The graphics chip, the level found for it, and what to do when another is chosen. */
+  picture: { chip: string; automatic: () => QualityLevel; choose: () => void };
   /** Given only where the difficulty allows saving at any time. */
   onSave: (() => Promise<boolean>) | null;
   /** Saves, then leaves. Resolves to false when saving failed and the player is still here. */
@@ -136,7 +139,7 @@ interface PauseOptions {
   onLeave: () => void;
 }
 
-export function pauseScreen({ settings, onResume, onVolume, onSave, onQuit, onLeave }: PauseOptions): Screen {
+export function pauseScreen({ settings, onResume, onVolume, picture, onSave, onQuit, onLeave }: PauseOptions): Screen {
   const resume = el('button', { type: 'button', className: 'button primary', onclick: onResume }, icon('play'), en.resume);
   const slider = el('input', { type: 'range', id: 'sensitivity', min: '0.2', max: '3', step: '0.1' });
   slider.value = String(settings.sensitivity);
@@ -152,6 +155,12 @@ export function pauseScreen({ settings, onResume, onVolume, onSave, onQuit, onLe
   steps.addEventListener('change', () => { settings.headMovement = steps.checked; storeSettings(settings); });
   const gauges = el('input', { type: 'checkbox', id: 'gauges', checked: settings.gauges });
   gauges.addEventListener('change', () => { settings.gauges = gauges.checked; storeSettings(settings); });
+  const quality = el('select', { id: 'quality' }), automatic = el('option', { value: 'auto' });
+  const label = () => { automatic.textContent = en.picture.auto(en.picture.levels[picture.automatic()]); };
+  quality.append(automatic, ...LEVELS_OF_QUALITY.map((level) => el('option', { value: level }, en.picture.levels[level])));
+  quality.value = settings.quality;
+  label();
+  quality.addEventListener('change', () => { settings.quality = quality.value as QualityChoice; storeSettings(settings); picture.choose(); label(); });
   const status = el('p', { className: 'pause-status', role: 'status' });
   const save = onSave && el('button', { type: 'button', className: 'button' }, icon('disk'), en.saves.save);
   save?.addEventListener('click', () => {
@@ -178,6 +187,8 @@ export function pauseScreen({ settings, onResume, onVolume, onSave, onQuit, onLe
     el('div', { className: 'panel' },
     el('div', { className: 'sliders' }, el('div', { className: 'slider' }, icon('mouse'), el('label', { htmlFor: slider.id }, en.sensitivity), slider, value), ...soundSliders(settings, onVolume)),
     el('div', { className: 'checks' }, el('label', { className: 'check', htmlFor: goals.id }, goals, en.showGoals), el('label', { className: 'check', htmlFor: steps.id }, steps, en.headMovement), el('label', { className: 'check', htmlFor: gauges.id }, gauges, en.condition.setting)),
+    el('div', { className: 'picture-choice' }, el('label', { htmlFor: quality.id }, en.picture.title), quality,
+      picture.chip ? el('p', { className: 'rule' }, `${en.picture.chip(picture.chip)}${isBuiltIn(picture.chip) ? ` ${en.picture.slow}` : ''}`) : null),
     el('h2', {}, en.controls),
     controls('list'),
     el('p', { className: 'rule' }, en.savedOnQuit)),

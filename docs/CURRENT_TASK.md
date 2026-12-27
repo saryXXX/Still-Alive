@@ -1,9 +1,12 @@
 # Current task: playtest C
-Status: phases 11, 12 and 13 finished on the branches `phase-11-disease`, `phase-12-people` and `phase-13-balance` (each contains the one before), not published. Version 0.11.0 is online.
+Status: 0.15.0 is online with the first part of the graphics work. Waiting for what the user sees. Next part: rest of G2 in `GRAPHICS_PLAN.md` (skies and bounced light), which needs free downloads: show the list and sizes first.
 
 To see a later day in the development build: open `/?day=60`. The run starts on that day at 07:00, with food aged as if the days had passed.
 
 ## To judge while playing (start a new game, with headphones if possible)
+- Which chip does the pause menu name, and is the picture smooth on each level?
+- Is the street beautiful at about 8:00, 17:00 and 19:00? Do shadows look right, also while time passes?
+- Are the corners of the rooms too dark on Balanced or Beautiful?
 - Do the people look and behave like people? Are they unsettling without being monsters? Too many or too few?
 - Is asking for help touching or annoying? Do their voices sound real?
 - Is it clear enough that something is wrong with the body, without being told what?
@@ -47,3 +50,5 @@ To see a later day in the development build: open `/?day=60`. The run starts on 
 - Dice of the illness are part of the save (`dice`). Do not use `Math.random` in `player/Illness.ts` or `core/Contagion.ts`.
 - What a person is like (`traitsOf`) follows from seed and number and is not saved. Changing it changes the people in running saves.
 - People may only stand where `people/Ways.ts` found room. It tries the real collision shapes, so a new obstacle in the street needs one. Bodies: `figure.ts` uses the joints of `JOINTS`, and `pose.ts` turns them.
+- A new thing in the street or on a house casts a shadow only on layer `CASTS` (`world/sun.ts`). New materials with holes, glass or stickers must say so (`alphaTest`, `transparent`, `polygonOffset`), or `world/solid.ts` hides what is behind them.
+- A picture level may never change what can be seen. Compare fog and night on all three after changes.

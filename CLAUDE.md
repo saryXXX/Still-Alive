@@ -5,7 +5,7 @@ First-person survival game in the browser. Three.js, TypeScript, Vite. `game.md`
 ## Start of every session
 1. Read `docs/PROJECT_STATE.md` and `docs/CURRENT_TASK.md`.
 2. Check the code matches them. Tested code is the truth, not the notes.
-3. Continue with the current task. Phases are in `docs/MILESTONE_1_PLAN.md`.
+3. Continue with the current task. Phases are in `docs/MILESTONE_2_PLAN.md` (finished ones in `docs/MILESTONE_1_PLAN.md`). Installed skill packs: `docs/TOOLS.md`; the rules here win over theirs.
 
 ## Commands
 - `npm run dev`: play at http://127.0.0.1:5180

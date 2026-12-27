@@ -55,6 +55,11 @@ export const en = {
   },
   showGoals: 'Show what I could do next',
   headMovement: 'Move the view with every step',
+  picture: {
+    title: 'Picture', auto: (level: string) => `Automatic (${level})`, levels: { low: 'Fast', medium: 'Balanced', high: 'Beautiful' },
+    chip: (name: string) => `Drawn by: ${name}.`,
+    slow: 'This is a simple graphics chip. If your computer has a second, faster one, Windows can give it to the browser: Settings, System, Display, Graphics, then restart the browser.',
+  },
   skipOpening: 'E  Get up',
   controls: 'Controls',
   controlList: { move: 'Move', look: 'Look around', use: 'Use', run: 'Run', crouch: 'Crouch', bag: 'Inventory', phone: 'Phone', gauges: 'Gauges', pause: 'Pause' },

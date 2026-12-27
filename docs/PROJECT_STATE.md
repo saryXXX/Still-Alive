@@ -1,10 +1,12 @@
 # Project state
 Updated 2026-12-27
 
-- **Milestone:** 1, playable survival prototype
-- **Phases done:** 1 foundation, 2 difficulty core, 3 movement, 4 apartment and look rework, 5 items and inventory, plus eating animations, taps, power and water cuts, expiry dates, 6 needs, sleep and death, 7 saving and death rules, 8 opening and sound, 9 city district, 10 weather and seasons, 11 disease, 12 people, 13 balance and full test
-- **Now:** versions 0.12.0 (disease, branch `phase-11-disease`), 0.13.0 (people, branch `phase-12-people`) and 0.14.0 (balance and full test, branch `phase-13-balance`, holds everything) wait for approval. Online is 0.11.0
-- **Next:** playtest C by the user, then milestone 2. What works and what does not: `MILESTONE_1_STATUS.md`
+- **Online:** 0.15.0 (`main`) at https://saryxxx.github.io/Still-Alive/, published 2026-12-27
+- **Milestone 1, playable survival prototype: built.** Phases done: 1 foundation, 2 difficulty core, 3 movement, 4 apartment and look rework, 5 items and inventory, plus eating animations, taps, power and water cuts, expiry dates, 6 needs, sleep and death, 7 saving and death rules, 8 opening and sound, 9 city district, 10 weather and seasons, 11 disease, 12 people, 13 balance and full test
+- **Milestone 2, a safe base: planned, not started.** Ten phases, 14 to 23, in `MILESTONE_2_PLAN.md`, waiting for approval
+- **Now:** playtest C by the user and a friend is still open (`CURRENT_TASK.md`). What works and what does not: `MILESTONE_1_STATUS.md`
+- **Next:** the rest of the 29 graphics techniques the user chose (`GRAPHICS_PLAN.md`), in tested parts that are published one by one, as the user asked. Built: G1 and half of G2. Then phase 14, a light to carry
+- **Tools for Claude** (skill packs, Unity MCP): `TOOLS.md`
 
 ## Works
 - Title, difficulty choice with icons and arrows in front of a rainy window with a burning lamp, game clock, day and night light, pause with mouse sensitivity, quit and restart.
@@ -38,6 +40,7 @@ Updated 2026-12-27
 - A fictional disease: hidden exposure through the air of places, a chance of infection, incubation, four stages, a turning point, recovery or death. Shown only as things a body feels, with false alarms by difficulty.
 - Other people in the street and both shops: they walk, rest, search, cough, notice the player, ask for help, keep their distance, take what is given and leave again. Some carry the disease; distance, time and air decide the risk.
 - Fourteen difficulty settings now act in the game and are shown to players: infected people, infection risk, recovery, symptoms, severe weather, warning before it, supplies you find, how fast others take supplies, freshness of food, speed of needs, and the days on which electricity and water stop.
+- A sun and a moon that move, with shadows in the street, and three picture levels.
 
 ## Partial
 - Difficulty: the other settings wait for their systems and are shown in development builds only.

@@ -1,4 +1,25 @@
 # Testing log
+## 2026-12-27, version 0.15.0: light, shadows and picture levels (branch `graphics-1-light`)
+| Check | Result |
+|---|---|
+| Type check, production build | Pass |
+| Unit tests | 326 of 326 pass |
+| Looked at: street in the morning, at noon, evening, dusk, night, in rain, snow and fog; market; flat; view from the window | Pass after fixing floating shadows and a dotted pattern in dark corners |
+| Drawing distances first, ten views with and without | Not one pixel differs |
+| Fog and night on the three levels | Same brightness within 6 %, same contrast within 4 % |
+| Pause menu: every level, kept after a reload | Pass, no graphics errors |
+
+Middle time for one picture, 1800x1012, Intel UHD, clear, about 13:00:
+
+| View | 0.14.0 | Fast | Balanced | Beautiful |
+|---|---|---|---|---|
+| Street, west | 13.1 ms | 11.4 ms | 17.1 ms | 37.8 ms |
+| Avenue | 12.3 ms | 10.8 ms | 15.0 ms | 38.7 ms |
+| Towards home | 14.9 ms | 14.6 ms | 18.7 ms | 41.7 ms |
+| Hall of the flat | not measured | 15.3 ms | 23.7 ms | 42.9 ms |
+| Kitchen | not measured | 18.2 ms | 23.9 ms | 44.0 ms |
+
+**Not tested:** the RTX 4060 (the test browser uses the Intel chip), Firefox, Safari, a walk with real mouse and keyboard, stepping down by itself on a slow computer (only in a unit test).
 ## 2026-12-27, version 0.14.0: balance and full test (branch `phase-13-balance`)
 | Check | Result |
 |---|---|

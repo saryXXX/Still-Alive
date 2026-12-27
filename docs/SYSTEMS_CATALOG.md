@@ -51,5 +51,9 @@
 | Bodies and movement of people | `people/figure.ts`, `people/pose.ts`, `people/Crowd.ts` | Tested and verified in browser | materials of each place, people |
 | Disease in the city and its air | `core/Contagion.ts`, `balance/disease.ts` | Tested | run, doors, weather, saves |
 | Illness of the player | `player/Illness.ts`, `burden` in `player/Needs.ts`, `Run.breathe`, `Run.feelIll` | Tested and verified in browser | needs, saves, texts, sound, sight |
+| Picture levels | `core/quality.ts`, `Game.draw`, `core/AdaptiveResolution.ts` | Tested and verified in browser | settings, pause menu |
+| Sun, moon and shadows outside | `world/sun.ts`, `world/air.ts` | Tested (path), verified in browser | clock, street, people |
+| Dark corners, edges, mood | `world/finish.ts` | Tested (mood), verified in browser | weather, day light |
+| Quick drawing | `world/solid.ts`, `world/simplify.ts` | Tested and verified in browser | city, flat, district |
 
 Planned systems and their order: `MILESTONE_1_PLAN.md`.

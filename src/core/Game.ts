@@ -49,6 +49,10 @@ import { Flashes, Precipitation } from '../world/Precipitation';
 import { daylightAt } from './Weather';
 import { MENU_LIGHT, MenuRoom } from '../world/MenuRoom';
 import { AdaptiveResolution } from './AdaptiveResolution';
+import { below, chipName, levelFor, QUALITY, type QualityLevel } from './quality';
+import { beamAt, SunShadows } from '../world/sun';
+import { drawWorld, markSolid } from '../world/solid';
+import { Finish, gradeFor } from '../world/finish';
 import { GameLoop } from './GameLoop';
 import { Run, type Waking } from './Run';
 import type { Cause } from '../player/Needs';
@@ -95,6 +99,13 @@ export class Game {
   /** Why the streets could not be loaded. Told when the player steps out, because the flat does not need them. */
   private missing: unknown = null;
   private readonly resolution = new AdaptiveResolution();
+  /** Name of the graphics chip, or nothing when the browser keeps it to itself. */
+  private readonly chip: string;
+  /** What this computer can do. Goes down when even the smallest picture comes too slowly. */
+  private able: QualityLevel;
+  private readonly sunShadows = new SunShadows();
+  private finish: Finish | null = null;
+  private get level(): QualityLevel { return this.settings.quality === 'auto' ? this.able : this.settings.quality; }
   private screen: Screen | null = null;
   private runView: RunScreen | null = null;
   /** Closes the note or inventory on screen. Game time keeps running behind it. */
@@ -140,6 +151,9 @@ export class Game {
     this.renderer.shadowMap.enabled = true;
     this.renderer.toneMapping = THREE.CustomToneMapping;
     this.renderer.toneMappingExposure = 1.55;
+    const gl = this.renderer.getContext(), names = gl.getExtension('WEBGL_debug_renderer_info');
+    this.chip = chipName(String(gl.getParameter(names ? names.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? ''));
+    this.able = levelFor(this.chip);
     this.eyes.rotation.order = 'YXZ';
     this.input = new Input(ui);
     this.icons = new ItemIcons(this.renderer, this.roomLight);
@@ -163,7 +177,7 @@ export class Game {
     Promise.all([this.library, this.hand, this.physics]).then(() => this.audio.fetchRecordings(false), () => {});
     this.audio.mix(this.settings.levels);
     for (const act of ['pointerdown', 'keydown'] as const) addEventListener(act, () => this.audio.wake(), { capture: true });
-    this.resize();
+    this.draw();
     addEventListener('resize', () => this.resize());
     addEventListener('keydown', (event) => {
       if (event.repeat) return;
@@ -230,6 +244,7 @@ export class Game {
       this.crowd = null;
       this.backdrop.scene.remove(this.run.apartment.root, this.run.district.root);
       this.backdrop.open(false);
+      SunShadows.rest();
       this.roomLight.uAway.value.w = 0;
       this.meal?.dispose();
       if (this.falling) this.backdrop.scene.remove(this.falling.root);
@@ -326,6 +341,8 @@ export class Game {
     this.run.people.prepare();
     this.crowd = new Crowd(this.run);
     this.backdrop.scene.add(this.run.apartment.root, this.run.district.root, this.crowd.root);
+    markSolid(this.run.apartment.root);
+    markSolid(this.run.district.root);
     this.backdrop.open(true);
     this.now.set(...this.run.eye);
     this.before.copy(this.now);
@@ -492,6 +509,7 @@ export class Game {
       settings: this.settings,
       onResume: () => this.resume(),
       onVolume: () => this.audio.mix(this.settings.levels),
+      picture: { chip: this.chip, automatic: () => this.able, choose: () => { this.resolution.reset(); this.draw(); } },
       onSave: this.run!.difficulty.values.saving === 'anytime' ? () => this.save('manual') : null,
       onQuit: async () => {
         const saved = await this.save('current');
@@ -784,6 +802,11 @@ export class Game {
       return;
     }
     if (!this.paused && this.resolution.frame(seconds)) this.resize();
+    if (this.resolution.struggling > 6 && this.settings.quality === 'auto' && this.able !== 'low') {
+      this.able = below(this.able);
+      this.resolution.reset();
+      this.draw();
+    }
     run.apartment.refreshShadows();
     this.bag?.needs.refresh();
     this.night?.refresh();
@@ -819,7 +842,10 @@ export class Game {
     this.audio.listen(eyes.position.toArray(), eyes.rotation.y, eyes.rotation.x);
     backdrop.follow(eyes, seconds);
     this.falling?.update(run.sky, eyes.position, passed, run.here === 'street', this.reducedMotion.matches);
-    renderer.render(backdrop.scene, eyes);
+    const quality = QUALITY[this.level];
+    if (run.district.streetSeen) this.sunShadows.update(renderer, backdrop.scene, beamAt(run.clock.hours, daylightAt(run.clock.totalMinutes)), seconds, quality.sunEvery);
+    if (this.finish) this.finish.render(renderer, backdrop.scene, eyes, gradeFor(day, run.sky, run.here !== 'street'), run.here === 'street' ? Math.min(1, run.sky.fog + run.sky.snow * 0.5) : 0);
+    else drawWorld(renderer, backdrop.scene, eyes);
     this.meal?.render(renderer, eyes);
     if (this.phoneFace) { this.phoneFace.refresh(); this.meal?.dress(this.phoneFace.face, eyes); }
   }
@@ -840,8 +866,16 @@ export class Game {
     this.eyes.rotation.set(pitch, yaw, roll);
   }
 
+  /** Sets up everything that depends on the level. */
+  private draw(): void {
+    const { sunMap, soft, finish, samples } = QUALITY[this.level];
+    this.sunShadows.resize(sunMap, soft);
+    if (!finish || this.finish?.samples !== samples) { this.finish?.dispose(); this.finish = finish ? new Finish(samples) : null; }
+    this.resize();
+  }
+
   private resize(): void {
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * this.resolution.scale);
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY[this.level].sharpest) * this.resolution.scale);
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.backdrop.resize(innerWidth / innerHeight);
     this.menuRoom.resize(innerWidth, innerHeight, this.renderer.getPixelRatio());

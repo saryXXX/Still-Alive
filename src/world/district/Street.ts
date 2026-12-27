@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { en } from '../../i18n/en';
 import { LAYER, type Vec3 } from '../../physics/Physics';
 import type { DayLight } from '../dayLight';
+import { CASTS } from '../sun';
 import type { Colour } from '../apartment/Builder';
 import { Reply, type Shelving } from '../apartment/interactables';
 import { buildCar, CARS, type CarName, type CarOptions } from './cars';
@@ -26,6 +27,7 @@ export class Street extends DistrictPlace {
     this.furniture();
     this.cars();
     this.settle([STREET.west - 9, STREET.north - 9, STREET.east + 9, FRONT + 0.05], 20);
+    this.castShadows();
     LAMPS.forEach(([x, , z], i) => this.light.uLampAt.value[i]!.set(x, 3.45, z));
   }
 
@@ -222,6 +224,13 @@ export class Street extends DistrictPlace {
     park('saloon', [5.6, 0, -27.8], 0.12, { colour: '#7f7b70' });
     park('hatch', [-8.6, 0, -34.4], 3.3, { colour: '#41515b' }); park('van', [27, 0, -12], S + 0.4, { colour: '#59664f' }); park('saloon', [-25.6, 0, -10.4], S - 0.3, { colour: '#77675a' });
     for (const [x, z, turn] of [[17.4, -6.0, S], [-16.6, -22.9, S + 0.05]] as const) { b.model('covered-car', [x, 0, z], turn, { touch: false }); b.block([x, 0, z], [1.78, 1.4, 4.36], turn); }
+  }
+
+  /** Everything solid that stands in the street throws a shadow. */
+  private castShadows(): void {
+    this.root.traverse((object) => {
+      if (object instanceof THREE.Mesh && !(object.material as THREE.Material).transparent) object.layers.enable(CASTS);
+    });
   }
 
   override relight(day: DayLight): void {

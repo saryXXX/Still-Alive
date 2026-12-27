@@ -5,6 +5,7 @@ import type { Materials } from '../world/apartment/materials';
 import { JOINTS, makeFigure, type Figure } from './figure';
 import type { Person } from './Person';
 import { applyStance, stanceOf, type Motion } from './pose';
+import { CASTS_LIVING, OUTLINE } from '../world/sun';
 import type { Floor } from './Ways';
 
 const ease = (from: number, to: number, seconds: number, quickness: number) => from + (to - from) * (1 - Math.exp(-quickness * seconds));
@@ -27,6 +28,20 @@ function bent(base: THREE.MeshStandardMaterial, joints: { value: THREE.Matrix4[]
   return material;
 }
 
+/** The same body for the sun, which only asks where it is. */
+function silhouette(joints: { value: THREE.Matrix4[] }): THREE.MeshBasicMaterial {
+  const material = new THREE.MeshBasicMaterial(OUTLINE);
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uJoints = joints;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nattribute vec4 skinIndex, skinWeight;\nuniform mat4 uJoints[${JOINTS.length}];`)
+      .replace('#include <begin_vertex>', `mat4 joint = uJoints[int(skinIndex.x)] * skinWeight.x + uJoints[int(skinIndex.y)] * skinWeight.y + uJoints[int(skinIndex.z)] * skinWeight.z + uJoints[int(skinIndex.w)] * skinWeight.w;
+        vec3 transformed = (joint * vec4(position, 1.0)).xyz;`);
+  };
+  material.customProgramCacheKey = () => 'silhouette';
+  return material;
+}
+
 /** One person as seen: a body with clothes, in the light of the place where they are. */
 class PersonView {
   readonly object = new THREE.Group();
@@ -34,6 +49,7 @@ class PersonView {
   private readonly figure: Figure;
   private readonly cloth: THREE.Mesh;
   private readonly skin: THREE.Mesh;
+  private readonly outline: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly made = new Map<Floor, [THREE.Material, THREE.Material]>();
   private readonly motion: Motion;
   private readonly at = new THREE.Vector3();
@@ -45,7 +61,9 @@ class PersonView {
     this.figure = makeFigure(traits.look, traits.voice);
     this.cloth = new THREE.Mesh(this.figure.cloth);
     this.skin = new THREE.Mesh(this.figure.skin);
-    this.object.add(this.cloth, this.skin, shadow);
+    this.outline = new THREE.Mesh(this.figure.cloth, silhouette(this.joints));
+    this.outline.layers.set(CASTS_LIVING);
+    this.object.add(this.cloth, this.skin, this.outline, shadow);
     this.object.scale.setScalar((traits.voice === 'f' ? 0.94 : 1.01) + ((traits.look % 13) / 13) * 0.05);
     this.motion = { speed: 0, walked: person.walked, weak: traits.weak, sit: life.doing === 'sit' ? 1 : 0, ask: 0, search: 0, cough: 0, look: 0, nod: 0, time: traits.look % 100 };
     this.at.set(...life.at);
@@ -80,7 +98,7 @@ class PersonView {
     this.shadow.scale.set(1 + 0.3 * m.sit, 1, 1 + 0.75 * m.sit);
   }
 
-  dispose(): void { this.figure.cloth.dispose(); this.figure.skin.dispose(); for (const pair of this.made.values()) for (const one of pair) one.dispose(); }
+  dispose(): void { this.outline.material.dispose(); this.figure.cloth.dispose(); this.figure.skin.dispose(); for (const pair of this.made.values()) for (const one of pair) one.dispose(); }
 }
 
 /** Draws everybody who can be seen. */

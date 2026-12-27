@@ -106,6 +106,8 @@ export class District {
     return flat;
   }
 
+  get streetSeen(): boolean { return this.places.street.visible; }
+
   /** How bright the outside is drawn, as for the city behind it. */
   brighten(gain: number): void { this.places.street.light.uGain.value = gain; }
 

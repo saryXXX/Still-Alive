@@ -1,4 +1,11 @@
 # Changelog
+## 0.15.0 (2026-12-27)
+- The sun and the moon move across the sky over the street. Houses, cars, lamps and luggage cast shadows that turn and grow with the hour, and low sun shines along the street in the morning and late afternoon.
+- The sun can be seen, with a glow in the sky and in the haze.
+- Three picture levels in the pause menu: Fast, Balanced and Beautiful. Automatic picks one from the graphics chip and steps down when the picture stays slow. The menu names the chip, and says where Windows can give the browser a faster one.
+- Balanced and Beautiful add darker corners where things meet, smooth edges, and a light mood for the hour and the weather. Beautiful also lets people cast shadows.
+- Drawing is faster: far things have fewer triangles, things out of view are left out, and light is only worked out for what can be seen.
+
 ## 0.14.0 (2026-12-27)
 - Being near people is a little less dangerous than first built. One trip through both shops without ever stepping back leads to an infection in about 2 % of cases on Story, 6 % on Survivor and 12 % on Still Alive, about twice as often as in empty streets.
 - Fewer of the people are ill, so a stranger is a question and not a certainty.

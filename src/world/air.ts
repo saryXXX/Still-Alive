@@ -1,7 +1,8 @@
 import type { Conditions } from '../core/Weather';
+import { SUN, SUN_GLOW, SUN_SHADE } from './sun';
 
 /** What the weather changes in the picture of everything outside. */
-export const airUniforms = () => ({ uHaze: { value: 1 }, uFog: { value: 0 }, uWet: { value: 0 }, uSnow: { value: 0 }, uRain: { value: 0 }, uClock: { value: 0 } });
+export const airUniforms = () => ({ uHaze: { value: 1 }, uFog: { value: 0 }, uWet: { value: 0 }, uSnow: { value: 0 }, uRain: { value: 0 }, uClock: { value: 0 }, ...SUN });
 export type AirUniforms = ReturnType<typeof airUniforms>;
 
 /** How thick the air is: 1 on a clear day. In dense fog the other side of the street is a shadow. */
@@ -18,7 +19,11 @@ export function weatherAir(u: AirUniforms, conditions: Conditions, seconds = 0):
 export const AIR = /* glsl */ `
   uniform vec3 uHorizon, uSun, uAmbient;
   uniform float uGain, uReady, uHaze, uFog, uWet, uSnow, uRain, uClock;
+  uniform vec3 uSunTo;
+  uniform float uSunOn;
   varying vec3 vWorld;
+  ${SUN_GLOW}
+  ${SUN_SHADE}
 
   float hash(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -39,16 +44,20 @@ export const AIR = /* glsl */ `
   }
 
   vec3 shine(vec3 n) {
-    float side = max(dot(n, normalize(vec3(-0.62, 0.42, 0.5))), 0.0);
+    float side = max(dot(n, uSunTo), 0.0);
     // Streets are darker near the ground.
     float occlusion = mix(0.52, 1.0, smoothstep(0.0, 24.0, vWorld.y));
-    return (uAmbient * (1.45 + 0.35 * n.y) + uSun * side) * occlusion;
+    vec3 around = uAmbient * (1.45 + 0.35 * n.y);
+    if (uSunShade <= 0.0) return (around + uSun * side) * occlusion;
+    // What the lit walls and the ground throw back keeps the shade from going grey.
+    around += uSun * uSunOn * (0.075 - 0.03 * n.y);
+    return around * mix(occlusion, 1.0, 0.2) + uSun * (side * uSunOn * sunHere() * 1.15);
   }
 
   vec3 throughAir(vec3 color) {
     float haze = 1.0 - exp(-pow(length(vWorld - cameraPosition) * 0.0043 * uHaze, 1.35));
     float low = exp(-max(vWorld.y, 0.0) * 0.022);
-    color = mix(color, uHorizon * 0.92, clamp(max(haze * (0.62 + 0.5 * max(low, uFog)), 1.0 - uReady), 0.0, 1.0));
+    color = mix(color, uHorizon * 0.92 + sunGlow(normalize(vWorld - cameraPosition)) * (1.0 - 0.8 * uFog), clamp(max(haze * (0.62 + 0.5 * max(low, uFog)), 1.0 - uReady), 0.0, 1.0));
     color *= uGain;
     // One step of noise hides banding in the dark sky and haze.
     return color + (hash(gl_FragCoord.xy) - 0.5) / 160.0;

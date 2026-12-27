@@ -12,6 +12,11 @@ export class AdaptiveResolution {
   private patience = 12;
 
   get scale(): number { return STEPS[this.step]!; }
+  /** Seconds that even the smallest picture came too slowly. */
+  struggling = 0;
+
+  /** Forgets everything, because something else is drawn from now on. */
+  reset(): void { this.step = this.time = this.frames = this.calm = this.struggling = 0; this.patience = 12; }
 
   /** Returns true when the scale changed. */
   frame(seconds: number): boolean {
@@ -29,6 +34,7 @@ export class AdaptiveResolution {
       this.calm = 0;
       return true;
     }
+    this.struggling = average > TOO_SLOW ? this.struggling + elapsed : 0;
     this.calm = average < SMOOTH ? this.calm + elapsed : 0;
     if (this.calm > this.patience && this.step > 0) {
       this.step--;

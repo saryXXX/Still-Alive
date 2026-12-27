@@ -439,3 +439,6 @@ kbd { display: inline-grid; place-items: center; min-width: 1.75em; min-height: 
 /* Sight of someone gravely ill: soft and dark from the edges inwards. It never moves. */
 .haze { position: absolute; inset: 0; pointer-events: none; opacity: calc(0.35 + 0.65 * var(--haze, 0)); backdrop-filter: blur(calc(var(--haze, 0) * 7px)); background: radial-gradient(ellipse at center, transparent calc(62% - var(--haze, 0) * 45%), rgb(14 9 8 / 0.92) calc(120% - var(--haze, 0) * 35%)); mask-image: radial-gradient(ellipse at center, transparent calc(45% - var(--haze, 0) * 45%), #000 80%); }
 .haze[hidden] { display: none; }
+.picture-choice { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 16px; margin-top: 12px; }
+.picture-choice .rule { grid-column: 1 / -1; margin: 0; }
+.picture-choice select { justify-self: start; min-height: 40px; padding: 6px 12px; font: inherit; color: inherit; background: #1c2024; border: 1px solid rgb(255 255 255 / 0.28); border-radius: 6px; cursor: pointer; }

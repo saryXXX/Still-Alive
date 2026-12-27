@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { Copies } from './simplify';
 import { seeded } from '../core/random';
 import { loadTexture, type Models } from './apartment/models';
 import type { Conditions } from '../core/Weather';
 import { AIR, airUniforms, weatherAir } from './air';
 import type { DayLight, Rgb } from './dayLight';
+import { CASTS, SUN_GLOW } from './sun';
 import { FRONT, HOLES } from './district/layout';
 
 /** Small repeatable random generator: the same seed always builds the same city. */
@@ -216,7 +218,9 @@ const FIXTURE_FRAGMENT = /* glsl */ `
 `;
 
 const SKY_FRAGMENT = /* glsl */ `
-  uniform vec3 uHorizon, uZenith;
+  uniform vec3 uHorizon, uZenith, uSun, uSunTo;
+  uniform float uSunOn;
+  ${SUN_GLOW}
   uniform float uGain, uClouds, uTime, uFog, uDusk;
   varying vec3 vDirection;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -237,6 +241,12 @@ const SKY_FRAGMENT = /* glsl */ `
       // Dark undersides, and edges that still catch the evening.
       vec3 cloud = mix(uHorizon * mix(vec3(1.0), vec3(1.15, 0.85, 0.95), uDusk), uZenith * 0.75 + uHorizon * 0.12, smoothstep(0.42, 0.78, thick));
       color = mix(color, cloud, cover * 0.85 * uClouds);
+    }
+    if (uSunOn > 0.0) {
+      float near = dot(way, uSunTo);
+      color += sunGlow(way);
+      // The disc itself, with a soft rim.
+      color += (uSun * 5.0 + 0.05) * uSunOn * smoothstep(0.99972, 0.99988, near) * (1.0 - uClouds);
     }
     color = mix(color, uHorizon * 0.92, uFog);
     color *= uGain;
@@ -282,6 +292,7 @@ export class CityBackdrop {
   /** Done when the buildings can be seen. */
   readonly ready: Promise<void>;
   private fixtures = false;
+  private readonly copies: Copies[] = [];
 
   private readonly blocks = layoutCity();
   private readonly city: THREE.InstancedMesh;
@@ -320,6 +331,7 @@ export class CityBackdrop {
     // Drawn after the rooms, so only the part seen through windows costs time.
     city.renderOrder = ground.renderOrder = this.home.renderOrder = 1;
     sky.renderOrder = 2;
+    city.layers.enable(CASTS); this.home.layers.enable(CASTS);
     this.scene.add(sky, city, ground, this.home);
     this.ready = this.loadWalls();
   }
@@ -361,13 +373,11 @@ export class CityBackdrop {
     }
     for (const [name, matrices] of Object.entries(places)) for (const { geometry, material } of models[name as keyof typeof places]) {
       if (!material.map) continue;
-      const mesh = new THREE.InstancedMesh(geometry, new THREE.ShaderMaterial({
+      const copies = new Copies(geometry, new THREE.ShaderMaterial({
         vertexShader: FIXTURE_VERTEX, fragmentShader: FIXTURE_FRAGMENT, side: THREE.DoubleSide, uniforms: { ...this.uniforms, uMap: { value: material.map } },
-      }), matrices.length);
-      matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
-      mesh.frustumCulled = false;
-      mesh.renderOrder = 1;
-      this.scene.add(mesh);
+      }), matrices, name === 'fire-escape' ? 0.16 : 0.13, name === 'fire-escape' ? 34 : 16);
+      for (const mesh of copies.meshes) { mesh.renderOrder = 1; this.scene.add(mesh); }
+      this.copies.push(copies);
     }
   }
 
@@ -405,6 +415,7 @@ export class CityBackdrop {
   follow(camera: THREE.Camera, seconds: number): void {
     this.appear(seconds);
     this.sky.position.copy(camera.position);
+    for (const copies of this.copies) copies.look(camera);
   }
 
   /** Slow drift behind the title. */

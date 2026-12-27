@@ -97,3 +97,7 @@
 | 2026-12-27 | Giving is rewarded with true information, not with items | It fits people who have nothing, and helps without becoming a shop | Trade, a reputation score |
 | 2026-12-27 | After hours asleep or upstairs others are about | Cheaper than following everybody all the time, and nobody can notice | Simulating every person all day |
 | 2026-12-27 | About half of the people carry the disease, and a trip among them doubles the risk of an empty street | Measured with a bot on three levels. People have to matter, but the weather, the body and the air have to matter as well | A higher risk, where every trip looks the same in the end |
+| 2026-12-27 | The sun runs a little north of its true path | The street runs from east to west, so morning and evening light shines along it with long shadows | A true path, where the street lies in shade for most of the day |
+| 2026-12-27 | The level is guessed from the name of the chip, then corrected by how fast pictures really come | Right from the first picture, without a test at the start | A speed test before the menu, which makes everyone wait |
+| 2026-12-27 | Distances are drawn before colours | Light is the expensive part. The hall went from 22 to 9 ms in a trial, with not one pixel changed in ten views | Fewer lamps, simpler rooms |
+| 2026-12-27 | Balanced smooths edges afterwards, only Beautiful looks at every edge | The better way costs about 20 ms on the Intel chip | One way for all |
