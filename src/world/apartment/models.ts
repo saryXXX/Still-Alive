@@ -95,6 +95,13 @@ function makeMaterial(id: string, map: THREE.Texture | null, normalMap: THREE.Te
   });
 }
 
+/** Stands in until the file with the real shape has arrived. Without normals, the graphics card would prepare its material for another kind of shape, and again later. */
+export function emptyShape(): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal']) geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(0), 3));
+  return geometry;
+}
+
 /** Reads the numbers written by tools/pack-models.mjs, one list after the other. */
 export function reader(bytes: Uint8Array) {
   let at = 0;
@@ -123,7 +130,7 @@ export async function loadModels(): Promise<Models> {
   const read = reader(bin);
   const far = new Map<string, THREE.MeshStandardMaterial>();
   const build = (info: ModelInfo): ModelPart[] => info.meshes.map((mesh) => {
-    const geometry = new THREE.BufferGeometry();
+    const geometry = emptyShape();
     if (!info.district) return { geometry: fill(geometry, info, mesh, read), material: materials.get(mesh.material)! };
     const material = far.get(mesh.material) ?? laterMaterial(mesh.material);
     far.set(mesh.material, material);

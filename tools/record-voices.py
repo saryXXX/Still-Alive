@@ -3,7 +3,7 @@
 Run after changing the broadcast or Nadia's call in src/i18n/en.ts:
     python tools/record-voices.py <folder with the unpacked kokoro wheel> <folder with af_heart.pt and af_bella.pt> [only names that start with this]
 Needs: torch, transformers, piper-tts (for pronunciation), ffmpeg, and the model in the Hugging Face cache.
-Writes public/voice/*.mp3 and src/story/recordings.json.
+Writes public/voice/*.sound (MP3s) and src/story/recordings.json.
 """
 import json, re, subprocess, sys, types
 from pathlib import Path
@@ -52,7 +52,7 @@ def speak(voice: torch.Tensor, text: str, speed: float) -> np.ndarray:
 
 def save(name: str, audio: np.ndarray, sound: str) -> None:
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', '24000', '-ac', '1', '-i', '-', '-af', sound + ',loudnorm=I=-18:TP=-2,aresample=24000',
-                    '-c:a', 'libmp3lame', '-b:a', '48k', str(ROOT / 'public/voice' / f'{name}.mp3')], input=audio.astype(np.float32).tobytes(), check=True)
+                    '-c:a', 'libmp3lame', '-b:a', '48k', '-f', 'mp3', str(ROOT / 'public/voice' / f'{name}.sound')], input=audio.astype(np.float32).tobytes(), check=True)
 
 script = "import('./src/i18n/en.ts').then(({en}) => process.stdout.write(JSON.stringify({news: en.broadcast.programmes, call: en.call.lines, street: en.people.lines, night: en.news.lines, warning: en.news.warning.spoken})))"
 texts = json.loads(subprocess.run(['node', '--experimental-strip-types', '--no-warnings', '-e', script], cwd=ROOT, capture_output=True, check=True).stdout)
@@ -74,7 +74,7 @@ jobs += [(f'news-{i}', re.split(r'(?<=[.?!]) ', text), bella, [1.08, 1.08, 1.06,
 only = sys.argv[3] if len(sys.argv) > 3 else ''
 file = ROOT / 'src/story/recordings.json'
 book = {k: v for k, v in json.loads(file.read_text(encoding='utf8')).items() if k in {name for name, *_ in jobs}} if only else {}
-for old in (ROOT / 'public/voice').glob('*.mp3'):
+for old in (ROOT / 'public/voice').glob('*.sound'):
     if old.stem not in book: old.unlink()
 jobs = [job for job in jobs if job[0].startswith(tuple(only.split(',')))]
 PAUSE = np.zeros(int(0.28 * 24000), np.float32)

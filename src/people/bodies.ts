@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { download, unzip } from '../core/download';
-import { laterTexture, reader } from '../world/apartment/models';
+import { emptyShape, laterTexture, reader } from '../world/apartment/models';
 import type { Voice } from './Person';
 import data from './people.json';
 
@@ -18,7 +18,7 @@ export const heightOf = (name: BodyName): number => INFO[name].max[1]!;
 export const has = (name: BodyName, part: Part): boolean => INFO[name].levels[0]![PARTS.indexOf(part)]![1]! > 0;
 
 /** Near and far shapes. Empty until their file has arrived, and shared by everybody who looks like this. */
-export const shapes = Object.fromEntries(BODIES.map((name) => [name, INFO[name].levels.map(() => ({ body: new THREE.BufferGeometry(), hair: new THREE.BufferGeometry(), mask: new THREE.BufferGeometry() }))])) as Record<BodyName, Record<Part, THREE.BufferGeometry>[]>;
+export const shapes = Object.fromEntries(BODIES.map((name) => [name, INFO[name].levels.map(() => ({ body: emptyShape(), hair: emptyShape(), mask: emptyShape() }))])) as Record<BodyName, Record<Part, THREE.BufferGeometry>[]>;
 
 /** One movement: turns of all joints and the place of the hips, picture after picture. */
 export interface Clip { frames: number; seconds: number; /** Metres of one full stride, for walks. */ stride: number; turns: Int16Array; hips: Int16Array; }

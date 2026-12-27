@@ -16,7 +16,8 @@ const OF: Partial<Record<SoundName, Channel>> = {
 /** Needed on the title screen, so they are made first. */
 const EARLY: readonly SoundName[] = ['rain', 'drops', 'flame', 'clock', 'wind', 'pad', 'piano', 'thunder', 'gust', 'creaking', 'clank'];
 
-const voiceFile = (id: string) => `voice/${id}.mp3`;
+// These are MP3s. Under that name, download managers take them away from the game.
+const voiceFile = (id: string) => `voice/${id}.sound`;
 /** The recordings of the opening news. */
 export const NEWS_VOICES: readonly string[] = Object.keys(FILES).filter((file) => /^voice\/(news|warning)-/.test(file));
 
@@ -197,7 +198,7 @@ export class AudioManager implements Speaker {
   private async fetchSteps(): Promise<void> {
     if (typeof OfflineAudioContext === 'undefined') return;
     try {
-      const all = (await new OfflineAudioContext(1, 1, RATE).decodeAudioData((await download('sound/steps.mp3')).buffer)).getChannelData(0);
+      const all = (await new OfflineAudioContext(1, 1, RATE).decodeAudioData((await download('sound/steps.sound')).buffer)).getChannelData(0);
       for (const { name, variant, samples } of cutSteps(all)) this.buffers.set(`${name}${variant}`, samples);
     } catch (error) { console.warn('The recorded footsteps are missing.', error); }
   }

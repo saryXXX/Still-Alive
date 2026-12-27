@@ -348,7 +348,8 @@ export class Apartment extends Site {
     b.mesh(new THREE.CylinderGeometry(0.075, 0.12, 0.16, 32, 1, true), shade, [0.17, 0.76, 1.16]);
     const glow = new THREE.PointLight('#ffb978', 1, 3, 1.7);
     glow.position.set(0.17, 0.79, 1.16);
-    b.root.add(glow);
+    // With the other lamps, which stay when the flat is out of sight. One lamp less, and the graphics card builds every surface again.
+    this.lights.add(glow);
     const lamp = this.add(new Lamp('bedside-lamp', 'lamp', glow, shade, 1.5, false));
     lamp.at = [0.17, 0.7, 1.16];
     this.lamps.push({ lamp, room: 'bedroom' });

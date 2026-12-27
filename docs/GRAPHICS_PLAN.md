@@ -36,7 +36,7 @@ Written 2026-12-27. The user chose these 29 techniques. "Now" is the state of 0.
 ## Phases
 | Phase | Build | Done when |
 |---|---|---|
-| **G1 Speed and quality levels** (built in 0.15.0; RTX 4060 not measured) | Three levels (low, medium, high), chosen by measuring and changeable by the player. Shows which graphics chip is used. Faster drawing | Low is faster than 0.14.0 on the Intel chip; the RTX 4060 is measured |
+| **G1 Speed and quality levels** (built in 0.15.0; RTX 4060 measured in 0.19.1: 144 a second, the most its screen shows) | Three levels (low, medium, high), chosen by measuring and changeable by the player. Shows which graphics chip is used. Faster drawing | Low is faster than 0.14.0 on the Intel chip; the RTX 4060 is measured |
 | **G2 Light and sky** (built in 0.15.0, 0.16.0 and 0.19.0, except the mood for illness) | See table | The same views before and after, at dawn, noon, evening, night, in rain and snow |
 | **G3 Surfaces and nature** | See table | As above, and the first download stays small enough for a quick start |
 | **G4 Air and motion** (built in 0.17.0) | See table | As above, also with reduced motion |

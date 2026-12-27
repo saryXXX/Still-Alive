@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { download, unzip } from '../../core/download';
-import { reader } from '../apartment/models';
+import { emptyShape, reader } from '../apartment/models';
 import data from './cars.json';
 import { placeLit, type PlaceLight } from './light';
 
@@ -17,7 +17,7 @@ export const CARS = Object.fromEntries(Object.entries(INFO).map(([name, { min, m
 }])) as Record<CarName, { width: number; height: number; length: number; middle: number }>;
 
 /** Shapes near and far. They stand empty until their file has arrived, and every run uses the same ones. */
-const shapes = Object.fromEntries(Object.entries(INFO).map(([name, { levels }]) => [name, levels.map(() => ({ paint: new THREE.BufferGeometry(), trim: new THREE.BufferGeometry(), glass: new THREE.BufferGeometry(), lens: new THREE.BufferGeometry() }))])) as Record<CarName, Record<Part, THREE.BufferGeometry>[]>;
+const shapes = Object.fromEntries(Object.entries(INFO).map(([name, { levels }]) => [name, levels.map(() => ({ paint: emptyShape(), trim: emptyShape(), glass: emptyShape(), lens: emptyShape() }))])) as Record<CarName, Record<Part, THREE.BufferGeometry>[]>;
 
 let fetched: Promise<void> | null = null;
 /** Fills all shapes, in the order in which tools/pack-cars.mjs wrote them. */

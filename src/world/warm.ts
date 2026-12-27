@@ -11,6 +11,8 @@ export class Warmer {
   private readonly eyes = new THREE.PerspectiveCamera();
 
   private readonly known = new Set<unknown>();
+  /** Pieces whose surfaces the graphics card is building beside the game. Drawn before that is done, they would stop the picture for up to a second each. */
+  private building: { meshes: THREE.Mesh[]; ready: boolean } | null = null;
 
   constructor(roots: readonly THREE.Object3D[]) {
     this.eyes.layers.set(LAYERS.warm);
@@ -30,15 +32,18 @@ export class Warmer {
     });
   }
 
-  get done(): boolean { return !this.textures.length && !this.meshes.length; }
+  get done(): boolean { return !this.textures.length && !this.meshes.length && !this.building; }
 
   /** Call right before a drawing that clears what this leaves behind in one corner. */
   step(renderer: THREE.WebGLRenderer, scene: THREE.Scene, target: THREE.WebGLRenderTarget | null): void {
     const texture = this.textures.pop();
     if (texture) return void renderer.initTexture(texture);
-    const now: THREE.Mesh[] = [];
+    if (this.building && !this.building.ready) return;
+    const built = this.building;
+    this.building = null;
+    const now: THREE.Mesh[] = built?.meshes ?? [];
     let corners = 0;
-    while (this.meshes.length && now.length < EACH.meshes && corners < EACH.corners) {
+    while (!built && this.meshes.length && now.length < EACH.meshes && corners < EACH.corners) {
       const mesh = this.meshes.pop()!;
       corners += mesh.geometry.getAttribute('position')?.count ?? 0;
       now.push(mesh);
@@ -59,7 +64,13 @@ export class Warmer {
     renderer.setRenderTarget(target);
     if (target) target.viewport.set(0, 0, 2, 2); else renderer.setViewport(0, 0, 2, 2);
     renderer.setRenderTarget(target);
-    renderer.render(scene, this.eyes);
+    if (built) renderer.render(scene, this.eyes);
+    else {
+      const next: NonNullable<Warmer["building"]> = { meshes: now, ready: false }, done = () => { next.ready = true; };
+      this.building = next;
+      // For the same lamps and the same target as in the drawing that follows.
+      Promise.all(now.map((mesh) => renderer.compileAsync(mesh, this.eyes, scene))).then(done, done);
+    }
     if (target) target.viewport.set(0, 0, target.width, target.height); else renderer.setViewport(view);
     renderer.setRenderTarget(old);
     scene.background = background;

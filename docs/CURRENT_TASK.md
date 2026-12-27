@@ -1,5 +1,5 @@
 # Current task: playtest C
-Status: 0.19.0 is online. Every point of the first playtest of 0.17.0 has been worked on: vanishing furniture, doors, stairs, key to 9B, stairwell, and now the cars, the people and their movement. The user has not judged them yet.
+Status: 0.19.1 is online. Every point of the first playtest of 0.17.0 has been worked on: vanishing furniture, doors, stairs, key to 9B, stairwell, and now the cars, the people and their movement. The user has not judged them yet.
 Next: G3, which needs downloads: show the list and sizes first.
 
 To see a later day in the development build: open `/?day=60`. The run starts on that day at 07:00, with food aged as if the days had passed.
@@ -19,7 +19,7 @@ To see a later day in the development build: open `/?day=60`. The run starts on 
 - Do the stairs feel too long? Nine floors take about a minute each way.
 - Is there too much or too little to find in the market, the pharmacy and the cars?
 - Does the street feel like the same city as from the window?
-- Does the game stay smooth in the street on the RTX 4060? It was not measured there.
+- Is the picture smooth in your own Chrome? It uses the Intel chip unless Windows is told otherwise (the pause menu says how). On the RTX 4060 it was measured: 144 pictures a second on Beautiful.
 - Does walking feel natural, or does the view move too much? The pause menu can switch it off.
 - Does the reaching hand help, or does it get in the way?
 - Is walking smooth now, and do the footsteps sound real and not too loud?
@@ -53,5 +53,6 @@ To see a later day in the development build: open `/?day=60`. The run starts on 
 - People may only stand where `people/Ways.ts` found room. It tries the real collision shapes, so a new obstacle in the street needs one. Bodies: `bodies.ts` reads shapes and movements, `pose.ts` mixes the movements and puts the lowest foot on the ground, `Crowd.ts` draws them. To change people or cars: put the originals into `assets-source/`, run `tools/pack-people.mjs` and `tools/pack-people.py`, or `tools/pack-cars.mjs`, and start the server again.
 - A new thing in the street or on a house casts a shadow only on layer `CASTS` (`world/sun.ts`). New materials with holes, glass or stickers must say so (`alphaTest`, `transparent`, `polygonOffset`), or `world/solid.ts` hides what is behind them.
 - A picture level may never change what can be seen. Compare fog and night on all three after changes.
+- Every engine lamp of the flat belongs in `Apartment.lights`, never in a group that can be hidden. The number of lamps must not change while playing, or every surface is built again. Test speed with an empty browser profile as well: a used one hides such stops.
 - Bounced light in rooms (`world/bounce.ts`) is worked out once by `tools/bake-light.js`. After moving furniture, walls or windows run it again, only for the places that changed (`bake(game, ['home'])`), then start the server again. `tests/bounce.test.ts` notices moved furniture, but not on the stairs.
 - `world/skies.ts` decides which sky photo is seen. Photos bring clouds and colours only; how bright it is belongs to `dayLight.ts`. Never test shared uniforms through a second `import()` in the browser: after an edit it is another copy. Use `game.backdrop.uniforms`.

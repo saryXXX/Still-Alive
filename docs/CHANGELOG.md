@@ -1,4 +1,11 @@
 # Changelog
+## 0.19.1 (2026-12-27)
+Fixes from a play test with keyboard and mouse on the RTX 4060:
+- No more freezes on the first way down the stairs. The bedside lamp vanished together with the flat, and the graphics card then built every surface again: nine stops of up to 3.4 seconds.
+- Places nobody has seen yet are built beside the game. Waking up for the first time no longer stops for up to a second.
+- Cars, people and shop furniture are prepared correctly while their files are still arriving.
+- Download managers such as Internet Download Manager no longer take away voices and footsteps.
+
 ## 0.19.0 (2026-12-27)
 - Daylight and lamplight bounce through the rooms: walls, floors and furniture pass on light and a little of their colour, in the flat, at Teo's, on the stairs and in both shops. Corners, undersides and rooms behind half-open doors are shaded as they should be. It follows the hour, the curtains, the doors, every lamp and the power cut.
 - Headlamps have a mirror and a bulb behind clear glass.

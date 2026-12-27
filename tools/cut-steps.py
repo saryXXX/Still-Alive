@@ -3,7 +3,7 @@
     python tools/cut-steps.py <folder with the Red Library recordings> <folder with the unpacked Kenney Impact Sounds>
 
 R10-05 and R10-14 come from https://archive.org/details/Red_Library_Footsteps_1, the carpet from https://kenney.nl/assets/impact-sounds.
-Needs numpy, scipy and ffmpeg. Writes public/sound/steps.mp3 and src/audio/steps.json.
+Needs numpy, scipy and ffmpeg. Writes public/sound/steps.sound (an MP3) and src/audio/steps.json.
 """
 import json, subprocess, sys
 from pathlib import Path
@@ -86,7 +86,7 @@ for name, steps, level in (('stepWood', wood, 0.2), ('stepStone', tile, 0.2), ('
     names[name] = len(steps)
     slots += [place(x, level) for x in steps]
 (ROOT / 'public/sound').mkdir(exist_ok=True)
-subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(RATE), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '80k', str(ROOT / 'public/sound/steps.mp3')],
+subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(RATE), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '80k', '-f', 'mp3', str(ROOT / 'public/sound/steps.sound')],
                input=np.concatenate(slots).astype(np.float32).tobytes(), check=True)
 (ROOT / 'src/audio/steps.json').write_text(json.dumps({'slot': SLOT, 'lead': LEAD, 'names': names}) + '\n', encoding='utf8')
 if len(sys.argv) > 3: np.save(sys.argv[3], np.array(slots))

@@ -1,7 +1,7 @@
 # Project state
 Updated 2026-12-27
 
-- **Online:** 0.19.0 (`main`) at https://saryxxx.github.io/Still-Alive/, published 2026-12-27
+- **Online:** 0.19.1 (`main`) at https://saryxxx.github.io/Still-Alive/, published 2026-12-27
 - **Milestone 1, playable survival prototype: built.** Phases done: 1 foundation, 2 difficulty core, 3 movement, 4 apartment and look rework, 5 items and inventory, plus eating animations, taps, power and water cuts, expiry dates, 6 needs, sleep and death, 7 saving and death rules, 8 opening and sound, 9 city district, 10 weather and seasons, 11 disease, 12 people, 13 balance and full test
 - **Milestone 2, a safe base: planned, not started.** Ten phases, 14 to 23, in `MILESTONE_2_PLAN.md`, waiting for approval
 - **Now:** playtest C by the user and a friend is still open (`CURRENT_TASK.md`). What works and what does not: `MILESTONE_1_STATUS.md`
@@ -60,7 +60,7 @@ Updated 2026-12-27
 - Generator and radio come later.
 
 ## Known issues
-- On the Intel GPU a full-resolution frame takes 12 to 21 ms by day and up to 27 ms with every lamp on, so the game lowers its resolution by itself. Not measured on the RTX 4060.
+- On the Intel GPU a full-resolution frame takes 12 to 21 ms by day and up to 27 ms with every lamp on, so the game lowers its resolution by itself. On the RTX 4060 a picture at 1902x984 takes about 6 ms on Beautiful, 144 a second on this screen.
 - Smaller moving parts (drawers, cupboard doors) pass through the player. Room and fridge doors push the player.
 - The first start after an update takes about 8 s while the graphics driver prepares; later starts take about 1.5 s.
 - Code is public at https://github.com/saryXXX/Still-Alive. Every push to `main` that passes the checks replaces the online version.

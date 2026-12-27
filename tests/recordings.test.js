@@ -14,7 +14,7 @@ describe('recordings', () => {
     for (const [id, text] of lines) {
       expect(book[id].text).toBe(text);
       // 48 kilobits a second: the size of the file has to fit the length it is supposed to have.
-      expect(Math.abs(statSync(`public/voice/${id}.mp3`).size / 6000 - book[id].seconds), id).toBeLessThan(0.35);
+      expect(Math.abs(statSync(`public/voice/${id}.sound`).size / 6000 - book[id].seconds), id).toBeLessThan(0.35);
     }
   });
 });

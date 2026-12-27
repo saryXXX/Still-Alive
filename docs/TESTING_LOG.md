@@ -1,4 +1,19 @@
 # Testing log
+## 2026-12-27, 0.19.1: play test on the user's PC
+Chrome with an empty profile, real key presses and a captured mouse, 1902x984.
+
+| Check | Result |
+|---|---|
+| New game, get up, phone, all doors of the flat, nine floors down, lobby, street, market, searching a car, taking food, giving it to a woman who asked | Pass, never stuck |
+| RTX 4060, Beautiful | 144 pictures a second (the most of the screen) in the flat, on the stairs, in the street and in the market; one picture takes about 6 ms |
+| Freezes on the first way down, before and after | nine of up to 3352 ms / none, slowest picture 14 ms |
+| Stops while waking up for the first time, before and after | 2957 ms together, worst 986 / 576 ms, worst 166, still in the dark |
+| Street files held back until after the start, before and after | 2 surfaces failed / 0 |
+| Recordings with Internet Download Manager running, before and after | taken away / all arrive |
+| Intel UHD, as Chrome does it by itself | Automatic picks Fast at 60 % sharpness: 76 a second in the flat, 103 in the street |
+
+**Not tested:** how it sounds (the test was muted), Firefox (not installed), Safari, climbing the stairs, the pharmacy, a night outside.
+
 ## 2026-12-27, 0.19.0: bounced light, headlamps
 | Check | Result |
 |---|---|
