@@ -1,6 +1,6 @@
 # Current task: playtest C
-Status: 0.18.0 is online. Every point of the first playtest of 0.17.0 has been worked on: vanishing furniture, doors, stairs, key to 9B, stairwell, and now the cars, the people and their movement. The user has not judged them yet.
-Next: bounced light in rooms (rest of G2, begun, kept in a git stash named "room light in progress"), then G3, which needs downloads: show the list and sizes first.
+Status: 0.19.0 is online. Every point of the first playtest of 0.17.0 has been worked on: vanishing furniture, doors, stairs, key to 9B, stairwell, and now the cars, the people and their movement. The user has not judged them yet.
+Next: G3, which needs downloads: show the list and sizes first.
 
 To see a later day in the development build: open `/?day=60`. The run starts on that day at 07:00, with food aged as if the days had passed.
 
@@ -53,4 +53,5 @@ To see a later day in the development build: open `/?day=60`. The run starts on 
 - People may only stand where `people/Ways.ts` found room. It tries the real collision shapes, so a new obstacle in the street needs one. Bodies: `bodies.ts` reads shapes and movements, `pose.ts` mixes the movements and puts the lowest foot on the ground, `Crowd.ts` draws them. To change people or cars: put the originals into `assets-source/`, run `tools/pack-people.mjs` and `tools/pack-people.py`, or `tools/pack-cars.mjs`, and start the server again.
 - A new thing in the street or on a house casts a shadow only on layer `CASTS` (`world/sun.ts`). New materials with holes, glass or stickers must say so (`alphaTest`, `transparent`, `polygonOffset`), or `world/solid.ts` hides what is behind them.
 - A picture level may never change what can be seen. Compare fog and night on all three after changes.
+- Bounced light in rooms (`world/bounce.ts`) is worked out once by `tools/bake-light.js`. After moving furniture, walls or windows run it again, only for the places that changed (`bake(game, ['home'])`), then start the server again. `tests/bounce.test.ts` notices moved furniture, but not on the stairs.
 - `world/skies.ts` decides which sky photo is seen. Photos bring clouds and colours only; how bright it is belongs to `dayLight.ts`. Never test shared uniforms through a second `import()` in the browser: after an edit it is another copy. Use `game.backdrop.uniforms`.

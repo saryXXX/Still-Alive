@@ -84,6 +84,7 @@ export abstract class DistrictPlace extends Site {
     super.dispose();
     for (const material of this.glowing) material.dispose();
     this.light.uContact.value?.dispose();
+    this.light.bounce?.dispose();
   }
 }
 

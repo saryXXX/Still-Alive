@@ -1,4 +1,18 @@
 # Testing log
+## 2026-12-27, 0.19.0: bounced light, headlamps
+| Check | Result |
+|---|---|
+| Same views with and without bounced light: living room (noon, 2:00 without lamps), bedroom (noon), hall (lamp on; lamp off with doors shut and open), stairs (22:00), market (noon) | Pass |
+| Bedroom at 17:00, living room with lamps at 21:00, downstairs, pharmacy, Teo's, stairs at noon, low and balanced level | Looked right, seen before eyes were made to adapt more in dim rooms |
+| Time for a picture in the test window, Intel UHD, before and after | low 14 / 14 ms, balanced 18 / 18 ms, high 27 / 29 ms in the flat; at most 3 ms more, on the stairs on high |
+| Headlamps from 1.5 m, by day and at dusk | Pass |
+| Adding up the light again while a door moves | 0.5 ms, at most 1.3 ms |
+| Types, 352 tests, build | Pass |
+
+Fixed on the way: the highest floor had the shade of a flight of stairs that is not there; undersides of the stairs turned blue at night; the hall without a lamp was too dark to find the way.
+
+**Not tested:** the RTX 4060, Firefox, Safari, a real walk with mouse and keyboard.
+
 ## 2026-12-27, version 0.18.0: cars and people (branch `cars-people-0.18`)
 | Check | Result |
 |---|---|

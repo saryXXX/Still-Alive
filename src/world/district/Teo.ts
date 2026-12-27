@@ -4,7 +4,8 @@ import { BESIDE_WALL } from '../apartment/Frame';
 import { cushion } from '../apartment/shapes';
 import { DOOR_TOP, matte, wood, gloss } from '../apartment/Site';
 import { HOME, TEO as T } from './layout';
-import { createPlaceLight, setOpening, shineIn, skyLight } from './light';
+import { doorway } from '../bounce';
+import { createPlaceLight, setOpening, shineIn, skyLight, throughOpening } from './light';
 import { DistrictPlace, letters, type PlaceParts } from './Place';
 import { TEO_DOOR } from './Stairwell';
 
@@ -16,7 +17,7 @@ export class TeoFlat extends DistrictPlace {
   private readonly shade = this.shining('#ffcf96', 1.6);
 
   constructor(parts: PlaceParts) {
-    super(parts, createPlaceLight([HOME[0] + T.x[0], HOME[1], T.z[0]], [HOME[0] + T.x[1], HOME[1] + 2.7, T.z[1]]), HOME);
+    super(parts, createPlaceLight([HOME[0] + T.x[0], HOME[1], T.z[0]], [HOME[0] + T.x[1], HOME[1] + 2.7, T.z[1]], { place: 'teo' }), HOME);
     const { b } = this, [x0, x1] = T.x, [z0, z1] = T.z;
     b.box('boards', '#e9d9c4', [x0, -0.2, z0], [x1, 0, z1], { grain: 0 });
     b.solid([x0, -0.2, z0 - 0.3], [x1 + 0.3, 0, z1 + 0.1]);
@@ -102,6 +103,7 @@ export class TeoFlat extends DistrictPlace {
     this.light.uRoom.value.set(0.024, 0.028, 0.037).addScaledVector(sky, 0.5);
     if (this.power) this.light.uRoom.value.add(new THREE.Vector3(0.1, 0.08, 0.055));
     shineIn(this.light, 0, sky); shineIn(this.light, 1, sky);
-    this.light.uLampLight.value[0]!.set(2.4, 1.7, 1.0).multiplyScalar(this.power ? 1 : 0);
+    const lamp = this.light.uLampLight.value[0]!.set(2.4, 1.7, 1.0).multiplyScalar(this.power ? 1 : 0), window = throughOpening(sky), open = this.doors[0]!.door.openness;
+    this.light.bounce!.shine([window, window, lamp], (source, room) => ((source === 1) === (room === 'bedroom') ? 1 : doorway(open)));
   }
 }

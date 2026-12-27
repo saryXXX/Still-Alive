@@ -1,4 +1,8 @@
 # Changelog
+## 0.19.0 (2026-12-27)
+- Daylight and lamplight bounce through the rooms: walls, floors and furniture pass on light and a little of their colour, in the flat, at Teo's, on the stairs and in both shops. Corners, undersides and rooms behind half-open doors are shaded as they should be. It follows the hour, the curtains, the doors, every lamp and the power cut.
+- Headlamps have a mirror and a bulb behind clear glass.
+
 ## 0.18.0 (2026-12-27)
 - Real cars: seven models with interiors, lamps, wheels and mirrors stand in the street, with dirt and dust of their own. A simpler shape is drawn far away.
 - Real people: four women and four men made from photographs, most with a mask. Never the same person twice at once, as long as there is somebody else.

@@ -29,6 +29,7 @@
 | News before a new run | `story/news.ts`, `world/news/`, `ui/NewsScreen.ts`, `audio/NewsSound.ts`, `balance/outbreak.ts` | Tested and verified in browser | game, city, voices |
 | Sound of the menu | `audio/MenuAmbience.ts`, `flash` in `world/MenuRoom.ts` | Tested, measured, not yet listened to | title, settings |
 | Volumes, hidden gauges | `ui/settings.ts`, `ui/SoundPanel.ts`, `ui/ConditionPanel.ts` | Tested and verified in browser | audio player, run screen, pause |
+| Bounced light | `world/bounce.ts`, `tools/bake-light.js`, `tools/keep.mjs` | Tests, verified in browser | room light, places |
 | Room light | `world/apartment/materials.ts`, `Apartment.relight` | Verified in browser | apartment |
 | Models and soft shapes | `world/apartment/models.ts`, `shapes.ts`, `tools/` | Verified in browser | apartment, city |
 | Automatic resolution | `core/AdaptiveResolution.ts` | Tested | game |

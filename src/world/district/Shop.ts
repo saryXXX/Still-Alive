@@ -4,11 +4,10 @@ import type { DayLight } from '../dayLight';
 import type { Shelf } from '../apartment/Frame';
 import { DOOR_TOP, type Opening } from '../apartment/Site';
 import { KERB } from './layout';
-import { createPlaceLight, setOpening, shineIn, skyLight } from './light';
+import { createPlaceLight, setOpening, shineIn, skyLight, throughOpening } from './light';
 import { DistrictPlace, type PlaceParts } from './Place';
-import type { Place } from '../../audio/hearing';
 
-export interface ShopPlan { name: Place & ('grocery' | 'pharmacy'); x: readonly [number, number]; z: readonly [number, number]; /** Height of the room. */ high: number; door: readonly [number, number]; windows: readonly (readonly [number, number])[]; /** The street lies north (-1) or south (1) of the shop. */ out: 1 | -1; paint: string; floor: string; }
+export interface ShopPlan { name: 'grocery' | 'pharmacy'; x: readonly [number, number]; z: readonly [number, number]; /** Height of the room. */ high: number; door: readonly [number, number]; windows: readonly (readonly [number, number])[]; /** The street lies north (-1) or south (1) of the shop. */ out: 1 | -1; paint: string; floor: string; }
 
 /** Boards of the steel shelves, by height, with the free space above each. */
 const BOARDS = [[0.59, 0.44], [1.06, 0.45], [1.54, 0.4]] as const;
@@ -23,7 +22,7 @@ export abstract class Shop extends DistrictPlace {
   protected readonly face: number;
 
   constructor(parts: PlaceParts, protected readonly plan: ShopPlan) {
-    super(parts, createPlaceLight([plan.x[0], KERB, plan.z[0]], [plan.x[1], KERB + plan.high, plan.z[1]]), [0, KERB, 0]);
+    super(parts, createPlaceLight([plan.x[0], KERB, plan.z[0]], [plan.x[1], KERB + plan.high, plan.z[1]], { place: plan.name }), [0, KERB, 0]);
     this.ceiling = plan.high;
     const { b } = this, [x0, x1] = plan.x, [z0, z1] = plan.z, { out, high } = plan;
     this.face = out < 0 ? z0 : z1;
@@ -122,5 +121,6 @@ export abstract class Shop extends DistrictPlace {
     // Houses across the road take away part of the sky.
     for (const i of [0, 1, 2]) shineIn(this.light, i, sky, 0.42);
     for (let i = 0; i < this.lampCount; i++) uLampLight.value[i]!.set(1.5, 1.6, 1.45).multiplyScalar(this.power ? 1 : 0);
+    this.light.bounce!.shine([throughOpening(sky, 0.42), uLampLight.value[0]!]);
   }
 }

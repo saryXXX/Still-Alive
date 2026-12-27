@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BOUNCED, Bounce, type BounceUniforms, type LitPlace } from '../bounce';
 import { CORNER, FRONT, WEST_HOUSE } from './layout';
 import { AIR, airUniforms, type AirUniforms } from '../air';
 import type { DayLight } from '../dayLight';
@@ -8,7 +9,9 @@ const OPENINGS = 3, LAMPS = 4;
 const vectors = (n: number) => ({ value: Array.from({ length: n }, () => new THREE.Vector3()) });
 
 /** Light of one place outside the flat: what bounces around, daylight through openings, and lamps. No lights of the 3D engine are used there. */
-export interface PlaceLight extends AirUniforms {
+export interface PlaceLight extends AirUniforms, Partial<BounceUniforms> {
+  /** Adds up the bounced light. Not under the open sky. */
+  bounce?: Bounce;
   /** Under the open sky. */
   outdoor: boolean;
   /** Corners in the world. */
@@ -25,14 +28,14 @@ export interface PlaceLight extends AirUniforms {
   uGain: THREE.IUniform<number>; uReady: THREE.IUniform<number>;
 }
 
-export function createPlaceLight(min: Vec3, max: Vec3, { outdoor = false, repeat = 0 } = {}): PlaceLight {
-  const v = () => ({ value: new THREE.Vector3() });
+export function createPlaceLight(min: Vec3, max: Vec3, { outdoor = false, repeat = 0, place }: { outdoor?: boolean; repeat?: number; place?: LitPlace } = {}): PlaceLight {
+  const bounce = place && new Bounce(place), v = () => ({ value: new THREE.Vector3() });
   return {
     outdoor, uMin: { value: new THREE.Vector3(...min) }, uMax: { value: new THREE.Vector3(...max) }, uRepeat: { value: repeat }, uRoom: v(),
     uOpenAt: vectors(OPENINGS), uOpenHalf: vectors(OPENINGS), uOpenTo: { value: Array.from({ length: OPENINGS }, () => new THREE.Vector3(0, 0, 1)) }, uOpenLight: vectors(OPENINGS),
     uLampAt: vectors(LAMPS), uLampLight: vectors(LAMPS),
     uContact: { value: null }, uContactArea: { value: new THREE.Vector4(min[0], min[2], max[0] - min[0], max[2] - min[2]) },
-    uHorizon: v(), uZenith: v(), uSun: v(), uAmbient: v(), uGain: { value: 1 }, uReady: { value: 1 }, ...airUniforms(),
+    uHorizon: v(), uZenith: v(), uSun: v(), uAmbient: v(), uGain: { value: 1 }, uReady: { value: 1 }, ...airUniforms(), ...(bounce && { bounce, ...bounce.uniforms }),
   };
 }
 
@@ -49,9 +52,12 @@ export function shineIn(light: PlaceLight, i: number, sky: THREE.Vector3, share 
   light.uOpenLight.value[i]!.copy(sky).multiplyScalar(11 * area * share);
 }
 
+/** The strength of the sky in an opening, as the bounced light counts it. */
+export const throughOpening = (sky: THREE.Vector3, share = 1): THREE.Vector3 => sky.clone().multiplyScalar(11 * share);
+
 /** About how bright it is at a point in the world, for the hands of the player. */
 export function lightAt(light: PlaceLight, p: THREE.Vector3): THREE.Vector3 {
-  const sum = light.uRoom.value.clone();
+  const sum = light.bounce?.at(p) ?? light.uRoom.value.clone();
   if (light.outdoor) sum.copy(light.uAmbient.value).multiplyScalar(1.45).addScaledVector(light.uSun.value, 0.3).multiplyScalar(0.9 * light.uGain.value);
   const wrap = (y: number) => { const r = light.uRepeat.value; return r ? y - r * Math.round(y / r) : y; };
   light.uOpenAt.value.forEach((at, i) => { sum.addScaledVector(light.uOpenLight.value[i]!, 0.45 / ((at.x - p.x) ** 2 + wrap(at.y - p.y) ** 2 + (at.z - p.z) ** 2 + 1.2)); });
@@ -95,9 +101,10 @@ const INSIDE = /* glsl */ `
 `;
 
 const INDOOR = /* glsl */ `
+  ${BOUNCED}
   vec3 placeLight(vec3 n) {
     vec3 p = vApartment + n * 0.06;
-    vec3 light = uRoom * (0.86 + 0.14 * n.y) + lamps(p, n);
+    vec3 light = uRoom * (1.0 - uBounceOn) * (0.86 + 0.14 * n.y) + lamps(p, n);
     for (int i = 0; i < ${OPENINGS}; i++) {
       if (uOpenLight[i].g <= 0.0) continue;
       vec3 to = toward(uOpenAt[i], p);
@@ -111,6 +118,7 @@ const INDOOR = /* glsl */ `
     vec4 k = 1.0 - 0.58 * (0.5 - 0.5 * vec4(n.x, -n.x, n.z, -n.z)) * exp(-d * 3.6);
     light *= k.x * k.y * k.z * k.w;
     if (uRepeat <= 0.0) light *= contactAt(p, n) * mix(0.75, 1.0, smoothstep(0.0, 0.35, uMax.y - p.y + (n.y < -0.5 ? 0.35 : 0.0)));
+    if (uBounceOn > 0.5) light += bounced(vApartment, n) * (uRepeat > 0.0 ? 1.0 : mix(1.0, contactAt(p, n), 0.75));
     return light;
   }
 
@@ -202,7 +210,7 @@ const OUTDOOR = /* glsl */ `
 
 /** Lets a standard material be lit by its place alone. */
 export function placeLit<T extends THREE.MeshStandardMaterial>(material: T, light: PlaceLight): T {
-  const { outdoor, ...uniforms } = light;
+  const { outdoor, bounce: _, ...uniforms } = light;
   // The far city is drawn without tone mapping, and the street has to match it.
   material.toneMapped = !outdoor;
   material.onBeforeCompile = (shader) => {

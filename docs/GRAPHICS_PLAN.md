@@ -14,7 +14,7 @@ Written 2026-12-27. The user chose these 29 techniques. "Now" is the state of 0.
 | Shadow maps | In the game: flat, street, houses; people on Beautiful | Sun and moon shadows in the street | G2 |
 | HDRI lighting | In the game outside. Rooms keep their own light | Street and rooms | G2 |
 | Golden hour lighting | In the game | Low sun with long shadows | G2 |
-| Global illumination | Partly: estimated by formula | Precomputed bounced light for rooms and shops | G2 |
+| Global illumination | In the game indoors: worked out once for every window and lamp, added up live. Outside by formula | Rooms, stairs and shops | G2 |
 | Ambient occlusion | In the game on Balanced and Beautiful | Everywhere, computed from the picture | G2 |
 | Colour grade | Partly: hour and weather. Illness is missing | Own mood for weather, night, illness | G2 |
 | Photogrammetry | Partly: photographed surfaces and some models | Scanned rubble, bricks, tyres, bark | G3 |
@@ -37,7 +37,7 @@ Written 2026-12-27. The user chose these 29 techniques. "Now" is the state of 0.
 | Phase | Build | Done when |
 |---|---|---|
 | **G1 Speed and quality levels** (built in 0.15.0; RTX 4060 not measured) | Three levels (low, medium, high), chosen by measuring and changeable by the player. Shows which graphics chip is used. Faster drawing | Low is faster than 0.14.0 on the Intel chip; the RTX 4060 is measured |
-| **G2 Light and sky** (built in 0.15.0 and 0.16.0, except global illumination) | See table | The same views before and after, at dawn, noon, evening, night, in rain and snow |
+| **G2 Light and sky** (built in 0.15.0, 0.16.0 and 0.19.0, except the mood for illness) | See table | The same views before and after, at dawn, noon, evening, night, in rain and snow |
 | **G3 Surfaces and nature** | See table | As above, and the first download stays small enough for a quick start |
 | **G4 Air and motion** (built in 0.17.0) | See table | As above, also with reduced motion |
 

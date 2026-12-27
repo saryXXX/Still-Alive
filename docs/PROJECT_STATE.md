@@ -1,11 +1,11 @@
 # Project state
 Updated 2026-12-27
 
-- **Online:** 0.18.0 (`main`) at https://saryxxx.github.io/Still-Alive/, published 2026-12-27
+- **Online:** 0.19.0 (`main`) at https://saryxxx.github.io/Still-Alive/, published 2026-12-27
 - **Milestone 1, playable survival prototype: built.** Phases done: 1 foundation, 2 difficulty core, 3 movement, 4 apartment and look rework, 5 items and inventory, plus eating animations, taps, power and water cuts, expiry dates, 6 needs, sleep and death, 7 saving and death rules, 8 opening and sound, 9 city district, 10 weather and seasons, 11 disease, 12 people, 13 balance and full test
 - **Milestone 2, a safe base: planned, not started.** Ten phases, 14 to 23, in `MILESTONE_2_PLAN.md`, waiting for approval
 - **Now:** playtest C by the user and a friend is still open (`CURRENT_TASK.md`). What works and what does not: `MILESTONE_1_STATUS.md`
-- **Next:** the rest of the 29 graphics techniques the user chose (`GRAPHICS_PLAN.md`), in tested parts that are published one by one, as the user asked. Built: G1, G4, and G2 without global illumination. Then phase 14, a light to carry
+- **Next:** the rest of the 29 graphics techniques the user chose (`GRAPHICS_PLAN.md`), in tested parts that are published one by one, as the user asked. Built: G1, G2 (without the mood for illness) and G4. Then phase 14, a light to carry
 - **Tools for Claude** (skill packs, Unity MCP): `TOOLS.md`
 
 ## Works

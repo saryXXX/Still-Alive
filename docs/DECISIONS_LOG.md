@@ -1,6 +1,7 @@
 # Decisions
 | Date | Decision | Why | Alternatives |
 |---|---|---|---|
+| 2026-12-27 | Bounced light is worked out once for each window and lamp alone, and added up while playing | Real bounces, still right for every hour, door, curtain and lamp, for 0.37 MB | One fixed light map; bounces while playing (too slow for the Intel chip) |
 | 2026-12-26 | Four difficulty levels plus Custom, Survivor as default | Players choose what death means | One fixed death rule |
 | 2026-12-26 | Options are ordered easiest to hardest, saves store the option index | One rule decides whether a change is "easier"; numbers can be retuned without breaking saves | Storing raw numbers |
 | 2026-12-26 | Death rule limits saving rules | Free saving would cancel out any death worse than a reload | Independent settings |

@@ -3,6 +3,7 @@ import { LAYER, type Physics, type Vec3 } from '../../physics/Physics';
 import { en } from '../../i18n/en';
 import { Belongings } from '../../inventory/Belongings';
 import type { DayLight } from '../dayLight';
+import { SOURCES, doorway } from '../bounce';
 import { HOME } from '../district/layout';
 import { hollow, type Colour } from './Builder';
 import { cushion, drape, duvet, garment, heap, piping, sleeve } from './shapes';
@@ -112,8 +113,28 @@ export class Apartment extends Site {
     share('living', 'kitchen', 0.35);
     for (const { door, rooms } of this.doors) if (isRoom(rooms[0]) && isRoom(rooms[1])) share(rooms[0], rooms[1], 0.015 + 0.16 * door.openness);
     ROOMS.forEach((room, i) => this.light.uRoom.value[i]!.copy(total[room]));
+    this.shineBounced();
     this.drawClock(this.powered ? time : '');
   }
+
+  /** Light that comes back from walls, floors and furniture, from every window and lamp as it is now. */
+  private shineBounced(): void {
+    const open = new Map<string, number>();
+    for (const { door, rooms } of this.doors) open.set(rooms[0], doorway(door.openness));
+    // All rooms meet in the hall.
+    const way = (from: string, to: string) => (from === to ? 1 : (from === 'hall' ? 1 : open.get(from)!) * (to === 'hall' ? 1 : open.get(to)!));
+    const dark = new THREE.Vector3(), rooms: string[] = [];
+    const lights = SOURCES.home.map((name) => {
+      const [room, what] = name.split('-') as [string, string | undefined];
+      rooms.push(room === 'kitchen' || room === 'tv' ? 'living' : room === 'bedside' ? 'bedroom' : room);
+      if (what === 'window') return this.light.uWindow.value[(['bedroom', 'living', 'kitchen'] as string[]).indexOf(room)]!;
+      if (name === 'tv') return this.tv.on ? new THREE.Vector3(0.22, 0.28, 0.35) : dark;
+      const lamp = this.lamps.find((one) => one.lamp.id === name)!.lamp, { r, g, b } = lamp.light.color;
+      return lamp.on ? new THREE.Vector3(r, g, b).multiplyScalar(lamp.power) : dark;
+    });
+    this.light.bounce.shine(lights, (source, room) => way(rooms[source]!, room));
+  }
+
 
   private powered = true;
 

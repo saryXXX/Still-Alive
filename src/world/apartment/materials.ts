@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { fetchPeople, pictures } from '../../people/bodies';
 import { fetchCars } from '../district/cars';
+import { BOUNCED, Bounce, loadBounce, type BounceUniforms } from '../bounce';
 import { placeLit, type PlaceLight } from '../district/light';
 import { fetchDistrict, laterTexture, loadModels, loadTexture, type ModelName, type Models } from './models';
 import * as paint from './textures';
@@ -22,7 +23,7 @@ export const WINDOWS = {
 } as const;
 
 /** Light that has bounced around the rooms. Shared by every material in the apartment. */
-export interface RoomLight {
+export interface RoomLight extends BounceUniforms {
   uOrigin: THREE.IUniform<THREE.Vector3>;
   /** Sky brightness coming through each window, curtains included. */
   uWindow: THREE.IUniform<THREE.Vector3[]>;
@@ -30,10 +31,13 @@ export interface RoomLight {
   uContact: THREE.IUniform<THREE.Texture | null>;
   /** Light on the player's hands while they are away from the flat, and 1 when it counts. */
   uAway: THREE.IUniform<THREE.Vector4>;
+  /** Not for the graphics card: adds up the bounced light. */
+  bounce: Bounce;
 }
 export type AnyLight = RoomLight | PlaceLight;
 
-export const createRoomLight = (origin: THREE.Vector3): RoomLight => ({
+export const createRoomLight = (origin: THREE.Vector3, bounce = new Bounce('home')): RoomLight => ({
+  bounce, ...bounce.uniforms,
   uOrigin: { value: origin },
   uWindow: { value: [0, 1, 2].map(() => new THREE.Vector3()) },
   uRoom: { value: ROOMS.map(() => new THREE.Vector3()) },
@@ -51,6 +55,7 @@ const LIGHT_FUNCTIONS = /* glsl */ `
   uniform vec3 uRoom[5];
   uniform sampler2D uContact;
   uniform vec4 uAway;
+  ${BOUNCED}
 
   /** Soft light from a window of the given centre and size. */
   vec3 windowLight(vec3 p, vec3 n, vec4 w, vec3 sky) {
@@ -63,7 +68,7 @@ const LIGHT_FUNCTIONS = /* glsl */ `
     float facing = max(0.12 + 0.88 * dot(n, dir), 0.0);
     float leaving = max(-dir.z, 0.0);
     // The wall around a window sees nothing of its own window, only the lit room in front of it.
-    float returned = 0.0245 * max(n.z, 0.0);
+    float returned = 0.0245 * max(n.z, 0.0) * (1.0 - uBounceOn);
     return sky * w.z * w.w * (facing * (0.15 + 0.85 * leaving) / (d2 + 1.1) + returned);
   }
 
@@ -90,23 +95,27 @@ const LIGHT_FUNCTIONS = /* glsl */ `
     if (uAway.w > 0.5) return uAway.rgb * (0.8 + 0.3 * n.y);
     vec3 p = vApartment - uOrigin + n * 0.06;
     vec3 light;
+    float simple = 1.0 - uBounceOn;
     if (p.z < 4.25) {
-      if (p.x < 3.85) light = uRoom[0] + windowLight(p, n, ${size[0]}, uWindow[0]);
+      if (p.x < 3.85) light = simple * uRoom[0] + windowLight(p, n, ${size[0]}, uWindow[0]);
       else {
         // The living room and kitchen share a wide opening, so their light blends across it.
         float kitchen = smoothstep(7.3, 8.6, p.x);
-        light = mix(uRoom[1], uRoom[2], kitchen)
+        light = simple * mix(uRoom[1], uRoom[2], kitchen)
           + windowLight(p, n, ${size[1]}, uWindow[1]) * (1.0 - 0.75 * kitchen)
           + windowLight(p, n, ${size[2]}, uWindow[2]) * (0.2 + 0.8 * kitchen);
       }
-    } else light = p.x < 2.65 ? uRoom[3] : uRoom[4];
+    } else light = simple * (p.x < 2.65 ? uRoom[3] : uRoom[4]);
     // Bounced light mostly comes from above and is weaker in corners and under furniture.
     light *= 0.88 + 0.12 * n.y;
     float contact = texture2D(uContact, vec2(p.x / 10.4, 1.0 - p.z / 7.0)).r;
     float open = mix(contact, 1.0, smoothstep(0.02, n.y > 0.5 ? 0.12 : 0.7, p.y));
     float ceiling = mix(0.72, 1.0, smoothstep(0.0, 0.35, 2.7 - p.y + (n.y < -0.5 ? 0.35 : 0.0)));
     vec4 room = p.z < 4.25 ? (p.x < 3.85 ? vec4(0.0, 3.8, 0.0, 4.2) : vec4(3.9, 10.4, 0.0, 4.2)) : (p.x < 2.65 ? vec4(0.0, 2.6, 4.3, 7.0) : vec4(2.7, 10.4, 4.3, ${HALL_SOUTH.toFixed(2)}));
-    return light * open * ceiling * corner(p, n, room);
+    light *= open * ceiling * corner(p, n, room);
+    // Bounced light knows the corners already. Only the thin shade right under things is missing.
+    if (uBounceOn > 0.5) light += bounced(vApartment, n) * mix(1.0, open, 0.75);
+    return light;
   }
 
   /** What a shiny surface mirrors: the bright windows, and the room around them. */
@@ -129,7 +138,8 @@ export function lit<T extends THREE.MeshStandardMaterial>(material: T, light: An
   // Shadows start at the near face, so light cannot creep around the far edge of a thin wall.
   material.shadowSide = material.side === THREE.DoubleSide ? THREE.DoubleSide : THREE.FrontSide;
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, light);
+    const { bounce: _, ...uniforms } = light;
+    Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vApartment;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvApartment = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -171,7 +181,7 @@ async function loadSurface(name: Photo): Promise<SurfaceMaps> {
 /** Everything the apartment looks need. Starts loading behind the title screen. */
 export async function loadLibrary(): Promise<Library> {
   const names = Object.keys(PHOTOS) as Photo[];
-  const [models, ...maps] = await Promise.all([loadModels(), ...names.map(loadSurface)]);
+  const [models, ...maps] = await Promise.all([loadModels(), ...names.map(loadSurface), loadBounce()]);
   pictures(); // Has to be known before the pictures are fetched.
   const district = Promise.all([fetchDistrict(models), fetchCars(), fetchPeople()]).then(() => {});
   district.catch(() => {}); // Reported when somebody goes there.

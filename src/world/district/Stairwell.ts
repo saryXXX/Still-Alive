@@ -9,7 +9,7 @@ import { Letterbox, Locked, Reply } from '../apartment/interactables';
 import { DOOR_TOP } from '../apartment/Site';
 import { FLOORS, HOME, KERB, STAIRS as S, STOREY, TEO } from './layout';
 import { picture } from '../apartment/textures';
-import { createPlaceLight, placeLit, setOpening, shineIn, skyLight } from './light';
+import { createPlaceLight, placeLit, setOpening, shineIn, skyLight, throughOpening } from './light';
 import { DistrictPlace, letters, weather, type PlaceParts } from './Place';
 
 const HALF = STOREY / 2, STEPS = 10, TREAD = (S.turn - S.landing) / (STEPS - 1), RISE = HALF / STEPS;
@@ -38,7 +38,7 @@ export class Stairwell extends DistrictPlace {
   private tiled: THREE.MeshStandardMaterial | null = null;
 
   constructor(parts: PlaceParts) {
-    super(parts, createPlaceLight([HOME[0] + WEST, KERB, NORTH], [HOME[0] + EAST, HOME[1] + 3, SOUTH], { repeat: STOREY }), HOME);
+    super(parts, createPlaceLight([HOME[0] + WEST, KERB, NORTH], [HOME[0] + EAST, HOME[1] + 3, SOUTH], { repeat: STOREY, place: 'stairs' }), HOME);
     const { b } = this;
     this.rib();
     const typical = b.detached(() => this.floor(false)), ninth = b.detached(() => this.floor(true));
@@ -470,6 +470,7 @@ export class Stairwell extends DistrictPlace {
     this.frosted.emissive.setRGB(sky.x, sky.y, sky.z);
     this.frosted.emissiveIntensity = 0.9;
     for (const i of [0, 1]) this.light.uLampLight.value[i]!.set(2.6, 1.95, 1.25).multiplyScalar(this.power ? 1 : 0);
+    this.light.bounce!.shine([throughOpening(sky, 0.55), ...this.light.uLampLight.value.slice(0, 2)]);
   }
 
   /** The nearest place on a level floor, for someone who fell on the stairs. */

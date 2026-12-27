@@ -278,7 +278,7 @@ export class Airborne {
   private readonly street: THREE.Mesh[] = [];
 
   constructor(light: PlaceLight) {
-    const { outdoor: _, ...outside } = light, all: Uniforms = { ...outside, uTime: this.time, uWind: this.wind, uBlown: this.blown, uEyes: this.eyes, uNight: this.night };
+    const { outdoor: _, bounce: _none, ...outside } = light, all: Uniforms = { ...outside, uTime: this.time, uWind: this.wind, uBlown: this.blown, uEyes: this.eyes, uNight: this.night };
     const make = <G extends THREE.BufferGeometry>(geometry: G, vertexShader: string, fragmentShader: string, own: Uniforms = {}, options: THREE.ShaderMaterialParameters = {}): THREE.Mesh<G> => {
       const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...all, ...own }, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...options }));
       mesh.frustumCulled = false;
