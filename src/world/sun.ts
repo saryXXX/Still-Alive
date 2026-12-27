@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LAYERS } from './layers';
 
 /** Light that comes from one side: the sun by day, the moon by night. */
 export interface Beam { /** From the ground to the light, one metre long. */ to: readonly [number, number, number]; /** 0 while it rises or sets, 1 above the roofs. */ strength: number; moon: boolean; }
@@ -61,7 +62,7 @@ export const SUN_SHADE = /* glsl */ `
 `;
 
 /** What throws shadows outside, and people, who are only drawn there when the computer is quick. */
-export const CASTS = 4, CASTS_LIVING = 5;
+export const CASTS = LAYERS.casts, CASTS_LIVING = LAYERS.castsLiving;
 /** Pushed back a little where a surface lies flat to the light, so that nothing throws a shadow on itself. */
 export const OUTLINE = { side: THREE.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 2.6, polygonOffsetUnits: 4 } as const;
 /** The street with the houses around it. World coordinates. */

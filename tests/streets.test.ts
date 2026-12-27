@@ -42,16 +42,33 @@ describe('the way out', () => {
     }
   }, 60_000);
 
+  it('lets somebody stand still on the stairs, at any step and after walking', () => {
+    toLanding();
+    go([12.4, 5.15]);
+    for (const seconds of [0.5, 0.4, 0.3]) {
+      for (let i = 0; i < seconds * 60; i++) run.update(FIXED_STEP, { ...NO_INPUT, forward: 1 }, -Math.PI / 2, 0);
+      for (let i = 0; i < 40; i++) run.update(FIXED_STEP, NO_INPUT, 0, 0);
+      const { x, y, z } = run.player.position;
+      expect(run.at[1]).toBeLessThan(-0.05);
+      for (let i = 0; i < 600; i++) run.update(FIXED_STEP, NO_INPUT, 0, 0);
+      expect(Math.hypot(run.player.position.x - x, run.player.position.y - y, run.player.position.z - z)).toBeLessThan(0.001);
+    }
+  }, 30_000);
+
   it('opens Teo\u2019s flat only for someone with the key behind the letterbox', () => {
     toLanding();
     go([11.6, 5.2]);
+    expect(run.errand).toBeNull();
     const door = run.thing('teo-door')!;
     expect(door.use(run.player)).toEqual({ say: expect.stringContaining('key') });
+    expect(run.errand).toBe('key');
     go([11.4, 6.9]);
     expect(lookAt(10.63, 1.01, 7.06)).toBe('letterbox-9a');
     expect(run.use()).toEqual({ say: expect.stringContaining('9B') });
+    expect(run.errand).toBe('door');
     go([11.6, 5.4]);
     open('teo-door');
+    expect(run.errand).toBeNull();
     go([11.65, 3.4]);
     expect(run.here).toBe('teo');
     open('teo-bedroom-door');

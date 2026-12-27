@@ -823,8 +823,8 @@ export class Apartment extends Site {
         b.tube('metal', '#d2ccba', [10.408, y + 0.017, 4.7], 0.15, 0.008, 0.008, { turn: [Math.PI / 2, 0, 0], touch: false });
       }
     });
-    b.physics.addBox([0, 0.03, -0.896], [0.05, DOOR_TOP, 0], LAYER.walk, undefined, part.body);
-    const front = new Hinge('front-door', 'frontDoor', { part, origin: b.origin, leaf: [0, -0.896], angle: 1.5, pushes: true });
+    const bar = b.physics.addBox([0, 0.03, -0.896], [0.05, DOOR_TOP, 0], LAYER.walk, undefined, part.body);
+    const front = new Hinge('front-door', 'frontDoor', { part, origin: b.origin, leaf: [0, -0.896], angle: 1.5, pushes: true, bar });
     leave.thing = this.add(front);
     this.doors.push({ door: front, rooms: ['hall', 'stairs'] });
     b.box('carpet', '#6a5a45', [9.6, 0.001, 4.72], [10.25, 0.018, 5.44], { round: 0.008, touch: false });

@@ -66,8 +66,8 @@ export class RunScreen implements Screen {
     }
     this.refreshCondition();
     this.element.classList.toggle('free', !locked);
-    const { call, story } = this.run, next = this.settings.goals ? story.goal : null;
-    const goal = call.phase === 'ringing' ? en.call.ringing : call.active ? en.call.talking : next ? en.goals[next] : '';
+    const { call, story } = this.run, next = this.settings.goals ? story.goal : null, errand = this.settings.goals ? this.run.errand : null;
+    const goal = call.phase === 'ringing' ? en.call.ringing : call.active ? en.call.talking : errand ? en.errands[errand] : next ? en.goals[next] : '';
     if (this.goal.textContent !== goal) this.goal.textContent = goal;
     const nadia = call.speaking;
     const someone = this.run.people.speaker;

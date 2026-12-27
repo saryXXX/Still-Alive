@@ -1,5 +1,6 @@
 # Current task: playtest C
-Status: 0.17.0 is online with fog banks, light shafts, smoke, wind and motion blur (G4). Waiting for what the user sees. Next part: bounced light in rooms (rest of G2), then G3, which needs downloads: show the list and sizes first.
+Status: 0.17.1 is online with the urgent fixes from the first playtest of 0.17.0 (vanishing furniture, doors, stairs, key to 9B). Still open from that playtest, in this order: a better stairwell, doors and ground floor (one looks through a gap under the last flight), cars that look real, people and their animations.
+After that: bounced light in rooms (rest of G2, begun, kept in a git stash named "room light in progress"), then G3, which needs downloads: show the list and sizes first.
 
 To see a later day in the development build: open `/?day=60`. The run starts on that day at 07:00, with food aged as if the days had passed.
 

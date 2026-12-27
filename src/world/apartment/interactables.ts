@@ -25,7 +25,9 @@ export abstract class Interactable {
   constructor(readonly id: string, readonly name: ThingName) {}
   /** Container behind this door or in this drawer. */
   storage: string | null = null;
-  get label(): string { return en.things[this.name]; }
+  /** A name of its own, such as the number on a door. */
+  title = '';
+  get label(): string { return this.title || en.things[this.name]; }
   abstract get verb(): string;
   abstract use(player: Walker): UseResult;
   /** Makes a sound where this is. The apartment connects it. */
@@ -73,7 +75,8 @@ export abstract class Openable extends Interactable {
     const step = seconds / this.seconds;
     this.amount = target > before ? Math.min(1, before + step) : Math.max(0, before - step);
     this.pose();
-    if (!this.makeRoom(player)) {
+    // Only a closing leaf waits for somebody in the way. An open one stops nobody, so opening can go on.
+    if (!this.makeRoom(player) && !this.open) {
       this.amount = before;
       this.pose();
       // Someone is wedged behind it: swing back instead of holding them there.
@@ -109,50 +112,33 @@ interface HingeOptions {
   leaf: readonly [number, number];
   /** Open angle in radians. */
   angle: number;
-  /** Swings away from whoever opens it. */
-  bothWays?: boolean;
   /** True for tall leaves, which push the player instead of passing through. */
   pushes?: boolean;
+  /** Keeps people out while it is closed. */
+  bar?: RAPIER.Collider;
 }
 
 export class Hinge extends Openable {
-  private angle: number;
-
   constructor(id: string, name: ThingName, private readonly options: HingeOptions) {
     super(id, name);
-    this.angle = options.angle;
     this.seconds = options.pushes ? 0.62 : 0.4;
     this.at = options.part.pivot;
   }
 
   get leaf(): Part['group'] { return this.options.part.group; }
 
-  override use(player: Walker): UseResult {
-    if (this.options.bothWays && this.amount === 0) {
-      const { leaf, origin, part, angle } = this.options;
-      const side = leaf[1] * (player.position.x - origin[0] - part.pivot[0]) - leaf[0] * (player.position.z - origin[2] - part.pivot[2]);
-      this.angle = side > 0 ? -angle : angle;
-    }
-    return super.use(player);
-  }
-
-  /** Room doors swing both ways, so the side is part of it. */
-  override get state(): number { return this.open ? Math.sign(this.angle) : 0; }
-  override set state(value: number) {
-    if (this.options.bothWays && value) this.angle = Math.sign(value) * Math.abs(this.angle);
-    super.state = value;
-  }
-
   protected pose(): void {
-    const turn = this.angle * this.openness;
-    const { group, body } = this.options.part;
+    const turn = this.options.angle * this.openness;
+    const { bar, part: { group, body } } = this.options;
     group.rotation.y = turn;
     body.setRotation({ x: 0, y: Math.sin(turn / 2), z: 0, w: Math.cos(turn / 2) }, true);
+    // Nobody gets caught on a door that stands open.
+    bar?.setEnabled(this.openness < 0.35);
   }
 
   private overlap(player: Walker): { x: number; z: number; depth: number } {
     const { leaf, origin, part } = this.options;
-    const turn = this.angle * this.openness;
+    const turn = this.options.angle * this.openness;
     const dx = leaf[0] * Math.cos(turn) + leaf[1] * Math.sin(turn);
     const dz = -leaf[0] * Math.sin(turn) + leaf[1] * Math.cos(turn);
     const px = player.position.x - origin[0] - part.pivot[0];
@@ -334,6 +320,8 @@ export class Shelving extends Interactable {
 /** The letterbox of 9A. Teo's spare key lies behind it. */
 export class Letterbox extends Interactable {
   taken = false;
+  /** The key has opened the door it belongs to. */
+  used = false;
   constructor(id: string) { super(id, 'letterbox'); }
   get verb(): string { return this.taken ? en.verbs.lookAt : en.verbs.reachInto; }
   use(): UseResult {
@@ -342,16 +330,21 @@ export class Letterbox extends Interactable {
     this.taken = true;
     return { say };
   }
-  override get state(): number { return this.taken ? 1 : 0; }
-  override set state(value: number) { this.taken = value !== 0; }
+  override get state(): number { return this.used ? 2 : this.taken ? 1 : 0; }
+  override set state(value: number) { this.taken = value !== 0; this.used = value === 2; }
 }
 
 /** A door that needs a key. Once open it is like any other. */
 export class Locked extends Hinge {
+  /** Somebody has found it locked. */
+  tried = false;
+  /** Called whenever the key turns. */
+  unlocked: () => void = () => {};
   constructor(private readonly free: () => boolean, private readonly refusal: string, ...rest: ConstructorParameters<typeof Hinge>) { super(...rest); }
   override get verb(): string { return this.free() ? super.verb : en.verbs.try; }
   override use(player: Walker): UseResult {
-    if (this.free()) return super.use(player);
+    if (this.free()) { this.unlocked(); return super.use(player); }
+    this.tried = true;
     this.noise('locked');
     return { say: this.refusal };
   }

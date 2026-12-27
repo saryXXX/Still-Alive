@@ -1,0 +1,65 @@
+import * as THREE from 'three';
+import { LAYERS } from './layers';
+
+/** Pieces and pictures that are sent to the graphics card before each drawing. */
+const EACH = { meshes: 5, corners: 60_000 } as const;
+
+/** Sends places nobody has seen yet to the graphics card, a little before each drawing, so that the first look at them does not stutter. */
+export class Warmer {
+  private readonly textures: THREE.Texture[];
+  private readonly meshes: THREE.Mesh[] = [];
+  private readonly eyes = new THREE.PerspectiveCamera();
+
+  constructor(roots: readonly THREE.Object3D[]) {
+    const textures = new Set<THREE.Texture>(), known = new Set<unknown>();
+    for (const root of roots) root.traverse((object) => {
+      if (!(object instanceof THREE.Mesh) || Array.isArray(object.material)) return;
+      for (const value of Object.values(object.material as object)) if (value instanceof THREE.Texture) textures.add(value);
+      // Shapes and materials that are used in many places are only sent once.
+      if (known.has(object.geometry) && known.has(object.material)) return;
+      known.add(object.geometry).add(object.material);
+      this.meshes.push(object);
+    });
+    this.textures = [...textures];
+    this.eyes.layers.set(LAYERS.warm);
+  }
+
+  get done(): boolean { return !this.textures.length && !this.meshes.length; }
+
+  /** Call right before a drawing that clears what this leaves behind in one corner. */
+  step(renderer: THREE.WebGLRenderer, scene: THREE.Scene, target: THREE.WebGLRenderTarget | null): void {
+    const texture = this.textures.pop();
+    if (texture) return void renderer.initTexture(texture);
+    const now: THREE.Mesh[] = [];
+    let corners = 0;
+    while (this.meshes.length && now.length < EACH.meshes && corners < EACH.corners) {
+      const mesh = this.meshes.pop()!;
+      corners += mesh.geometry.getAttribute('position')?.count ?? 0;
+      now.push(mesh);
+    }
+    if (!now.length) return;
+    const before = now.map(({ layers, frustumCulled }) => ({ mask: layers.mask, frustumCulled })), shown = new Map<THREE.Object3D, boolean>();
+    // The same lamps as in the real drawing, or everything would be built a second time for a room without them.
+    const lamps: THREE.Light[] = [];
+    scene.traverse((object) => { if (object instanceof THREE.Light) { lamps.push(object); object.layers.enable(LAYERS.warm); } });
+    now.forEach((mesh) => {
+      mesh.layers.enable(LAYERS.warm);
+      mesh.frustumCulled = false;
+      for (let up: THREE.Object3D | null = mesh; up; up = up.parent) if (!shown.has(up)) { shown.set(up, up.visible); up.visible = true; }
+    });
+    const { shadowMap } = renderer, { autoUpdate, needsUpdate } = shadowMap, { background } = scene, view = renderer.getViewport(new THREE.Vector4()), old = renderer.getRenderTarget();
+    Object.assign(shadowMap, { autoUpdate: false, needsUpdate: false });
+    scene.background = null;
+    renderer.setRenderTarget(target);
+    if (target) target.viewport.set(0, 0, 2, 2); else renderer.setViewport(0, 0, 2, 2);
+    renderer.setRenderTarget(target);
+    renderer.render(scene, this.eyes);
+    if (target) target.viewport.set(0, 0, target.width, target.height); else renderer.setViewport(view);
+    renderer.setRenderTarget(old);
+    scene.background = background;
+    Object.assign(shadowMap, { autoUpdate, needsUpdate });
+    shown.forEach((visible, object) => { object.visible = visible; });
+    lamps.forEach((lamp) => lamp.layers.disable(LAYERS.warm));
+    now.forEach((mesh, i) => { mesh.layers.mask = before[i]!.mask; mesh.frustumCulled = before[i]!.frustumCulled; });
+  }
+}

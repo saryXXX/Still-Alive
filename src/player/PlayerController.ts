@@ -31,6 +31,9 @@ export class PlayerController {
   /** As the player faces: turning while walking changes the way at once, without sliding. */
   private pace = { side: 0, forward: 0 };
   private falling = 0;
+  private grounded = false;
+  /** Moments that the feet have been on a floor without a step. */
+  private settled = 0;
   private readonly body: RAPIER.RigidBody;
   private readonly collider: RAPIER.Collider;
   private readonly controller: RAPIER.KinematicCharacterController;
@@ -67,8 +70,13 @@ export class PlayerController {
     this.falling = Math.max(this.falling - 9.81 * seconds, -25);
 
     const x = own.side * Math.cos(yaw) - own.forward * Math.sin(yaw), z = -own.side * Math.sin(yaw) - own.forward * Math.cos(yaw);
-    const moved = this.move(x * seconds, this.falling * seconds, z * seconds);
-    if (this.controller.computedGrounded()) this.falling = 0;
+    // Someone who stands still stays where they are, also on a slope, down which the weight would push them bit by bit.
+    this.settled = this.grounded && !side && !forward && Math.hypot(own.side, own.forward) < 0.03 ? this.settled + 1 : 0;
+    // The first moments still let the feet come down to the floor.
+    const resting = this.settled > 6 && this.hasFloor();
+    const moved = resting ? { x: 0, y: 0, z: 0 } : this.move(x * seconds, this.falling * seconds, z * seconds);
+    if (resting) this.falling = 0;
+    else if (this.grounded = this.controller.computedGrounded()) this.falling = 0;
     this.speed = Math.hypot(moved.x, moved.z) / seconds;
     this.moving.x = moved.x / seconds;
     this.moving.z = moved.z / seconds;
@@ -88,6 +96,8 @@ export class PlayerController {
     Object.assign(this.position, { x, y, z });
     this.pace = { side: 0, forward: 0 };
     this.falling = 0;
+    this.grounded = false;
+    this.settled = 0;
     this.crouching = crouch;
     this.collider.setHalfHeight(this.halfHeight(this.height));
     this.eyeHeight = this.height - M.eyeDrop;
@@ -143,6 +153,12 @@ export class PlayerController {
     this.crouching = wanted;
     this.collider.setHalfHeight(this.halfHeight(this.height));
     this.place();
+  }
+
+  /** Something still carries the feet. */
+  private hasFloor(): boolean {
+    const { x, y, z } = this.position;
+    return this.physics.floorBelow([x, y + 0.4, z], 0.4 + 2 * SKIN + M.radius * 0.3) !== null;
   }
 
   private canStand(): boolean {

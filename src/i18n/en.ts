@@ -376,8 +376,10 @@ export const en = {
   neighbourDoors: ['Locked. You knock, and nobody answers.', 'Something heavy stands behind it. It does not move.', 'You listen for a while. Nothing.', 'Locked. The bell is dead too.'],
   clothDoor: 'A cloth hangs on the handle. You leave this one closed.',
   lift: 'The lift has not come for weeks.',
-  teoLocked: 'Locked. Teo\u2019s note said something about a spare key.',
-  foundKey: 'Your fingers find a key on the mat. The tag says 9B.',
+  flatDoor: (flat: string) => `door of ${flat}`,
+  teoLocked: 'Locked. This is Teo\u2019s flat. His spare key lies behind the letterbox of 9A, the door with the cloth on the handle.',
+  foundKey: 'You reach through the slot and your fingers find a key on the mat. The tag says 9B: Teo\u2019s door, next to the stairs going down.',
+  errands: { key: 'Teo\u2019s spare key fell behind the letterbox of 9A. Reach through the brass slot in that door.', door: 'You have Teo\u2019s key. Open the door of 9B.' },
   letterboxEmpty: 'Dark, and a smell you do not want to know. Nothing else is in reach.',
   barrier: 'Concrete, wire, and floodlights further on. Nobody gets through here on foot.',
   notes: {

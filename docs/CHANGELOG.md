@@ -1,4 +1,12 @@
 # Changelog
+## 0.17.1 (2026-12-27)
+Fixes from the playtest:
+- Furniture, paintings and curtains no longer vanish, and light no longer flickers, while the hands or the phone can be seen (walking, running, using things). Broken since 0.15.0.
+- Doors open into the rooms, out of the narrow hall, and an open door no longer blocks anyone.
+- Standing still on the stairs, the player stays where they are.
+- Going down the stairs no longer stutters: places nobody has seen yet are prepared bit by bit beforehand.
+- The key from the letterbox: every flat on the stairs has a number plate, the key says which door it opens and where that is, and a line on the screen says what is left to do.
+
 ## 0.17.0 (2026-12-27)
 - Fog has depth: it lies low and drifts through the street in banks.
 - Sunlight breaks over the roofs in shafts, most of all in mist (Balanced and Beautiful). Street lamps have a halo that grows with fog.

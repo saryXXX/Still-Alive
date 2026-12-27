@@ -71,7 +71,7 @@ export abstract class Shop extends DistrictPlace {
     bar(x0, 0, x0 + 0.04, GLASS_TOP); bar(x1 - 0.02, 0, x1, GLASS_TOP); bar(split - 0.04, 0, split, DOOR_TOP); bar(x0, DOOR_TOP, x1, DOOR_TOP + 0.06);
     b.box('glass', '#b9ccd2', ...this.span(x0 + 0.04, DOOR_TOP + 0.06, 0.068, x1 - 0.02, GLASS_TOP, 0.072));
     if (split - x0 > 0.15) { b.box('glass', '#b9ccd2', ...this.span(x0 + 0.04, 0.05, 0.068, split - 0.04, DOOR_TOP, 0.072)); bar(x0, 0, split, 0.06); b.solid(...this.span(x0, 0, 0.02, split - 0.01, DOOR_TOP, 0.12)); }
-    this.door(`${name}-door`, 'x', this.at(0, 0, 0.07)[2], split, x1 - 0.02, [name, 'street'], { colour: dark, material: 'metal', name: 'shopDoor', glass: true });
+    this.door(`${name}-door`, 'x', this.at(0, 0, 0.07)[2], split, x1 - 0.02, [name, 'street'], { colour: dark, material: 'metal', name: 'shopDoor', glass: true, into: -this.plan.out as 1 | -1 });
   }
 
   /** Steel shelves against (x, z), looking toward `side`. With an id they can be searched. */

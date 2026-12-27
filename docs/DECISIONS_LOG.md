@@ -105,3 +105,6 @@
 | 2026-12-27 | Skies are 2048 pixels wide and arrive after the flat | 0.24 MB instead of 146, and no longer wait at the start. Until then the sky is painted | Full size, or loading before the game starts |
 | 2026-12-27 | Light shafts are drawn outside only | The windows of the flat face north, so the sun never shines straight in | Shafts at home that the sun could not make |
 | 2026-12-27 | Fast has no shafts and no motion blur | Both need the finishing step that Fast leaves out. Fog hides about the same on each level | The finishing step on every level |
+| 2026-12-27 | Every drawing layer has a name in one list, `src/world/layers.ts` | Two features used the same number, and furniture vanished whenever hands were drawn. A test now refuses doubles | Numbers where they are used |
+| 2026-12-27 | Room doors always open into the room, and a leaf that stands open blocks nobody. Replaces the swing away from the player | The hall is 1.6 m wide: the leaf filled it and came back at whoever stood there | A wider hall, planned as well |
+| 2026-12-27 | Unseen places go to the graphics card a few pieces per picture | The first look at the street took up to 0.7 s | All at once while loading, which makes everyone wait longer |

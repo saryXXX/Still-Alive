@@ -1,4 +1,14 @@
 # Testing log
+## 2026-12-27, version 0.17.1: fixes from the playtest (branch `fix-0.17.1`)
+| Check | Result |
+|---|---|
+| Type check, production build | Pass |
+| Unit tests | 344 of 344 pass |
+| Bedroom and hall on Beautiful, with and without a hand in the picture | Same furniture, same light |
+| Number plates on the ninth floor | Readable |
+| Walk by script from the ninth floor to the lobby, Balanced, Intel UHD | Slowest picture 63 ms instead of 367 (once 742), middle 12 ms instead of 20 |
+
+**Not tested:** the RTX 4060, Firefox, Safari, a walk with real mouse and keyboard.
 ## 2026-12-27, version 0.17.0: fog, beams, smoke, wind, motion blur (branch `graphics-3-air`)
 | Check | Result |
 |---|---|

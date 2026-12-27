@@ -1,3 +1,4 @@
+import { Warmer } from '../world/warm';
 import { Crowd } from '../people/Crowd';
 import * as THREE from 'three';
 import { DEFAULT_LEVEL, choicesFor, type Choices, type DifficultyProfile } from '../balance/difficulty';
@@ -135,6 +136,7 @@ export class Game {
   private meal: MealView | null = null;
   private falling: Precipitation | null = null;
   private airborne: Airborne | null = null;
+  private warmer: Warmer | null = null;
   private readonly flashes = new Flashes();
   private flash = 0;
   private cityPower = CITY_POWER;
@@ -255,6 +257,7 @@ export class Game {
       if (this.airborne) this.backdrop.scene.remove(this.airborne.root);
       this.airborne?.dispose();
       this.airborne = null;
+      this.warmer = null;
       this.backdrop.weather(null);
       this.run.dispose();
     }
@@ -406,6 +409,9 @@ export class Game {
     await progress.begin('hands');
     this.meal.prepare(this.renderer, this.eyes);
     for (const kind of ITEM_KINDS) this.icon(kind);
+    // Its pictures and models may still be on their way.
+    this.warmer = null;
+    library.district.then(() => { if (this.run === run) this.warmer = new Warmer([run.district.root, this.crowd!.root]); }, () => {});
     this.sounds = new Soundscape(run, this.audio, {
       onCough: () => { if (!this.heardCough) { this.heardCough = true; runView.say(en.coughing); } },
     });
@@ -855,6 +861,7 @@ export class Game {
     const quality = QUALITY[this.level], still = this.reducedMotion.matches, { streetSeen } = run.district, beam = beamAt(run.clock.hours, daylightAt(run.clock.totalMinutes));
     this.airborne?.update(run.sky, eyes.position, { days: run.clock.totalMinutes / 1440 + 1, night: Math.max(0, 1 - day.ambient[1] / 0.09), streetSeen, home: !run.here, daylight: this.sunlit.set(...day.horizon).multiplyScalar(0.8) }, passed, still);
     if (streetSeen) this.sunShadows.update(renderer, backdrop.scene, beam, seconds, quality.sunEvery);
+    if (!this.paused && this.warmer && !this.warmer.done) this.warmer.step(renderer, backdrop.scene, this.finish?.picture ?? null);
     if (this.finish) this.finish.render(renderer, backdrop.scene, eyes, gradeFor(day, run.sky, run.here !== 'street'), {
       fog: run.here === 'street' ? Math.min(1, run.sky.fog + run.sky.snow * 0.5) : 0,
       beams: run.here === 'street' ? beamsIn(run.sky, beam.to[1], beam.strength) : 0, beamColour: day.sun,

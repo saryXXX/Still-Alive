@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { LAYERS } from './layers';
 
 /** Everything solid, once for things seen from one side and once for things seen from both. */
-const ONE_SIDED = 6, TWO_SIDED = 7;
+const { oneSided: ONE_SIDED, twoSided: TWO_SIDED } = LAYERS;
 const plain = (side: THREE.Side) => new THREE.MeshBasicMaterial({ side, colorWrite: false });
 const PASSES = [[ONE_SIDED, plain(THREE.FrontSide)], [TWO_SIDED, plain(THREE.DoubleSide)]] as const;
 

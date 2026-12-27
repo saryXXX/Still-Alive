@@ -186,6 +186,8 @@ export class Run {
   /** 0 closed to 1 open. */
   get frontDoor(): number { return (this.thing('front-door') as Openable).openness; }
   get here(): Place { return this.placeAt(this.at); }
+  /** Something to do on this landing. */
+  get errand() { return this.here === 'stairs' && this.at[1] > -1.6 ? this.district.stairs.errand : null; }
   /** Ways that sound can take. */
   get passages(): Passage[] { return [...this.apartment.passages, ...this.district.passages]; }
   /** Everyone the player used to be, in the order they died. */

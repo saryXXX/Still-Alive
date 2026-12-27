@@ -25,7 +25,7 @@ export const metal = (colour: Colour): Finish => ({ material: 'metal', colour })
 const TRIM = '#e4dfd3', OUTSIDE = '#6f6a64';
 
 export interface Opening { from: number; to: number; y0: number; y1: number; }
-interface DoorOptions { floor?: number; colour?: Colour; material?: MaterialName; name?: ThingName; glass?: boolean; make?: (...all: ConstructorParameters<typeof Hinge>) => Hinge; }
+interface DoorOptions { /** 1 opens to the south or west, -1 to the north or east. Doors in a wall along X open to the north unless told otherwise, others to the west. */ into?: 1 | -1; floor?: number; colour?: Colour; material?: MaterialName; name?: ThingName; glass?: boolean; make?: (...all: ConstructorParameters<typeof Hinge>) => Hinge; }
 /** Where in this site a dropped item lies, or null when it lies somewhere else. */
 export type Ground = (at: Vec3) => Vec3 | null;
 
@@ -207,7 +207,7 @@ export abstract class Site {
     strip(from + 0.012, to - 0.012, y1 - 0.012, y1 + wide);
   }
 
-  /** Room door. The hinge is at `to`, clear of neighbouring doors; it swings away from whoever opens it. */
+  /** Room door. The hinge is at `to`, clear of neighbouring doors. It always opens to the same side, and never into a hallway. */
   protected door(id: string, along: 'x' | 'z', middle: number, from: number, to: number, rooms: [Place, Place], options: DoorOptions = {}): Hinge {
     const place = (a: number, y: number, t: number): Vec3 => (along === 'x' ? [a, y, t] : [t, y, a]);
     const { b } = this;
@@ -242,9 +242,9 @@ export abstract class Site {
     const centre = (a1 - a0) / 2;
     const p = place(a1 - pivot - centre, top / 2, 0);
     const size = along === 'x' ? [centre, top / 2, half] : [half, top / 2, centre];
-    b.physics.addBox([p[0] - size[0]!, 0, p[2] - size[2]!], [p[0] + size[0]!, top, p[2] + size[2]!], LAYER.walk, undefined, part.body);
+    const bar = b.physics.addBox([p[0] - size[0]!, 0, p[2] - size[2]!], [p[0] + size[0]!, top, p[2] + size[2]!], LAYER.walk, undefined, part.body);
     const leaf: readonly [number, number] = along === 'x' ? [a0 - pivot, 0] : [0, a0 - pivot];
-    const door = make(id, options.name ?? 'door', { part, origin: b.origin, leaf, angle: 1.6, bothWays: true, pushes: true });
+    const door = make(id, options.name ?? 'door', { part, origin: b.origin, leaf, angle: 1.6 * (options.into ?? (along === 'x' ? -1 : 1)), pushes: true, bar });
     owner.thing = this.add(door);
     this.doors.push({ door, rooms });
     return door;

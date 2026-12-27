@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { en } from '../../i18n/en';
 import { LAYER, type Vec3 } from '../../physics/Physics';
 import type { DayLight } from '../dayLight';
@@ -6,7 +7,8 @@ import type { Colour } from '../apartment/Builder';
 import { Letterbox, Locked, Reply } from '../apartment/interactables';
 import { DOOR_TOP } from '../apartment/Site';
 import { FLOORS, HOME, KERB, STAIRS as S, STOREY, TEO } from './layout';
-import { createPlaceLight, setOpening, shineIn, skyLight } from './light';
+import { picture } from '../apartment/textures';
+import { createPlaceLight, placeLit, setOpening, shineIn, skyLight } from './light';
 import { DistrictPlace, letters, weather, type PlaceParts } from './Place';
 
 const HALF = STOREY / 2, STEPS = 10, TREAD = (S.turn - S.landing) / (STEPS - 1), RISE = HALF / STEPS;
@@ -28,6 +30,7 @@ export const SHUT_IN_DOORS: readonly Vec3[] = [...SHUT_IN_FLOORS.map((floor): Ve
 /** The house around the flat: nine floors of stairs, and the lobby with the door to the street. */
 export class Stairwell extends DistrictPlace {
   readonly letterbox: Letterbox;
+  private readonly teoDoor: Locked;
   private readonly bulb = this.shining('#ffd9a4', 3);
   private readonly frosted = this.shining('#dfe8ea', 0);
 
@@ -53,9 +56,12 @@ export class Stairwell extends DistrictPlace {
     b.footprints.length = 0;
     this.letterbox = this.neighbours();
     // Teo's door hangs here, so that the lamp on the landing shines on it.
-    this.door('teo-door', 'x', TEO.z[1] + 0.05, DOORS.B[0], DOORS.B[1], ['stairs', 'teo'], {
+    this.teoDoor = this.door('teo-door', 'x', TEO.z[1] + 0.05, DOORS.B[0], DOORS.B[1], ['stairs', 'teo'], {
       colour: '#7d8a7a', material: 'wood', name: 'neighbourDoor', make: (...all) => new Locked(() => this.letterbox.taken, en.teoLocked, ...all),
-    });
+    }) as Locked;
+    this.teoDoor.title = en.flatDoor('9B');
+    this.teoDoor.unlocked = () => { this.letterbox.used = true; };
+    this.plates();
     this.settle([0, 0, 1, 1], 1);
     setOpening(this.light, 0, [HOME[0] + EAST, HOME[1] - HALF + 1.55, (NORTH + SOUTH) / 2], [0, 0.6, 0.55], [-1, 0, 0]);
     this.light.uLampAt.value[0]!.set(HOME[0] + (WEST + S.landing) / 2, HOME[1] + 2.75, (NORTH + SOUTH) / 2);
@@ -194,6 +200,7 @@ export class Stairwell extends DistrictPlace {
     const { b } = this, y = floorHeight(floor);
     const knock = (flat: 'A' | 'B' | 'C', text: string, min: Vec3, max: Vec3) => {
       const thing = this.add(new Reply(`door-${floor}${flat.toLowerCase()}`, 'neighbourDoor', text));
+      thing.title = en.flatDoor(`${floor}${flat}`);
       thing.at = [(min[0] + max[0]) / 2, y + 1, (min[2] + max[2]) / 2];
       b.owned({ thing }, () => { b.touch(min, max); });
     };
@@ -236,6 +243,7 @@ export class Stairwell extends DistrictPlace {
   private neighbours(): Letterbox {
     const { b } = this, [z0, z1] = DOORS.A;
     const door = this.add(new Reply('door-9a', 'neighbourDoor', en.clothDoor));
+    door.title = en.flatDoor('9A');
     door.at = [WEST, 1, (z0 + z1) / 2];
     b.owned({ thing: door }, () => { b.touch([WEST, 0, z0], [WEST + 0.06, DOOR_TOP, z1]); });
     this.rag([WEST + 0.09, 0.98, z0 + 0.14]);
@@ -243,6 +251,27 @@ export class Stairwell extends DistrictPlace {
     letterbox.at = [WEST + 0.06, 1.01, (z0 + z1) / 2];
     b.owned({ thing: letterbox }, () => { b.touch([WEST, 0.9, (z0 + z1) / 2 - 0.2], [WEST + 0.08, 1.12, (z0 + z1) / 2 + 0.2]); });
     return letterbox;
+  }
+
+  /** What there is to do about Teo's flat: look for its key, or use it. Null for someone who does not know about it yet, or was inside. */
+  get errand(): 'key' | 'door' | null { return this.letterbox.used ? null : this.letterbox.taken ? 'door' : this.teoDoor.tried ? 'key' : null; }
+
+  /** Brass plates with the numbers of the flats, all in one drawing. */
+  private plates(): void {
+    if (!DistrictPlace.canDraw) return;
+    const flats = Array.from({ length: FLOORS }, (_, i) => ['A', 'B', 'C'].map((flat) => ({ flat, floor: i + 1 }))).flat(), W = 0.17, H = 0.11, CELL = [96, 62] as const;
+    const map = picture(CELL[0] * 3, CELL[1] * FLOORS, (c) => flats.forEach(({ flat, floor }, i) => {
+      const x = (i % 3) * CELL[0], y = Math.floor(i / 3) * CELL[1];
+      c.fillStyle = '#a8905a'; c.fillRect(x, y, ...CELL);
+      c.strokeStyle = '#6a5730'; c.lineWidth = 3; c.strokeRect(x + 4, y + 4, CELL[0] - 8, CELL[1] - 8);
+      letters(c, `${floor}${flat}`, x + CELL[0] / 2, y + CELL[1] / 2 + 2, 42, '#2b2318');
+    }));
+    const quads = flats.map(({ flat, floor }, i) => {
+      const g = new THREE.PlaneGeometry(W, H), uv = g.getAttribute('uv'), y = floorHeight(floor) + 1.58;
+      for (let k = 0; k < 4; k++) uv.setXY(k, ((i % 3) + uv.getX(k)) / 3, 1 - (Math.floor(i / 3) + 1 - uv.getY(k)) / FLOORS);
+      return flat === 'B' ? g.translate(DOORS.B[0] - 0.2, y, NORTH + 0.028) : g.rotateY(Math.PI / 2).translate(WEST + 0.028, y, flat === 'A' ? DOORS.A[0] - 0.19 : DOORS.C[1] + 0.19);
+    });
+    this.b.mesh(mergeGeometries(quads), placeLit(new THREE.MeshStandardMaterial({ map, roughness: 0.42, metalness: 0.35 }), this.light), [0, 0, 0]);
   }
 
   /** Ceiling above the ninth floor. */

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LAYERS } from '../layers';
 import { ITEMS, type ItemKind } from '../../balance/items';
 import type { Vec3 } from '../../physics/Physics';
 import type { Builder } from '../apartment/Builder';
@@ -13,7 +14,7 @@ import type { Shapes } from './shapes';
 import { THUMB, mix, type Pose } from './skeleton';
 
 /** Drawn after the room, so hands never sink into a wall or a worktop. */
-const LAYER = 6;
+const LAYER = LAYERS.hands;
 /** Where food goes: just below the eyes, out of sight. */
 const MOUTH: Vec3 = [0, -0.1, -0.062];
 /** Closer than the room needs, because a bottle comes right up to the face. */

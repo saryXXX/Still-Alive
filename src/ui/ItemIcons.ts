@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { LAYERS } from '../world/layers';
 import { ITEMS, type ItemKind } from '../balance/items';
 import type { RoomLight } from '../world/apartment/materials';
 import { LOOKS } from '../world/items/looks';
 
-const LAYER = 5;
+const LAYER = LAYERS.icons;
 /** Pixels per grid cell. */
 const CELL = 112;
 

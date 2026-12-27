@@ -44,6 +44,20 @@ describe('apartment', () => {
     }
   }, 30_000);
 
+  it('opens every room door into the room, and lets the player through an open one from anywhere', () => {
+    for (const [id, inside, outside] of [['bedroom-door', [3.25, 3.3], [3.25, 5.1]], ['living-door', [5.62, 3.3], [5.62, 5.1]], ['bathroom-door', [1.9, 5.15], [3.3, 5.15]], ['front-door', [9.4, 5.1], [11.4, 5.1]]] as const) {
+      for (const from of [inside, outside]) for (const off of [-0.25, 0, 0.25]) {
+        const door = thing(id) as Hinge, along = id === 'bathroom-door' || id === 'front-door';
+        door.state = 0;
+        run.player.stand([from[0] + (along ? 0 : off) + O[0], O[1] + 0.02, from[1] + (along ? off : 0) + O[2]]);
+        door.use(run.player); wait(0.9);
+        expect(door.openness, id).toBe(1);
+        const [x, z] = from === inside ? outside : inside;
+        expect(walkTo(x, z, false, 4), `${id} from ${from} ${off}`).toBe(true);
+      }
+    }
+  }, 30_000);
+
   it('pushes the player with a door, and never traps them inside it', () => {
     walkTo(3.25, 5.1, false, 0.1);
     thing('bedroom-door').use(run.player); wait(1);

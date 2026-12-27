@@ -144,7 +144,7 @@ const LAST = /* glsl */ `
 
 /** Draws the world into a picture first, then darkens corners and sets the mood. */
 export class Finish {
-  private readonly picture: THREE.WebGLRenderTarget;
+  readonly picture: THREE.WebGLRenderTarget;
   private readonly corners: THREE.WebGLRenderTarget;
   private readonly quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   private readonly stage = new THREE.Scene();

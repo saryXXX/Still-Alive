@@ -31,7 +31,7 @@ export class TeoFlat extends DistrictPlace {
     this.wall('z', 15.2, 15.3, 0, z1, [PAINT.living, PAINT.bedroom], [{ from: 2.9, to: 3.75, y0: 0, y1: DOOR_TOP }]);
     this.wall('x', z1, z1 + 0.1, x0, 15.2, [PAINT.living, '#4c5f55'], [{ from: TEO_DOOR[0], to: TEO_DOOR[1], y0: 0, y1: DOOR_TOP }]);
     this.wall('x', z1, z1 + 0.1, 15.3, x1, [PAINT.bedroom, null]);
-    this.door('teo-bedroom-door', 'z', 15.25, 2.9, 3.75, ['teo', 'teo']);
+    this.door('teo-bedroom-door', 'z', 15.25, 2.9, 3.75, ['teo', 'teo'], { into: -1 });
     this.living();
     this.bedroom();
     this.settle([x0, z0, x1, z1], 64);
