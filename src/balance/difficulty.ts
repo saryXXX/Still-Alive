@@ -35,11 +35,11 @@ export const SETTINGS = {
   /** Multiplier on hunger, thirst and fatigue. */
   needsRate: setting('active', [0.6, 1, 1.25, 1.5]),
   /** Multiplier on the chance that exposure becomes infection. */
-  infectionRisk: setting('next', [0.5, 1, 1.3, 1.6]),
+  infectionRisk: setting('active', [0.5, 1, 1.3, 1.6]),
   /** Chance, 0 to 1, of surviving the main disease with good care. Never 1. */
-  recoveryChance: setting('next', [0.6, 0.4, 0.2, 0.08]),
+  recoveryChance: setting('active', [0.6, 0.4, 0.2, 0.08]),
   /** How clearly symptoms are reported. Higher means more false alarms. */
-  symptomNoise: setting('next', [0, 0.15, 0.3, 0.45]),
+  symptomNoise: setting('active', [0, 0.15, 0.3, 0.45]),
   /** Multiplier on the number of infected people. */
   infectedPeople: setting('next', [0.5, 1, 1.6], [0, 1, 2, 2]),
   /** Multiplier on loot placed when the world is created. Loot never respawns. */

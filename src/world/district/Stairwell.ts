@@ -21,6 +21,10 @@ const DOOR_COLOURS = ['#5d4636', '#4a5148', '#6b3f33', '#54483a', '#3f4a55'];
 /** Height of a floor in apartment coordinates. The flat is on floor 9, the street door on floor 0. */
 export const floorHeight = (floor: number): number => (floor - FLOORS) * STOREY;
 
+/** Doors with a cloth on the handle: someone is ill behind them. In apartment coordinates. */
+export const SHUT_IN_FLOORS = [7, 3] as const;
+export const SHUT_IN_DOORS: readonly Vec3[] = [...SHUT_IN_FLOORS.map((floor): Vec3 => [WEST, floorHeight(floor) + 1.3, (DOORS.C[0] + DOORS.C[1]) / 2]), [WEST, floorHeight(FLOORS) + 1.3, (DOORS.A[0] + DOORS.A[1]) / 2]];
+
 /** The house around the flat: nine floors of stairs, and the lobby with the door to the street. */
 export class Stairwell extends DistrictPlace {
   readonly letterbox: Letterbox;
@@ -195,7 +199,7 @@ export class Stairwell extends DistrictPlace {
     };
     const say = (i: number) => en.neighbourDoors[(floor * 3 + i) % en.neighbourDoors.length]!;
     if (floor < FLOORS) {
-      const cloth = floor === 7 || floor === 3;
+      const cloth = (SHUT_IN_FLOORS as readonly number[]).includes(floor);
       knock('C', cloth ? en.clothDoor : say(0), [WEST, y, DOORS.C[0]], [WEST + 0.07, y + DOOR_TOP, DOORS.C[1]]);
       knock('A', say(1), [WEST, y, DOORS.A[0]], [WEST + 0.07, y + DOOR_TOP, DOORS.A[1]]);
       knock('B', say(2), [DOORS.B[0], y, NORTH], [DOORS.B[1], y + DOOR_TOP, NORTH + 0.07]);

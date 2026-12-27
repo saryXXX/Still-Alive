@@ -1,3 +1,4 @@
+import type { Sign } from '../player/Illness';
 import type { LevelChoice, SettingKey } from '../balance/difficulty';
 import type { ItemKind, Quality } from '../balance/items';
 import type { MessageId, Plan } from '../story/messages';
@@ -47,6 +48,7 @@ export const en = {
   condition: {
     show: 'Show body', hide: 'Hide', setting: 'Show body and time (H)',
     states: {
+      collapsing: 'You can hardly stand', sick: 'You feel ill', unwell: 'You do not feel quite right',
       fine: 'You feel well', worn: 'You are getting worn', weak: 'You are weak', overloaded: 'You carry too much', winded: 'You are out of breath',
       exhausted: 'You are exhausted', freezing: 'You are freezing to death', cold: 'You are very cold', soaked: 'Your clothes are soaked', damp: 'Your clothes are wet', chilly: 'You are cold', hot: 'The heat wears you down', thirsty: 'You are very thirsty', hungry: 'You are very hungry', starving: 'You are starving', dehydrated: 'You are badly dehydrated', failing: 'Your body is failing',
     },
@@ -101,6 +103,18 @@ export const en = {
     supplies: 'You are leaving. Pack two litres to drink and food for a day, and whatever people could trade for.',
     door: 'You are packed. Open the front door and take the stairs down.',
   } satisfies Record<GoalId, string>,
+  /** What a body feels, never why. The first signs have many explanations, and on the harder levels they often mean nothing. */
+  feelings: {
+    tired: ['Your limbs are heavy today.', 'You are more tired than you should be.', 'You could lie down right here.'],
+    thirsty: ['Your mouth is dry again already.', 'Your throat feels rough.', 'You cannot get enough to drink.'],
+    sore: ['Your back and shoulders ache.', 'Your muscles are sore. From carrying things, perhaps.', 'Your neck is stiff.'],
+    cough: ['Something tickles in your throat.', 'You have to clear your throat again.', 'Your chest feels tight.'],
+    dizzy: ['The edges of things blur for a moment.', 'Your head swims when you turn it.', 'Your eyes will not hold still.'],
+    weak: ['Your knees give a little with every step.', 'You have to hold on to something.', 'Even standing takes everything you have.'],
+  } satisfies Record<Sign, string[]>,
+  /** Added where the player asked for advice along with the symptoms. */
+  signAdvice: ['Drink, eat something, and go to bed early.', 'Stay in and rest until it passes. Drink more than usual.', 'Stay in bed. Keep warm, and keep water within reach.'],
+  stale: ['The air in here is thick, as if many people had just left.', 'It smells of breath and old clothes in here. A door to the open would help.', 'Someone was here not long ago. The air has not moved since.'],
   coughing: 'Someone is coughing behind the wall. 9B is supposed to be empty.',
   newMessage: 'Your phone buzzes in your pocket. Press P.',
   phone: {
@@ -255,7 +269,7 @@ export const en = {
   },
   died: {
     title: 'You died',
-    causes: { thirst: 'You had nothing left to drink.', hunger: 'You had nothing left to eat.', cold: 'You froze.' },
+    causes: { thirst: 'You had nothing left to drink.', hunger: 'You had nothing left to eat.', cold: 'You froze.', illness: 'Your body could not go on.' },
     lasted: (days: number, hours: number) => `You stayed alive for ${days} ${days === 1 ? 'day' : 'days'} and ${hours} ${hours === 1 ? 'hour' : 'hours'}.`,
     rules: {
       reload: 'Load a save and try again.',
@@ -415,8 +429,8 @@ export const en = {
     saving: { label: 'Saving', options: ['Any time', 'Sleep or quit', 'Automatic'] },
     needsRate: { label: 'Hunger, thirst, fatigue', options: ['Slow', 'Normal', 'Fast', 'Very fast'] },
     infectionRisk: { label: 'Infection risk', options: ['Low', 'Normal', 'High', 'Very high'] },
-    recoveryChance: { label: 'Recovery, if treated', options: ['Likely', 'Possible', 'Unlikely', 'Rare'] },
-    symptomNoise: { label: 'Symptoms', options: ['Hints in the journal', 'Symptoms only', 'Some false alarms', 'Many false alarms'] },
+    recoveryChance: { label: 'Recovery, with good care', options: ['Likely', 'Possible', 'Unlikely', 'Rare'] },
+    symptomNoise: { label: 'Symptoms', options: ['With advice', 'Symptoms only', 'Some false alarms', 'Many false alarms'] },
     infectedPeople: { label: 'Infected people', options: ['Few', 'Some', 'Many'] },
     startingLoot: { label: 'Supplies you find', options: ['Plenty', 'Normal', 'Scarce', 'Very scarce'] },
     lootTaken: { label: 'Others take supplies', options: ['Very slowly', 'Slowly', 'Fast', 'Very fast'] },

@@ -168,7 +168,7 @@ kbd { display: inline-grid; place-items: center; min-width: 1.75em; min-height: 
 .condition-panel { display: grid; gap: 8px; transition: opacity 200ms var(--ease-out), transform 240ms var(--ease-out), visibility 0s; }
 .condition .need { grid-template-columns: 20px 58px 118px; }
 .body-state { margin-top: 2px; color: #e9d9bf; }
-.body-state:is([data-state='failing'], [data-state='freezing'], [data-state='cold'], [data-state='starving'], [data-state='dehydrated'], [data-state='exhausted'], [data-state='winded']) { color: #ff9a8a; font-weight: 600; }
+.body-state:is([data-state='failing'], [data-state='collapsing'], [data-state='sick'], [data-state='freezing'], [data-state='cold'], [data-state='starving'], [data-state='dehydrated'], [data-state='exhausted'], [data-state='winded']) { color: #ff9a8a; font-weight: 600; }
 /* Put away: it slides out, and only gauges in danger stay on screen. */
 .condition.away .condition-panel { position: absolute; bottom: 44px; opacity: 0; transform: translateX(-28px); visibility: hidden; transition: opacity 180ms var(--ease-out), transform 220ms var(--ease-out), visibility 0s 220ms; }
 .condition .dangers { display: none; }
@@ -435,3 +435,7 @@ kbd { display: inline-grid; place-items: center; min-width: 1.75em; min-height: 
   .button.primary::before, .level:has(:checked) .flame { animation: none; }
   .loading-fill { transition: none; }
 }
+
+/* Sight of someone gravely ill: soft and dark from the edges inwards. It never moves. */
+.haze { position: absolute; inset: 0; pointer-events: none; opacity: calc(0.35 + 0.65 * var(--haze, 0)); backdrop-filter: blur(calc(var(--haze, 0) * 7px)); background: radial-gradient(ellipse at center, transparent calc(62% - var(--haze, 0) * 45%), rgb(14 9 8 / 0.92) calc(120% - var(--haze, 0) * 35%)); mask-image: radial-gradient(ellipse at center, transparent calc(45% - var(--haze, 0) * 45%), #000 80%); }
+.haze[hidden] { display: none; }

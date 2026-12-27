@@ -10,20 +10,23 @@ import { NeedsPanel } from './NeedsPanel';
 export type BodyState = keyof typeof en.condition.states;
 
 /** What matters most about the body right now. Only things the game really simulates. */
-export function bodyState({ needs, belongings }: Pick<Run, 'needs' | 'belongings'>): BodyState {
+export function bodyState({ needs, belongings, illness }: Pick<Run, 'needs' | 'belongings' | 'illness'>): BodyState {
   if (needs.health < 0.35) return 'failing';
   if (needs.warmth <= 0) return 'freezing';
   if (needs.water <= 0) return 'dehydrated';
   if (needs.food <= 0) return 'starving';
+  if (illness.severity >= 2.7) return 'collapsing';
   if (stateOf(needs.warmth) === 'critical') return 'cold';
   if (stateOf(needs.water) === 'critical') return 'thirsty';
   if (stateOf(needs.food) === 'critical') return 'hungry';
   if (needs.winded) return 'winded';
   if (stateOf(needs.rest) === 'critical') return 'exhausted';
+  if (illness.felt >= 1.5) return 'sick';
   if (needs.wet >= BODY.soaked) return 'soaked';
   if (belongings.overloaded) return 'overloaded';
   if (stateOf(needs.warmth) !== 'fine') return 'chilly';
   if (needs.heat > 0.15) return 'hot';
+  if (illness.felt >= 0.3) return 'unwell';
   if (needs.wet >= BODY.damp) return 'damp';
   if (needs.health < 0.75) return 'weak';
   return [needs.food, needs.water, needs.rest].some((value) => stateOf(value) !== 'fine') ? 'worn' : 'fine';

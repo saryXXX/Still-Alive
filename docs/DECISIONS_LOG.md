@@ -86,3 +86,8 @@
 | 2026-12-27 | Cold lowers warmth and in the end health, never causes the disease | game.md section 31 | Catching a cold from rain |
 | 2026-12-27 | Rain, snow and wet ground are worked out by the graphics card | A storm then costs about as much to draw as a clear day | Moving every drop in the program |
 | 2026-12-27 | No lightning flashes and a third of the drops with reduced motion | Flashes can hurt | The same picture for everyone |
+| 2026-12-27 | Every person has a hidden limit, and the air breathed in counts against it | Risk adds up fairly over time, and the result does not depend on how often it is worked out | A roll of the dice every few seconds |
+| 2026-12-27 | One moment decides between recovery and death, at the end of the second stage | What was done before it counts, and afterwards the player can still say goodbye to their plans | A roll at every stage |
+| 2026-12-27 | Loading the same save rolls the same numbers | Loading again and again would otherwise cure everyone | Fresh numbers after each load |
+| 2026-12-27 | Air is kept for five places, not for every room | Doors between them decide what the player can do about it; more would not be noticed | A simulation of air currents |
+| 2026-12-27 | False alarms cost breath and rest, never health | They should unsettle, not punish | Only texts without effect, which players would see through |

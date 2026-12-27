@@ -1,5 +1,6 @@
 import { SECOND_CHANCE } from '../balance/needs';
 import { createProfile, type DifficultyProfile, type LevelChoice } from '../balance/difficulty';
+import { Illness } from '../player/Illness';
 import { MINUTES_PER_DAY } from '../core/GameClock';
 import { readState, type RunState } from './RunState';
 
@@ -90,6 +91,7 @@ export class SaveBook {
   async lastSleep(run: string): Promise<RunState> {
     const state = await this.load(`${run}:sleep`);
     for (const key of ['health', 'food', 'water', 'rest', 'warmth'] as const) state.needs[key] = Math.max(state.needs[key], SECOND_CHANCE[key]);
+    Illness.secondChance(state.illness);
     return state;
   }
 }

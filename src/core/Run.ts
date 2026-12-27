@@ -5,12 +5,14 @@ import { SLEEP, SUCCESSOR } from '../balance/needs';
 import { Belongings, type Meal, type MealRefusal } from '../inventory/Belongings';
 import { Physics, type Vec3 } from '../physics/Physics';
 import { Needs } from '../player/Needs';
+import { Illness, type Around } from '../player/Illness';
 import { Gait } from '../player/Gait';
 import { PlayerController, type MoveInput } from '../player/PlayerController';
 import { SAVE_VERSION, SaveError, readState, type RunState } from '../save/RunState';
 import { APARTMENT_ORIGIN, ARRIVAL, Apartment, START } from '../world/apartment/Apartment';
 import { District } from '../world/district/District';
 import { districtAt } from '../world/district/layout';
+import { SHUT_IN_DOORS } from '../world/district/Stairwell';
 import { stockDistrict, takenByOthers } from '../world/district/loot';
 import type { Passage, Place } from '../audio/hearing';
 import type { SoundName } from '../audio/synth';
@@ -23,6 +25,8 @@ import { forecast, pressure } from '../story/forecast';
 import { Story } from '../story/Story';
 import { CUT_HOUR } from '../balance/time';
 import { HOUSE, LIGHTNING, TRAVEL } from '../balance/climate';
+import { AIR, ILLNESS } from '../balance/disease';
+import { Contagion, airRoom, susceptibility, type Source } from './Contagion';
 import { EventBus } from './EventBus';
 import { GameClock, MINUTES_PER_DAY } from './GameClock';
 import { Utilities } from './Utilities';
@@ -46,6 +50,15 @@ export class Run {
   readonly weather: Weather;
   /** The weather of this moment. */
   sky: Conditions;
+  /** Where the disease is, and whether the player has it. Hidden: the game only shows what a body feels. */
+  readonly contagion: Contagion;
+  readonly illness: Illness;
+  /** Real seconds until the next cough of the player, and what was last breathed in. */
+  private untilCough = 20;
+  breathing = 0;
+  /** Places whose stale air was mentioned, and when in clock minutes. */
+  private readonly staleTold = new Map<Place, number>();
+  private fell = false;
   private noticed = { seen: -1, told: -1 };
   /** Real seconds until the next flash. */
   private untilFlash = 6;
@@ -74,6 +87,8 @@ export class Run {
   constructor(readonly difficulty: DifficultyProfile, materials: Materials, light: RoomLight, readonly seed = 1, saved?: RunState) {
     this.id = saved?.run ?? crypto.randomUUID();
     this.needs = new Needs(difficulty.values.needsRate, this.bus);
+    this.contagion = new Contagion(seed, difficulty.values.infectedPeople, SHUT_IN_DOORS);
+    this.illness = new Illness(difficulty.values, this.bus, (seed ^ 0x1f83d9ab) >>> 0);
     this.weather = new Weather(seed, difficulty.values.severeWeather);
     this.sky = this.weather.at(this.clock.totalMinutes);
     this.apartment = new Apartment(this.physics, materials, light, this.belongings, (at) => (districtAt(at) ? null : at));
@@ -115,6 +130,7 @@ export class Run {
   save(look: { yaw: number; pitch: number; crouch: boolean }): RunState {
     const { health, food, water, rest, warmth, wet, stamina, winded } = this.needs;
     const { x, y, z } = this.player.position;
+    this.moveAir();
     return structuredClone({
       version: SAVE_VERSION, run: this.id, choices: this.difficulty.choices, seed: this.seed,
       minutes: this.clock.totalMinutes, startedAt: this.startedAt, survivor: this.survivor, today: this.today,
@@ -122,7 +138,7 @@ export class Run {
       player: { at: [x, y, z], yaw: look.yaw, pitch: look.pitch, crouch: look.crouch },
       city: { power: this.utilities.power, water: this.utilities.water },
       belongings: this.belongings.save(), things: { ...this.apartment.save(), ...this.district.save() }, stocked: true,
-      story: this.story.state, weather: { ...this.noticed },
+      story: this.story.state, weather: { ...this.noticed }, illness: this.illness.state, air: this.contagion.air,
       bodies: this.bodies.map(({ thing, at, turn }) => ({ id: thing.id, pack: thing.pack, at, turn })),
     } satisfies RunState);
   }
@@ -142,6 +158,9 @@ export class Run {
     this.story.restore(saved.story);
     this.player.stand(saved.player.at, saved.player.crouch);
     this.noticed = { ...saved.weather };
+    this.illness.state = { ...saved.illness };
+    this.contagion.air = { ...saved.air };
+    this.needs.burden = this.illness;
     this.belongings.spoiling = spoiling(this.indoors);
     this.feelWeather();
   }
@@ -191,6 +210,8 @@ export class Run {
     clock.advanceMinutes(morning - clock.totalMinutes);
     this.story.passOn();
     needs.renew();
+    this.illness.renew();
+    this.contagion.pass(24 * 60, this.around);
     this.noticed = { seen: -1, told: -1 };
     this.today = { kcal: 0, ml: 0 };
     this.startedAt = clock.totalMinutes;
@@ -232,6 +253,45 @@ export class Run {
       this.apartment.barometer.point(pressure(this));
     }
     this.needs.air = this.air;
+  }
+
+  private get around() { return { minutes: this.clock.totalMinutes, sky: this.sky, degrees: this.warmth, passages: this.passages, here: this.here }; }
+
+  /** Lets the air move, the player breathe it, and an illness take its course. */
+  private breathe(minutes: number, activity: Around['activity']): void {
+    const { contagion, illness, needs, clock, here, sky, difficulty: { values } } = this, now = clock.totalMinutes;
+    this.airing += minutes;
+    // Air moves slowly: once in a while is enough.
+    if (this.airing >= 0.5) this.moveAir();
+    this.breathing = contagion.breathed(here, this.at, now, sky, this.sources);
+    illness.pass(minutes / 60, {
+      air: this.breathing, activity, care: needs.care, chilled: needs.wet > 0.5 || needs.warmth < 0.4,
+      susceptible: susceptibility(now, values.infectionRisk, 1 - needs.condition),
+    });
+    needs.burden = illness;
+  }
+  /** Minutes in which the air has not been moved yet. */
+  private airing = 0;
+  private moveAir(): void { this.contagion.pass(this.airing, this.around); this.airing = 0; }
+  /** People close by who breathe it out. */
+  get sources(): readonly Source[] { return []; }
+
+  /** Coughing, falling, and the smell of a room: what can be noticed without knowing what it means. */
+  private feelIll(step: number, minutes: number): void {
+    const { illness, bus, here, contagion, clock, difficulty: { values } } = this;
+    if ((this.untilCough -= step) <= 0) {
+      const every = illness.coughEvery;
+      // Looks again soon, so a new cough does not wait for the end of a long pause.
+      this.untilCough = Number.isFinite(every) ? every * (0.6 + 0.8 * Math.random()) : 15;
+      if (illness.signs.includes('cough')) bus.emit('player:cough', { force: Math.min(1, 0.25 + illness.felt * 0.25) });
+    }
+    if (Math.random() < illness.falling(minutes / 60)) this.fell = true;
+    const room = airRoom(here);
+    if (room === 'street' || room === 'home') return;
+    const last = this.staleTold.get(here) ?? -Infinity;
+    if (clock.totalMinutes - last < 5 * 60) return;
+    // Now and then a nose is wrong, in both directions.
+    if (contagion.air[room] > AIR.stale) { this.staleTold.set(here, clock.totalMinutes); if (Math.random() > 0.15 + values.symptomNoise * 0.5) bus.emit('air:stale', { place: here }); }
   }
 
   /** Lightning, and what the player notices about the sky. */
@@ -285,16 +345,19 @@ export class Run {
     // Faster than walking on their own feet, not merely holding the key against a wall.
     const running = player.running && player.speed > MOVEMENT.walk;
     this.feelWeather();
-    needs.pass(clock.totalMinutes - before, running ? 'running' : player.speed > 0.5 ? 'walking' : 'awake');
+    const passed = clock.totalMinutes - before, activity = running ? 'running' : player.speed > 0.5 ? 'walking' : 'awake';
+    this.breathe(passed, activity);
+    needs.pass(passed, activity);
     needs.breathe(step, running);
     this.physics.step(step);
     this.apartment.update(step, player);
     this.district.update(step, player);
     const { overloaded, pace } = this.belongings;
-    player.update(overloaded || needs.winded ? { ...input, run: false } : input, yaw, step, pace * needs.pace * this.going);
+    player.update(overloaded || needs.winded || !this.illness.canRun ? { ...input, run: false } : input, yaw, step, pace * needs.pace * this.going);
     this.footsteps(step, yaw);
     this.watch(step);
     this.watchSky(step);
+    this.feelIll(step, passed);
     this.focus = this.lookingAt(yaw, pitch);
   }
 
@@ -340,6 +403,7 @@ export class Run {
       const had = needs.water > 0 && needs.food > 0 && needs.warmth > 0;
       clock.advanceMinutes(step);
       this.feelWeather();
+      this.breathe(step, 'asleep');
       needs.pass(step, 'asleep', sleeping.quality);
       if (needs.died) { this.sleeping = null; return null; }
       if (had && (needs.water <= 0 || needs.food <= 0 || needs.warmth <= 0)) return this.wake('woken');
@@ -357,8 +421,11 @@ export class Run {
   }
 
   /** Too tired to stay up any longer. */
-  get exhausted(): boolean { return this.needs.rest <= 0 && !this.needs.died && !this.sleeping; }
-  collapse(): void { this.sleep(SLEEP.collapse.hours, SLEEP.collapse.quality); }
+  get exhausted(): boolean { return (this.needs.rest <= 0 || this.fell) && !this.needs.died && !this.sleeping; }
+  collapse(): void {
+    this.sleep(this.needs.rest <= 0 ? SLEEP.collapse.hours : ILLNESS.fallen, SLEEP.collapse.quality);
+    this.fell = false;
+  }
 
   /** Uses what is in view, or what a hand has just reached although the eyes have moved on. */
   use(thing = this.focus): UseResult {

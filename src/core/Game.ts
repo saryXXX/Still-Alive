@@ -343,6 +343,13 @@ export class Game {
       const text = en.needs[need][state];
       if (text && !run.sleeping) runView.say(text);
     });
+    const pick = (texts: readonly string[]) => texts[Math.floor(Math.random() * texts.length)]!;
+    run.bus.on('player:sign', ({ sign }) => {
+      if (run.sleeping) return;
+      const advice = run.difficulty.values.symptomNoise === 0 ? ` ${en.signAdvice[Math.min(2, Math.floor(run.illness.felt))]}` : '';
+      runView.say(pick(en.feelings[sign]) + advice);
+    });
+    run.bus.on('air:stale', () => { if (!run.sleeping) runView.say(pick(en.stale)); });
     run.bus.on('weather:turn', ({ name }) => { if (!run.sleeping) runView.say(en.weather.turns[name]); });
     run.bus.on('weather:signs', ({ name }) => { if (!run.sleeping && name in en.weather.signs) runView.say(en.weather.signs[name as keyof typeof en.weather.signs]); });
     run.bus.on('phone:message', () => { if (!run.sleeping) runView.say(en.newMessage); });

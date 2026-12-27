@@ -21,6 +21,9 @@ export class RunScreen implements Screen {
   private readonly goal = el('p', { className: 'goal', role: 'status' });
   private readonly caption = el('p', { className: 'caption' });
   private readonly breath = el('div', { className: 'breath', role: 'meter', ariaLabel: en.breath, ariaValueMin: '0', ariaValueMax: '100' });
+  /** Sight fails from the edges inwards. */
+  private readonly haze = el('div', { className: 'haze', ariaHidden: 'true' });
+  private shownHaze = -1;
   private readonly condition: ConditionPanel;
   private shownBreath = -1;
   private shownWeak = -1;
@@ -31,7 +34,7 @@ export class RunScreen implements Screen {
   constructor(private readonly run: Run, private readonly settings: Settings, onPause: () => void) {
     this.onEscape = onPause;
     this.condition = new ConditionPanel(run, () => this.toggleGauges());
-    this.element = el('main', { className: 'screen run-screen' }, this.goal, this.dot, this.breath, this.prompt, this.message, this.caption,
+    this.element = el('main', { className: 'screen run-screen' }, this.haze, this.goal, this.dot, this.breath, this.prompt, this.message, this.caption,
       this.condition.element, this.hint);
   }
 
@@ -54,7 +57,12 @@ export class RunScreen implements Screen {
   }
 
   refresh(seconds: number, locked: boolean): void {
-    const { focus } = this.run;
+    const { focus } = this.run, haze = Math.round(this.run.illness.sight * 20) / 20;
+    if (haze !== this.shownHaze) {
+      this.shownHaze = haze;
+      this.haze.hidden = haze === 0;
+      this.haze.style.setProperty('--haze', String(haze));
+    }
     this.refreshCondition();
     this.element.classList.toggle('free', !locked);
     const { call, story } = this.run, next = this.settings.goals ? story.goal : null;

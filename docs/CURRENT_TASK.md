@@ -1,9 +1,11 @@
-# Current task: playtest of the weather
-Status: phase 10 finished. Version 0.11.0 (weather and seasons) is online.
+# Current task: the rest of milestone 1
+Status: phase 11 finished on the branch `phase-11-disease`, not published. Version 0.11.0 is online.
 
 To see a later day in the development build: open `/?day=60`. The run starts on that day at 07:00, with food aged as if the days had passed.
 
 ## To judge while playing (start a new game, with headphones if possible)
+- Is it clear enough that something is wrong with the body, without being told what?
+- Is the disease frightening but fair? Does looking after yourself feel worth it?
 - Does the weather look and sound real? Is a storm frightening enough, and is it too dark outside at night?
 - Is the cold fair? Does the power cut make winter hard, but not hopeless?
 - Does the barometer help? Did you find it?
@@ -39,5 +41,5 @@ To see a later day in the development build: open `/?day=60`. The run starts on 
 - Weather is never saved: it must follow from seed and time alone (`core/Weather.ts`). Changing `balance/climate.ts` changes the weather of running saves.
 - Anything lit outdoors gets rain and snow through `weathered` in `world/district/light.ts`. A new house needs its walls in `Precipitation.ts` (`covered`), or it rains inside.
 
-## Phase 11, disease (Planned, see MILESTONE_1_PLAN.md)
-Start only when the user says so.
+- Everything about the disease is hidden. No text, sound or gauge may say that the player was exposed or infected. `tests/disease.test.ts` checks the words.
+- Dice of the illness are part of the save (`dice`). Do not use `Math.random` in `player/Illness.ts` or `core/Contagion.ts`.

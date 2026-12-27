@@ -1,11 +1,13 @@
 import { SETTING_KEYS, createProfile, type Choices } from '../balance/difficulty';
 import { ITEMS } from '../balance/items';
 import type { Stack } from '../inventory/Store';
+import { ROOMS, type AirState } from '../core/Contagion';
+import type { IllnessState } from '../player/Illness';
 import type { Vec3 } from '../physics/Physics';
 import { GOAL_IDS, type StoryState } from '../story/Story';
 
 /** Raise this when the shape of `RunState` changes, and add the step from the old version to MIGRATIONS. */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export interface BelongingsState {
   nextUid: number;
@@ -42,6 +44,9 @@ export interface RunState {
   story: StoryState;
   /** Spells of weather the player has noticed: the one around them, and the last one they saw coming. The weather itself follows from the seed. */
   weather: { seen: number; told: number };
+  /** Hidden from the player, as everything about the disease. */
+  illness: IllnessState;
+  air: AirState;
 }
 
 export class SaveError extends Error {
@@ -58,6 +63,8 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
   3: (old) => ({ ...old, version: 4, stocked: false }),
   // Version 4 knew no weather. The body is warm and dry when it begins.
   4: (old) => ({ ...old, version: 5, needs: { ...(old.needs as object), warmth: 1, wet: 0 }, weather: { seen: -1, told: -1 } }),
+  // Version 5 knew no disease. Everyone starts healthy, in the air of the first day.
+  5: (old) => ({ ...old, version: 6, illness: { luck: 0.7, stage: null, waiting: 0, speed: 1, turned: null, care: 0, careHours: 0, recovered: 0, bad: 0, quiet: 0, dice: Math.floor(old.minutes as number) }, air: { home: 0, stairs: 0.12, grocery: 0.2, pharmacy: 0.3, teo: 0.4 } }),
 };
 
 type Check = (value: unknown, path: string) => void;
@@ -101,6 +108,8 @@ const state = shape({
   things: each(number()), stocked: flag,
   story: shape({ read: whole(), plan: maybe(oneOf(['stay', 'leave'])), plannedAt: number(0), calledAt: maybe(number(0)), phone: flag, reached: list(oneOf(GOAL_IDS)), guided: flag }),
   weather: shape({ seen: whole(-1), told: whole(-1) }),
+  illness: shape({ luck: number(), stage: maybe(number(0, 4)), waiting: number(0), speed: number(0.1, 5), turned: maybe(oneOf(['better', 'worse'])), care: share, careHours: number(0), recovered: whole(), bad: number(0), quiet: number(0), dice: whole() }),
+  air: shape(Object.fromEntries(ROOMS.map((room) => [room, share]))),
   bodies: list(shape({ id: text, at: point, turn: number(), pack: flag })),
 });
 

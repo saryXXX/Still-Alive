@@ -1,4 +1,25 @@
 # Testing log
+## 2026-12-27, version 0.12.0: disease (branch `phase-11-disease`)
+| Check | Result |
+|---|---|
+| Type check, production build | Pass |
+| Unit tests | 296 of 296 pass |
+| 600 people, two hours in bad air | Between 6 and 35 % catch it, never all or none |
+| 200 people, 20 days in clean air, cold, wet and worn out | Nobody catches it |
+| Two weeks with a trip to the market every day, 120 people on each level | Story 9 %, Survivor 36 %, Still Alive 63 % catch it |
+| 200 ill people with good care on Survivor | Between 28 and 52 % recover (set: 40 %) |
+| Signs after catching it | None for at least 22 hours |
+| Every text about the body and the air | Names no disease, infection or stage |
+| An ordinary bad day and the first stage | Same signs, same line on the screen |
+| Air: closed rooms, a door to the street, frost, heat, flat 9B | Pass |
+| Saved, loaded, slept six hours on both sides | Exactly the same |
+| Saves of version 5 | Open healthy |
+| Browser, looked at: first signs, second and last stage with failing sight | Pass |
+
+Fixed on the way: a loaded run moved the air a little earlier than the saved one, and rolled other numbers.
+
+**Not tested:** a whole illness played by hand, listening to the coughs, whether the balance feels fair.
+
 ## 2026-12-27, version 0.11.0: weather and seasons
 | Check | Result |
 |---|---|

@@ -1,4 +1,5 @@
 import { WEATHER_SOUND as W, ambienceAt } from '../balance/ambience';
+import { SHUT_IN } from '../balance/disease';
 import type { Run } from '../core/Run';
 import { GROUND } from '../inventory/Belongings';
 import type { Vec3 } from '../physics/Physics';
@@ -26,6 +27,8 @@ export class Soundscape {
   private readonly off: (() => void)[] = [];
   private siren = 25;
   private cough: number;
+  /** Real seconds until someone coughs behind a door on the stairs. */
+  private shutIn = 12;
   private ring = 0.6;
   private rings = 0;
   private heart = 0;
@@ -54,6 +57,7 @@ export class Soundscape {
         else speaker.play('pipes', { gain: 0.5, hz: 1400, echo: 0.3 });
       }),
       bus.on('player:need', ({ need, state }) => { if (need === 'food' && !run.sleeping) speaker.play('growl', { gain: state === 'low' ? 0.35 : 0.55 }); }),
+      bus.on('player:cough', ({ force }) => { if (!run.sleeping) speaker.play('cough', { gain: 0.3 + 0.35 * force, rate: 0.94, echo: this.echo }); }),
       bus.on('weather:lightning', ({ near, side }) => { this.rolling.push({ in: W.thunderDelay[0] + (1 - near) * (W.thunderDelay[1] - W.thunderDelay[0]), near, side }); }),
       bus.on('phone:message', () => { this.rings = 0; this.ring = 0; }),
       bus.on('phone:call', () => { this.ring = 0; }),
@@ -129,6 +133,13 @@ export class Soundscape {
       speaker.play('cough', { at: world(NEXT_DOOR), gain: 2.6 * wall.gain * hidden, hz: Math.max(420, wall.hz * 1.25) });
       // Told in words only where it can be heard.
       if (wall.clear * hidden > 0.05 && run.at[1] > -4) this.options.onCough?.();
+    }
+    if (this.here === 'stairs' && (this.shutIn -= seconds) <= 0) {
+      this.shutIn = SHUT_IN.every[0] + (SHUT_IN.every[1] - SHUT_IN.every[0]) * this.random();
+      // The nearest door with a cloth on it, a floor or two away at most.
+      const { at } = run, doors = run.contagion.behindDoors(run.clock.totalMinutes).filter((door) => Math.abs(door[1] - at[1]) < 6);
+      const door = doors.sort((a, b) => Math.abs(a[1] - at[1]) - Math.abs(b[1] - at[1]))[0];
+      if (door) speaker.play('cough', { at: world(door), gain: 1.1, hz: 900, rate: 0.9 + 0.2 * this.random(), echo: 0.5 });
     }
     if (run.call.phase === 'ringing') {
       if ((this.ring -= seconds) <= 0) { this.ring = 2.6; this.pocket(); }

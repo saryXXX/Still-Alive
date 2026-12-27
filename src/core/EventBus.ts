@@ -1,8 +1,10 @@
+import type { Place } from '../audio/hearing';
 import type { Footfall } from '../player/Gait';
 import type { SoundName } from '../audio/synth';
 import type { Vec3 } from '../physics/Physics';
 import type { Meal } from '../inventory/Belongings';
 import type { Cause, Need, NeedState } from '../player/Needs';
+import type { Sign } from '../player/Illness';
 import type { Outlook, WeatherName } from './Weather';
 
 /** Every event in the game and its payload. Add new events here so listeners stay typed. */
@@ -16,6 +18,12 @@ export interface GameEvents {
   /** A need fell to a worse state. */
   'player:need': { need: Need; state: Exclude<NeedState, 'fine'> };
   'player:died': { cause: Cause };
+  /** The body makes itself felt. Never why. */
+  'player:sign': { sign: Sign };
+  /** The player coughs, 0 lightly to 1 hard. */
+  'player:cough': { force: number };
+  /** The air of this place smells of people. */
+  'air:stale': { place: Place };
   /** Something made a noise. `at` is in apartment coordinates, null for the player's own body. */
   'sound': { name: SoundName; at: Vec3 | null; gain?: number; seconds?: number };
   /** A foot of the player comes down on this kind of floor. */

@@ -6,7 +6,10 @@ import { ROOM_AIR, felt, type Air } from '../core/Weather';
 export type Need = 'food' | 'water' | 'rest' | 'warmth';
 export type Gauge = Need | 'health';
 export type NeedState = 'fine' | 'low' | 'critical' | 'empty';
-export type Cause = 'thirst' | 'hunger' | 'cold';
+export type Cause = 'thirst' | 'hunger' | 'cold' | 'illness';
+/** What an illness does to the body. All 1 and no harm while well. */
+export interface Burden { thirst: number; fatigue: number; stamina: number; recovery: number; pace: number; harm: number; }
+export const NO_BURDEN: Burden = { thirst: 1, fatigue: 1, stamina: 1, recovery: 1, pace: 1, harm: 0 };
 export type Activity = 'awake' | 'walking' | 'running' | 'asleep';
 export const NEED_NAMES = ['food', 'water', 'rest', 'warmth'] as const;
 const STATES: readonly NeedState[] = ['fine', 'low', 'critical', 'empty'];
@@ -28,6 +31,8 @@ export class Needs {
   air: Air = ROOM_AIR;
   /** How far the heat wears the player down, 0 to 1. */
   heat = 0;
+  /** Whoever knows about the illness keeps this up to date. */
+  burden: Burden = NO_BURDEN;
   stamina = 1;
   /** Ran until out of breath, and has not recovered yet. */
   winded = false;
@@ -50,13 +55,13 @@ export class Needs {
     this.weather(days * 24, activity);
     const shiver = 1 + BODY.shiver * Math.max(0, 1 - this.warmth / 0.6);
     this.food = Math.max(0, this.food - effort * shiver * (perDay.food / NEEDS.reserve.food) * (sleeping ? asleep.food : 1));
-    this.water = Math.max(0, this.water - effort * (1 + BODY.thirst * this.heat) * (perDay.water / NEEDS.reserve.water) * (sleeping ? asleep.water : 1));
+    this.water = Math.max(0, this.water - effort * this.burden.thirst * (1 + BODY.thirst * this.heat) * (perDay.water / NEEDS.reserve.water) * (sleeping ? asleep.water : 1));
     this.rest = sleeping
       ? Math.min(1, this.rest + days * 24 * SLEEP.perHour * quality)
-      : Math.max(0, this.rest - effort * (1 + BODY.fatigue * this.heat) * perDay.rest);
+      : Math.max(0, this.rest - effort * this.burden.fatigue * (1 + BODY.fatigue * this.heat) * perDay.rest);
 
-    const thirst = this.water <= 0 ? harm.water : 0, hunger = this.food <= 0 ? harm.food : 0, cold = this.warmth <= 0 ? harm.warmth : 0;
-    if (thirst || hunger || cold) this.health = Math.max(0, this.health - days * (thirst + hunger + cold));
+    const thirst = this.water <= 0 ? harm.water : 0, hunger = this.food <= 0 ? harm.food : 0, cold = this.warmth <= 0 ? harm.warmth : 0, ill = this.burden.harm;
+    if (thirst || hunger || cold || ill) this.health = Math.max(0, this.health - days * (thirst + hunger + cold + ill));
     else if (Math.min(this.food, this.water, this.warmth) >= low && (sleeping || this.rest >= low)) {
       this.health = Math.min(1, this.health + days * (sleeping ? healing.asleep : healing.awake));
     }
@@ -65,7 +70,7 @@ export class Needs {
       if (state !== 'fine' && STATES.indexOf(state) > STATES.indexOf(before[i]!)) this.bus?.emit('player:need', { need: name, state });
     });
     if (this.health <= 0) {
-      this.died = cold ? 'cold' : thirst ? 'thirst' : 'hunger';
+      this.died = ill > 0.3 && ill >= Math.max(cold, thirst, hunger) ? 'illness' : cold ? 'cold' : thirst ? 'thirst' : 'hunger';
       this.bus?.emit('player:died', { cause: this.died });
     }
   }
@@ -83,7 +88,7 @@ export class Needs {
   }
 
   /** A new person, as strong as on the first morning. */
-  renew(): void { Object.assign(this, NEEDS.start, { stamina: 1, winded: false, died: null, heat: 0 }); }
+  renew(): void { Object.assign(this, NEEDS.start, { stamina: 1, winded: false, died: null, heat: 0, burden: NO_BURDEN }); }
 
   take({ kcal, ml }: { kcal: number; ml: number }): void {
     this.food = Math.min(1, this.food + kcal / NEEDS.reserve.food);
@@ -97,16 +102,18 @@ export class Needs {
       this.sinceRun = 0;
       this.stamina = Math.max(0, this.stamina - seconds / STAMINA.runSeconds);
       if (this.stamina === 0) this.winded = true;
-    } else if ((this.sinceRun += seconds) > STAMINA.delay) this.stamina += seconds / STAMINA.recoverSeconds;
+    } else if ((this.sinceRun += seconds) > STAMINA.delay) this.stamina += (seconds * this.burden.recovery) / STAMINA.recoverSeconds;
     this.stamina = Math.min(this.stamina, most);
     if (this.stamina >= STAMINA.again) this.winded = false;
   }
 
+  /** How well the player looks after themselves: fed, watered, rested and warm. 0 to 1. */
+  get care(): number { return ([this.food, this.water, this.rest, this.warmth] as const).reduce((sum, value) => sum * Math.min(1, value / 0.5) ** 0.5, 1); }
   /** 1 when well, down to 0 when any need or health is used up. */
-  private get condition(): number { return Math.min(1, Math.min(this.food, this.water, this.rest, this.warmth, this.health) / NEEDS.low); }
+  get condition(): number { return Math.min(1, Math.min(this.food, this.water, this.rest, this.warmth, this.health) / NEEDS.low); }
   /** Weakness shows up as less breath first, and slower legs near the end. */
-  get mostStamina(): number { return STAMINA.weakest + (1 - STAMINA.weakest) * this.condition * (1 - BODY.breath * this.heat); }
-  get pace(): number { return STAMINA.slowest + (1 - STAMINA.slowest) * Math.min(1, this.condition * 2.5); }
+  get mostStamina(): number { return (STAMINA.weakest + (1 - STAMINA.weakest) * this.condition * (1 - BODY.breath * this.heat)) * this.burden.stamina; }
+  get pace(): number { return (STAMINA.slowest + (1 - STAMINA.slowest) * Math.min(1, this.condition * 2.5)) * this.burden.pace; }
 
   get tired(): boolean { return this.rest < SLEEP.notTired; }
   /** Hours in bed until fully rested. */

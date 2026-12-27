@@ -1,4 +1,16 @@
 # Changelog
+## 0.12.0 (2026-12-27)
+- The disease is in the city. It hangs in the air of the stairs, the shops and flat 9B, and behind the doors with a cloth on the handle. Breathing it is a risk, never a certainty, and the game never says that it happened.
+- The risk grows with time, thick air, running, a worn-out body, winter and the difficulty. An open door clears the air, frost keeps it in.
+- Nothing is felt for one to two and a half days. Then it goes in stages: heavy limbs and a dry throat, later a cough, short breath, slow steps and blurred sight, and in the worst case falling down and death.
+- Halfway it turns, for better or worse. Eating, drinking, warmth and sleep raise the chance a lot, but never to certainty. Whoever recovers catches it less easily.
+- The player only hears what a body feels. On Survivor and harder, ordinary bad days feel just like the beginning. On Story the game adds advice.
+- The air of a place can be noticed as stale. That is a hint, not a proof, and a clean smell proves nothing.
+- Someone coughs behind the doors with a cloth, until they no longer do.
+- Three more difficulty settings act and are shown: infection risk, recovery with good care, and how clear symptoms are.
+- On Survivor, waking up again after dying of it gives another chance to pull through.
+- Older saves keep running and start healthy.
+
 ## 0.11.0 (2026-12-27)
 - Four seasons of twelve days, beginning in early autumn. Days get shorter and longer, and the temperature follows.
 - Clear sky, clouds, rain, fog, wind, thunderstorms, snow, snowstorms and heatwaves. Rain leaves puddles that mirror the street, snow covers the ground and keeps footprints, fog hides the end of the street. All of it can be seen from the windows too.
