@@ -5,8 +5,8 @@ import data from './cars.json';
 import { placeLit, type PlaceLight } from './light';
 
 export type CarName = keyof typeof data.cars;
-type Part = 'paint' | 'trim' | 'glass';
-const PARTS: readonly Part[] = ['paint', 'trim', 'glass'];
+type Part = 'paint' | 'trim' | 'glass' | 'lens';
+const PARTS: readonly Part[] = ['paint', 'trim', 'glass', 'lens'];
 interface CarInfo { min: number[]; max: number[]; wheels: number[][]; levels: Record<Part, number[]>[]; }
 const INFO = data.cars as unknown as Record<CarName, CarInfo>;
 
@@ -17,7 +17,7 @@ export const CARS = Object.fromEntries(Object.entries(INFO).map(([name, { min, m
 }])) as Record<CarName, { width: number; height: number; length: number; middle: number }>;
 
 /** Shapes near and far. They stand empty until their file has arrived, and every run uses the same ones. */
-const shapes = Object.fromEntries(Object.entries(INFO).map(([name, { levels }]) => [name, levels.map(() => ({ paint: new THREE.BufferGeometry(), trim: new THREE.BufferGeometry(), glass: new THREE.BufferGeometry() }))])) as Record<CarName, Record<Part, THREE.BufferGeometry>[]>;
+const shapes = Object.fromEntries(Object.entries(INFO).map(([name, { levels }]) => [name, levels.map(() => ({ paint: new THREE.BufferGeometry(), trim: new THREE.BufferGeometry(), glass: new THREE.BufferGeometry(), lens: new THREE.BufferGeometry() }))])) as Record<CarName, Record<Part, THREE.BufferGeometry>[]>;
 
 let fetched: Promise<void> | null = null;
 /** Fills all shapes, in the order in which tools/pack-cars.mjs wrote them. */
@@ -64,11 +64,12 @@ function dirty<T extends THREE.MeshStandardMaterial>(material: T, light: PlaceLi
 }
 
 /** Everything that is not painted and has no glass looks the same on every car of a street. */
-export function carMaterials(light: PlaceLight): { trim: THREE.MeshStandardMaterial; glass: THREE.MeshStandardMaterial; paint(colour: string): THREE.MeshStandardMaterial } {
+export function carMaterials(light: PlaceLight): { trim: THREE.MeshStandardMaterial; glass: THREE.MeshStandardMaterial; lens: THREE.MeshStandardMaterial; paint(colour: string): THREE.MeshStandardMaterial } {
   const painted = new Map<string, THREE.MeshStandardMaterial>();
   return {
     trim: dirty(new THREE.MeshStandardMaterial({ vertexColors: true }), light, 'trim'),
     glass: placeLit(new THREE.MeshStandardMaterial({ color: '#0b0e10', roughness: 0.07, transparent: true, opacity: 0.62, depthWrite: false }), light),
+    lens: placeLit(new THREE.MeshStandardMaterial({ color: '#c4ccd0', roughness: 0.05, transparent: true, opacity: 0.2, depthWrite: false }), light),
     paint(colour) {
       let material = painted.get(colour);
       if (!material) painted.set(colour, material = dirty(new THREE.MeshStandardMaterial({ color: colour, roughness: 0.24, metalness: 0.22 }), light, 'paint'));
@@ -83,6 +84,7 @@ export function makeCar(name: CarName, { colour, flat = [] }: CarOptions, materi
   shapes[name].forEach((level, i) => {
     const shape = new THREE.Group();
     for (const part of PARTS) {
+      if (!INFO[name].levels[i]![part][1]) continue;
       const mesh = new THREE.Mesh(level[part], part === 'paint' ? materials.paint(colour) : materials[part]);
       mesh.userData.shared = true;
       shape.add(mesh);

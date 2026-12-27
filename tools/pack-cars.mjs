@@ -1,6 +1,6 @@
 /**
  * Turns the cars in assets-source/cars (OpenX Assets, see docs/ASSET_CATALOG.md) into one small file.
- * Every car gets two shapes, near and far, each in three parts: paint, everything else, and glass.
+ * Every car gets two shapes, near and far, each in four parts: paint, everything else, windows, and the clear glass of the lamps, which is left out far away.
  * Run: node tools/pack-cars.mjs
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -10,7 +10,7 @@ import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.j
 
 const CARS = { saloon: 'sedan_1995', limousine: 'sedan_1998', coupe: 'sedan_1990', hatch: 'hatchback_2011', sport: 'hatchback_2007', van: 'van_1992', estate: 'wagon_1980' };
 /** Triangles to keep near and far. */
-const KEEP = { paint: [6500, 900], trim: [6500, 900], glass: [400, 120] };
+const KEEP = { paint: [6500, 900], trim: [6500, 900], glass: [400, 120], lens: [400, 0] };
 /** The letters on the plates belong to the makers of the models. */
 const DROP = /^License_Plate_(Black|Blue)$/;
 const TYPES = { 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, WIDTH = { SCALAR: 1, VEC2: 2, VEC3: 3 };
@@ -41,7 +41,7 @@ function store(array, width) {
 await MeshoptSimplifier.ready;
 const palette = [], known = new Map(), cars = {};
 for (const [name, from] of Object.entries(CARS)) {
-  const { json, get } = read(`assets-source/cars/generic_${from}.glb`), parts = { paint: null, trim: null, glass: null }, min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9], wheels = [];
+  const { json, get } = read(`assets-source/cars/generic_${from}.glb`), parts = { paint: null, trim: null, glass: null, lens: null }, min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9], wheels = [];
   for (const key of Object.keys(parts)) parts[key] = { position: [], normal: [], kind: [], index: [] };
   // The cars look along X. Here their front points to positive Z.
   const visit = (i, parent) => {
@@ -50,14 +50,13 @@ for (const [name, from] of Object.entries(CARS)) {
     if (node.mesh !== undefined) for (const p of json.meshes[node.mesh].primitives) {
       const m = json.materials[p.material];
       if (DROP.test(m.name)) continue;
-      const pbr = m.pbrMetallicRoughness ?? {}, part = parts[m.name === 'Body' ? 'paint' : m.name === 'Body_Glass' ? 'glass' : 'trim'];
-      // Lenses are drawn as if they were not clear: a lamp is seen, not what is behind it.
+      const pbr = m.pbrMetallicRoughness ?? {}, part = parts[m.name === 'Body' ? 'paint' : m.name === 'Body_Glass' ? 'glass' : m.name === 'Lens_Clear' ? 'lens' : 'trim'];
+      // Coloured lenses are drawn as if they were not clear. Behind clear ones shines the mirror of the lamp.
       let colour = (pbr.baseColorFactor ?? [1, 1, 1, 1]).slice(0, 3);
-      if (m.name === 'Lens_Clear') colour = [0.42, 0.44, 0.45];
       if (/^Lamp_Amber|^Lens_Amber/.test(m.name)) colour = [0.55, 0.16, 0.01];
       if (/^Lamp_Red/.test(m.name)) colour = [0.32, 0.012, 0.01];
       if (m.name === 'License_Plate_White') colour = [0.55, 0.54, 0.48];
-      const look = [...colour, pbr.metallicFactor ?? 1, Math.max(0.06, pbr.roughnessFactor ?? 1)].map(round), id = look.join();
+      const mirror = m.name === 'Lamp_White', look = [...(mirror ? [0.62, 0.64, 0.66] : colour), mirror ? 0.9 : pbr.metallicFactor ?? 1, mirror ? 0.22 : Math.max(0.06, pbr.roughnessFactor ?? 1)].map(round), id = look.join();
       if (!known.has(id)) { known.set(id, palette.length); palette.push(look); }
       const P = get(p.attributes.POSITION), N = get(p.attributes.NORMAL), turn = new THREE.Matrix3().getNormalMatrix(world), base = part.position.length / 3, v = new THREE.Vector3();
       for (let k = 0; k < P.length; k += 3) {
@@ -76,7 +75,8 @@ for (const [name, from] of Object.entries(CARS)) {
     for (let i = 0; i < b.kind.length; i++) attributes.set([b.normal[i * 3], b.normal[i * 3 + 1], b.normal[i * 3 + 2], b.kind[i]], i * 4);
     let index = new Uint32Array(b.index);
     const target = KEEP[key][level] * 3;
-    if (index.length > target) [index] = MeshoptSimplifier.simplifyWithAttributes(index, position, 3, attributes, 4, [0.5, 0.5, 0.5, 1], null, target, level ? 0.05 : 0.01, level ? ['Prune', 'Permissive'] : ['Prune']);
+    if (!target) index = new Uint32Array(0);
+    else if (index.length > target) [index] = MeshoptSimplifier.simplifyWithAttributes(index, position, 3, attributes, 4, [0.5, 0.5, 0.5, 1], null, target, level ? 0.05 : 0.01, level ? ['Prune', 'Permissive'] : ['Prune']);
     const map = new Map(), order = [], packed = Uint16Array.from(index, (i) => { if (!map.has(i)) { map.set(i, order.length); order.push(i); } return map.get(i); });
     const P = new Int16Array(order.length * 3), N = new Int8Array(order.length * 3), K = new Int8Array(order.length);
     order.forEach((i, to) => { for (let k = 0; k < 3; k++) { P[to * 3 + k] = Math.round(((position[i * 3 + k] - min[k]) / (max[k] - min[k])) * 65534 - 32767); N[to * 3 + k] = Math.round(b.normal[i * 3 + k] * 127); } K[to] = b.kind[i]; });
