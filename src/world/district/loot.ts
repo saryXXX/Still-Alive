@@ -112,6 +112,19 @@ export function stockCars(belongings: Belongings, values: Found, seed: number, o
   share(belongings, values, (seed ^ 0x1b873593) >>> 0, CARS, PERHAPS_CARS, older, true);
 }
 
+/** Weapons, and more bags and clothes. The best of them wait where it takes work to get in. */
+const ARMS: readonly Supply[] = [
+  { kind: 'axe', in: 'lobby-store-1' }, { kind: 'hammer', in: 'lobby-store-1' }, { kind: 'armyPack', in: 'boot-limousine' }, { kind: 'bat', in: 'boot-saloon' }, { kind: 'gymBag', in: 'car-saloon' }, { kind: 'cityPack', in: 'boot-sport' }, { kind: 'parka', in: 'boot-van' },
+];
+const PERHAPS_ARMS: readonly Supply[] = [
+  { kind: 'wrench', in: 'boot-hatch' }, { kind: 'cleaver', in: 'teo-drawer-1' }, { kind: 'huntingKnife', in: 'boot-van' }, { kind: 'wrench', in: 'boot-van' }, { kind: 'cleaver', in: 'grocery-counter' },
+  { kind: 'cap', in: 'car-hatch' }, { kind: 'bikeHelmet', in: 'boot-hatch' }, { kind: 'hoodie', in: 'boot-saloon' }, { kind: 'leatherJacket', in: 'car-coupe' }, { kind: 'downVest', in: 'car-estate' }, { kind: 'jeans', in: 'boot-saloon' },
+  { kind: 'linedTrousers', in: 'boot-coupe' }, { kind: 'snowTrousers', in: 'boot-van' }, { kind: 'trainers', in: 'car-sport' }, { kind: 'hikingBoots', in: 'boot-coupe' }, { kind: 'leatherGloves', in: 'car-limousine' }, { kind: 'cap', in: 'luggage-4' }, { kind: 'jeans', in: 'teo-suitcase' },
+];
+export function stockArms(belongings: Belongings, values: Found, seed: number, older = 0): void {
+  share(belongings, values, (seed ^ 0x2545f491) >>> 0, ARMS, PERHAPS_ARMS, older, true);
+}
+
 /** Things to fetch water in. They stand there empty. */
 const EMPTIES = [['sink-cupboard', 'jug'], ['basin-cupboard-1', 'jug'], ['sink-cupboard', 'water'], ['kitchen-cupboard-2', 'water']] as const;
 export function stockJugs(belongings: Belongings): void {

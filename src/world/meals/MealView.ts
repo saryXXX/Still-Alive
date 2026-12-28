@@ -91,12 +91,19 @@ interface Rigged { arm: Arm; group: THREE.Group; hand: Hand; }
 /** Moment at which a reaching hand arrives. */
 export const TOUCHED = 0.17;
 /** How each tool lies in the hand: thickness of its handle, the middle of the grip on it, and where the hand holds it. */
-interface Carried { radius: number; grip: Vec3; at: Vec3; turn: Vec3; /** Its handle points ahead when it lies there. */ back?: true; }
+interface Carried { radius: number; grip: Vec3; at: Vec3; turn: Vec3; /** Its handle points ahead when it lies there. */ back?: true; /** Turned in the fist, so that its edge looks ahead. */ roll?: number; /** Metres below the right hand where the left one holds it too. */ left?: number; }
+const EDGE = Math.PI / 2;
 const CARRIED: Partial<Record<ItemKind, Carried>> = {
   torch: { radius: 0.0165, grip: [0, 0.025, 0.035], at: [0.185, -0.17, -0.36], turn: [-1.42, 0.06, 0.05] },
   crowbar: { radius: 0.0095, grip: [-0.007, 0.012, 0.13], at: [0.2, -0.2, -0.38], turn: [-0.62, 0.15, 0.2] },
   knife: { radius: 0.0095, grip: [0.0005, 0.008, 0.088], at: [0.19, -0.18, -0.36], turn: [-0.85, 0.1, 0.22] },
   pan: { radius: 0.0095, grip: [0, 0.04, 0.13], at: [0.2, -0.2, -0.38], turn: [-0.95, 0.25, 0.3], back: true },
+  wrench: { radius: 0.0095, grip: [0, 0.0075, 0.08], at: [0.195, -0.19, -0.37], turn: [-0.7, 0.12, 0.18], roll: EDGE },
+  hammer: { radius: 0.0145, grip: [0, 0.017, 0.11], at: [0.195, -0.2, -0.38], turn: [-0.62, 0.15, 0.2], roll: EDGE },
+  cleaver: { radius: 0.0125, grip: [0, 0.01, 0.085], at: [0.195, -0.19, -0.37], turn: [-0.75, 0.12, 0.2], roll: EDGE },
+  huntingKnife: { radius: 0.0125, grip: [0, 0.013, 0.082], at: [0.19, -0.18, -0.36], turn: [-0.85, 0.1, 0.22], roll: EDGE },
+  bat: { radius: 0.0135, grip: [0, 0.035, 0.24], at: [0.12, -0.125, -0.42], turn: [-0.45, 0.1, -0.32], left: 0.095 },
+  axe: { radius: 0.0165, grip: [-0.002, 0.018, 0.08], at: [0.16, -0.12, -0.42], turn: [-0.55, 0.1, 0.42], roll: EDGE, left: 0.16 },
   opener: { radius: 0.0095, grip: [0, 0.01, 0.04], at: [0.19, -0.17, -0.35], turn: [-0.9, 0.1, 0.2] },
 };
 export const canCarry = (kind: ItemKind): boolean => kind in CARRIED;
@@ -129,7 +136,9 @@ export class MealView {
   private gap: { at: THREE.Vector3; turn: THREE.Quaternion; roll: number } | null = null;
   /** The tool in the hand while it does nothing else. */
   private readonly tool = new THREE.Group();
-  private carried: { kind: ItemKind; rigged: Rigged } | null = null;
+  private carried: { kind: ItemKind; rigged: Rigged; other: Rigged | null } | null = null;
+  /** How far the left hand is at the handle that it holds too, 0 to 1. It lets go to reach for something. */
+  private second = 1;
   private wanted: ItemKind | null = null;
   /** 0 out of sight, 1 held up. */
   private raised = 0;
@@ -169,7 +178,7 @@ export class MealView {
   /** Which hands are in front of the eyes. */
   get handsSeen(): { left: boolean; right: boolean } {
     const arms = this.act?.arms ?? [], fists = this.fists.visible || this.ledge.visible || this.lever.visible;
-    return { left: fists || arms.some(({ left }) => left), right: fists || this.tool.visible || arms.some(({ left }) => !left) };
+    return { left: fists || arms.some(({ left }) => left) || (this.tool.visible && !!this.carried?.other && this.second > 0.05), right: fists || this.tool.visible || arms.some(({ left }) => !left) };
   }
   /** The tool is up and pointing ahead. */
   get aiming(): number { return this.carried && this.tool.visible ? this.raised : 0; }
@@ -230,23 +239,30 @@ export class MealView {
   heave(): void { if (this.carried && !this.calm()) this.heaving = 0; }
 
   /** A blow with the tool in the hand. `lands` is called when it arrives. False while the hand has something else to do. */
-  strike(kind: WeaponClass, lands: () => void): boolean {
+  strike(kind: WeaponClass, lands: () => boolean): boolean {
     if (this.striking || this.busy || !this.carried || this.raised < 0.9) return false;
-    this.striking = { kind, time: 0, lands };
+    // Blows that follow each other go the other way.
+    this.way = this.sinceBlow < 0.9 && this.way === 0 ? 1 : 0;
+    this.striking = { kind, time: 0, lands, way: this.way, solid: false };
     return true;
   }
-  private striking: { kind: WeaponClass; time: number; lands: (() => void) | null } | null = null;
+  private striking: { kind: WeaponClass; time: number; lands: (() => boolean) | null; way: 0 | 1; solid: boolean } | null = null;
+  private way: 0 | 1 = 0;
+  private sinceBlow = 9;
   /** The jerk that goes through the player when a blow lands, -1 to 1. */
-  get jolt(): number { return this.striking && !this.calm() ? joltAt(this.striking.kind, this.striking.time) : 0; }
+  get jolt(): number { return this.striking && !this.calm() ? joltAt(this.striking.kind, this.striking.time) * (this.striking.solid ? 1 : 0.15) : 0; }
 
   private moveTool(seconds: number): void {
     const up = this.carried && this.carried.kind === this.wanted && !this.busy && !this.ledge.visible;
     this.heaving = Math.min(HEAVE, this.heaving + seconds);
+    this.second = Math.max(0, Math.min(1, this.second + (this.act ? -1 : 1) * (seconds / RAISE)));
+    this.sinceBlow += seconds;
     const { striking } = this;
     if (striking) {
+      this.sinceBlow = 0;
       striking.time += seconds;
       const { hit, seconds: long } = SWINGS[striking.kind];
-      if (striking.lands && striking.time >= hit) { const { lands } = striking; striking.lands = null; lands(); }
+      if (striking.lands && striking.time >= hit) { const { lands } = striking; striking.lands = null; striking.solid = lands(); }
       if (striking.time >= long || !up) this.striking = null;
     }
     this.raised = this.calm() ? Number(!!up) : Math.max(0, Math.min(1, this.raised + (up ? 1 : -1) * (seconds / RAISE)));
@@ -260,13 +276,16 @@ export class MealView {
   }
 
   private takeUp(kind: ItemKind): void {
-    const { radius, grip, back } = CARRIED[kind]!, object = this.items.special(`held ${kind}`, kind), turned = new THREE.Group();
+    const { radius, grip, back, roll = 0, left } = CARRIED[kind]!, object = this.items.special(`held ${kind}`, kind), turned = new THREE.Group();
     // Tools lie along the ground with their far end ahead. In a fist that end is on the side of the thumb.
     object.position.set(-grip[0], -grip[1], -grip[2]);
     if (back) object.rotation.y = Math.PI;
     turned.rotation.x = Math.PI / 2;
     turned.add(object);
-    this.carried = { kind, rigged: this.build({ hold: grasp('haft', radius), props: [{ object: turned }], keys: [] }, this.tool) };
+    const held = new THREE.Group();
+    held.rotation.y = roll;
+    held.add(turned);
+    this.carried = { kind, rigged: this.build({ hold: grasp('haft', radius), props: [{ object: held }], keys: [] }, this.tool), other: left ? this.build({ left: true, hold: grasp('haft', radius), props: [], keys: [] }, this.tool) : null };
     this.tool.traverse((child) => child.layers.set(LAYER));
   }
   get busy(): boolean { return (this.act !== null && !this.act.brief) || this.prying !== null; }
@@ -538,10 +557,21 @@ export class MealView {
       rigged.group.position.set(at[0] + sway + 0.02 * down - 0.1 * push, at[1] - 0.34 * down + Math.abs(sway) * 0.7 + breath + 0.05 * push, at[2] + 0.06 * down - 0.1 * push);
       rigged.group.rotation.set(turn[0] + 0.5 * down - 0.75 * push, turn[1] + 0.25 * push, turn[2] + sway * 2);
       if (this.striking && !this.calm()) {
-        const [x, y, z, rx, ry, rz] = strikeAt(this.striking.kind, this.striking.time), { position, rotation } = rigged.group;
+        const [x, y, z, rx, ry, rz] = strikeAt(this.striking.kind, this.striking.time, this.striking.way, this.striking.solid), { position, rotation } = rigged.group;
         position.x += x; position.y += y; position.z += z; rotation.x += rx; rotation.y += ry; rotation.z += rz;
       }
       this.bend(rigged);
+      const { other } = this.carried;
+      if (other) {
+        const { position, quaternion } = rigged.group, along = new THREE.Vector3(0, 1, 0).applyQuaternion(quaternion);
+        other.group.visible = this.second > 0;
+        other.group.position.copy(position).addScaledVector(along, -CARRIED[kind]!.left!);
+        const back = new THREE.Vector3(-0.34, -0.42, 0.02).sub(other.group.position);
+        back.addScaledVector(along, -back.dot(along)).normalize();
+        other.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along.clone().cross(back), along, back));
+        other.group.position.x -= 0.12 * (1 - smooth(this.second)); other.group.position.y -= 0.4 * (1 - smooth(this.second));
+        this.bend(other);
+      }
     }
     const t = this.time;
     this.held.position.set(0, 0, 0);

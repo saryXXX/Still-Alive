@@ -1,3 +1,4 @@
+import { WEAPONS, blowsFor } from '../balance/weapons';
 import { ITEMS, type ItemKind, type WearSlot } from '../balance/items';
 import { MINUTES_PER_DAY } from '../core/GameClock';
 import type { Run } from '../core/Run';
@@ -266,10 +267,11 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
 
   /** What clothes, bags and tools are good for. */
   function worthOf(kind: ItemKind): string[] {
-    const { warm, dry, filters, grip, holds, belt: places, eases, shines, pries, opensTins, weapon } = ITEMS[kind], { worn, does } = en.bag, share = (value: number) => Math.round(value * 100);
+    const { warm, dry, filters, grip, holds, belt: places, eases, shines, pries, opensTins, weapon } = ITEMS[kind], { worn, does, weapons } = en.bag, arm = WEAPONS[kind], window = arm && blowsFor(kind, 'window'), door = arm && blowsFor(kind, 'door'), share = (value: number) => Math.round(value * 100);
     return [
       warm && worn.warm(warm), dry && worn.dry(share(dry)), filters && worn.filters(share(filters)), grip && worn.grip(share(grip)), holds && worn.holds(holds[0] * holds[1]), places && worn.belt(places), eases && worn.eases(eases),
-      shines && does.shines, pries && does.pries, opensTins && does.opensTins, weapon && does.weapon,
+      shines && does.shines, pries && does.pries, opensTins && does.opensTins,
+      arm && weapons.classes[arm.class], arm && weapons.damage(arm.damage), arm && weapons.tires(share(arm.tires)), window && weapons.window(window), door && weapons.door(door), weapon && does.weapon,
     ].filter((one): one is string => !!one);
   }
 

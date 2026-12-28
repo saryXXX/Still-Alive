@@ -680,8 +680,8 @@ export class Game {
     if (!run || this.forcing || this.filling) return;
     if (!weapon || (focus && !focus.strikes)) return this.use();
     if (run.needs.winded || run.player.climbing) return;
-    const lands = () => { if (this.run !== run || this.overlay) return; const result = run.hit(focus); if (result) this.answer(result); };
-    if (!meal || this.reducedMotion.matches) return lands();
+    const lands = () => { if (this.run !== run || this.overlay) return false; const result = run.hit(focus); if (result) this.answer(result); return !!result; };
+    if (!meal || this.reducedMotion.matches) { lands(); return; }
     if (meal.strike(weapon.class, lands)) run.bus.emit('sound', { name: 'swing', at: null });
   }
 
@@ -1007,7 +1007,9 @@ export class Game {
     eyes.position.x += (Math.cos(yaw) * head.side - Math.sin(yaw) * head.forward) * k;
     eyes.position.y += head.up * k;
     eyes.position.z += (-Math.sin(yaw) * head.side - Math.cos(yaw) * head.forward) * k;
-    eyes.rotation.set(pitch + head.pitch * k + (this.meal?.headTilt ?? 0), yaw + head.yaw * k, head.roll * k);
+    // What the arm hits is felt up to the eyes.
+    const jolt = this.meal?.jolt ?? 0;
+    eyes.rotation.set(pitch + head.pitch * k + (this.meal?.headTilt ?? 0) - 0.022 * jolt, yaw + head.yaw * k, head.roll * k + 0.012 * jolt);
     this.brace();
     if (this.filling) { eyes.updateMatrixWorld(); const [x, y, z] = this.filling.tap.at, [a, b, c] = this.filling.tap.origin; this.meal?.under(eyes.worldToLocal(new THREE.Vector3(x + a, y + b, z + c))); }
     if (!this.paused) this.meal?.swing(head.steps, k * Math.max(0, effort - 1));

@@ -1,7 +1,7 @@
 # Project state
 Updated 2026-12-28
 
-- **Online:** 0.23.0 (`main`) at https://saryxxx.github.io/Still-Alive/, published 2026-12-28
+- **Online:** 0.24.0 (`main`) at https://saryxxx.github.io/Still-Alive/, published 2026-12-28
 - **Milestone 1, playable survival prototype: built.** Phases done: 1 foundation, 2 difficulty core, 3 movement, 4 apartment and look rework, 5 items and inventory, plus eating animations, taps, power and water cuts, expiry dates, 6 needs, sleep and death, 7 saving and death rules, 8 opening and sound, 9 city district, 10 weather and seasons, 11 disease, 12 people, 13 balance and full test
 - **Milestone 2, a safe base: planned, not started.** Ten phases, 14 to 23, in `MILESTONE_2_PLAN.md`, waiting for approval
 - **Now:** playtest C by the user and a friend is still open (`CURRENT_TASK.md`). What works and what does not: `MILESTONE_1_STATUS.md`
@@ -18,7 +18,7 @@ Updated 2026-12-28
 - Finite supplies outside, fewer on harder levels, slowly taken by others, also when dropped outside. Never at home, never where the player is, and 9B only after its door was opened.
 - 34 kinds of items at home in 20 containers and on tables. Furniture shows exactly what it holds. Take, store, move, turn, split, drop, eat, drink.
 - Climbing onto cars, luggage, crates and anything up to 1.5 m.
-- Twelve places for clothes and gear, seen on the figure in the inventory and on the own body; five kinds of bags; a belt for tools with keys 1 to 6; torch, crowbar, knife, pan and tin opener in the hand.
+- Twelve places for clothes and gear, seen on the figure in the inventory and on the own body; five kinds of bags; a belt for tools with keys 1 to 6; eleven tools and weapons in the hand, in three classes. Weapons act on windows and doors; there is nobody to fight yet.
 - Trust between the player and each person, and what the street says about the player. Clans and long stories come later.
 - Pockets from the start, a backpack in the hall, a weight limit that slows walking and stops running. Food ages, more slowly in the fridge, and shows until which day it keeps. Tins, jerky and dried fruit never go bad.
 - Jointed hands with real proportions animate every meal and drink, close around whatever is used, and swing while running. The view follows each step; this can be switched off. Two taps give water and refill bottles.

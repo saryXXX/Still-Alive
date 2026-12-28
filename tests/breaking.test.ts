@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { choicesFor, createProfile } from '../src/balance/difficulty';
-import { BITE, STRENGTH, SWINGS, WEAPONS, damageOf } from '../src/balance/weapons';
+import { BITE, STRENGTH, SWINGS, WEAPONS, blowsFor, damageOf } from '../src/balance/weapons';
 import { ITEMS, type ItemKind } from '../src/balance/items';
 import { Run } from '../src/core/Run';
 import { readState } from '../src/save/RunState';
@@ -10,6 +10,7 @@ import { CarDoor, Locked, type Alert } from '../src/world/apartment/interactable
 import { CARS, type CarName } from '../src/world/district/cars';
 import { districtAt } from '../src/world/district/layout';
 import { run } from './apartmentHelpers';
+import { canCarry } from '../src/world/meals/MealView';
 import { strikeAt } from '../src/world/meals/strike';
 
 const LOOK = { yaw: 0, pitch: 0, crouch: false }, NAMES = Object.keys(CARS) as CarName[], ROOMS = ['grocery-store-door', 'pharmacy-store-door', 'caretaker-door'];
@@ -146,12 +147,40 @@ describe('weapons', () => {
   });
 
   it('a blow starts and ends where the tool is carried, and never jumps', () => {
-    for (const kind of ['blade', 'blunt', 'heavy'] as const) {
-      const { seconds } = SWINGS[kind];
-      expect(strikeAt(kind, 0)).toEqual([0, 0, 0, 0, 0, 0]);
-      strikeAt(kind, seconds).forEach((v) => expect(v).toBeCloseTo(0));
-      let last = strikeAt(kind, 0);
-      for (let t = 0; t <= seconds; t += 1 / 240) { const now = strikeAt(kind, t); now.forEach((v, i) => expect(Math.abs(v - last[i]!), `${kind} ${t}`).toBeLessThan(i < 3 ? 0.04 : 0.17)); last = now; }
+    for (const kind of ['blade', 'blunt', 'heavy'] as const) for (const way of [0, 1] as const) for (const solid of [false, true]) {
+      const { seconds } = SWINGS[kind], at = (time: number) => strikeAt(kind, time, way, solid);
+      expect(at(0)).toEqual([0, 0, 0, 0, 0, 0]);
+      at(seconds).forEach((v) => expect(v).toBeCloseTo(0));
+      let last = at(0);
+      for (let t = 0; t <= seconds; t += 1 / 240) { const now = at(t); now.forEach((v, i) => expect(Math.abs(v - last[i]!), `${kind} ${way} ${t}`).toBeLessThan(i < 3 ? 0.04 : 0.17)); last = now; }
     }
+  });
+});
+
+describe('more to find', () => {
+  it('better things of a kind do more', () => {
+    const packs = (['gymBag', 'backpack', 'cityPack', 'hikingPack', 'armyPack'] as const).map((kind) => ITEMS[kind]), room = packs.map(({ holds }) => holds![0] * holds![1]);
+    for (let i = 1; i < packs.length; i++) { expect(room[i]!).toBeGreaterThan(room[i - 1]!); expect(packs[i]!.eases!).toBeGreaterThan(packs[i - 1]!.eases!); }
+    expect(new Set(packs.map(({ quality }) => quality)).size).toBeGreaterThan(3);
+    for (const row of [['hoodie', 'leatherJacket', 'winterJacket', 'parka'], ['jeans', 'workTrousers', 'linedTrousers', 'snowTrousers'], ['trainers', 'boots', 'hikingBoots']] as const)
+      row.slice(1).forEach((kind, i) => expect(ITEMS[kind].warm!, kind).toBeGreaterThan(ITEMS[row[i]!].warm!));
+  });
+
+  it('everything that is a weapon has numbers and can be held', () => {
+    for (const kind of Object.keys(ITEMS) as ItemKind[]) if ((ITEMS[kind] as { weapon?: boolean }).weapon) { expect(WEAPONS[kind], kind).toBeDefined(); expect(canCarry(kind), kind).toBe(true); }
+    expect([blowsFor('axe', 'door'), blowsFor('huntingKnife', 'door'), blowsFor('hammer', 'window'), blowsFor('pan', 'window')]).toEqual([3, 23, 1, 2]);
+  });
+
+  it('is really in the world, and a run from version 11 gets it once', () => {
+    const fresh = start(21), kinds = (one: Run) => [...one.belongings.all()].map(({ kind }) => kind), news = ['axe', 'hammer', 'bat', 'gymBag', 'cityPack', 'parka', 'armyPack'] as const;
+    for (const kind of news) expect(kinds(fresh), kind).toContain(kind);
+    const now = JSON.parse(JSON.stringify(fresh.save(LOOK)));
+    const same = new Run(createProfile(readState(now).choices), plainMaterials(), createRoomLight(new THREE.Vector3()), 21, readState(now));
+    expect(kinds(same).filter((kind) => kind === 'axe')).toHaveLength(1);
+    const old = JSON.parse(JSON.stringify(now)); old.version = 11; delete old.arms;
+    for (const store of Object.values(old.belongings.stores) as { kind: string }[][]) for (let i = store.length; i--;) if ((news as readonly string[]).includes(store[i]!.kind)) store.splice(i, 1);
+    const saved = readState(old), again = new Run(createProfile(saved.choices), plainMaterials(), createRoomLight(new THREE.Vector3()), saved.seed, saved);
+    expect(kinds(again).filter((kind) => kind === 'axe')).toHaveLength(1);
+    fresh.dispose(); same.dispose(); again.dispose();
   });
 });

@@ -1,4 +1,9 @@
 # Testing log
+## 0.24.0 (2026-12-28)
+- 441 automatic tests pass (three parts), types and build are clean. New: better things do more, every weapon has numbers and can be held, the path of both blows of each class, new things are in the world and reach older runs once.
+- Real game (Chrome): pictures of all 21 new things, all six new weapons in the hand, first and second blow, the caretaker's door opened with three blows of the axe, two full outfits on the figure, weapon details in the inventory.
+- Not tested: the speed and weight of the blows by feel, an army pack in an older run whose boot is full (then it is not there), Firefox, Safari.
+
 ## 0.23.0 (2026-12-28)
 - 438 automatic tests pass (three parts; two loud sounds and one test were corrected and run again), types and build are clean. New: locks by seed, forcing and breaking windows, the alarm and its end, steel doors by force and by blows, all of it in a save, older runs get the new things, people remember noise, weapon classes and the path of a blow.
 - Real game (Chrome): all seven cars open, a window broken with the pan, a car door forced, the three new rooms opened and seen from inside, the light in both shops worked out again, the van's leaves and the coupe's boot from close up.

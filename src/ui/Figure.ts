@@ -10,7 +10,7 @@ import type { RoomLight } from '../world/apartment/materials';
 import type { ItemIcons } from './ItemIcons';
 
 /** Where the player's right hand is while they stand with open arms, a little beyond the wrist, and how a tool points from there. */
-const GRIP: Partial<Record<ItemKind, readonly [number, number, number]>> = { torch: [0, 0.025, 0.035], crowbar: [-0.007, 0.012, 0.13], knife: [0, 0.008, 0.088], pan: [0, 0.04, 0.13], opener: [0, 0.01, 0.04] };
+const GRIP: Partial<Record<ItemKind, readonly [number, number, number]>> = { torch: [0, 0.025, 0.035], crowbar: [-0.007, 0.012, 0.13], knife: [0, 0.008, 0.088], pan: [0, 0.04, 0.13], opener: [0, 0.01, 0.04], wrench: [0, 0.007, 0.08], hammer: [0, 0.016, 0.1], cleaver: [0, 0.01, 0.1], huntingKnife: [0, 0.013, 0.08], bat: [0, 0.035, 0.3], axe: [0, 0.018, 0.2] };
 const none = () => ({ hidden: { value: JOINTS.map(() => 0) }, worn: { value: COVERED.map(() => new THREE.Vector4()) } });
 
 /** The player from outside, with everything they wear: the same body and the same things as in the world, photographed for the inventory. */
@@ -106,7 +106,7 @@ const ringShape = new THREE.TorusGeometry(1, 0.1, 10, 48), band = new THREE.Cyli
 const ring = () => ringShape, flat = () => band;
 const shoulders = (colour: string): Strap[] => [-1, 1].map((side) => ({ joint: 'Spine2', geometry: flat, colour, at: [side * 0.122, 1.315, 0.022], turn: [0, side * 0.1, Math.PI / 2 - side * 0.1], size: [0.178, 0.042, 0.158] }));
 const STRAPS: Partial<Record<ItemKind, readonly Strap[]>> = {
-  backpack: shoulders('#6b4a30'), hikingPack: shoulders('#22262a'),
+  backpack: shoulders('#6b4a30'), hikingPack: shoulders('#22262a'), gymBag: shoulders('#d8d4c8'), cityPack: shoulders('#23282e'), armyPack: shoulders('#3b3f2c'),
   satchel: [{ joint: 'Spine1', geometry: flat, colour: '#4a3522', at: [0.035, 1.165, 0.0], turn: [0, 0, -(Math.PI / 2 - 0.46)], size: [0.345, 0.036, 0.158] }],
   pouch: [{ joint: 'Spine', geometry: flat, colour: '#1f2225', at: [0, 1.0, 0.0], turn: [0, 0, 0], size: [0.195, 0.028, 0.15] }],
   toolBelt: [{ joint: 'Spine', geometry: flat, colour: '#6d4a2e', at: [0, 0.95, 0.0], turn: [0, 0, 0], size: [0.216, 0.05, 0.178] }],

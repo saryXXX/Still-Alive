@@ -14,7 +14,7 @@ import { APARTMENT_ORIGIN, ARRIVAL, Apartment, START } from '../world/apartment/
 import { District } from '../world/district/District';
 import { districtAt } from '../world/district/layout';
 import { SHUT_IN_DOORS } from '../world/district/Stairwell';
-import { stockCars, stockDistrict, stockGear, stockJugs, stockLuggage, takenByOthers } from '../world/district/loot';
+import { stockArms, stockCars, stockDistrict, stockGear, stockJugs, stockLuggage, takenByOthers } from '../world/district/loot';
 import type { Passage, Place } from '../audio/hearing';
 import type { SoundName } from '../audio/synth';
 import { ITEMS } from '../balance/items';
@@ -100,7 +100,7 @@ export class Run {
     this.apartment = new Apartment(this.physics, materials, light, this.belongings, (at) => (districtAt(at) ? null : at));
     this.district = new District(this.physics, materials, this.belongings);
     this.district.share(this.thing('front-door') as Hinge);
-    if (!saved) { supply(this.belongings, difficulty.values, seed); stockDistrict(this.belongings, difficulty.values, seed); stockLuggage(this.belongings, difficulty.values, seed); stockGear(this.belongings, difficulty.values, seed); stockCars(this.belongings, difficulty.values, seed); stockJugs(this.belongings); }
+    if (!saved) { supply(this.belongings, difficulty.values, seed); stockDistrict(this.belongings, difficulty.values, seed); stockLuggage(this.belongings, difficulty.values, seed); stockGear(this.belongings, difficulty.values, seed); stockArms(this.belongings, difficulty.values, seed); stockCars(this.belongings, difficulty.values, seed); stockJugs(this.belongings); }
     this.story = new Story(this.clock, this.bus, this.belongings);
     this.call = new Call(this.story, this.bus);
     const pries = () => { const tool = this.belongings.inHand; return !!tool && !!ITEMS[tool.kind].pries; };
@@ -150,7 +150,7 @@ export class Run {
       needs: { health, food, water, rest, warmth, wet, stamina, winded }, sleeping: this.sleeping,
       player: { at: [x, y, z], yaw: look.yaw, pitch: look.pitch, crouch: look.crouch },
       city: { power: this.utilities.power, water: this.utilities.water },
-      belongings: this.belongings.save(), things: { ...this.apartment.save(), ...this.district.save() }, stocked: true, luggage: true, gear: true, jugs: true, cars: true,
+      belongings: this.belongings.save(), things: { ...this.apartment.save(), ...this.district.save() }, stocked: true, luggage: true, gear: true, jugs: true, cars: true, arms: true,
       story: this.story.state, weather: { ...this.noticed }, illness: this.illness.state, air: this.contagion.air, people: this.people.save(),
       bodies: this.bodies.map(({ thing, store, at, turn }) => ({ id: thing.id, rows: store.height, at, turn })),
     } satisfies RunState);
@@ -168,6 +168,8 @@ export class Run {
     if (!saved.luggage) stockLuggage(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
     if (!saved.gear) stockGear(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
     if (!saved.jugs) stockJugs(this.belongings);
+    // The largest things first, or they find no room.
+    if (!saved.arms) stockArms(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
     if (!saved.cars) stockCars(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
     Object.assign(this.utilities, saved.city);
     if (!saved.city.power) { this.apartment.cutPower(); this.district.cutPower(); }

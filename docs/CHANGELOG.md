@@ -1,4 +1,12 @@
 # Changelog
+## 0.24.0 (2026-12-28)
+From the user's play test:
+- Weapons have three classes: blades (quick stabs and cuts), blunt ones (quick swings) and heavy ones (slow, hard blows). The inventory shows class, damage, the breath a blow takes, and how many blows a car window or a locked door needs.
+- Six new weapons: wrench, hammer, cleaver, baseball bat, hunting knife and fire axe.
+- Holding and attacking: bat and axe are held with both hands. Every class has two blows that follow each other in turn. What meets something hard bounces back, and the blow is felt in the view.
+- Five backpacks in five tiers: gym bag (30 squares), backpack (56), city backpack (64), trekking pack (72) and army pack (90). The better ones carry more of the weight.
+- Twelve new clothes from trashy to legendary: cap, bicycle helmet, hooded jumper, leather jacket, parka, down vest, jeans, lined trousers, snow trousers, trainers, hiking boots, leather gloves. All are seen on the figure and on the own body.
+- Running games find the new things as well.
 ## 0.23.0 (2026-12-28)
 From the user's play test:
 - Seven parked cars open for real: the boot, both front doors (the van: two leaves at the back), with their real interiors. Seats and boot are searched separately, and every car has things of its own.

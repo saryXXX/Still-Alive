@@ -129,3 +129,4 @@
 | 2026-12-28 | Which cars are locked follows from the seed; only what the player did to them is saved | Nothing extra to save, and loading gives the same street | Saving every lock |
 | 2026-12-28 | Three cars are never locked, and the estate's boot always is | Something is reachable without a crowbar, and older runs keep their car | All by chance |
 | 2026-12-28 | New breakable doors lead into real rooms, not to an empty wall | No fake doors; force must be worth it | Doors that open onto nothing |
+| 2026-12-28 | Damage of weapons is real for glass and wood, and the inventory names blows, not promises about fights | Nobody can be fought yet, and nothing may pretend to work | Damage numbers for enemies that do not exist |
