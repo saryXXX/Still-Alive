@@ -9,7 +9,7 @@ import type { Vec3 } from '../physics/Physics';
 import { GOAL_IDS, type StoryState } from '../story/Story';
 
 /** Raise this when the shape of `RunState` changes, and add the step from the old version to MIGRATIONS. */
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 export interface BelongingsState {
   nextUid: number;
@@ -43,6 +43,8 @@ export interface RunState {
   bodies: BodyState[];
   /** False for a run from before there was a city outside. It is filled when the run continues. */
   stocked: boolean;
+  /** The same for suitcases and boxes, which nobody could open at first. */
+  luggage: boolean;
   story: StoryState;
   /** Spells of weather the player has noticed: the one around them, and the last one they saw coming. The weather itself follows from the seed. */
   weather: { seen: number; told: number };
@@ -71,6 +73,8 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
   5: (old) => ({ ...old, version: 6, illness: { luck: 0.7, stage: null, waiting: 0, speed: 1, turned: null, care: 0, careHours: 0, recovered: 0, bad: 0, quiet: 0, dice: Math.floor(old.minutes as number) }, air: { home: 0, stairs: 0.12, grocery: 0.2, pharmacy: 0.3, teo: 0.4 } }),
   // Version 6 was alone in the city.
   6: (old) => ({ ...old, version: 7, people: { next: 0, dice: 1, until: 0, here: [] } }),
+  // In version 7 nobody could open a suitcase.
+  7: (old) => ({ ...old, version: 8, luggage: false }),
 };
 
 type Check = (value: unknown, path: string) => void;
@@ -111,7 +115,7 @@ const state = shape({
   player: shape({ at: point, yaw: number(), pitch: number(-1.6, 1.6), crouch: flag }),
   city: shape({ power: flag, water: flag }),
   belongings: shape({ nextUid: whole(1), unpowered: maybe(number(0)), pack: flag, stores: each(list(stack)), loose: list(shape({ stack, at: point, turn: number() })) }),
-  things: each(number()), stocked: flag,
+  things: each(number()), stocked: flag, luggage: flag,
   story: shape({ read: whole(), plan: maybe(oneOf(['stay', 'leave'])), plannedAt: number(0), calledAt: maybe(number(0)), phone: flag, reached: list(oneOf(GOAL_IDS)), guided: flag }),
   weather: shape({ seen: whole(-1), told: whole(-1) }),
   illness: shape({ luck: number(), stage: maybe(number(0, 4)), waiting: number(0), speed: number(0.1, 5), turned: maybe(oneOf(['better', 'worse'])), care: share, careHours: number(0), recovered: whole(), bad: number(0), quiet: number(0), dice: whole() }),

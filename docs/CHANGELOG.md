@@ -1,4 +1,16 @@
 # Changelog
+## 0.20.0 (2026-12-28)
+From the user's second playtest, twelve pictures:
+- The news shows a real roadblock: army lorry, police cars and ambulances with light bars and markings, soldiers, a queue of cars, a sign bridge. The roof camera looks down on an avenue with traffic, later on a closed crossing. The hospital has patients and nurses.
+- The lift runs between all ten floors while there is electricity. It finishes a ride when the power stops.
+- You have a body: look down and there are chest, legs and shoes. They walk, crouch and jump with you, and throw a shadow in the street.
+- The house has a carved stone entrance with lamps and an oak door with wrought iron and brass.
+- Painted shop fronts with gold letters, awnings, lamps, new doors and window displays. Closed shops have names.
+- Six kinds of houses instead of one: brick with bays, limestone with balconies, former factories, offices, flats and houses from between the wars, with their own roofs. Doors no longer hang on upper floors.
+- Suitcases, boxes and crates in the street, on the stairs and at Teo's can be searched. Saves from before get their contents once.
+- The first person to come is always one who asks for medicine, and later ones are more likely to when nobody else does. It was left to chance before.
+- 9B has a sink with a tap.
+- No bright gap around closed flat doors. Nobody walks through an open door leaf any more. No dark stripes on the walls. The hint about the television ends when you leave the flat.
 ## 0.19.2 (2026-12-27)
 - Jumping with Space: high enough for a bed or a low table, not for a counter or a railing. It costs some breath, the knees give on landing, and both feet are heard. Not while crouching, out of breath, overloaded or too ill to run.
 - The front door can be opened again from the landing. An unseen surface of the stairwell lay in front of it.

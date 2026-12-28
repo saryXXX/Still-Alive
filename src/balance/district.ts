@@ -3,5 +3,8 @@ export const OTHERS = {
   /** Chance per hour that one of a stack is gone, before the difficulty multiplies it. About half is left after nine days. */
   perHour: 0.0032,
   /** How much each place draws them, compared with the shops. A locked flat is left alone. */
-  draw: { grocery: 1.2, pharmacy: 1.2, car: 0.8, ground: 1.5, teo: 0.3, teoLocked: 0 },
+  draw: { grocery: 1.2, pharmacy: 1.2, car: 0.8, luggage: 0.9, stairs: 0.3, ground: 1.5, teo: 0.3, teoLocked: 0 },
 } as const;
+
+/** The lift: seconds that its doors stand open and take to move, and what a ride takes. */
+export const LIFT = { open: 6, doors: 1.3, start: 1.6, perFloor: 1.05 } as const;

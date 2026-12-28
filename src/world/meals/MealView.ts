@@ -120,6 +120,8 @@ export class MealView {
   /** Called with every bite and gulp, at the moment it is seen. */
   onMouthful: (drink: boolean) => void = () => {};
 
+  /** A hand is in front of the eyes. */
+  get handsSeen(): boolean { return this.rig.visible || this.fists.visible; }
   get busy(): boolean { return this.act !== null && !this.act.brief; }
 
   /** Sends every shape to the graphics card ahead of time, so the first bite never causes a stutter. */

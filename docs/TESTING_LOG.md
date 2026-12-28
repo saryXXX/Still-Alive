@@ -1,4 +1,9 @@
 # Testing log
+## 2026-12-28, 0.20.0
+All 380 tests pass; four ran into their time limit while the test browser was drawing at the same time, and passed alone. Played in Chrome on the RTX 4060 at 1902x984, Balanced: every shot of the news, closed door of 9C, door and tap of 9B, body, lift from 9 to 0, lobby, house door, both shops, facades, suitcase, a man asking for medicine. No errors. Time per picture beside 0.19.2 (which had chosen Beautiful): street 19.1 ms (before 19.3), lobby 14.9 (15.9), avenue 13.0 (16.6), flat 15.2 (17.6), in an invisible browser that runs slower than a visible one.
+
+**Not tested:** Firefox, Safari, the Intel chip, the pharmacy displays after the last change of light, the street at night, snow on the new roofs.
+
 ## 2026-12-27, 0.19.2: jumping, front door, late gifts, flicker
 | Check | Result |
 |---|---|

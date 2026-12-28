@@ -171,6 +171,9 @@ export class PlayerController {
   /** Pushes the player sideways, for example by a swinging door. Walls still stop them. */
   nudge(x: number, z: number): void { this.move(x, 0, z); }
 
+  /** Goes up or down with the floor under the feet. The knees feel it stop. */
+  carry(up: number): void { this.position.y += up; this.bent = 0.025; this.place(); }
+
   private move(x: number, y: number, z: number): RAPIER.Vector {
     this.controller.computeColliderMovement(this.collider, { x, y, z }, undefined, WALK_QUERY);
     let moved = this.controller.computedMovement();

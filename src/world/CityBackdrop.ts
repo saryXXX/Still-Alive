@@ -8,11 +8,12 @@ import type { DayLight, Rgb } from './dayLight';
 import { CASTS, SUN_GLOW } from './sun';
 import { PHOTOS, setSky, sharesOf, SKY, SKY_FILE, SKY_LOOK } from './skies';
 import { FRONT, HOLES } from './district/layout';
+import { FACADES, HOUSE, HOUSE_KINDS, ORNAMENTS, ornamentsOf, type House } from './facades';
 
 /** Small repeatable random generator: the same seed always builds the same city. */
 /** What the shader paints on a block. */
 const PLAIN = 0, WINDOWS = 1, STREET = 2, LEDGE = 3;
-interface Block { x: number; y: number; z: number; w: number; h: number; d: number; kind: number; seed: number; }
+interface Block { x: number; y: number; z: number; w: number; h: number; d: number; kind: number; seed: number; /** What kind of house, see HOUSE, and the storey where this piece of it begins. */ house?: number; base?: number; }
 /** Every wall is made of pieces 3 metres wide and 3 metres high. */
 const BAY = 3;
 
@@ -20,7 +21,15 @@ const BAY = 3;
 function layoutCity(): Block[] {
   const random = seeded(1919);
   const blocks: Block[] = [];
-  const spacing = 26;
+  const spacing = 26, styles = seeded(41), chosen = new Map<string, number>();
+  // No house looks like the one beside it or in front of it.
+  const styleOf = (row: number, col: number): number => {
+    const fixed = row === 0 && col === 1 ? HOUSE.works : row === 0 && col === -1 ? HOUSE.brick : null, taken = [chosen.get(`${row},${col - 1}`), chosen.get(`${row - 1},${col}`), row === 0 && col === 2 ? HOUSE.works : row === 0 && col === -2 ? HOUSE.brick : undefined];
+    let style = Math.floor(styles() * HOUSE_KINDS);
+    while (taken.includes(style)) style = (style + 1) % HOUSE_KINDS;
+    chosen.set(`${row},${col}`, fixed ?? style);
+    return fixed ?? style;
+  };
   for (let row = 0; row < 17; row++) {
     for (let col = -13; col <= 13; col++) {
       if (col === 0) continue; // The avenue the camera looks along.
@@ -31,9 +40,8 @@ function layoutCity(): Block[] {
       const w = (4 + Math.floor(random() * 3)) * BAY;
       const d = (4 + Math.floor(random() * 3)) * BAY;
       const seed = blocks.length % 251 + 1;
-      blocks.push({ x, y: h / 2, z, w, h, d, kind: WINDOWS, seed });
-      // Roof edge, and the pavement around the building.
-      blocks.push({ x, y: h + 0.3, z, w: w + 0.7, h: 0.6, d: d + 0.7, kind: LEDGE, seed });
+      const house = styleOf(row, col);
+      blocks.push(...building({ x, z, w, h, d, house, seed, out: 1 }));
       if (row < 8) blocks.push({ x, y: 0.08, z, w: w + 5, h: 0.16, d: d + 5, kind: PLAIN, seed: 9 });
       // Roof details break up the flat tops: stair huts, tanks, masts.
       const huts = 1 + Math.floor(random() * 3);
@@ -51,37 +59,57 @@ function layoutCity(): Block[] {
   return blocks;
 }
 
+/** A house with everything that belongs to its outline: roof edge, bays, a smaller tower on top, or a zinc roof. */
+function building({ x, z, w, h, d, house, seed, out }: House): Block[] {
+  const wall = (b: Omit<Block, 'kind' | 'seed' | 'house'>, kind = WINDOWS, style = house): Block => ({ ...b, kind, seed, house: style });
+  const ledge = (y: number, high: number, by: number, bw = w, bd = d): Block => wall({ x, y: y + high / 2, z, w: bw + by, h: high, d: bd + by }, LEDGE);
+  const blocks = [wall({ x, y: h / 2, z, w, h, d })], front = z + (out * d) / 2;
+  if (house === HOUSE.stone) blocks.push(ledge(h, 0.35, 0.9), ledge(5.88, 0.24, 0.42), wall({ x, y: h + 1.85, z, w: w - 1.2, h: 3, d: d - 1.2 }, WINDOWS, HOUSE.attic), ledge(h + 3.35, 0.2, -0.9));
+  else if (house === HOUSE.deco) {
+    // Steps back twice, as the law once asked of tall houses.
+    blocks.push(ledge(h, 0.45, 0.16));
+    if (w > 12) blocks.push(wall({ x, y: h + 3.4, z, w: w - 6, h: 6, d: Math.max(6, d - 6), base: Math.round(h / 3) }), ledge(h + 6.4, 0.45, 0.16, w - 6, Math.max(6, d - 6)));
+  } else if (house === HOUSE.concrete) blocks.push(ledge(h, 0.9, 0.05), wall({ x, y: h + 1.9, z, w: w * 0.4, h: 2, d: d * 0.4 }, PLAIN));
+  else if (house === HOUSE.flats) blocks.push(ledge(h, 0.3, 1.1));
+  else blocks.push(ledge(h, 0.6, house === HOUSE.brick ? 1.5 : 0.9), ledge(h + 0.6, 0.18, house === HOUSE.brick ? 1.9 : 1.2));
+  // Bays in front of a brick house, from the second storey up.
+  if (house === HOUSE.brick && h > 12) for (let column = 1; column < w / BAY - 1; column += 3) {
+    const bx = x + (column + 0.5 - w / BAY / 2) * BAY, high = h - 9;
+    blocks.push(wall({ x: bx, y: 6 + high / 2, z: front + out * 0.36, w: BAY, h: high, d: 0.72, base: 2 }), wall({ x: bx, y: h - 2.85, z: front + out * 0.4, w: BAY + 0.24, h: 0.3, d: 0.9 }, LEDGE), wall({ x: bx, y: 5.9, z: front + out * 0.36, w: BAY + 0.1, h: 0.2, d: 0.78 }, LEDGE));
+  }
+  return blocks;
+}
+
 /** The house of the player and its neighbours on the south side of the street. */
-const HOME_ROW: Block[] = [
-  [-0.5, 27, 36, 201], [-24.6, 21, 24, 57], [-49, 24, 30, 63], [-74, 24, 21, 47], [23.6, 21, 30, 52], [48, 24, 21, 185], [73, 24, 27, 191],
-].flatMap(([x, w, h, seed]) => [
-  { x: x!, y: h! / 2, z: FRONT + 7.5, w: w!, h: h!, d: 15, kind: WINDOWS, seed: seed! },
-  { x: x!, y: h! + 0.3, z: FRONT + 7.5, w: w! + 0.5, h: 0.6, d: 15.5, kind: LEDGE, seed: seed! },
-]);
+const HOME_HOUSES: House[] = ([
+  [-0.5, 27, 36, 201, HOUSE.stone], [-24.6, 21, 24, 57, HOUSE.brick], [-49, 24, 30, 63, HOUSE.works], [-74, 24, 21, 47, HOUSE.concrete], [23.6, 21, 30, 52, HOUSE.deco], [48, 24, 21, 185, HOUSE.flats], [73, 24, 27, 191, HOUSE.stone],
+] as const).map(([x, w, h, seed, house]) => ({ x, z: FRONT + 7.5, w, h, d: 15, seed, house, out: -1 }));
+const HOME_ROW: Block[] = HOME_HOUSES.flatMap(building);
 
 /** Many blocks in one drawing. */
 function stack(blocks: readonly Block[], material: THREE.Material): THREE.InstancedMesh {
   const geometry = new THREE.BoxGeometry(1, 1, 1), mesh = new THREE.InstancedMesh(geometry, material, blocks.length), matrix = new THREE.Matrix4();
   blocks.forEach((b, i) => mesh.setMatrixAt(i, matrix.makeScale(b.w, b.h, b.d).setPosition(b.x, b.y, b.z)));
   geometry.setAttribute('aSize', new THREE.InstancedBufferAttribute(new Float32Array(blocks.flatMap((b) => [b.w, b.h, b.d])), 3));
-  geometry.setAttribute('aInfo', new THREE.InstancedBufferAttribute(new Float32Array(blocks.flatMap((b) => [b.seed, b.kind])), 2));
+  geometry.setAttribute('aInfo', new THREE.InstancedBufferAttribute(new Float32Array(blocks.flatMap((b) => [b.seed, b.kind, b.house ?? 0, b.base ?? 0])), 4));
   mesh.frustumCulled = false;
   return mesh;
 }
 
 const VERTEX = /* glsl */ `
   attribute vec3 aSize;
-  attribute vec2 aInfo; // x: seed, y: kind
+  attribute vec4 aInfo; // x: seed, y: kind, z: house, w: first storey
   varying vec3 vWorld;
   varying vec3 vNormalW;
   varying vec2 vFace;
-  varying float vTop;
-  flat varying vec2 vInfo;
+  varying vec2 vSize;
+  flat varying vec4 vInfo;
   void main() {
     vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0);
     vec3 local = (position + 0.5) * aSize;
     vFace = vec2(abs(normal.x) > 0.5 ? local.z : local.x, local.y);
-    vTop = aSize.y;
+    vSize = vec2(abs(normal.x) > 0.5 ? aSize.z : aSize.x, aSize.y + aInfo.w * 3.0);
+    vFace.y += aInfo.w * 3.0;
     vInfo = aInfo;
     vNormalW = normal;
     vWorld = world.xyz;
@@ -95,8 +123,8 @@ const FRAGMENT = /* glsl */ `
   uniform sampler2DArray uColour, uRelief, uMask;
   varying vec3 vNormalW;
   varying vec2 vFace;
-  varying float vTop;
-  flat varying vec2 vInfo;
+  varying vec2 vSize;
+  flat varying vec4 vInfo;
 
   float smoothNoise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
@@ -104,11 +132,16 @@ const FRAGMENT = /* glsl */ `
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
   }
 
-  /** Plaster and brick paints seen in old districts. */
-  vec3 paint(float seed) {
-    float k = hash(vec2(seed, 7.0));
-    vec3 c = k < 0.3 ? vec3(0.34, 0.17, 0.11) : k < 0.5 ? vec3(0.36, 0.28, 0.19) : k < 0.72 ? vec3(0.33, 0.32, 0.3) : k < 0.88 ? vec3(0.46, 0.4, 0.31) : vec3(0.2, 0.24, 0.25);
-    return c * (0.62 + 0.5 * hash(vec2(seed, 3.0)));
+  ${FACADES}
+  /** Paints and stones of the old districts, different for every kind of house. */
+  vec3 paint(float seed, float house) {
+    float k = hash(vec2(seed, 7.0)), v = 0.78 + 0.38 * hash(vec2(seed, 3.0));
+    if (house == 1.0) return (k < 0.5 ? vec3(0.44, 0.39, 0.31) : k < 0.8 ? vec3(0.42, 0.41, 0.38) : vec3(0.43, 0.34, 0.27)) * v;
+    if (house == 2.0) return (k < 0.4 ? vec3(0.42, 0.34, 0.22) : k < 0.7 ? vec3(0.3, 0.32, 0.29) : vec3(0.38, 0.24, 0.16)) * v;
+    if (house == 3.0) return vec3(0.31, 0.3, 0.28) * v;
+    if (house == 4.0) return (k < 0.45 ? vec3(0.27, 0.12, 0.08) : k < 0.75 ? vec3(0.33, 0.27, 0.17) : vec3(0.14, 0.13, 0.13)) * v;
+    if (house == 5.0) return (k < 0.5 ? vec3(0.47, 0.45, 0.4) : k < 0.8 ? vec3(0.44, 0.38, 0.3) : vec3(0.35, 0.39, 0.4)) * v;
+    return (k < 0.45 ? vec3(0.33, 0.15, 0.1) : k < 0.7 ? vec3(0.34, 0.23, 0.15) : k < 0.88 ? vec3(0.26, 0.13, 0.12) : vec3(0.36, 0.32, 0.27)) * v;
   }
 
   /** Which wall piece stands here. */
@@ -116,11 +149,11 @@ const FRAGMENT = /* glsl */ `
     float style = floor(hash(vec2(seed, 13.0)) * 4.0);
     float column = mod(cell.x, 3.0);
     if (cell.y < 0.5) return column == 1.0 ? 7.0 : 2.0;
-    bool top = cell.y > vTop / 3.0 - 1.5;
+    bool top = cell.y > vSize.y / 3.0 - 1.5;
     if (style < 1.0) return top ? 3.0 : (column == 2.0 ? 5.0 : 0.0);
     if (style < 2.0) return top ? 4.0 : 1.0;
     if (style < 3.0) return top ? 3.0 : (column == 1.0 ? 2.0 : 0.0);
-    return top ? 4.0 : (column == 0.0 ? 6.0 : 1.0);
+    return top ? 4.0 : (column == 0.0 ? 0.0 : 1.0);
   }
 
   /** Places that are built in detail are left out here. */
@@ -128,23 +161,34 @@ const FRAGMENT = /* glsl */ `
 
   void main() {
     if (vWorld.y < 5.0) for (int i = 0; i < 4; i++) if (all(greaterThan(vWorld, uHoleMin[i])) && all(lessThan(vWorld, uHoleMax[i]))) discard;
-    float seed = vInfo.x, kind = vInfo.y;
+    float seed = vInfo.x, kind = vInfo.y, house = vInfo.z;
     bool wall = kind == 1.0 && abs(vNormalW.y) < 0.5;
-    vec3 color = paint(seed);
+    vec3 color = paint(seed, house);
     vec3 n = vNormalW;
     vec2 grime = abs(vNormalW.y) > 0.5 ? vWorld.xz : vFace;
     if (kind == 2.0) {
       color = vec3(0.075);
       float dash = step(abs(vWorld.x), 0.09) * step(fract(vWorld.z / 6.0), 0.5) + step(abs(abs(vWorld.x) - 5.6), 0.07);
       color += 0.22 * min(dash, 1.0) * smoothNoise(vWorld.xz * 1.7);
-    } else if (kind == 3.0) color = mix(vec3(0.07), vec3(0.42, 0.38, 0.31), step(0.55, hash(vec2(seed, 5.0))));
+    } else if (kind == 3.0) color = house == 1.0 ? color * 1.15 : house == 2.0 ? color * 1.25 : house == 3.0 || house == 5.0 ? color * 0.8 : mix(vec3(0.075), vec3(0.36, 0.32, 0.26), step(0.55, hash(vec2(seed, 5.0))));
     else if (!wall) color = vNormalW.y > 0.5 && kind == 1.0 ? vec3(0.11, 0.105, 0.1) : vec3(0.27, 0.26, 0.245);
 
     vec2 scaled = vFace / 3.0, cell = floor(scaled), p = fract(scaled);
     vec2 dx = dFdx(scaled), dy = dFdy(scaled);
     vec4 mask = vec4(0.0);
     float shade = 1.0;
-    if (wall) {
+    vec3 along = abs(vNormalW.x) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+    float part = 0.0;
+    if (wall && (house > 0.5 || vSize.x < 2.0)) {
+      vec3 look = normalize(cameraPosition - vWorld);
+      Front f = front(house, seed, cell, p * 3.0, vFace, vSize, max((abs(dx) + abs(dy)) * 1.6, vec2(0.0015)), vec3(dot(look, along), look.y, dot(look, vNormalW)), color);
+      color = f.wall; mask.r = f.glass; shade = f.shade; part = f.part;
+      n = normalize(along * f.tilt.x + vec3(0.0, 1.0, 0.0) * f.tilt.y + vNormalW);
+      p = vec2(0.3, 0.24) + f.pane * vec2(0.4, 0.52);
+      // Less sky below the roof edge.
+      shade *= 1.0 - 0.45 * smoothstep(vSize.y - 0.9, vSize.y, vFace.y);
+    } else if (wall) {
+      color = bricks(color, vFace, max((abs(dx) + abs(dy)) * 1.6, vec2(0.0015)));
       vec3 at = vec3(p.x, 1.0 - p.y, piece(cell, seed));
       vec2 gx = vec2(dx.x, -dx.y), gy = vec2(dy.x, -dy.y);
       mask = textureGrad(uMask, at, gx, gy);
@@ -152,7 +196,6 @@ const FRAGMENT = /* glsl */ `
       vec3 relief = textureGrad(uRelief, at, gx, gy).xyz * 2.0 - 1.0;
       vec3 trim = tex * mix(2.2, 9.0, step(0.55, hash(vec2(seed, 5.0))));
       color = mix(trim, color * clamp(dot(tex, vec3(0.3, 0.6, 0.1)) / 0.2, 0.3, 1.8), mask.g);
-      vec3 along = abs(vNormalW.x) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
       n = normalize(along * relief.x + vec3(0.0, 1.0, 0.0) * relief.y + vNormalW * max(relief.z, 0.2));
       // Deep parts of the wall see less sky.
       shade = mix(0.4, 1.0, smoothstep(0.1, 0.6, mask.b));
@@ -172,6 +215,7 @@ const FRAGMENT = /* glsl */ `
 
     if (wall && mask.r > 0.01) {
       float small = max(length(dx), length(dy));
+      cell.x += part * 0.31;
       float key = hash(cell + seed * 17.0 + vNormalW.xz * 5.0);
       // Far windows shrink below a pixel: fade to their average instead of shimmering.
       float lit = mix(step(key, uPower), uPower, smoothstep(0.5, 1.4, small)) * uDark;
@@ -189,6 +233,27 @@ const FRAGMENT = /* glsl */ `
       color = mix(color, glass + lamp * lit * (1.0 - 0.6 * cover) * (0.55 + 0.6 * down), mask.r);
     }
     gl_FragColor = vec4(throughAir(color), 1.0);
+    #include <colorspace_fragment>
+  }
+`;
+
+/** Balconies, brackets, tanks and chimneys: plain shapes, each corner with its colour. */
+const ORNAMENT_VERTEX = /* glsl */ `
+  attribute vec3 color;
+  varying vec3 vWorld, vNormalW, vTint;
+  void main() {
+    vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0);
+    vNormalW = mat3(instanceMatrix) * normal; vTint = color; vWorld = world.xyz;
+    gl_Position = projectionMatrix * viewMatrix * world;
+  }
+`;
+const ORNAMENT_FRAGMENT = /* glsl */ `
+  ${AIR}
+  varying vec3 vNormalW, vTint;
+  void main() {
+    vec3 n = normalize(vNormalW);
+    vec3 colour = mix(vTint * (1.0 - 0.22 * uWet), vec3(0.62, 0.66, 0.72), n.y > 0.5 ? snowAt(vWorld) : 0.0);
+    gl_FragColor = vec4(throughAir(colour * (n.y < -0.5 ? 0.55 : 1.0) * shine(n)), 1.0);
     #include <colorspace_fragment>
   }
 `;
@@ -317,10 +382,19 @@ export class CityBackdrop {
     this.home = stack(HOME_ROW, material);
     this.home.visible = false;
     const matrix = new THREE.Matrix4();
+    const plain = new THREE.ShaderMaterial({ vertexShader: ORNAMENT_VERTEX, fragmentShader: ORNAMENT_FRAGMENT, uniforms: this.uniforms }), random = seeded(515);
+    const near = this.blocks.filter((b) => b.kind === WINDOWS && b.y === b.h / 2 && b.z > -100 && Math.abs(b.x) < 75).map((b): House => ({ ...b, house: b.house ?? 0, out: 1 }));
+    for (const [houses, into] of [[near, city], [HOME_HOUSES, this.home]] as const) for (const [name, places] of Object.entries(ornamentsOf(houses, random))) {
+      if (!places.length) continue;
+      const mesh = new THREE.InstancedMesh(ORNAMENTS[name as keyof typeof ORNAMENTS](), plain, places.length);
+      places.forEach((place, i) => mesh.setMatrixAt(i, place));
+      mesh.renderOrder = 1; mesh.layers.enable(CASTS);
+      into.add(mesh);
+    }
 
     const groundGeometry = new THREE.BoxGeometry(1, 1, 1);
     groundGeometry.setAttribute('aSize', new THREE.InstancedBufferAttribute(new Float32Array([1200, 1, 1200]), 3));
-    groundGeometry.setAttribute('aInfo', new THREE.InstancedBufferAttribute(new Float32Array([5, STREET]), 2));
+    groundGeometry.setAttribute('aInfo', new THREE.InstancedBufferAttribute(new Float32Array([5, STREET, 0, 0]), 4));
     const ground = new THREE.InstancedMesh(groundGeometry, material, 1);
     ground.setMatrixAt(0, matrix.makeScale(1200, 1, 1200).setPosition(0, -0.5, -300));
     ground.frustumCulled = false;
@@ -368,7 +442,7 @@ export class CityBackdrop {
     const places: Record<'fire-escape' | 'aircon' | 'aircon-rusted', THREE.Matrix4[]> = { 'fire-escape': [], aircon: [], 'aircon-rusted': [] };
     const place = (x: number, y: number, z: number, turn: number) => new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z);
     for (const b of this.blocks) {
-      if (b.kind !== WINDOWS || b.z < -95 || Math.abs(b.x) > 75) continue;
+      if (b.kind !== WINDOWS || b.base || b.house === HOUSE.stone || b.house === HOUSE.concrete || b.house === HOUSE.attic || b.house === HOUSE.flats || b.z < -95 || Math.abs(b.x) > 75) continue;
       // Sides that can be seen: the front, and the one facing the avenue.
       const inward = -Math.sign(b.x);
       const sides = [

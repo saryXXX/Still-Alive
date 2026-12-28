@@ -13,7 +13,7 @@ import { APARTMENT_ORIGIN, ARRIVAL, Apartment, START } from '../world/apartment/
 import { District } from '../world/district/District';
 import { districtAt } from '../world/district/layout';
 import { SHUT_IN_DOORS } from '../world/district/Stairwell';
-import { stockDistrict, takenByOthers } from '../world/district/loot';
+import { stockDistrict, stockLuggage, takenByOthers } from '../world/district/loot';
 import type { Passage, Place } from '../audio/hearing';
 import type { SoundName } from '../audio/synth';
 import { Bed, type Hinge, Openable, Tap, type Interactable, type UseResult } from '../world/apartment/interactables';
@@ -97,7 +97,7 @@ export class Run {
     this.apartment = new Apartment(this.physics, materials, light, this.belongings, (at) => (districtAt(at) ? null : at));
     this.district = new District(this.physics, materials, this.belongings);
     this.district.share(this.thing('front-door') as Hinge);
-    if (!saved) { supply(this.belongings, difficulty.values, seed); stockDistrict(this.belongings, difficulty.values, seed); }
+    if (!saved) { supply(this.belongings, difficulty.values, seed); stockDistrict(this.belongings, difficulty.values, seed); stockLuggage(this.belongings, difficulty.values, seed); }
     this.story = new Story(this.clock, this.bus, this.belongings);
     this.call = new Call(this.story, this.bus);
     const noise = (name: SoundName, at: Vec3, seconds?: number) => this.bus.emit('sound', { name, at, ...(seconds ? { seconds } : {}) });
@@ -107,7 +107,7 @@ export class Run {
     // Before food ages, so the hour after a cut already counts as warm.
     this.utilities = new Utilities(this.clock, this.bus, difficulty.values);
     this.bus.on('city:cut', ({ what }) => {
-      if (what === 'water') return this.apartment.cutWater();
+      if (what === 'water') { this.apartment.cutWater(); return this.district.cutWater(); }
       this.apartment.cutPower();
       this.district.cutPower();
       this.belongings.cutPower();
@@ -141,7 +141,7 @@ export class Run {
       needs: { health, food, water, rest, warmth, wet, stamina, winded }, sleeping: this.sleeping,
       player: { at: [x, y, z], yaw: look.yaw, pitch: look.pitch, crouch: look.crouch },
       city: { power: this.utilities.power, water: this.utilities.water },
-      belongings: this.belongings.save(), things: { ...this.apartment.save(), ...this.district.save() }, stocked: true,
+      belongings: this.belongings.save(), things: { ...this.apartment.save(), ...this.district.save() }, stocked: true, luggage: true,
       story: this.story.state, weather: { ...this.noticed }, illness: this.illness.state, air: this.contagion.air, people: this.people.save(),
       bodies: this.bodies.map(({ thing, at, turn }) => ({ id: thing.id, pack: thing.pack, at, turn })),
     } satisfies RunState);
@@ -156,9 +156,10 @@ export class Run {
     this.apartment.restore(saved.things);
     this.district.restore(saved.things);
     if (!saved.stocked) this.fillDistrict();
+    if (!saved.luggage) stockLuggage(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
     Object.assign(this.utilities, saved.city);
     if (!saved.city.power) { this.apartment.cutPower(); this.district.cutPower(); }
-    if (!saved.city.water) this.apartment.cutWater();
+    if (!saved.city.water) { this.apartment.cutWater(); this.district.cutWater(); }
     this.story.restore(saved.story);
     this.player.stand(saved.player.at, saved.player.crouch);
     this.noticed = { ...saved.weather };
@@ -394,6 +395,8 @@ export class Run {
   /** Television, phone and messages. */
   private watch(step: number): void {
     const { apartment, story, clock } = this;
+    // Nobody is sent to a television they have walked away from, or one without electricity.
+    if (!this.utilities.power || districtAt(this.at)) story.reach('broadcast');
     apartment.tv.play(step, clock.day);
     story.update(step, this.hearsTelevision && apartment.tv.speaking !== null);
     this.call.update(step);

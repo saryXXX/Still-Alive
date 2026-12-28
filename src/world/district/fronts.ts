@@ -1,0 +1,179 @@
+import * as THREE from 'three';
+import type { Vec3 } from '../../physics/Physics';
+import type { Builder, Colour } from '../apartment/Builder';
+import type { MaterialName } from '../apartment/materials';
+import { KERB } from './layout';
+import { weather } from './Place';
+
+type Draw = (c: CanvasRenderingContext2D, w: number, h: number) => void;
+export interface FrontKit {
+  b: Builder;
+  board: (at: Vec3, turn: number, w: number, h: number, draw: Draw, options?: { glow?: number; pixels?: number; clear?: boolean }) => void;
+  /** Shines at night, as the street lamps do. */
+  bulb: THREE.Material;
+}
+export interface FrontLook { paint: Colour; trim: Colour; gilt: string; stripes: readonly [Colour, Colour]; name: string; small: string; font?: string; }
+const BRASS = '#b58d45', IRON = '#1d1c1b', QUIET = { touch: false } as const;
+
+/** Letters in gold leaf with a dark edge. */
+export function gilded(c: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, gold: string, font = 'Georgia, "Times New Roman", serif', fit?: number, align: CanvasTextAlign = 'center'): void {
+  c.font = `700 ${size}px ${font}`; c.textAlign = align; c.textBaseline = 'middle';
+  c.fillStyle = 'rgb(0 0 0 / 0.55)'; c.fillText(text, x + size * 0.035, y + size * 0.05, fit);
+  const shine = c.createLinearGradient(0, y - size * 0.5, 0, y + size * 0.5);
+  shine.addColorStop(0, '#fbe7b0'); shine.addColorStop(0.45, gold); shine.addColorStop(0.55, '#8d6424'); shine.addColorStop(1, gold);
+  c.fillStyle = shine; c.fillText(text, x, y, fit);
+}
+
+/** Joinery and ironwork in front of a house. `face` is where the wall stands in Z and `out` the way it looks. */
+export class FrontBuilder {
+  constructor(private readonly kit: FrontKit, private readonly face: number, private readonly out: 1 | -1) {}
+
+  private z(d: number): number { return this.face + this.out * d; }
+  at(x: number, y: number, d: number): Vec3 { return [x, KERB + y, this.z(d)]; }
+  /** Heights count from the pavement, and `d` is metres in front of the wall. */
+  box(material: MaterialName, colour: Colour, [x0, y0, d0]: Vec3, [x1, y1, d1]: Vec3, options: { round?: number; grain?: 0 | 1 | 2; touch?: boolean } = QUIET): void {
+    const a = this.z(d0), c = this.z(d1);
+    this.kit.b.box(material, colour, [x0, KERB + y0, Math.min(a, c)], [x1, KERB + y1, Math.max(a, c)], { touch: false, ...options });
+  }
+  private solid([x0, y0, d0]: Vec3, [x1, y1, d1]: Vec3): void {
+    const a = this.z(d0), c = this.z(d1);
+    this.kit.b.solid([x0, KERB + y0, Math.min(a, c)], [x1, KERB + y1, Math.max(a, c)]);
+  }
+  private board(at: Vec3, w: number, h: number, draw: Draw, options?: Parameters<FrontKit['board']>[5]): void { this.kit.board(at, this.out > 0 ? 0 : Math.PI, w, h, draw, options); }
+
+  /** A sunken field with a moulding around it. */
+  private field(x0: number, y0: number, x1: number, y1: number, d: number, paint: Colour, trim: Colour): void {
+    const t = 0.022, box = (a: number, p: number, c: number, q: number) => this.box('gloss', trim, [a, p, d], [c, q, d + 0.016], { round: 0.005 });
+    box(x0, y0, x1, y0 + t); box(x0, y1 - t, x1, y1); box(x0, y0 + t, x0 + t, y1 - t); box(x1 - t, y0 + t, x1, y1 - t);
+    this.box('gloss', paint, [x0 + 0.055, y0 + 0.055, d], [x1 - 0.055, y1 - 0.055, d + 0.012], { round: 0.006 });
+  }
+
+  pilaster(x0: number, x1: number, high: number, paint: Colour, trim: Colour, material: MaterialName = 'gloss'): void {
+    this.box(material, paint, [x0, 0, 0.05], [x1, high, 0.12], { touch: true, grain: 1 });
+    this.box(material, paint, [x0 - 0.025, 0, 0.05], [x1 + 0.025, 0.36, 0.155], { round: 0.008, grain: 0 });
+    this.box(material, trim, [x0 - 0.02, 0.36, 0.05], [x1 + 0.02, 0.39, 0.15], { round: 0.008, grain: 0 });
+    this.box(material, trim, [x0 - 0.02, high - 0.24, 0.05], [x1 + 0.02, high - 0.21, 0.15], { round: 0.008, grain: 0 });
+    this.box(material, paint, [x0 - 0.03, high - 0.14, 0.05], [x1 + 0.03, high, 0.17], { round: 0.012, grain: 0 });
+    const wide = x1 - x0;
+    if (wide > 0.34) this.field(x0 + 0.06, 0.48, x1 - 0.06, high - 0.32, 0.12, paint, trim);
+    else for (let i = 0; i < 3; i++) { const x = x0 + wide * (0.25 + 0.25 * i); this.box(material, trim, [x - 0.014, 0.48, 0.12], [x + 0.014, high - 0.3, 0.131], { round: 0.005, grain: 1 }); }
+    this.solid([x0 - 0.02, 0, 0], [x1 + 0.02, high, 0.15]);
+  }
+
+  /** The board with the name, under a cornice on small brackets. */
+  fascia(x0: number, x1: number, y0: number, y1: number, { paint, trim, gilt, name, small, font }: FrontLook): void {
+    this.box('gloss', paint, [x0, y0, 0.05], [x1, y1, 0.15], { touch: true });
+    for (const [a, c, d] of [[y1, y1 + 0.05, 0.24], [y1 + 0.05, y1 + 0.085, 0.3], [y0 - 0.035, y0, 0.18]] as const) this.box('gloss', trim, [x0 - 0.04, a, 0.05], [x1 + 0.04, c, d], { round: 0.01 });
+    const n = Math.max(2, Math.round((x1 - x0) / 0.32));
+    for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n; this.box('gloss', trim, [x - 0.022, y1 - 0.05, 0.15], [x + 0.022, y1, 0.215], { round: 0.008 }); }
+    const w = x1 - x0 - 0.16, h = y1 - y0 - 0.1;
+    this.board(this.at((x0 + x1) / 2, (y0 + y1) / 2 - 0.015, 0.1535), w, h, (c, cw, ch) => {
+      c.fillStyle = paint as string; c.fillRect(0, 0, cw, ch);
+      c.strokeStyle = gilt; c.lineWidth = Math.max(2, ch * 0.02); c.strokeRect(ch * 0.07, ch * 0.09, cw - ch * 0.14, ch * 0.82);
+      const beside = small !== '' && cw / ch > 9;
+      gilded(c, name, beside ? cw * 0.04 : cw / 2, ch * 0.53, ch * (beside ? 0.66 : 0.56), gilt, font, beside ? cw * 0.6 : cw * 0.9, beside ? 'left' : 'center');
+      if (beside) gilded(c, small, cw * 0.965, ch * 0.55, ch * 0.3, gilt, font, cw * 0.32, 'right');
+      weather(c, cw, ch, 0.45, w);
+    }, { pixels: w > 5 ? 2048 : 768 });
+  }
+
+  /** Brass lamp on a bent arm that lights the board from above. */
+  lamp(x: number, y: number): void {
+    const { b, bulb } = this.kit, s = this.out;
+    const arm = new THREE.CatmullRomCurve3([[0, 0, 0.05], [0, 0.05, 0.22], [0, 0.06, 0.42], [0, 0, 0.52]].map(([a, h, d]) => new THREE.Vector3(a!, h!, d! * s)));
+    b.shape('metal', BRASS, new THREE.TubeGeometry(arm, 14, 0.011, 8), [x, KERB + y, this.face]);
+    b.tube('metal', BRASS, this.at(x, y, 0.045 + 0.13), 0.02, 0.035, 0.035, { touch: false, turn: [Math.PI / 2, 0, 0], segments: 14 });
+    b.tube('metal', '#2c4a3a', this.at(x, y - 0.03, 0.53), 0.09, 0.028, 0.105, { touch: false, open: true, segments: 20 });
+    b.mesh(new THREE.SphereGeometry(0.035, 12, 8), bulb, this.at(x, y - 0.055, 0.53));
+  }
+
+  /** Striped canvas on iron arms, with a scalloped edge. */
+  awning(x0: number, x1: number, y: number, deep: number, drop: number, [one, two]: FrontLook['stripes']): void {
+    const { b } = this.kit, n = Math.max(3, Math.round((x1 - x0) / 0.24)) | 1, wide = (x1 - x0) / n, long = Math.hypot(deep, drop), lean = Math.atan2(drop, deep) * this.out, start = 0.17;
+    for (let i = 0; i < n; i++) {
+      const x = x0 + (i + 0.5) * wide, colour = i % 2 ? two : one, [, my, mz] = this.at(x, y - drop / 2, start + deep / 2);
+      b.box('cloth', colour, [x - wide / 2, my - 0.005, mz - long / 2], [x + wide / 2, my + 0.005, mz + long / 2], { touch: false, turn: [lean, 0, 0] });
+      this.box('cloth', colour, [x - wide / 2, y - drop - 0.13, start + deep - 0.006], [x + wide / 2, y - drop + 0.002, start + deep + 0.004]);
+      const tongue = new THREE.CylinderGeometry(wide / 2, wide / 2, 0.01, 14, 1, false, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2);
+      b.shape('cloth', colour, tongue, this.at(x, y - drop - 0.13, start + deep - 0.001));
+    }
+    this.box('metal', '#4a4a47', [x0, y - 0.02, 0.13], [x1, y + 0.05, start + 0.02], { round: 0.02 });
+    for (const x of [x0 + 0.02, x1 - 0.02]) {
+      const [, ay, az] = this.at(x, y - drop, start + deep - 0.03);
+      const low = this.at(x, y - drop - 0.12, 0.14), len = Math.hypot(ay - low[1], az - low[2]);
+      b.tube('metal', IRON, [x, (ay + low[1]) / 2, (az + low[2]) / 2], len, 0.011, 0.011, { touch: false, turn: [Math.PI / 2 - Math.atan2(0.12, deep) * this.out, 0, 0], segments: 8 });
+    }
+  }
+
+  /** The timber below a shop window, and the ledge in front of the glass. `back` is how far the glass stands behind the wall. */
+  riser(x0: number, x1: number, high: number, back: number, paint: Colour, trim: Colour): void {
+    this.box('gloss', paint, [x0, 0, -back], [x1, high - 0.03, 0.06], { touch: true });
+    this.box('terrazzo', '#3b3936', [x0, 0, 0.06], [x1, 0.08, 0.1], { grain: 0 });
+    this.box('gloss', trim, [x0, high - 0.03, -back], [x1, high, 0.12], { round: 0.008 });
+    const n = Math.max(1, Math.round((x1 - x0) / 1.05)), w = (x1 - x0) / n;
+    for (let i = 0; i < n; i++) this.field(x0 + i * w + 0.06, 0.115, x0 + (i + 1) * w - 0.06, high - 0.06, 0.06, paint, trim);
+    this.solid([x0, 0, -back], [x1, high, 0.1]);
+  }
+
+  /** Two uprights, a name and a short awning for a shop whose shutter is down. */
+  closed(x0: number, x1: number, look: FrontLook): void {
+    this.pilaster(x0 + 0.06, x0 + 0.3, 2.66, look.paint, look.trim); this.pilaster(x1 - 0.3, x1 - 0.06, 2.66, look.paint, look.trim);
+    this.fascia(x0 + 0.04, x1 - 0.04, 2.7, 3.2, look);
+    this.awning(x0 + 0.4, x1 - 0.4, 2.66, 0.34, 0.2, look.stripes);
+    for (const x of [x0 + 0.75, x1 - 0.75]) this.lamp(x, 3.3);
+  }
+
+  /** The way into the house: pillars, a beam with a cornice, a roof of glass and iron, two lanterns, bells and a carpet. */
+  portal(x0: number, x1: number, number: string): void {
+    const { b, bulb } = this.kit, stone = '#cfc6b2', pale = '#e2dac7', top = 2.86;
+    for (const [a, c] of [[x0 - 0.4, x0 - 0.03], [x1 + 0.03, x1 + 0.4]] as const) {
+      const m = (a + c) / 2;
+      this.box('concrete', stone, [a - 0.03, 0, 0.04], [c + 0.03, 0.42, 0.27], { round: 0.012, touch: true });
+      this.box('concrete', pale, [a - 0.02, 0.42, 0.04], [c + 0.02, 0.47, 0.25], { round: 0.018 });
+      this.box('concrete', stone, [a, 0.47, 0.04], [c, top - 0.26, 0.17], { touch: true });
+      // A half round shaft with grooves, on a base and under a capital.
+      b.tube('concrete', pale, this.at(m, (0.52 + top - 0.3) / 2, 0.17), top - 0.82, 0.093, 0.108, { touch: false, segments: 28 });
+      for (let i = -3; i <= 3; i++) { const t = i * 0.42, r = 0.103; b.box('concrete', '#a99f8a', [m + Math.sin(t) * r - 0.005, KERB + 0.62, this.z(0.17 + Math.cos(t) * r) - 0.005], [m + Math.sin(t) * r + 0.005, KERB + top - 0.42, this.z(0.17 + Math.cos(t) * r) + 0.005], QUIET); }
+      for (const [y, r] of [[0.5, 0.135], [0.545, 0.122], [top - 0.31, 0.118], [top - 0.35, 0.108]] as const) b.tube('concrete', pale, this.at(m, y, 0.17), 0.036, r, r, { touch: false, segments: 28 });
+      for (const side of [-1, 1]) b.shape('concrete', pale, new THREE.TorusGeometry(0.038, 0.017, 8, 20), this.at(m + side * 0.105, top - 0.27, 0.235));
+      this.box('concrete', pale, [a - 0.03, top - 0.24, 0.04], [c + 0.03, top - 0.18, 0.3], { round: 0.01 });
+      this.solid([a - 0.03, 0, 0], [c + 0.03, top, 0.28]);
+      // Lantern of brass and glass on the outer side of each pillar.
+      const lx = m + (a < x0 ? -0.36 : 0.36), ly = 1.98;
+      this.box('metal', BRASS, [lx - 0.045, ly - 0.14, 0.055], [lx + 0.045, ly + 0.16, 0.075], { round: 0.006 });
+      this.box('metal', BRASS, [lx - 0.012, ly + 0.12, 0.07], [lx + 0.012, ly + 0.145, 0.2], { round: 0.005 });
+      b.tube('metal', IRON, this.at(lx, ly + 0.14, 0.2), 0.09, 0.02, 0.105, { touch: false, segments: 6 });
+      b.tube('glass', '#e7dcc0', this.at(lx, ly - 0.02, 0.2), 0.23, 0.082, 0.062, { touch: false, segments: 6 });
+      for (let i = 0; i < 6; i++) { const t = (i / 6) * Math.PI * 2; b.box('metal', IRON, [lx + Math.sin(t) * 0.074 - 0.005, KERB + ly - 0.135, this.z(0.2) + Math.cos(t) * 0.074 - 0.005], [lx + Math.sin(t) * 0.074 + 0.005, KERB + ly + 0.1, this.z(0.2) + Math.cos(t) * 0.074 + 0.005], QUIET); }
+      b.tube('metal', IRON, this.at(lx, ly - 0.15, 0.2), 0.03, 0.068, 0.03, { touch: false, segments: 6 });
+      b.mesh(new THREE.SphereGeometry(0.036, 12, 8), bulb, this.at(lx, ly - 0.02, 0.2));
+    }
+    // The beam above, with teeth below its cornice and the number in the middle.
+    this.box('concrete', stone, [x0 - 0.46, top - 0.18, 0.04], [x1 + 0.46, top + 0.2, 0.24]);
+    this.box('concrete', pale, [x0 - 0.5, top + 0.2, 0.04], [x1 + 0.5, top + 0.25, 0.34], { round: 0.012 });
+    this.box('concrete', pale, [x0 - 0.55, top + 0.25, 0.04], [x1 + 0.55, top + 0.31, 0.42], { round: 0.016 });
+    const n = 17;
+    for (let i = 0; i < n; i++) { const x = x0 - 0.42 + ((x1 - x0 + 0.84) * i) / (n - 1); this.box('concrete', pale, [x - 0.028, top + 0.13, 0.24], [x + 0.028, top + 0.2, 0.3], { round: 0.004 }); }
+    const m = (x0 + x1) / 2;
+    b.tube('concrete', pale, this.at(m, top, 0.24), 0.05, 0.17, 0.18, { touch: false, turn: [Math.PI / 2, 0, 0], segments: 36 });
+    this.board(this.at(m, top, 0.2685), 0.3, 0.3, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#173033'; c.beginPath(); c.arc(w / 2, h / 2, w * 0.49, 0, 7); c.fill(); gilded(c, number, w / 2, h * 0.53, h * 0.62, '#e0b558'); }, { pixels: 256, clear: true });
+    // Garlands to both sides of it.
+    for (const side of [-1, 1]) for (let i = 0; i < 9; i++) { const t = i / 8, x = m + side * (0.24 + t * 0.5); b.ball('concrete', pale, this.at(x, top + 0.03 - Math.sin(t * Math.PI) * 0.075, 0.245), [0.034, 0.024 + 0.014 * Math.sin(t * Math.PI), 0.022]); }
+    // A roof of glass on wrought iron, held from above.
+    const y = top + 0.38, deep = 1.15, a = x0 - 0.5, c = x1 + 0.5, slope = 0.16, bars = 6;
+    const lean = Math.atan2(slope, deep) * this.out, long = Math.hypot(slope, deep), [, my, mz] = this.at(0, y - slope / 2, 0.06 + deep / 2);
+    b.box('glass', '#c3d6d2', [a, my - 0.004, mz - long / 2], [c, my + 0.004, mz + long / 2], { touch: false, turn: [lean, 0, 0] });
+    for (let i = 0; i <= bars; i++) { const x = a + ((c - a) * i) / bars; b.box('metal', IRON, [x - 0.012, my - 0.016, mz - long / 2], [x + 0.012, my + 0.012, mz + long / 2], { touch: false, turn: [lean, 0, 0] }); }
+    this.box('metal', IRON, [a - 0.02, y - slope - 0.05, 0.05 + deep], [c + 0.02, y - slope + 0.02, 0.08 + deep], { round: 0.006 });
+    this.box('metal', IRON, [a - 0.02, y - 0.03, 0.05], [c + 0.02, y + 0.03, 0.08]);
+    for (let i = 0; i < 15; i++) b.shape('metal', BRASS, new THREE.TorusGeometry(0.034, 0.006, 6, 16), this.at(a + 0.06 + ((c - a - 0.12) * i) / 14, y - slope - 0.088, 0.065 + deep));
+    for (const x of [a + 0.03, c - 0.03]) for (const [r, h, d] of [[0.17, 0.2, 0.25], [0.1, 0.27, 0.52], [0.055, 0.25, 0.72]] as const) b.shape('metal', IRON, new THREE.TorusGeometry(r, 0.011, 8, 28), this.at(x, y - h - r * 0.4, d), [0, Math.PI / 2, 0]);
+    // Bells and names in brass, a worn carpet, and what lets people wipe their shoes.
+    const px = x0 - 0.98;
+    this.box('metal', BRASS, [px - 0.11, 1.14, 0.055], [px + 0.11, 1.68, 0.075], { round: 0.006 });
+    for (let i = 0; i < 9; i++) for (let k = 0; k < 3; k++) { const bx = px - 0.066 + k * 0.066, by = 1.2 + i * 0.044; this.box('cloth', '#ded6c2', [bx - 0.027, by - 0.009, 0.075], [bx + 0.012, by + 0.009, 0.0765]); b.tube('metal', '#ded9cc', this.at(bx + 0.023, by, 0.077), 0.006, 0.0075, 0.0075, { touch: false, turn: [Math.PI / 2, 0, 0], segments: 10 }); }
+    for (let i = 0; i < 6; i++) this.box('matte', '#3a2f22', [px - 0.06, 1.61 + i * 0.009, 0.075], [px + 0.06, 1.6135 + i * 0.009, 0.0757]);
+    this.box('carpet', '#5d1f22', [x0 + 0.08, 0.02, 0.18], [x1 - 0.08, 0.034, 1.5], { round: 0.005 });
+    for (const x of [x0 + 0.1, x1 - 0.13]) this.box('carpet', '#a98645', [x, 0.034, 0.2], [x + 0.03, 0.0355, 1.48]);
+  }
+}

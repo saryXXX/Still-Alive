@@ -59,12 +59,14 @@ const CORNERS = /* glsl */ `
   void main() {
     vec2 tile = mod(floor(gl_FragCoord.xy), 4.0);
     float jitter = fract((tile.x + 4.0 * tile.y) * 0.4375 + 0.03125);
-    vec3 p = spot(vUv);
+    // Exactly the middle of a pixel of the full picture. Between two of them, rounding would choose now one, now the other, which shows as faint stripes.
+    vec2 at = (floor(gl_FragCoord.xy) * 2.0 + 0.5) * uPixel;
+    vec3 p = spot(at);
     float away = -p.z;
     float beam = beams(p, jitter);
     if (away > 70.0) { gl_FragColor = vec4(1.0, away, beam, 1.0); return; }
     // The side that jumps less belongs to the same surface.
-    vec3 r = spot(vUv + vec2(uPixel.x, 0.0)) - p, l = p - spot(vUv - vec2(uPixel.x, 0.0)), t = spot(vUv + vec2(0.0, uPixel.y)) - p, b = p - spot(vUv - vec2(0.0, uPixel.y));
+    vec3 r = spot(at + vec2(uPixel.x, 0.0)) - p, l = p - spot(at - vec2(uPixel.x, 0.0)), t = spot(at + vec2(0.0, uPixel.y)) - p, b = p - spot(at - vec2(0.0, uPixel.y));
     vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(t.z) < abs(b.z) ? t : b));
     float reach = mix(0.36, 1.3, smoothstep(3.0, 25.0, away)), turn, hidden = 0.0;
     // Every block of 4 by 4 pixels looks in 16 directions. The last step takes their average, so no pattern is left.
@@ -72,7 +74,7 @@ const CORNERS = /* glsl */ `
     vec2 wide = min(reach / away / uLens * 0.5, vec2(0.12));
     for (int i = 0; i < 9; i++) {
       float k = (float(i) + 0.5) / 9.0, a = turn + float(i) * 2.3999632;
-      vec3 v = spot(vUv + vec2(cos(a), sin(a)) * wide * sqrt(k)) - p;
+      vec3 v = spot(at + vec2(cos(a), sin(a)) * wide * sqrt(k)) - p;
       float d2 = dot(v, v);
       hidden += max(dot(v, n) - 0.012 - 0.0035 * away, 0.0) / (d2 + 0.015) * smoothstep(reach * reach * 2.2, 0.0, d2);
     }
@@ -110,7 +112,8 @@ const LAST = /* glsl */ `
   void main() {
     vec3 c = picture();
     float here = metres(vUv), sum = 0.0, all = 0.0, beam = 0.0;
-    if (uBlur > 0.0) {
+    // The player's own body moves with the eyes and stays sharp.
+    if (uBlur > 0.0 && here > 1.7) {
       // Where this spot was in the picture before. Things close to the eyes stay sharp, because hands and doors do not move with the world.
       vec4 old = uBefore * vec4(spot(vUv), 1.0);
       vec2 path = (vUv - (old.xy / old.w * 0.5 + 0.5)) * uBlur;

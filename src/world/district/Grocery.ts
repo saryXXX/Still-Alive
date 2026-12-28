@@ -5,12 +5,14 @@ import { Reply } from '../apartment/interactables';
 import { DOOR_TOP, gloss, matte, metal } from '../apartment/Site';
 import { GROCERY as G, KERB } from './layout';
 import { letters, weather, type PlaceParts } from './Place';
+import { gilded } from './fronts';
 import { SHELF_DEEP, Shop } from './Shop';
 
 /** The corner market below the flat. Emptied by its own customers within a week. */
 export class Grocery extends Shop {
   constructor(parts: PlaceParts) {
-    super(parts, { name: 'grocery', x: G.x, z: G.z, high: G.top - KERB, door: G.door, windows: [[-13.1, -7.2], [-4.2, -2.5]], out: -1, paint: '#b9bda6', floor: '#a59f8f' });
+    super(parts, { name: 'grocery', x: G.x, z: G.z, high: G.top - KERB, door: G.door, windows: [[-13.1, -7.2], [-4.2, -2.5]], out: -1, paint: '#b9bda6', floor: '#a59f8f', frame: '#1d4735', panes: ['#7fa889', '#d0a95f'] });
+    this.windows();
     this.aisles();
     this.till();
     this.coolers();
@@ -19,6 +21,33 @@ export class Grocery extends Shop {
     this.strips([[-11.6, 2.6], [-8.0, 2.6], [-11.6, 6.6], [-6.2, 6.0], [-4.0, 2.4]], 'z');
     this.litter(70, 3);
     this.settle([G.x[0], G.z[0], G.x[1], G.z[1]], 56);
+  }
+
+  /** Wax fruit, bottles and tins, arranged by somebody who loved doing it. */
+  private windows(): void {
+    const [wide, small] = [[-13.1, -7.2], [-4.2, -2.5]] as const, reds = ['#8f2a1d', '#a53a21', '#7d2219'], greens = ['#6f8a34', '#86963d'], oranges = ['#c4701f', '#b9611a'], lemons = ['#c9a732', '#bd9a2a'];
+    this.stage(wide, '#d8cdb2'); this.stage(small, '#d8cdb2');
+    [[-12.72, 0.2, 0.15, reds, 0.038], [-12.1, 0.2, 0.15, lemons, 0.033], [-11.42, 0.19, 0.16, oranges, 0.04], [-10.1, 0.2, 0.15, greens, 0.038], [-7.72, 0.2, 0.16, reds, 0.038]].forEach(([x, d, r, what, size], i) => { this.basket(x as number, d as number, r as number, what as string[], size as number, i === 1 ? 1.25 : 1); this.card((x as number) + 0.21, 0.09); });
+    // Bread, tins, and wine at the back.
+    this.basket(-9.38, 0.2, 0.16, ['#a86f35', '#94602c'], 0.045, 2);
+    for (const [i, x] of [-12.85, -12.74, -12.63, -12.52, -12.41, -12.3].entries()) this.bottle(x, 0.47, ['#1d3323', '#3d1416', '#2b3a1c'][i % 3]!, 0.32);
+    for (const [i, x] of [-8.75, -8.63, -8.51, -8.39, -8.27, -8.15].entries()) this.bottle(x, 0.47, ['#6d4a14', '#203a2a', '#7a5a1a'][i % 3]!, 0.29, 0.034, '#8a2a20');
+    this.pile(-11.55, 0.47, [0.11, 0.13, 0.075], 5, ['#a8332a', '#e6d9b8']); this.pile(-9.5, 0.47, [0.1, 0.14, 0.07], 5, ['#28506b', '#e3c56a']); this.pile(-8.62, 0.19, [0.12, 0.08, 0.1], 3, ['#c99b3c', '#5c2018']);
+    this.poster(-10.52, 1.18, 0.62, 0.86, (c, w, h) => {
+      const sky = c.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#e9b04a'); sky.addColorStop(0.6, '#e8cf93'); sky.addColorStop(1, '#6f8a45'); c.fillStyle = sky; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#f7e6a8'; c.beginPath(); c.arc(w * 0.7, h * 0.22, w * 0.14, 0, 7); c.fill();
+      for (const [x, y, r, colour] of [[0.3, 0.7, 0.17, '#b5361f'], [0.55, 0.74, 0.18, '#cf7a1c'], [0.76, 0.69, 0.14, '#8fa03c'], [0.42, 0.85, 0.16, '#c9a22c'], [0.66, 0.87, 0.15, '#9c2a1c']] as const) { const g = c.createRadialGradient(w * (x - 0.05), h * y - w * 0.06, 2, w * x, h * y, w * r); g.addColorStop(0, '#fff0c8'); g.addColorStop(0.25, colour); g.addColorStop(1, '#3a1408'); c.fillStyle = g; c.beginPath(); c.arc(w * x, h * y, w * r, 0, 7); c.fill(); }
+      en.signs.posters.grocery.forEach((line, i) => gilded(c, line, w * 0.42, h * (0.36 + i * 0.12), h * 0.105, '#7b2a18', '"Segoe Script", "Brush Script MT", cursive', w * 0.78));
+    });
+    this.onGlass(-12.1, 1.72, 1.35, en.signs.glass.grocery as [string, string]);
+    // Beside the till: cheese that is plaster, jars and a plant.
+    this.pile(-3.86, 0.47, [0.1, 0.12, 0.07], 4, ['#3f6b45', '#e6d9b8']); this.basket(-3.45, 0.2, 0.15, greens, 0.037); this.card(-3.2, 0.1); this.basket(-2.85, 0.2, 0.14, oranges, 0.038);
+    for (const [i, x] of [-3.2, -3.08, -2.96, -2.84, -2.72].entries()) this.bottle(x, 0.47, ['#7a2c1a', '#8a6a1e'][i % 2]!, 0.2, 0.045, '#c9b88f');
+    // Garlic and peppers hang from a rail.
+    for (const [a, c] of [[-12.95, -7.35], [-4.08, -2.62]] as const) {
+      this.b.tube('metal', '#b58d45', [(a + c) / 2, 2.32, 0.3], c - a, 0.01, 0.01, { touch: false, turn: [0, 0, Math.PI / 2], segments: 8 });
+      for (let x = a + 0.35, i = 0; x < c - 0.2; x += 0.62, i++) for (let k = 0; k < 9; k++) this.b.ball('gloss', i % 2 ? ['#3a0c08', '#2c0906'][k % 2]! : ['#57513f', '#4b4436'][k % 2]!, [x + Math.sin(k * 2.4) * 0.026, 2.26 - k * 0.042, 0.3 + Math.cos(k * 2.4) * 0.026], i % 2 ? [0.015, 0.034, 0.015] : [0.024, 0.026, 0.024]);
+    }
   }
 
   private aisles(): void {

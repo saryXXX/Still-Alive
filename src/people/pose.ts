@@ -98,7 +98,7 @@ export function poseOf(m: Motion, voice: Voice, out: Pose): Pose {
   return out;
 }
 
-const turn = new THREE.Quaternion(), more = new THREE.Quaternion(), where = new THREE.Vector3(), full = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
+const turn = new THREE.Quaternion(), more = new THREE.Quaternion(), where = new THREE.Vector3(), full = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
 /** How a body stands without any movement, turned around: what has to be undone before it can be moved. */
 export function undoOf(rest: readonly (readonly number[])[]): THREE.Matrix4[] {
   const world: THREE.Matrix4[] = [];
@@ -128,6 +128,33 @@ export function stand(pose: Pose, rest: readonly (readonly number[])[], m: Pick<
   const up = ground - Math.min(...TOES.map((j) => world[j]!.elements[13]!));
   for (const one of world) one.elements[13]! += up;
   return world;
+}
+const LEGS = ['L', 'R'].map((side) => ({ hip: J(`${side}_Thigh`), knee: J(`${side}_Calf`), foot: J(`${side}_Foot`), toe: J(`${side}_Toe0`) }));
+const hipAt = new THREE.Vector3(), kneeAt = new THREE.Vector3(), footAt = new THREE.Vector3(), aim = new THREE.Vector3(), out = new THREE.Vector3(), was = new THREE.Vector3(), now = new THREE.Vector3();
+/** Turns a joint around itself so that what pointed along `was` points along `now`, and puts it at `at`. */
+function swing(joint: THREE.Matrix4, at: THREE.Vector3): void { joint.setPosition(0, 0, 0).premultiply(about.makeRotationFromQuaternion(turn.setFromUnitVectors(was.normalize(), now.normalize()))).setPosition(at); }
+/** Lowers the body by `low` metres while the feet stay on the ground: knees forward, as when crouching. `long` lengthens the steps, and `up` draws the feet up in a jump. The body faces -Z. */
+export function bendLegs(world: readonly THREE.Matrix4[], low: number, long: number, up: number): void {
+  const feet = LEGS.map(({ foot, toe }) => [world[foot]!.clone(), world[toe]!.clone()] as const);
+  for (const one of world) one.elements[13]! -= low;
+  LEGS.forEach(({ hip, knee, foot, toe }, i) => {
+    hipAt.setFromMatrixPosition(world[hip]!); kneeAt.setFromMatrixPosition(world[knee]!); footAt.setFromMatrixPosition(world[foot]!);
+    const thigh = hipAt.distanceTo(kneeAt), calf = kneeAt.distanceTo(footAt), [oldFoot, oldToe] = feet[i]!;
+    aim.setFromMatrixPosition(oldFoot); aim.z *= long; aim.y += up;
+    const moved = aim.clone().sub(out.setFromMatrixPosition(oldFoot));
+    const way = aim.clone().sub(hipAt), far = clamp(way.length(), Math.abs(thigh - calf) + 0.02, thigh + calf - 0.004);
+    way.normalize();
+    // The knee stays on the side where it was, or goes forward.
+    out.copy(kneeAt).sub(hipAt).addScaledVector(Z, -0.25 - low); out.addScaledVector(way, -out.dot(way)).normalize();
+    const along = (far * far + thigh * thigh - calf * calf) / (2 * far), high = Math.sqrt(Math.max(0, thigh * thigh - along * along));
+    const newKnee = hipAt.clone().addScaledVector(way, along).addScaledVector(out, high), newFoot = hipAt.clone().addScaledVector(way, far);
+    was.copy(kneeAt).sub(hipAt); now.copy(newKnee).sub(hipAt); swing(world[hip]!, hipAt);
+    was.copy(footAt).sub(kneeAt); now.copy(newFoot).sub(newKnee); swing(world[knee]!, newKnee);
+    world[foot]!.copy(oldFoot).setPosition(newFoot);
+    const step = newFoot.clone().sub(aim);
+    out.setFromMatrixPosition(oldToe).add(moved).add(step);
+    world[toe]!.copy(oldToe).setPosition(out);
+  });
 }
 /** For the graphics card: how every joint has moved from its rest. */
 export function applyPose(world: readonly THREE.Matrix4[], undo: readonly THREE.Matrix4[], out: readonly THREE.Matrix4[]): void {

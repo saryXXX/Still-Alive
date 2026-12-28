@@ -1,5 +1,5 @@
 # Current task: playtest C
-Status: 0.19.2 is online, with fixes for what the user found in 0.19.1 (flickering wall, front door, late gifts) and jumping. Every point of the first playtest of 0.17.0 has been worked on: vanishing furniture, doors, stairs, key to 9B, stairwell, and now the cars, the people and their movement. The user has not judged them yet.
+Status: 0.20.0 is online with every point of the second playtest (twelve pictures): news, police cars, doors, body, tap in 9B, stripes, lift, house door, shop fronts, houses, luggage, people who ask for medicine. The user has not judged it yet.
 Next: G3, which needs downloads: show the list and sizes first.
 
 To see a later day in the development build: open `/?day=60`. The run starts on that day at 07:00, with food aged as if the days had passed.
@@ -17,7 +17,10 @@ To see a later day in the development build: open `/?day=60`. The run starts on 
 - Is the cold fair? Does the power cut make winter hard, but not hopeless?
 - Does the barometer help? Did you find it?
 - Is it clear that the front door opens now, and how to find the key to 9B?
-- Do the stairs feel too long? Nine floors take about a minute each way.
+- Does the lift take the right time? About 17 seconds from top to bottom with its doors.
+- Does your own body look right when you look down, also while walking?
+- Do the houses and shops look like a real street now?
+- Does the news look like real footage?
 - Is there too much or too little to find in the market, the pharmacy and the cars?
 - Does the street feel like the same city as from the window?
 - Is the picture smooth in your own Chrome? It uses the Intel chip unless Windows is told otherwise (the pause menu says how). On the RTX 4060 it was measured: 144 pictures a second on Beautiful.

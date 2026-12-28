@@ -8,7 +8,7 @@ import { HOME } from '../district/layout';
 import { hollow, type Colour } from './Builder';
 import { cushion, drape, duvet, garment, heap, piping, sleeve } from './shapes';
 import { BESIDE_WALL, Frame, type Facing, type Finish } from './Frame';
-import { Bag, Barometer, Bed, Curtains, Flap, Hinge, Interactable, Lamp, Openable, Shutter, Slide, Tap, Television } from './interactables';
+import { Bag, Barometer, Bed, Curtains, Flap, Hinge, Interactable, Lamp, Openable, Shutter, Slide, Television } from './interactables';
 import { ROOMS, WINDOWS, lit, type Materials, type RoomLight, type RoomName, HALL_SOUTH } from './materials';
 import { DOOR_TOP, Site, cloth, gloss, matte, metal, wood, wool, type Ground, type Opening } from './Site';
 import { picture } from './textures';
@@ -143,8 +143,6 @@ export class Apartment extends Site {
     this.powered = false;
     for (const thing of this.things) if (thing instanceof Lamp || thing instanceof Television) thing.cutPower();
   }
-
-  cutWater(): void { for (const thing of this.things) if (thing instanceof Tap) thing.dry = true; }
 
   override dispose(): void {
     super.dispose();
@@ -287,6 +285,8 @@ export class Apartment extends Site {
     floor('tile', '#7f8c8b', 0, 2.65, 4.25, 7);
     floor('boards', '#fff6ea', 2.65, 10.4, 4.25, HALL_SOUTH + 0.05);
     b.box('wood', WALNUT, [7.92, 0, 1.6], [7.98, 0.006, 3.6], { grain: 2 });
+    // The sill of the front door.
+    b.box('wood', WALNUT, [10.39, -0.05, 4.622], [10.612, 0.007, 5.538], { grain: 2, touch: false });
     b.solid([-0.3, -0.2, -0.3], [10.7, 0, 7.2]);
     b.footprints.length = 0; // The floor itself casts no contact shadow.
     b.box('wall', '#dcd8ce', [-0.3, CEILING, -0.3], [10.7, CEILING + 0.2, 7.2]);
@@ -424,20 +424,6 @@ export class Apartment extends Site {
       c.fillStyle = '#39474a'; c.beginPath(); c.moveTo(cw * 0.62, ch * 0.585); c.lineTo(cw * 0.75, ch * 0.45); c.lineTo(cw * 0.9, ch * 0.5); c.lineTo(cw, ch * 0.44); c.lineTo(cw, ch * 0.585); c.fill();
     });
     this.ceilingLamp('bedroom', [1.9, 2.3, 2.2], 7, false, 'drum', [{ at: [2.62, 1.12, 4.2], facing: 'north' }]);
-  }
-
-  /** Water comes out at `spout` and falls `drop` metres. `reach` is the part hands can touch. */
-  private tap(id: string, spout: Vec3, drop: number, reach: [Vec3, Vec3]): void {
-    const { b } = this;
-    const stream = b.detached(() => {
-      b.tube('gloss', '#b7d0d4', [spout[0], spout[1] - drop / 2, spout[2]], drop, 0.0052, 0.0036, { touch: false, segments: 12 });
-      b.tube('gloss', '#c3d8db', [spout[0], spout[1] - drop + 0.001, spout[2]], 0.002, 0.018, 0.026, { touch: false, segments: 20 });
-    });
-    stream.traverse((child) => { child.castShadow = false; });
-    b.root.add(stream);
-    const tap = this.add(new Tap(id, stream, (seconds) => this.onNoise('water', spout, seconds)));
-    tap.at = spout;
-    b.owned({ thing: tap }, () => { b.touch(...reach); });
   }
 
   private alarmClock([x, y, z]: Vec3): void {
@@ -626,11 +612,11 @@ export class Apartment extends Site {
     const door = matte(KITCHEN), inside = matte(CARCASS), top = '#8a7558';
     // Run along the window wall.
     const n = this.frame(8, 0, 'south');
-    const base = (u0: number, u1: number, shelves: number[] = []) => {
-      n.carcass(inside, [u0, 0.1], [u1, 0.86], 0.56, shelves);
+    const base = (u0: number, u1: number, shelves: number[] = [], top = true) => {
+      n.carcass(inside, [u0, 0.1], [u1, 0.86], 0.56, shelves, top);
       n.box(matte('#2b2f2d'), [u0, 0, 0.02], [u1, 0.1, 0.5]);
     };
-    base(0, 0.6, [0.46]); base(0.6, 1.2); base(1.2, 1.8); base(1.8, 2.4);
+    base(0, 0.6, [0.46]); base(0.6, 1.2); base(1.2, 1.8, [], false); base(1.8, 2.4);
     n.solid([0, 0, 0], [2.4, 0.9, 0.6]);
     this.storage(n.door('kitchen-cupboard-1', 'cupboard', door, [0.002, 0.1], [0.598, 0.86], 0.56, { hinge: 'start', angle: BESIDE_WALL }), 5, 3, [n.shelf([0.03, 0.477, 0.04], [0.57, 0.5], 0.35)]);
     for (let i = 0; i < 4; i++) b.tube('gloss', '#e4e0d4', [8.2, 0.125 + i * 0.012, 0.3], 0.01, 0.12, 0.08, { touch: false });

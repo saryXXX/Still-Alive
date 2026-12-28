@@ -2,16 +2,23 @@ import * as THREE from 'three';
 import type { Vec3 } from '../../physics/Physics';
 import type { DayLight } from '../dayLight';
 import type { Shelf } from '../apartment/Frame';
+import { en } from '../../i18n/en';
+import { Reply } from '../apartment/interactables';
+import { gilded } from './fronts';
 import { DOOR_TOP, type Opening } from '../apartment/Site';
 import { KERB } from './layout';
 import { createPlaceLight, setOpening, shineIn, skyLight, throughOpening } from './light';
 import { DistrictPlace, type PlaceParts } from './Place';
 
-export interface ShopPlan { name: 'grocery' | 'pharmacy'; x: readonly [number, number]; z: readonly [number, number]; /** Height of the room. */ high: number; door: readonly [number, number]; windows: readonly (readonly [number, number])[]; /** The street lies north (-1) or south (1) of the shop. */ out: 1 | -1; paint: string; floor: string; }
+export interface ShopPlan { name: 'grocery' | 'pharmacy'; x: readonly [number, number]; z: readonly [number, number]; /** Height of the room. */ high: number; door: readonly [number, number]; windows: readonly (readonly [number, number])[]; /** The street lies north (-1) or south (1) of the shop. */ out: 1 | -1; paint: string; floor: string; /** Painted timber of the windows and the door, and the small panes above them. */ frame: string; panes: readonly [string, string]; }
 
 /** Boards of the steel shelves, by height, with the free space above each. */
 const BOARDS = [[0.59, 0.44], [1.06, 0.45], [1.54, 0.4]] as const;
 export const SHELF_WIDE = 1.02, SHELF_DEEP = 0.467;
+/** Right behind the glass daylight is strong. Paler things would lose their colours there. */
+const dim = (colour: string): string => `#${new THREE.Color(colour).multiplyScalar(0.42).getHexString()}`;
+/** Height of the boards in the shop windows, and of the step at their back. */
+const STAGE = 0.42, STEP = 0.16;
 const SCALE = 0.093, GLASS_TOP = 2.95, SILL = 0.38;
 export type Side = 'north' | 'south' | 'east' | 'west';
 const TOWARD: Record<Side, readonly [number, number]> = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] };
@@ -55,22 +62,110 @@ export abstract class Shop extends DistrictPlace {
   }
 
   private shopWindow([x0, x1]: readonly [number, number]): void {
-    const { b } = this, t = 0.05, dark = '#3a3d3b';
-    const bar = (a: number, c: number, p: number, q: number) => b.box('metal', dark, ...this.span(a, c, 0.05, p, q, 0.11), { round: 0.005 });
-    bar(x0, SILL, x1, SILL + t); bar(x0, GLASS_TOP - t, x1, GLASS_TOP);
-    const panes = Math.max(1, Math.round((x1 - x0) / 1.6));
-    for (let i = 0; i <= panes; i++) { const x = x0 + t / 2 + ((x1 - x0 - t) * i) / panes; bar(x - t / 2, SILL + t, x + t / 2, GLASS_TOP - t); }
-    b.box('glass', '#b9ccd2', ...this.span(x0 + t, SILL + t, 0.078, x1 - t, GLASS_TOP - t, 0.082));
+    const { b, plan: { frame, panes: tints } } = this, t = 0.055, high = 2.4;
+    const bar = (a: number, c: number, p: number, q: number, d0 = 0.045, d1 = 0.115) => b.box('gloss', frame, ...this.span(a, c, d0, p, q, d1), { round: 0.007 });
+    bar(x0, SILL, x1, SILL + t); bar(x0, GLASS_TOP - t, x1, GLASS_TOP); bar(x0, high, x1, high + 0.05);
+    const panes = Math.max(1, Math.round((x1 - x0) / 1.6)), wide = (x1 - x0 - t) / panes;
+    for (let i = 0; i <= panes; i++) { const x = x0 + t / 2 + wide * i; bar(x - t / 2, SILL + t, x + t / 2, GLASS_TOP - t); }
+    // A bead of brass around every large pane, and small tinted ones in lead above.
+    for (let i = 0; i < panes; i++) {
+      const p = x0 + t + wide * i, q = p + wide - t, bead = (a: number, c: number, e: number, f: number) => b.box('metal', '#b58d45', ...this.span(a, c, 0.078, e, f, 0.092), { touch: false, round: 0.003 });
+      bead(p, SILL + t, q, SILL + t + 0.012); bead(p, high - 0.012, q, high); bead(p, SILL + t + 0.012, p + 0.012, high - 0.012); bead(q - 0.012, SILL + t + 0.012, q, high - 0.012);
+      const n = Math.max(2, Math.round((q - p) / 0.36)), w = (q - p) / n;
+      for (let k = 0; k < n; k++) {
+        b.box('glass', tints[(i * n + k) % 2]!, ...this.span(p + k * w, high + 0.05, 0.078, p + (k + 1) * w, GLASS_TOP - t, 0.082));
+        if (k) bar(p + k * w - 0.007, high + 0.05, p + k * w + 0.007, GLASS_TOP - t, 0.07, 0.09);
+      }
+    }
+    b.box('glass', '#b9ccd2', ...this.span(x0 + t, SILL + t, 0.078, x1 - t, high, 0.082));
   }
 
-  /** A glass door beside a fixed pane. */
+  /** A painted door with a tall pane and brass, beside a fixed pane. */
   private entrance(): void {
-    const { b, plan: { door: [x0, x1], name } } = this, split = x1 - 0.98, dark = '#3a3d3b';
-    const bar = (a: number, c: number, p: number, q: number) => b.box('metal', dark, ...this.span(a, c, 0.03, p, q, 0.11), { round: 0.005 });
-    bar(x0, 0, x0 + 0.04, GLASS_TOP); bar(x1 - 0.02, 0, x1, GLASS_TOP); bar(split - 0.04, 0, split, DOOR_TOP); bar(x0, DOOR_TOP, x1, DOOR_TOP + 0.06);
-    b.box('glass', '#b9ccd2', ...this.span(x0 + 0.04, DOOR_TOP + 0.06, 0.068, x1 - 0.02, GLASS_TOP, 0.072));
-    if (split - x0 > 0.15) { b.box('glass', '#b9ccd2', ...this.span(x0 + 0.04, 0.05, 0.068, split - 0.04, DOOR_TOP, 0.072)); bar(x0, 0, split, 0.06); b.solid(...this.span(x0, 0, 0.02, split - 0.01, DOOR_TOP, 0.12)); }
-    this.door(`${name}-door`, 'x', this.at(0, 0, 0.07)[2], split, x1 - 0.02, [name, 'street'], { colour: dark, material: 'metal', name: 'shopDoor', glass: true, into: -this.plan.out as 1 | -1 });
+    const { b, plan: { door: [x0, x1], name, frame, panes } } = this, split = x1 - 0.98;
+    const bar = (a: number, c: number, p: number, q: number) => b.box('gloss', frame, ...this.span(a, c, 0.03, p, q, 0.12), { round: 0.007 });
+    bar(x0, 0, x0 + 0.045, GLASS_TOP); bar(x1 - 0.02, 0, x1, GLASS_TOP); bar(split - 0.045, 0, split, DOOR_TOP); bar(x0 + 0.045, DOOR_TOP, x1 - 0.02, DOOR_TOP + 0.07); bar(x0 + 0.045, GLASS_TOP - 0.05, x1 - 0.02, GLASS_TOP);
+    const n = 4, w = (x1 - x0 - 0.065) / n;
+    for (let k = 0; k < n; k++) { const x = x0 + 0.045 + k * w; b.box('glass', panes[k % 2]!, ...this.span(x, DOOR_TOP + 0.07, 0.068, x + w, GLASS_TOP - 0.05, 0.072)); if (k) bar(x - 0.008, DOOR_TOP + 0.07, x + 0.008, GLASS_TOP - 0.05); }
+    if (split - x0 > 0.15) { b.box('glass', '#b9ccd2', ...this.span(x0 + 0.045, 0.3, 0.068, split - 0.045, DOOR_TOP, 0.072)); bar(x0 + 0.045, 0, split - 0.045, 0.3); b.solid(...this.span(x0, 0, 0.02, split - 0.01, DOOR_TOP, 0.12)); }
+    const middle = this.at(0, 0, 0.07)[2];
+    this.door(`${name}-door`, 'x', middle, split, x1 - 0.02, [name, 'street'], { name: 'shopDoor', into: -this.plan.out as 1 | -1, leaf: (a0, a1, top) => {
+      const t = 0.1, brass = '#c39a4b', half = 0.022, m = (a0 + a1) / 2;
+      const box = (material: 'gloss' | 'metal' | 'glass', c: string, u0: number, y0: number, u1: number, y1: number, d0: number, d1: number, round = 0) => b.box(material, c, [u0, y0, middle + d0], [u1, y1, middle + d1], { round, grain: 1 });
+      box('gloss', frame, a0, 0.008, a0 + t, top, -half, half, 0.004); box('gloss', frame, a1 - t, 0.008, a1, top, -half, half, 0.004);
+      box('gloss', frame, a0 + t, 0.008, a1 - t, 0.62, -half, half, 0.004); box('gloss', frame, a0 + t, top - t, a1 - t, top, -half, half, 0.004);
+      box('glass', '#c4d4d6', a0 + t, 0.62, a1 - t, top - t, -0.004, 0.004);
+      for (const s of [-1, 1]) {
+        const face = (d0: number, d1: number): [number, number] => (s > 0 ? [d0, d1] : [-d1, -d0]);
+        box('metal', brass, a0 + 0.02, 0.03, a1 - 0.02, 0.2, ...face(half, half + 0.003), 0.001);
+        box('gloss', frame, a0 + t + 0.02, 0.26, a1 - t - 0.02, 0.56, ...face(half, half + 0.012), 0.008);
+        for (const [u0, v0, u1, v1] of [[a0 + t, 0.62, a0 + t + 0.014, top - t], [a1 - t - 0.014, 0.62, a1 - t, top - t], [a0 + t + 0.014, 0.62, a1 - t - 0.014, 0.634], [a0 + t + 0.014, top - t - 0.014, a1 - t - 0.014, top - t]] as const) box('metal', brass, u0, v0, u1, v1, ...face(0.004, 0.018), 0.003);
+        // A twisted bar across the pane to push, on two brackets.
+        for (const u of [a0 + 0.05, a1 - 0.05]) b.tube('metal', brass, [u, 1.05, middle + s * (half + 0.024)], 0.05, 0.012, 0.016, { touch: false, turn: [Math.PI / 2, 0, 0], segments: 12 });
+        b.tube('metal', brass, [m, 1.05, middle + s * (half + 0.05)], a1 - a0 - 0.06, 0.0125, 0.0125, { touch: false, turn: [0, 0, Math.PI / 2], segments: 12 });
+        for (const u of [a0 + 0.03, a1 - 0.03]) b.ball('metal', brass, [u, 1.05, middle + s * (half + 0.05)], [0.019, 0.019, 0.019]);
+      }
+    } });
+  }
+
+  /** Writing in gold on the glass, read from the street. */
+  protected onGlass(x: number, y: number, w: number, [large, small]: readonly [string, string]): void {
+    this.board(this.at(x, y, 0.0835), this.plan.out > 0 ? 0 : Math.PI, w, w * 0.24, (c, cw, ch) => {
+      c.clearRect(0, 0, cw, ch); gilded(c, large, cw / 2, ch * 0.36, ch * 0.5, '#d3a94f', '"Segoe Script", "Brush Script MT", cursive', cw * 0.96); gilded(c, small, cw / 2, ch * 0.8, ch * 0.24, '#d3a94f', undefined, cw * 0.8);
+    }, { clear: true, pixels: 768, glow: 0.75 });
+  }
+
+  // ---------------------------------------------------------------- what stands in the windows
+  /** Two steps of polished wood behind the glass, with a rail toward the shop. `d` counts from the glass into the room. */
+  protected stage([x0, x1]: readonly [number, number], cloth: string): void {
+    const { b } = this, a = x0 + 0.04, c = x1 - 0.04, thing = this.things.find((one) => one.id === `${this.plan.name}-display`) ?? this.add(new Reply(`${this.plan.name}-display`, 'display', en.displays[this.plan.name]));
+    thing.at = this.at((x0 + x1) / 2, 0.9, -0.3);
+    b.owned({ thing }, () => {
+      b.box('wood', '#5d3b24', ...this.span(a, 0, -0.64, c, STAGE, -0.03)); b.box('wood', '#6f4a2e', ...this.span(a, STAGE, -0.62, c, STAGE + STEP, -0.34), { round: 0.004 });
+      b.touch(...this.span(a, STAGE, -0.62, c, STAGE + 0.75, -0.05));
+    });
+    b.box('cloth', dim(cloth), ...this.span(a + 0.02, STAGE, -0.34, c - 0.02, STAGE + 0.004, -0.045), { touch: false });
+    b.box('cloth', dim(cloth), ...this.span(a + 0.02, STAGE + STEP, -0.6, c - 0.02, STAGE + STEP + 0.004, -0.345), { touch: false });
+    b.box('cloth', dim(cloth), ...this.span(a + 0.02, STAGE, -0.34, c - 0.02, STAGE + STEP + 0.004, -0.336), { touch: false });
+    b.solid(...this.span(a, 0, -0.64, c, 1.1, -0.02));
+    b.tube('metal', '#b58d45', this.at((a + c) / 2, 1.16, -0.63), c - a, 0.011, 0.011, { touch: false, turn: [0, 0, Math.PI / 2], segments: 10 });
+    for (let i = 0, n = Math.max(2, Math.round((c - a) / 1.2)); i <= n; i++) b.tube('metal', '#b58d45', this.at(a + 0.02 + ((c - a - 0.04) * i) / n, (STAGE + STEP + 1.16) / 2, -0.63), 1.16 - STAGE - STEP, 0.009, 0.009, { touch: false, segments: 10 });
+  }
+  /** On the lower step in front, or on the higher one behind. */
+  private standAt(x: number, d: number, up = 0): Vec3 { return this.at(x, STAGE + 0.004 + (d > 0.34 ? STEP : 0) + up, -d); }
+
+  protected bottle(x: number, d: number, colour: string, h = 0.3, r = 0.038, cork = '#3b2418', label = '#d9cfb4'): void {
+    const { b } = this, p = this.standAt(x, d), points = [[0, 0], [r, 0.004], [r, h * 0.55], [r * 0.9, h * 0.63], [r * 0.36, h * 0.76], [r * 0.33, h * 0.95], [0, h * 0.95]].map(([a, y]) => new THREE.Vector2(a!, y!));
+    b.shape('gloss', dim(colour), new THREE.LatheGeometry(points, 16), p);
+    b.tube('matte', cork, [p[0], p[1] + h * 0.95, p[2]], h * 0.09, r * 0.4, r * 0.38, { touch: false, segments: 12 });
+    b.tube('cloth', dim(label), [p[0], p[1] + h * 0.3, p[2]], h * 0.24, r * 1.015, r * 1.015, { touch: false, open: true, segments: 16 });
+  }
+  /** Packets piled up, one less in every row. */
+  protected pile(x: number, d: number, [w, h, t]: Vec3, row: number, colours: readonly [string, string]): void {
+    const { b } = this;
+    for (let k = 0; k < row; k++) for (let i = 0; i < row - k; i++) {
+      const [px, py, pz] = this.standAt(x + (i - (row - k - 1) / 2) * (w + 0.006), d, k * h);
+      b.box('matte', dim(colours[0]), [px - w / 2, py, pz - t / 2], [px + w / 2, py + h - 0.001, pz + t / 2], { touch: false, round: 0.002 });
+      for (const s of [-1, 1]) b.box('matte', dim(colours[1]), [px - w / 2 + 0.008, py + h * 0.25, pz + s * (t / 2 + 0.0006) - 0.0005], [px + w / 2 - 0.008, py + h * 0.62, pz + s * (t / 2 + 0.0006) + 0.0005], { touch: false });
+    }
+  }
+  /** A round basket with something in it. */
+  protected basket(x: number, d: number, r: number, what: readonly string[], size: number, long = 1): void {
+    const { b } = this, [px, py, pz] = this.standAt(x, d), h = r * 0.55;
+    b.tube('wood', '#8f6a3c', [px, py + h / 2, pz], h, r, r * 0.8, { touch: false, open: true, segments: 26 }); b.tube('wood', '#6d4d2a', [px, py + h * 0.62, pz], 0.01, r * 0.92, r * 0.92, { touch: false, segments: 26 });
+    for (const [y, k] of [[0.18, 0.835], [0.5, 0.905], [0.98, 1]] as const) b.shape('wood', '#a67c49', new THREE.TorusGeometry(r * k, 0.0085, 7, 30).rotateX(Math.PI / 2), [px, py + h * y, pz]);
+    for (let i = 0, n = Math.round((r / size) ** 2 * 1.25 / long); i < n; i++) { const a = i * 2.39996, q = Math.sqrt((i + 0.5) / n) * (r - size * 1.1); b.ball('gloss', dim(what[i % what.length]!), [px + Math.cos(a) * q, py + h * 0.72 + size * 0.7 + (1 - q / r) * size * 1.1, pz + Math.sin(a) * q], [size * long, size * 0.93, size], [0, a * 1.7, 0]); }
+  }
+  /** Small card with a price that no longer matters. */
+  protected card(x: number, d: number, colour = '#efe6cd'): void {
+    const p = this.standAt(x, d);
+    this.b.box('cloth', dim(colour), [p[0] - 0.05, p[1], p[2] - 0.002], [p[0] + 0.05, p[1] + 0.07, p[2] + 0.002], { touch: false, turn: [-0.2 * this.plan.out, 0, 0] });
+    for (const y of [0.026, 0.044]) this.b.box('matte', '#7b2a22', [p[0] - 0.032, p[1] + y, p[2] + this.plan.out * 0.008 - 0.001], [p[0] + 0.03, p[1] + y + 0.008, p[2] + this.plan.out * 0.008 + 0.001], { touch: false, turn: [-0.2 * this.plan.out, 0, 0] });
+  }
+  /** Framed picture on an easel at the back of a window. */
+  protected poster(x: number, y: number, w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void): void {
+    this.b.box('wood', '#c39a4b', ...this.span(x - w / 2 - 0.025, y - h / 2 - 0.025, -0.605, x + w / 2 + 0.025, y + h / 2 + 0.025, -0.58), { touch: false, round: 0.006 });
+    this.board(this.at(x, y, -0.578), this.plan.out > 0 ? 0 : Math.PI, w, h, (c, cw, ch) => { draw(c, cw, ch); c.fillStyle = 'rgb(14 10 8 / 0.5)'; c.fillRect(0, 0, cw, ch); }, { pixels: 384 });
   }
 
   /** Steel shelves against (x, z), looking toward `side`. With an id they can be searched. */

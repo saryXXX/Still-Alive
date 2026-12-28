@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { choicesFor, createProfile } from '../src/balance/difficulty';
 import { Run } from '../src/core/Run';
-import { readState } from '../src/save/RunState';
+import { SAVE_VERSION, readState } from '../src/save/RunState';
 import { createRoomLight, plainMaterials } from '../src/world/apartment/materials';
 import { HOME, STOREY } from '../src/world/district/layout';
 import { run, wait, walkTo } from './apartmentHelpers';
@@ -71,7 +71,7 @@ describe('milestone 1, from waking up to coming back to a saved run', () => {
     for (const level of ['story', 'survivor', 'harsh', 'stillAlive'] as const) {
       const one = new Run(createProfile(choicesFor(level)), plainMaterials(), createRoomLight(new THREE.Vector3(...HOME)));
       for (let i = 0; i < 120; i++) one.update(1 / 60, { side: 0, forward: 1, run: false, crouch: false }, 0, 0);
-      expect(readState(JSON.parse(JSON.stringify(one.save({ yaw: 0, pitch: 0, crouch: false })))).version).toBe(7);
+      expect(readState(JSON.parse(JSON.stringify(one.save({ yaw: 0, pitch: 0, crouch: false })))).version).toBe(SAVE_VERSION);
     }
   });
 });

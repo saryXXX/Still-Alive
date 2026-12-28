@@ -64,13 +64,13 @@ export class Frame {
   solid(p: Vec3, q: Vec3): void { this.b.solid(...this.corners(p, q)); }
 
   /** Open-fronted box with real sides, so its inside can be seen and reached. */
-  carcass(finish: Finish, [u0, y0]: readonly [number, number], [u1, y1]: readonly [number, number], depth: number, shelves: number[] = []): void {
+  carcass(finish: Finish, [u0, y0]: readonly [number, number], [u1, y1]: readonly [number, number], depth: number, shelves: number[] = [], top = true): void {
     const t = 0.018;
     this.box(finish, [u0, y0, 0], [u1, y1, 0.012]);
     this.box(finish, [u0, y0, 0.012], [u0 + t, y1, depth]);
     this.box(finish, [u1 - t, y0, 0.012], [u1, y1, depth]);
     this.box(finish, [u0 + t, y0, 0.012], [u1 - t, y0 + t, depth]);
-    this.box(finish, [u0 + t, y1 - t, 0.012], [u1 - t, y1, depth]);
+    if (top) this.box(finish, [u0 + t, y1 - t, 0.012], [u1 - t, y1, depth]);
     for (const y of shelves) this.box(finish, [u0 + t, y, 0.012], [u1 - t, y + 0.016, depth - 0.03]);
   }
 

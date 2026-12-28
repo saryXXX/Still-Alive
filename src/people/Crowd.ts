@@ -2,10 +2,12 @@ import * as THREE from 'three';
 import type { Run } from '../core/Run';
 import { seeded } from '../core/random';
 import { HOME } from '../world/district/layout';
-import { placeLit, type PlaceLight } from '../world/district/light';
+import type { PlaceLight } from '../world/district/light';
 import { BODIES, has, JOINTS, PARTS, pictures, ready, restOf, shapes, type BodyName } from './bodies';
 import type { Person } from './Person';
+import { OWN } from './OwnBody';
 import { applyPose, makePose, groundOf, poseOf, stand, undoOf, type Motion } from './pose';
+import { lit as lightBy, type AnyLight } from '../world/apartment/materials';
 import { CASTS_LIVING, OUTLINE } from '../world/sun';
 import type { Floor } from './Ways';
 
@@ -20,9 +22,10 @@ const BENDS = `attribute vec4 skinIndex, skinWeight;\nuniform mat4 uJoints[${JOI
 const JOINT = 'mat4 joint = uJoints[int(skinIndex.x)] * skinWeight.x + uJoints[int(skinIndex.y)] * skinWeight.y + uJoints[int(skinIndex.z)] * skinWeight.z + uJoints[int(skinIndex.w)] * skinWeight.w;';
 
 /** Lights a material by its place and bends it around a skeleton. The joints are sent with each drawing, as for the hands. */
-function bent(material: THREE.MeshStandardMaterial, light: PlaceLight, joints: Joints, part: (typeof PARTS)[number]): THREE.MeshStandardMaterial {
-  placeLit(material, light);
-  const lit = material.onBeforeCompile, key = material.customProgramCacheKey();
+function bent(material: THREE.MeshStandardMaterial, light: AnyLight | null, joints: Joints, part: (typeof PARTS)[number], hidden?: { value: number[] }): THREE.MeshStandardMaterial {
+  // A film set has lamps of its own.
+  if (light) lightBy(material, light);
+  const lit = material.onBeforeCompile, key = light ? material.customProgramCacheKey() : 'film';
   material.onBeforeCompile = (shader, renderer) => {
     lit.call(material, shader, renderer);
     shader.uniforms.uJoints = joints;
@@ -30,15 +33,22 @@ function bent(material: THREE.MeshStandardMaterial, light: PlaceLight, joints: J
       .replace('#include <common>', `#include <common>\n${BENDS}`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${JOINT}\nobjectNormal = mat3(joint) * objectNormal;`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = (joint * vec4(position, 1.0)).xyz;');
+    if (hidden) {
+      shader.uniforms.uHidden = hidden;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\nuniform float uHidden[${JOINTS.length}];\nvarying float vHidden;`)
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHidden = uHidden[int(skinIndex.x)] * skinWeight.x + uHidden[int(skinIndex.y)] * skinWeight.y + uHidden[int(skinIndex.z)] * skinWeight.z + uHidden[int(skinIndex.w)] * skinWeight.w;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHidden;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vHidden > 0.5) discard;');
+    }
     // The right half of the picture is the head: skin shines a little, clothes do not.
     if (part === 'body') shader.fragmentShader = shader.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor = vMapUv.x > 0.5 ? 0.56 : 0.86;');
   };
-  material.customProgramCacheKey = () => `person-${part}-${key}`;
+  material.customProgramCacheKey = () => `person-${part}-${key}-${hidden ? 'own' : ''}`;
   return material;
 }
 
 /** The same body for the sun, which only asks where it is. */
-function silhouette(joints: Joints): THREE.MeshBasicMaterial {
+export function silhouette(joints: Joints): THREE.MeshBasicMaterial {
   const material = new THREE.MeshBasicMaterial(OUTLINE);
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uJoints = joints;
@@ -50,9 +60,9 @@ function silhouette(joints: Joints): THREE.MeshBasicMaterial {
   return material;
 }
 
-function dress(name: BodyName, part: (typeof PARTS)[number], cloth: string, light: PlaceLight, joints: Joints): THREE.MeshStandardMaterial {
+export function dress(name: BodyName, part: (typeof PARTS)[number], cloth: string, light: AnyLight | null, joints: Joints, hidden?: { value: number[] }): THREE.MeshStandardMaterial {
   const { colour, folds, hair } = pictures()[name];
-  return bent(new THREE.MeshStandardMaterial(part === 'body' ? { map: colour, normalMap: folds } : part === 'hair' ? { map: hair, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.6 } : { color: cloth, side: THREE.DoubleSide, roughness: 0.92 }), light, joints, part);
+  return bent(new THREE.MeshStandardMaterial(part === 'body' ? { map: colour, normalMap: folds } : part === 'hair' ? { map: hair, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.6 } : { color: cloth, side: THREE.DoubleSide, roughness: 0.92 }), light, joints, part, hidden);
 }
 
 /** One person as seen: a body with clothes, in the light of the place where they are. */
@@ -167,7 +177,7 @@ export class Crowd {
 
   /** Nobody meets the same person twice at once, as long as there is somebody else. */
   private bodyFor({ traits }: Person): BodyName {
-    const all = BODIES.filter((name) => name.startsWith(traits.voice)), used = new Set([...this.views.values()].map((view) => view.body));
+    const all = BODIES.filter((name) => name.startsWith(traits.voice) && name !== OWN), used = new Set([...this.views.values()].map((view) => view.body));
     for (let i = 0; i < all.length; i++) { const name = all[(traits.look + i) % all.length]!; if (!used.has(name)) return name; }
     return all[traits.look % all.length]!;
   }

@@ -4,12 +4,14 @@ import type { Shelf } from '../apartment/Frame';
 import { gloss, matte } from '../apartment/Site';
 import { KERB, PHARMACY as P } from './layout';
 import { letters, weather, type PlaceParts } from './Place';
+import { gilded } from './fronts';
 import { SHELF_DEEP, Shop } from './Shop';
 
 /** Across the street. The first place that ran out of everything. */
 export class Pharmacy extends Shop {
   constructor(parts: PlaceParts) {
-    super(parts, { name: 'pharmacy', x: P.x, z: P.z, high: P.top - KERB, door: P.door, windows: [[13.3, 15.7], [18.3, 20.8]], out: 1, paint: '#ccd3cb', floor: '#c3c2b8' });
+    super(parts, { name: 'pharmacy', x: P.x, z: P.z, high: P.top - KERB, door: P.door, windows: [[13.3, 15.7], [18.3, 20.8]], out: 1, paint: '#ccd3cb', floor: '#c3c2b8', frame: '#1c3347', panes: ['#8fb2c4', '#d9d2b0'] });
+    this.windows();
     const { b } = this, [x0, x1] = P.x, [z0] = P.z;
     const pale = matte('#c9cdc4');
     // Counter across the room. The flap at its east end stands open.
@@ -56,5 +58,32 @@ export class Pharmacy extends Shop {
     this.strips([[15.2, -29.4], [19.2, -29.4], [15.2, -33.5], [19.2, -33.5]], 'x');
     this.litter(46, 11);
     this.settle([x0, z0, x1, P.z[1]], 56);
+  }
+
+  /** Perfume, old apothecary jars and towers of packets. */
+  private windows(): void {
+    const [west, east] = [[13.3, 15.7], [18.3, 20.8]] as const;
+    this.stage(west, '#33475c'); this.stage(east, '#33475c');
+    for (const [i, x] of [13.55, 13.72, 13.89, 14.06].entries()) this.bottle(x, 0.47, ['#2f6f8f', '#8a4a1c', '#3f7a52', '#7a2b48'][i]!, 0.36, 0.062, '#c39a4b', '#efe8d6');
+    this.pile(15.2, 0.47, [0.1, 0.13, 0.06], 5, ['#e9e6da', '#2f7a5c']); this.pile(14.2, 0.19, [0.13, 0.05, 0.09], 4, ['#d8d4c4', '#a5362b']); this.pile(13.65, 0.2, [0.09, 0.09, 0.07], 3, ['#e9e6da', '#33679a']);
+    for (const [i, x] of [14.75, 14.88, 15.01, 15.14, 15.27].entries()) this.bottle(x, 0.19, ['#c99a55', '#b86a6a', '#7d9fb0'][i % 3]!, 0.14, 0.036, '#c39a4b', '#f4eedd');
+    this.poster(14.58, 1.24, 0.5, 0.84, (c, w, h) => {
+      const back = c.createLinearGradient(0, 0, w, h); back.addColorStop(0, '#20384a'); back.addColorStop(1, '#7a6a4a'); c.fillStyle = back; c.fillRect(0, 0, w, h);
+      const glow = c.createRadialGradient(w / 2, h * 0.62, 4, w / 2, h * 0.62, w * 0.5); glow.addColorStop(0, '#ffe9b8'); glow.addColorStop(1, 'rgb(255 220 150 / 0)'); c.fillStyle = glow; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#d9a648'; c.fillRect(w * 0.44, h * 0.42, w * 0.12, h * 0.07); const g = c.createLinearGradient(w * 0.3, 0, w * 0.7, 0); g.addColorStop(0, '#b87a2a'); g.addColorStop(0.35, '#ffe2a0'); g.addColorStop(1, '#8a5418'); c.fillStyle = g; c.beginPath(); c.roundRect(w * 0.3, h * 0.49, w * 0.4, h * 0.3, w * 0.05); c.fill();
+      en.signs.posters.pharmacy.forEach((line, i) => gilded(c, line, w / 2, h * (0.14 + i * 0.12), h * 0.095, '#e0b558', undefined, w * 0.86));
+    });
+    this.onGlass(19.55, 1.75, 1.3, en.signs.glass.pharmacy as [string, string]);
+    // On the other side a pair of brass scales between the jars.
+    for (const [i, x] of [18.55, 18.75, 20.35, 20.55].entries()) this.bottle(x, 0.47, ['#3f7a52', '#2f6f8f', '#8a4a1c', '#5b3a72'][i]!, 0.4, 0.068, '#c39a4b', '#efe8d6');
+    const { b } = this, [x, y, z] = [19.55, 0.584, P.z[1] - 0.47], brass = '#c39a4b';
+    b.tube('metal', brass, [x, y + 0.012, z], 0.024, 0.075, 0.09, { touch: false }); b.tube('metal', brass, [x, y + 0.2, z], 0.36, 0.009, 0.014, { touch: false, segments: 12 }); b.tube('metal', brass, [x, y + 0.36, z], 0.42, 0.007, 0.007, { touch: false, turn: [0, 0, Math.PI / 2 + 0.06], segments: 10 }); b.ball('metal', brass, [x, y + 0.4, z], [0.018, 0.024, 0.018]);
+    for (const s of [-1, 1]) {
+      const px = x + s * 0.2, top = y + 0.36 - s * 0.012, low = top - 0.2;
+      b.tube('metal', brass, [px, low, z], 0.018, 0.07, 0.04, { touch: false, segments: 24 });
+      for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2; b.tube('metal', brass, [px + Math.cos(a) * 0.033, (top + low) / 2, z + Math.sin(a) * 0.033], 0.2, 0.0018, 0.0018, { touch: false, turn: [Math.sin(a) * -0.32, 0, Math.cos(a) * 0.32], segments: 5 }); }
+    }
+    this.pile(19.0, 0.19, [0.1, 0.07, 0.08], 4, ['#c9d8d2', '#1f6b4a']); this.pile(20.15, 0.19, [0.09, 0.12, 0.06], 4, ['#e6dcc6', '#7a2b48']);
+    for (const [i, u] of [19.4, 19.52, 19.64, 19.76].entries()) this.bottle(u, 0.18, ['#b86a6a', '#c99a55'][i % 2]!, 0.13, 0.034, brass, '#f4eedd');
   }
 }

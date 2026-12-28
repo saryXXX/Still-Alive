@@ -1,7 +1,7 @@
 # Project state
-Updated 2026-12-27
+Updated 2026-12-28
 
-- **Online:** 0.19.2 (`main`) at https://saryxxx.github.io/Still-Alive/, published 2026-12-27
+- **Online:** 0.20.0 (`main`) at https://saryxxx.github.io/Still-Alive/, published 2026-12-28
 - **Milestone 1, playable survival prototype: built.** Phases done: 1 foundation, 2 difficulty core, 3 movement, 4 apartment and look rework, 5 items and inventory, plus eating animations, taps, power and water cuts, expiry dates, 6 needs, sleep and death, 7 saving and death rules, 8 opening and sound, 9 city district, 10 weather and seasons, 11 disease, 12 people, 13 balance and full test
 - **Milestone 2, a safe base: planned, not started.** Ten phases, 14 to 23, in `MILESTONE_2_PLAN.md`, waiting for approval
 - **Now:** playtest C by the user and a friend is still open (`CURRENT_TASK.md`). What works and what does not: `MILESTONE_1_STATUS.md`
@@ -14,6 +14,7 @@ Updated 2026-12-27
 - Five furnished rooms with photographed surfaces and real furniture models, brick city outside. Doors, drawers, cupboards, wardrobe, curtains, fridge, oven and washing machine open and close. Lamps switch on and off. Five notes can be read.
 - The way out: front door, nine floors of stairs, lobby, street. The street ends at barriers.
 - Corner Market, Linden Pharmacy, three cars and flat 9B can be searched. The key to 9B lies behind the letterbox of 9A.
+- A lift between all floors while there is electricity, a body to see when looking down, and suitcases and boxes that can be searched.
 - Finite supplies outside, fewer on harder levels, slowly taken by others, also when dropped outside. Never at home, never where the player is, and 9B only after its door was opened.
 - 34 kinds of items at home in 20 containers and on tables. Furniture shows exactly what it holds. Take, store, move, turn, split, drop, eat, drink.
 - Pockets from the start, a backpack in the hall, a weight limit that slows walking and stops running. Food ages, more slowly in the fridge, and shows until which day it keeps. Tins, jerky and dried fruit never go bad.
@@ -52,7 +53,7 @@ Updated 2026-12-27
 - Spoiled food is refused; illness from it is not in the game yet. Neither are other illnesses, tests, medicine or masks: only care, fresh air and distance help.
 - Dishes, pots, clothes on hangers and shoes are still scenery. The oven, washing machine, TV cupboard and first shoe cupboard hold no items.
 - Staying or leaving changes messages and suggestions, not yet the world. Leaving the district is not possible yet.
-- People never come into the stairwell, take nothing before the player's eyes, do not remember the player after they left, and cannot trade. Neighbours' doors, the lift and the back door of the market only answer.
+- People never come into the stairwell, take nothing before the player's eyes, do not remember the player after they left, and cannot trade. Neighbours' doors and the back door of the market only answer.
 - No light to carry yet: the stairwell is almost black at night once the power is gone.
 - The news shows no presenter: the reporter speaks by telephone, because a drawn or generated face would look false.
 - The news and Nadia are recordings of a computer voice (Kokoro). The other messages are text only. The phone is not an item: it cannot be dropped, and someone new after a death on Harsh has none.

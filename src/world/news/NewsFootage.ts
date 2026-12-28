@@ -3,7 +3,15 @@ import { newsAt, type Moment } from '../../story/news';
 import type { CityBackdrop } from '../CityBackdrop';
 import type { DayLight } from '../dayLight';
 import { NewsGraphics, PICTURE } from './graphics';
-import { buildSets, halo } from './sets';
+import { castFiles, nightMirror } from './props';
+import { avenue, buildSets } from './sets';
+import { fetchCars } from '../district/cars';
+import { fetchPeople } from '../../people/bodies';
+import { fillLater } from '../apartment/models';
+
+/** What has to be there before the broadcast: cars, people and their pictures. */
+export const FOOTAGE_FILES: readonly string[] = ['world/cars.mesh', 'world/people.mesh', 'world/people.moves', ...castFiles().map((file) => `world/${file}.webp`)];
+export const fetchFootage = (): Promise<unknown> => Promise.all([fetchCars(), fetchPeople(), ...castFiles().map(fillLater)]);
 
 const EVENING: DayLight = { zenith: [0.035, 0.05, 0.095], horizon: [0.15, 0.1, 0.1], sun: [0.1, 0.06, 0.05], ambient: [0.028, 0.035, 0.055] };
 const NIGHT: DayLight = { zenith: [0.006, 0.009, 0.016], horizon: [0.035, 0.032, 0.036], sun: [0.02, 0.02, 0.03], ambient: [0.012, 0.015, 0.024] };
@@ -61,7 +69,8 @@ export class NewsFootage {
   /** The footage after exposure and colour, as a finished picture. */
   private readonly graded = new THREE.WebGLRenderTarget(1024, 576);
   private readonly city = new THREE.PerspectiveCamera(38, 16 / 9, 0.5, 900);
-  private readonly lights = new THREE.Group();
+  private readonly avenue = avenue();
+  private mirror: THREE.Texture | null = null;
   private readonly texture = new THREE.CanvasTexture(this.graphics.canvas);
   private readonly uniforms = {
     uFootage: { value: this.graded.texture }, uGraphics: { value: this.texture as THREE.Texture }, uTime: { value: 0 }, uDamage: { value: 0 }, uLost: { value: 0 }, uDark: { value: 0 }, uRain: { value: 0 }, uCamera: { value: 0 }, uSeen: { value: 0 }, uAspect: { value: 1 }, uStill: { value: 0 },
@@ -81,15 +90,17 @@ export class NewsFootage {
     this.texture.minFilter = THREE.LinearFilter;
     this.texture.generateMipmaps = false;
     this.texture.premultiplyAlpha = false;
-    // Ambulances in the avenue.
-    for (const [x, z] of [[-3, -96], [4, -150], [-4, -210], [2, -62], [5, -260]] as const) this.lights.add(halo(z % 4 ? '#ff4a3a' : '#4a86ff', 26, [x, 4, z], 1));
-    backdrop.scene.add(this.lights);
+    backdrop.scene.add(this.avenue.root);
   }
 
   /** Draws every kind of picture once, so the broadcast itself never stutters. */
   prepare(renderer: THREE.WebGLRenderer): void {
+    this.mirror = nightMirror(renderer);
+    this.sets.road.scene.environment = this.mirror;
+    this.sets.road.scene.environmentIntensity = 1;
     for (const at of [0, 4, 12, 18, 30, 40, 47]) this.render(renderer, newsAt(at), true);
     for (const shot of ['city', 'hospital', 'road', 'studio'] as const) this.film(renderer, shot, 0, 1);
+    this.film(renderer, 'city', 0, 0);
   }
 
   private film(renderer: THREE.WebGLRenderer, shot: 'city' | 'hospital' | 'road' | 'studio', into: number, report: number): void {
@@ -100,15 +111,21 @@ export class NewsFootage {
     if (shot === 'city') {
       const late = report > 0;
       this.backdrop.relight(late ? NIGHT : EVENING, late ? 0.05 : 0.42, 1, late ? 0.4 : 1);
-      const { city, lights } = this;
-      city.position.set(-1 + Math.sin(into * 0.2) * 1.4, late ? 34 : 42, late ? 2 : 12);
-      city.rotation.set(late ? -0.13 : -0.1, 0.1 - into * 0.022, 0, 'YXZ');
-      lights.visible = true;
-      lights.children.forEach((light, i) => { (light as THREE.Sprite).material.opacity = (late ? 0.55 : 0.4) * Math.max(0, Math.sin(into * 4.6 + i * 1.7)) ** 2; });
+      const { city, avenue, backdrop: { scene } } = this;
+      city.fov = late ? 30 : 34; city.updateProjectionMatrix();
+      city.position.set(-1 + Math.sin(into * 0.2) * 1.4, late ? 15 : 24, late ? 2 : 8);
+      city.rotation.set(late ? -0.17 : -0.16, 0.05 - into * (late ? 0.012 : 0.016), 0, 'YXZ');
+      avenue.root.visible = true;
+      avenue.play(into, late);
+      // Haze and mirrored light for the cars. The houses have an air of their own.
+      const { horizon } = late ? NIGHT : EVENING;
+      scene.fog = new THREE.Fog(new THREE.Color(...horizon), 40, late ? 330 : 420);
+      scene.environment = this.mirror; scene.environmentIntensity = late ? 0.35 : 0.8;
       this.backdrop.follow(city, 0);
       gain.value = late ? 3.2 : 1.25;
       renderer.render(this.backdrop.scene, city);
-      lights.visible = false;
+      avenue.root.visible = false;
+      scene.fog = scene.environment = null;
     } else {
       const set = this.sets[shot];
       set.play(into);
@@ -147,13 +164,18 @@ export class NewsFootage {
   }
 
   dispose(): void {
-    this.backdrop.scene.remove(this.lights);
+    this.backdrop.scene.remove(this.avenue.root);
+    this.mirror?.dispose();
     for (const target of [this.target, this.graded]) target.dispose();
     this.texture.dispose();
-    for (const scene of [this.stage, this.gradeStage, this.lights, ...Object.values(this.sets).map((set) => set.scene)]) scene.traverse((child) => {
+    for (const scene of [this.stage, this.gradeStage, this.avenue.root, ...Object.values(this.sets).map((set) => set.scene)]) scene.traverse((child) => {
       if (!(child instanceof THREE.Mesh || child instanceof THREE.Sprite)) return;
-      if (child instanceof THREE.Mesh) child.geometry.dispose();
-      for (const material of [child.material].flat() as THREE.Material[]) { (material as THREE.MeshBasicMaterial).map?.dispose?.(); material.dispose(); }
+      // The shapes and photographs of cars and people belong to the whole game.
+      if (child instanceof THREE.Mesh && !child.userData.shared) child.geometry.dispose();
+      for (const material of [child.material].flat() as THREE.MeshStandardMaterial[]) {
+        for (const picture of [material.map, material.bumpMap, material.roughnessMap, material.emissiveMap, material.userData.livery]) if (picture instanceof THREE.CanvasTexture) picture.dispose();
+        material.dispose();
+      }
     });
   }
 }

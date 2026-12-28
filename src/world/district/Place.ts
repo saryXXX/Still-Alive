@@ -11,6 +11,9 @@ import { placeLit, type PlaceLight } from './light';
 import type { Materials } from '../apartment/materials';
 import { picture } from '../apartment/textures';
 
+/** Cells of a suitcase or a box. */
+const LUGGAGE_SIZE = [5, 3] as const;
+
 export interface PlaceParts { physics: Physics; belongings: Belongings; materials: (light: PlaceLight) => Materials; ground: Ground; }
 
 /** A place outside the flat. It brings its own light, so nothing here needs the lamps and shadows of the flat. */
@@ -49,6 +52,12 @@ export abstract class DistrictPlace extends Site {
     thing.at = at;
     this.belongings.addStore(new Store(id, columns, rows));
     return thing;
+  }
+
+  /** A suitcase or a box that somebody left, with room for what is in it. The caller decides what of it stops people. */
+  protected luggage(id: string, name: 'suitcase' | 'suitcase-stickers' | 'box' | 'crate', at: Vec3, turn = 0, scale = 1): void {
+    const thing = this.container(id, name === 'box' ? 'box' : name === 'crate' ? 'crate' : 'suitcase', [at[0], at[1] + 0.3, at[2]], ...LUGGAGE_SIZE);
+    this.b.owned({ thing }, () => { this.b.model(name, at, turn, { scale }); });
   }
 
   /** Shelves that stand open. */

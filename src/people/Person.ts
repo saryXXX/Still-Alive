@@ -260,7 +260,7 @@ export class Person extends Interactable {
       const far = apart(next.at, this.spot), door = next.gate && world.door(next.gate.id);
       if (door && door.openness < 0.95 && far > 1) {
         // Opens the door and waits until it stands open.
-        if (!door.open) door.use({ position: { x: s.at[0], z: s.at[2] }, nudge() {} });
+        if (!door.open) door.use({ position: { x: s.at[0], y: s.at[1], z: s.at[2] }, nudge() {}, carry() {} });
         // Somebody holds it shut: then something else.
         if ((this.stuck += seconds) > 8) { this.stuck = 0; this.way = []; Object.assign(s, { doing: 'stand', left: 3 }); }
       } else {
@@ -274,7 +274,7 @@ export class Person extends Interactable {
         if (far - step < 0.05) {
           way.shift(); this.stuck = 0;
           // Shuts it behind them, unless somebody is in the way. The warm air stays in, and so does the rest.
-          if (door?.open && next.gate && world.clear(next.gate, this)) door.use({ position: { x: s.at[0], z: s.at[2] }, nudge() {} });
+          if (door?.open && next.gate && world.clear(next.gate, this)) door.use({ position: { x: s.at[0], y: s.at[1], z: s.at[2] }, nudge() {}, carry() {} });
         }
         if ((this.stride += step) > 0.62) { this.stride = 0; world.noise('stepStone', s.at, 0.32 + 0.2 * traits.weak); }
         // Held up by somebody for long: looks for another way.

@@ -113,3 +113,8 @@
 | 2026-12-27 | Originals stay on the computer, 4 MB go into the game. Walks follow the metres walked, not the time | Short loading, no sliding feet | Shipping the original files; playing movements by time |
 | 2026-12-27 | People sit on the ground with a pose worked out from sitting on a chair | The library has no such movement, and there are no chairs in the street | Another download |
 | 2026-12-27 | A jump lifts the feet 42 cm, and nobody climbs or jumps on from an edge | Real people jump about that high. Counters, railings and barriers stay limits | Higher jumps; climbing onto things, a feature of its own |
+| 2026-12-28 | The lift runs while there is electricity and always finishes its ride. Its static walls stand on every floor, only the cabin moves | The user found nine floors on foot too much. Nobody may be locked in by a power cut or a save | A lift that works for ever; one that can trap the player |
+| 2026-12-28 | Houses are drawn by the shader, with six kinds of fronts, and only what sticks out is a shape | Detail for hundreds of houses at no measured cost in the street | Models for every house, which need downloads |
+| 2026-12-28 | The news uses the cars and people of the game and waits for their files (about 3 MB) | They are needed anyway a minute later, and boxes never look like footage | New downloads; shapes in code |
+| 2026-12-28 | Beacons flash less than twice a second | Faster flashing can harm people with epilepsy | Real speed |
+| 2026-12-28 | The first newcomer always needs medicine, later ones by a chance while nobody else does | The user met nobody who asked and thought it was removed | Pure chance |

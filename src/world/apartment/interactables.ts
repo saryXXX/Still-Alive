@@ -12,8 +12,10 @@ export type NoteName = keyof typeof en.notes;
 
 /** The parts of the player that moving doors need. */
 export interface Walker {
-  readonly position: { readonly x: number; readonly z: number };
+  readonly position: { readonly x: number; readonly y: number; readonly z: number };
   nudge(x: number, z: number): void;
+  /** Takes them up or down with a lift. */
+  carry(up: number): void;
 }
 
 /** What using something asks the interface to do. */
@@ -118,6 +120,9 @@ interface HingeOptions {
   bar?: RAPIER.Collider;
 }
 
+/** Metres that the eyes keep from the middle of an open leaf, and how far closed it can be pushed, 0 to 1, and the seconds after which it lets somebody through. */
+const LEAF = { radius: 0.2, least: 0.5, patience: 0.6 } as const;
+
 export class Hinge extends Openable {
   constructor(id: string, name: ThingName, private readonly options: HingeOptions) {
     super(id, name);
@@ -132,11 +137,46 @@ export class Hinge extends Openable {
     const { bar, part: { group, body } } = this.options;
     group.rotation.y = turn;
     body.setRotation({ x: 0, y: Math.sin(turn / 2), z: 0, w: Math.cos(turn / 2) }, true);
-    // Nobody gets caught on a door that stands open.
+    // Nobody gets caught on a door that stands open: it gives way instead, see `lean`.
     bar?.setEnabled(this.openness < 0.35);
   }
 
-  private overlap(player: Walker): { x: number; z: number; depth: number } {
+  override use(player: Walker): UseResult { this.settled = false; return super.use(player); }
+  override get state(): number { return super.state; }
+  override set state(value: number) { super.state = value; this.settled = value !== 0; }
+  /** Has been all the way open. From then on it stays where it is pushed. */
+  private settled = false;
+
+  override update(seconds: number, player: Walker): boolean {
+    if (this.settled) return this.lean(player, seconds);
+    const moved = super.update(seconds, player);
+    if (this.open && this.amount === 1) this.settled = true;
+    return moved;
+  }
+
+  /** An open leaf swings away from whoever walks into it. Only when it cannot swing any further does it keep them off, and never as firmly as a wall. */
+  private squeezed = 0;
+  private lean(player: Walker, seconds: number): boolean {
+    if (!this.options.pushes) return false;
+    const { radius, least } = LEAF, before = this.amount;
+    let hit = this.overlap(player, radius);
+    if (hit.depth <= 0) { this.squeezed = 0; return false; }
+    // Whoever is wedged behind it, or keeps walking against its edge, gets past in the end. Nobody is ever locked in by a door.
+    if (this.squeezed > LEAF.patience) return false;
+    const { leaf, angle } = this.options, long = Math.hypot(...leaf), turn = angle * this.openness;
+    // Which way the leaf has to turn to get away from the player.
+    const dx = leaf[0] * Math.cos(turn) + leaf[1] * Math.sin(turn), dz = -leaf[0] * Math.sin(turn) + leaf[1] * Math.cos(turn);
+    const away = Math.sign(dz * hit.x - dx * hit.z) * -Math.sign(angle), lever = Math.max(0.2, hit.along) * long;
+    this.amount = Math.min(1, Math.max(least, this.amount + (away * Math.min(hit.depth, 0.05)) / (lever * Math.abs(angle))));
+    if (this.amount !== before) { this.pose(); hit = this.overlap(player, radius); }
+    if (hit.depth > 0) {
+      player.nudge(hit.x * hit.depth, hit.z * hit.depth);
+      this.squeezed = (this.amount === least && before === least) || hit.along > 0.97 ? this.squeezed + seconds : 0;
+    } else this.squeezed = 0;
+    return this.amount !== before;
+  }
+
+  private overlap(player: Walker, radius: number = MOVEMENT.radius + 0.05): { x: number; z: number; depth: number; along: number } {
     const { leaf, origin, part } = this.options;
     const turn = this.options.angle * this.openness;
     const dx = leaf[0] * Math.cos(turn) + leaf[1] * Math.sin(turn);
@@ -146,7 +186,7 @@ export class Hinge extends Openable {
     const along = Math.max(0, Math.min(1, (px * dx + pz * dz) / (dx * dx + dz * dz)));
     const x = px - dx * along, z = pz - dz * along;
     const distance = Math.hypot(x, z) || 1e-6;
-    return { x: x / distance, z: z / distance, depth: MOVEMENT.radius + 0.05 - distance };
+    return { x: x / distance, z: z / distance, depth: radius - distance, along };
   }
 
   protected override makeRoom(player: Walker): boolean {

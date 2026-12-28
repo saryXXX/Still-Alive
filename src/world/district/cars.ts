@@ -19,6 +19,8 @@ export const CARS = Object.fromEntries(Object.entries(INFO).map(([name, { min, m
 /** Shapes near and far. They stand empty until their file has arrived, and every run uses the same ones. */
 const shapes = Object.fromEntries(Object.entries(INFO).map(([name, { levels }]) => [name, levels.map(() => ({ paint: emptyShape(), trim: emptyShape(), glass: emptyShape(), lens: emptyShape() }))])) as Record<CarName, Record<Part, THREE.BufferGeometry>[]>;
 
+export const carShapes = (name: CarName): readonly Record<Part, THREE.BufferGeometry>[] => shapes[name];
+
 let fetched: Promise<void> | null = null;
 /** Fills all shapes, in the order in which tools/pack-cars.mjs wrote them. */
 export const fetchCars = (): Promise<void> => fetched ??= download('world/cars.mesh').then(unzip).then((bytes) => {
@@ -64,7 +66,8 @@ function dirty<T extends THREE.MeshStandardMaterial>(material: T, light: PlaceLi
 }
 
 /** Everything that is not painted and has no glass looks the same on every car of a street. */
-export function carMaterials(light: PlaceLight): { trim: THREE.MeshStandardMaterial; glass: THREE.MeshStandardMaterial; lens: THREE.MeshStandardMaterial; paint(colour: string): THREE.MeshStandardMaterial } {
+export interface CarMaterials { trim: THREE.MeshStandardMaterial; glass: THREE.MeshStandardMaterial; lens: THREE.MeshStandardMaterial; paint(colour: string): THREE.MeshStandardMaterial }
+export function carMaterials(light: PlaceLight): CarMaterials {
   const painted = new Map<string, THREE.MeshStandardMaterial>();
   return {
     trim: dirty(new THREE.MeshStandardMaterial({ vertexColors: true }), light, 'trim'),
@@ -79,7 +82,7 @@ export function carMaterials(light: PlaceLight): { trim: THREE.MeshStandardMater
 }
 
 /** Two shapes of a car: one to stand beside, one for far away. */
-export function makeCar(name: CarName, { colour, flat = [] }: CarOptions, materials: ReturnType<typeof carMaterials>): THREE.Group {
+export function makeCar(name: CarName, { colour, flat = [] }: CarOptions, materials: CarMaterials): THREE.Group {
   const car = new THREE.LOD(), sunk = new THREE.Group(), tilt = new THREE.Group();
   shapes[name].forEach((level, i) => {
     const shape = new THREE.Group();

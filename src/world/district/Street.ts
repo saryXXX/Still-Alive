@@ -8,6 +8,8 @@ import { Reply, type Shelving } from '../apartment/interactables';
 import { CARS, carMaterials, makeCar, type CarName, type CarOptions } from './cars';
 import { CORNER, FRONT, GROCERY, HOME, KERB, PHARMACY, STAIRS, STREET, WEST_HOUSE } from './layout';
 import { createPlaceLight } from './light';
+import { FrontBuilder, type FrontLook } from './fronts';
+import { HOUSE_TOP } from './Stairwell';
 import { DistrictPlace, letters, weather, type PlaceParts } from './Place';
 
 const LAMPS: readonly Vec3[] = [[-10.5, KERB, -4.9], [8.4, KERB, -4.9], [-15.2, KERB, -25.4], [10.6, KERB, -25.0]];
@@ -95,15 +97,16 @@ export class Street extends DistrictPlace {
 
   private houses(): void {
     const { b } = this, [g0, g1] = GROCERY.door, [p0, p1] = PHARMACY.door, door = [HOME[0] + 11.05, HOME[0] + 12.13] as const, [s0, s1] = [HOME[0] + STAIRS.x[0] - 0.1, HOME[0] + STAIRS.landing + 0.1];
+    const kit = { b, board: this.board.bind(this), bulb: this.lantern }, south = new FrontBuilder(kit, FRONT, -1), corner = new FrontBuilder(kit, CORNER.front, 1), west = new FrontBuilder(kit, WEST_HOUSE.front, 1);
     this.shops(FRONT, -1, [
       { from: -14, to: -13.2, kind: 'wall' }, { from: -13.2, to: -7.1, kind: 'open' }, { from: -7.1, to: g0, kind: 'wall' }, { from: g0, to: g1, kind: 'open' }, { from: g1, to: -4.3, kind: 'wall' }, { from: -4.3, to: -2.4, kind: 'open' }, { from: -2.4, to: -1.4, kind: 'wall' },
       { from: -1.4, to: 1.6, kind: 'window-painted' }, { from: 1.6, to: 3.4, kind: 'door' }, { from: 3.4, to: s0, kind: 'wall' },
       { from: s0, to: door[0], kind: 'wall' }, { from: door[0], to: door[1], kind: 'open' }, { from: door[1], to: s1, kind: 'wall' }, { from: s1, to: 10.6, kind: 'window' }, { from: 10.6, to: 13, kind: 'wall' },
     ], PLASTER, 'concrete');
-    b.box('concrete', PLASTER, [door[0], KERB + 2.05, FRONT - 0.06], [door[1], KERB + 3.05, FRONT + 0.1]);
-    // A step of stone and the number of the house.
+    b.box('concrete', PLASTER, [door[0], KERB + HOUSE_TOP + 0.03, FRONT - 0.06], [door[1], KERB + 3.05, FRONT + 0.1]);
     b.box('concrete', STONE, [door[0] - 0.1, KERB, FRONT - 0.14], [door[1] + 0.1, KERB + 0.02, FRONT + 0.1]);
-    this.board([door[1] + 0.32, 2.0, FRONT - 0.066], Math.PI, 0.32, 0.32, (c, w, h) => { c.fillStyle = '#2c4a63'; c.fillRect(0, 0, w, h); c.strokeStyle = '#e6e2d6'; c.lineWidth = 6; c.strokeRect(10, 10, w - 20, h - 20); letters(c, '19', w / 2, h / 2, h * 0.62, '#e6e2d6'); weather(c, w, h, 0.3); }, { pixels: 192 });
+    south.portal(door[0], door[1], '19');
+    for (const x of [door[0] - 1.32, door[1] + 0.86]) { b.model('plant-large', [x, KERB, FRONT - 0.5], x, { scale: 0.8 }); b.solid(...b.boxOf('plant-large', [x, KERB, FRONT - 0.5], x, 0.8)); }
     // Neighbours on both sides, closed.
     const row = (x0: number, x1: number, kinds: readonly Front['kind'][]): Front[] => kinds.map((kind, i) => ({ from: x0 + ((x1 - x0) * i) / kinds.length, to: x0 + ((x1 - x0) * (i + 1)) / kinds.length, kind }));
     this.shops(FRONT, -1, row(-31, -14.05, ['window', 'wall', 'door-painted', 'window', 'wall', 'window-painted', 'door']), '#947f78', 'brick');
@@ -119,27 +122,43 @@ export class Street extends DistrictPlace {
       b.box('brick', side < 0 ? '#8d7f7a' : '#a39a8c', [a, KERB, STREET.north - 9], [c, CEIL, front], { grain: 2 });
       b.solid([a - 0.1, KERB, STREET.north - 9], [c + 0.1, 5, front]);
     }
+    this.fronts(south, corner, west);
     this.signs();
+  }
+
+  /** Shops with painted timber, gold letters, lamps and awnings. The open ones let you look at what stands behind the glass. */
+  private fronts(south: FrontBuilder, corner: FrontBuilder, west: FrontBuilder): void {
+    const { names } = en.signs, look = (paint: string, trim: string, stripe: string, [name, small]: readonly [string, string], font?: string): FrontLook => ({ paint, trim, gilt: '#d3a94f', stripes: ['#ded5bf', stripe], name, small, ...(font ? { font } : {}) });
+    const market = look('#1d4735', '#2f654c', '#2f5e46', en.signs.market as [string, string]), pharmacy = look('#1c3347', '#31536c', '#2b4d66', en.signs.pharmacy as [string, string]);
+    for (const [front, one, posts, windows, whole] of [
+      [south, market, [[-13.52, -13.2], [-7.08, -6.42], [-4.78, -4.32], [-2.4, -2.08]], [[-13.2, -7.1], [-4.3, -2.4]], [-13.56, -2.04]],
+      [corner, pharmacy, [[12.86, 13.2], [15.82, 16.38], [17.62, 18.18], [20.9, 21.22]], [[13.2, 15.8], [18.2, 20.9]], [12.82, 21.26]],
+    ] as const) {
+      for (const [x0, x1] of posts) front.pilaster(x0, x1, 2.68, one.paint, one.trim);
+      for (const [x0, x1] of windows) { front.riser(x0, x1, 0.38, 0.1, one.paint, one.trim); front.awning(x0 + 0.04, x1 - 0.04, 2.67, 1.0, 0.36, one.stripes); }
+      front.fascia(whole[0], whole[1], 2.72, 3.18, one);
+      const n = Math.round((whole[1] - whole[0]) / 2.4);
+      for (let i = 0; i < n; i++) front.lamp(whole[0] + ((i + 0.5) * (whole[1] - whole[0])) / n, 3.24);
+    }
+    const slab = 'Bahnschrift, "Arial Narrow", sans-serif', hand = '"Segoe Script", "Brush Script MT", cursive';
+    south.closed(-1.4, 1.6, look('#5b2320', '#7a3630', '#7b2f2a', [names.cafe, ''], hand));
+    south.closed(7.72, 10.5, look('#23272e', '#3e4550', '#4a4f58', [names.books, '']));
+    const at = (from: number, to: number, count: number, i: number) => [from + ((to - from) * i) / count, from + ((to - from) * (i + 1)) / count] as const;
+    south.closed(...at(-31, -14.05, 7, 5), look('#3d2a4a', '#5a4169', '#5b4567', [names.tailor, '']));
+    south.closed(...at(13.1, 32, 7, 2), look('#4c5b2e', '#6b7c45', '#6f7f49', [names.florist, ''], hand));
+    west.closed(...at(WEST_HOUSE.x[0], WEST_HOUSE.x[1], 4, 3), look('#8a4a1c', '#a8642f', '#a25a28', [names.records, ''], slab));
+    west.closed(...at(WEST_HOUSE.x[0], WEST_HOUSE.x[1], 4, 0), look('#1f4d55', '#35707a', '#2f6771', [names.barber, ''], slab));
   }
 
   private signs(): void {
     const { b } = this;
-    const sign = (x0: number, x1: number, z: number, out: 1 | -1, back: Colour, ink: string, text: string, small: string) => {
-      const w = x1 - x0, y0 = KERB + 2.72, y1 = y0 + 0.62;
-      b.box('metal', '#4a4842', [x0, y0, Math.min(z, z + out * 0.14)], [x1, y1, Math.max(z, z + out * 0.14)], { round: 0.01 });
-      this.board([(x0 + x1) / 2, (y0 + y1) / 2, z + out * 0.145], out > 0 ? 0 : Math.PI, w - 0.06, 0.56, (c, cw, ch) => {
-        c.fillStyle = back; c.fillRect(0, 0, cw, ch);
-        letters(c, text, cw * 0.05, ch * 0.54, ch * 0.7, ink, { align: 'left' }); letters(c, small, cw * 0.96, ch * 0.58, ch * 0.26, ink, { align: 'right', weight: 400 }); weather(c, cw, ch, 1, w);
-      }, { pixels: 1024 });
-    };
-    sign(-13.2, -2.4, FRONT - 0.06, -1, '#2f5b41', '#efe6cd', en.signs.market[0]!, en.signs.market[1]!);
-    sign(13.3, 20.9, CORNER.front + 0.06, 1, '#dcd8cb', '#1f6b4a', en.signs.pharmacy[0]!, en.signs.pharmacy[1]!);
-    // A green cross, dark now.
-    const [x, y, z] = [21.25, 3.5, CORNER.front + 0.55];
+    // A green cross on an arm. It shines for as long as there is electricity.
+    const [x, y, z] = [21.62, 3.1, CORNER.front + 0.62], green = this.shining('#28d98a', 1.5);
     b.box('metal', '#3b3a36', [x - 0.02, y - 0.02, CORNER.front], [x + 0.02, y + 0.02, z - 0.3]);
     b.box('gloss', '#1d6a48', [x - 0.05, y - 0.32, z - 0.11], [x + 0.05, y + 0.32, z + 0.11], { round: 0.01 }); b.box('gloss', '#1d6a48', [x - 0.05, y - 0.11, z - 0.32], [x + 0.05, y + 0.11, z + 0.32], { round: 0.01 });
+    for (const side of [-1, 1]) for (const [w, h] of [[0.16, 0.58], [0.58, 0.16]] as const) b.mesh(new THREE.PlaneGeometry(w, h), green, [x + side * (w < h ? 0.053 : 0.0525), y, z], [0, (side * Math.PI) / 2, 0]);
     // Sprayed words, and orders of the city.
-    this.board([4.35, 1.55, FRONT - 0.064], Math.PI, 1.7, 0.75, (c, w, h) => { c.clearRect(0, 0, w, h); c.save(); c.translate(w / 2, h / 2); c.rotate(-0.05); c.font = `700 ${h * 0.34}px "Segoe Print", "Comic Sans MS", cursive`; c.textAlign = 'center'; c.fillStyle = 'rgb(152 34 26 / 0.86)'; en.signs.sprayed.forEach((line, i) => c.fillText(line, 0, (i - 0.2) * h * 0.4)); c.restore(); }, { clear: true });
+    this.board([3.84, 1.6, FRONT - 0.064], Math.PI, 1.5, 0.66, (c, w, h) => { c.clearRect(0, 0, w, h); c.save(); c.translate(w / 2, h / 2); c.rotate(-0.05); c.font = `700 ${h * 0.34}px "Segoe Print", "Comic Sans MS", cursive`; c.textAlign = 'center'; c.fillStyle = 'rgb(152 34 26 / 0.86)'; en.signs.sprayed.forEach((line, i) => c.fillText(line, 0, (i - 0.2) * h * 0.4)); c.restore(); }, { clear: true });
     this.paper('street-order', 'sign', 'quarantine', [6.35, 1.6, -4.83], [0, Math.PI, 0], 0.42, 0.56, '#d9c14b');
     b.box('metal', '#5d5b55', [6.12, KERB, -4.8], [6.17, 1.95, -4.75]); b.box('metal', '#5d5b55', [6.53, KERB, -4.8], [6.58, 1.95, -4.75]);
     b.box('wood', '#8b7a60', [6.1, 1.28, -4.822], [6.6, 1.92, -4.8]); b.solid([6.1, KERB, -4.85], [6.6, 1.95, -4.75]);
@@ -187,7 +206,7 @@ export class Street extends DistrictPlace {
 
   private furniture(): void {
     const { b } = this;
-    const put = (name: 'trash-can' | 'trash-can-rusted' | 'utility-box' | 'hydrant' | 'tyre' | 'trashbag' | 'box' | 'wheelchair' | 'crate' | 'suitcase' | 'suitcase-stickers', at: Vec3, turn = 0, scale = 1, solid = true) => {
+    const put = (name: 'trash-can' | 'trash-can-rusted' | 'utility-box' | 'hydrant' | 'tyre' | 'trashbag' | 'wheelchair', at: Vec3, turn = 0, scale = 1, solid = true) => {
       b.model(name, at, turn, { scale }); if (solid) b.solid(...b.boxOf(name, at, turn, scale));
     };
     LAMPS.forEach((at) => {
@@ -199,10 +218,13 @@ export class Street extends DistrictPlace {
     put('trashbag', [4.72, KERB, FRONT - 0.45], 0.4); put('trashbag', [4.45, KERB, FRONT - 0.9], 1.7, 0.9); put('trashbag', [5.05, KERB, FRONT - 0.85], 3.1, 0.8, false); put('trashbag', [-1.2, KERB, FRONT - 0.5], 2.2);
     put('utility-box', [9.6, KERB, FRONT - 0.35], Math.PI); put('utility-box', [-13.6, KERB, -27.8 - 0.6], 0);
     put('hydrant', [11.8, KERB, -4.95], 0.4); put('hydrant', [-13.2, KERB, -26.8], 2);
-    put('tyre', [15.2, 0.02, -7.0], 0.4); put('box', [-3.2, KERB, -1.4], 0.6); put('box', [-9.1, KERB, -1.0], 2.0, 0.9, false); put('crate', [-7.9, KERB, -0.9], 0.3);
+    put('tyre', [15.2, 0.02, -7.0], 0.4); 
     put('wheelchair', [14.6, KERB, -25.4], 2.4);
     // Somebody meant to leave and did not get far.
-    put('suitcase', [1.9, 0, -13.2], 0.9); put('suitcase-stickers', [2.7, 0, -12.7], 2.4);
+    for (const [id, name, at, turn, scale] of [
+      ['luggage-1', 'suitcase', [1.9, 0, -13.2], 0.9, 1], ['luggage-2', 'suitcase-stickers', [2.7, 0, -12.7], 2.4, 1],
+      ['luggage-3', 'box', [-3.2, KERB, -1.4], 0.6, 1], ['luggage-4', 'box', [-9.1, KERB, -1.0], 2.0, 0.9], ['luggage-5', 'crate', [-7.9, KERB, -0.9], 0.3, 1],
+    ] as const) { this.luggage(id, name, at, turn, scale); if (id !== 'luggage-4') b.solid(...b.boxOf(name, at, turn, scale)); }
   }
 
   private cars(): void {

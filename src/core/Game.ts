@@ -1,5 +1,6 @@
 import { Warmer } from '../world/warm';
 import { Crowd } from '../people/Crowd';
+import { OwnBody } from '../people/OwnBody';
 import * as THREE from 'three';
 import { DEFAULT_LEVEL, choicesFor, type Choices, type DifficultyProfile } from '../balance/difficulty';
 import { Input } from '../player/Input';
@@ -25,7 +26,7 @@ import { soundScreen } from '../ui/SoundPanel';
 import { NewsSound } from '../audio/NewsSound';
 import { NEWS_SECONDS, newsAt } from '../story/news';
 import { NewsScreen } from '../ui/NewsScreen';
-import { NewsFootage } from '../world/news/NewsFootage';
+import { FOOTAGE_FILES, NewsFootage, fetchFootage } from '../world/news/NewsFootage';
 import { Soundscape } from '../audio/Soundscape';
 import { phoneScreen, type PhoneView } from '../ui/PhoneScreen';
 import type { Interactable } from '../world/apartment/interactables';
@@ -70,7 +71,7 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
 
 /** Everything the rooms need, and nothing that can come later. */
 const ROOM_FILES = Object.keys(FILES).filter((file) => file.startsWith('world/') && !DISTRICT_FILES.includes(file));
-const NEWS_FILES = [...ROOM_FILES.filter((file) => file.startsWith('world/city_')), ...NEWS_VOICES];
+const NEWS_FILES = [...FOOTAGE_FILES, ...ROOM_FILES.filter((file) => file.startsWith('world/city_')), ...NEWS_VOICES];
 /** Share of city windows still lit during a run. */
 const CITY_POWER = 0.2;
 const CITY_GAIN = 1.65;
@@ -92,6 +93,8 @@ export class Game {
   private readonly audio = new AudioManager();
   /** The news and the city come first, so the story can begin while the apartment is still on its way. */
   private readonly broadcast = Promise.all([this.backdrop.ready, this.audio.fetchRecordings(true)]);
+  /** People and cars for the news. Without them it is shown all the same. */
+  private readonly footage = this.broadcast.then(fetchFootage).then(() => {}, console.error);
   private readonly library = this.broadcast.then(loadLibrary);
   private readonly physics = this.broadcast.then(() => Physics.load());
   /** Sculpted in the background while the title is on screen. */
@@ -148,6 +151,7 @@ export class Game {
   /** 1 when the head moves with every step, 0 when it stays level. */
   private get movement(): number { return this.reducedMotion.matches || !this.settings.headMovement ? 0 : 1; }
   private crowd: Crowd | null = null;
+  private body: OwnBody | null = null;
   private readonly before = new THREE.Vector3();
   private readonly now = new THREE.Vector3();
   private blend = 0;
@@ -248,6 +252,8 @@ export class Game {
     this.input.release();
     if (this.run) {
       this.crowd?.dispose();
+      this.body?.dispose();
+      this.body = null;
       this.crowd = null;
       this.backdrop.scene.remove(this.run.apartment.root, this.run.district.root);
       this.backdrop.open(false);
@@ -351,7 +357,8 @@ export class Game {
     // Explores the district now, not during the first moments of play.
     this.run.people.prepare();
     this.crowd = new Crowd(this.run);
-    this.backdrop.scene.add(this.run.apartment.root, this.run.district.root, this.crowd.root);
+    this.body = new OwnBody(this.run, this.roomLight);
+    this.backdrop.scene.add(this.run.apartment.root, this.run.district.root, this.crowd.root, this.body.root);
     markSolid(this.run.apartment.root);
     markSolid(this.run.district.root);
     this.backdrop.open(true);
@@ -413,7 +420,7 @@ export class Game {
     for (const kind of ITEM_KINDS) this.icon(kind);
     // Its pictures and models may still be on their way.
     this.warmer = null;
-    library.district.then(() => { if (this.run === run) this.warmer = new Warmer([run.district.root]); }, () => {});
+    library.district.then(() => { if (this.run === run) this.warmer = new Warmer([run.district.root, ...(this.body ? [this.body.models] : [])]); }, () => {});
     this.sounds = new Soundscape(run, this.audio, {
       onCough: () => { if (!this.heardCough) { this.heardCough = true; runView.say(en.coughing); } },
     });
@@ -427,6 +434,7 @@ export class Game {
     let footage: NewsFootage;
     try {
       await this.broadcast;
+      await this.footage;
       await progress.begin('signal');
       // No slow fade out of the haze: the city is in the news at once.
       this.backdrop.follow(this.backdrop.camera, 2);
@@ -780,6 +788,8 @@ export class Game {
     this.holdPhone();
     this.meal?.update(step);
     this.now.set(...run.eye);
+    // A lift arrives at once, not through all the floors between.
+    if (Math.abs(this.now.y - this.before.y) > 1.5) this.before.copy(this.now);
     this.blend = 0;
   }
 
@@ -856,6 +866,7 @@ export class Game {
     // Running widens the view a little.
     const view = 70 + GAIT.runView * Math.max(0, effort - 1) * k;
     if (Math.abs(view - eyes.fov) > 0.01) { eyes.fov = view; eyes.updateProjectionMatrix(); }
+    this.body?.refresh(passed, eyes.position, yaw, this.blend, this.meal?.handsSeen ?? false, !this.opening);
     if (this.opening) this.lookFromBed();
     this.audio.listen(eyes.position.toArray(), eyes.rotation.y, eyes.rotation.x);
     backdrop.follow(eyes, seconds);

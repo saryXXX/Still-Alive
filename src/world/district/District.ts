@@ -50,11 +50,11 @@ export class District {
     this.between.position.set(...HOME);
     this.root.add(this.between);
     for (const id of ['teo-door', 'house-door']) this.share(this.door(id));
-    // While a flat behind a closed door is not drawn, the gaps around the door have to be dark.
-    const dark = new THREE.MeshBasicMaterial({ color: '#050505' });
-    this.blinds = [[[10.4, 0, 5.08], [0.01, 3, 1.5]], [[11.65, 0, 4.3], [1.5, 3, 0.01]]].map(([at, size]) => {
-      const blind = new THREE.Mesh(new THREE.BoxGeometry(size![0], size![1], size![2]), dark);
-      blind.position.set(at![0]!, 0.75, at![2]!);
+    // While the place behind a closed door is not drawn, the gaps around the leaf have to be dark. A box and not a sheet: whoever looks past the edge at an angle would see around a sheet.
+    const dark = new THREE.MeshBasicMaterial({ color: '#050505', side: THREE.BackSide });
+    this.blinds = ([[[10.1, 4.4], [10.598, 5.76]], [[10.402, 4.4], [10.9, 5.76]], [[10.9, 4], [12.4, 4.398]], [[10.9, 4.302], [12.4, 4.8]]] as const).map(([[x0, z0], [x1, z1]], i) => {
+      const blind = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 2.6, z1 - z0), dark);
+      blind.position.set((x0 + x1) / 2, 1.2 + i * 0.004, (z0 + z1) / 2);
       this.between.add(blind);
       return blind;
     });
@@ -86,6 +86,7 @@ export class District {
   update(seconds: number, player: Walker): void { for (const site of this.sites) site.update(seconds, player); }
 
   cutPower(): void { for (const site of this.sites) site.cutPower(); }
+  cutWater(): void { for (const site of this.sites) site.cutWater(); }
   save(): Record<string, number> { return Object.assign({}, ...this.sites.map((site) => site.save())) as Record<string, number>; }
   restore(states: Record<string, number>): void { for (const site of this.sites) site.restore(states); }
 
@@ -100,8 +101,8 @@ export class District {
     // The street lies below the windows, so it can be seen from the flats as well.
     street.visible = here !== 'stairs' || low || (high && (flat || teo.visible));
     pharmacy.visible = street.visible;
-    this.blinds[0]!.visible = stairs.visible && !flat;
-    this.blinds[1]!.visible = stairs.visible && !teo.visible;
+    // Behind the front door seen from the landing and from the hall, then the same for Teo's.
+    [stairs.visible && !flat, flat && !stairs.visible, stairs.visible && !teo.visible, teo.visible && !stairs.visible].forEach((on, i) => { this.blinds[i]!.visible = on; });
     grocery.visible = outdoors || (here === 'stairs' && low);
     return flat;
   }

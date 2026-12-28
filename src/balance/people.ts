@@ -2,6 +2,10 @@
 export const PEOPLE = {
   /** About at the busiest hour of the worst days, before the difficulty multiplies it, and never more than this. */
   busiest: 3.6, most: 6,
+  /** About at least, by day and unless the weather is severe. Nobody should find a street without anybody to meet. */
+  least: 2,
+  /** How often someone new is a person who asks for medicine, while nobody else about does. The first one of a run always is. */
+  sick: 0.6,
   /** Share of them that carry the disease. Healthy people cough as well, and some of the ill do not look it. */
   ill: 0.55,
   /** Strength of what an ill person breathes out, 0 to 1. */

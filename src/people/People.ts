@@ -6,7 +6,7 @@ import { seeded } from '../core/random';
 import { LAYER, type Vec3 } from '../physics/Physics';
 import type { Openable } from '../world/apartment/interactables';
 import { APARTMENT_ORIGIN as O } from '../world/apartment/Apartment';
-import { EXITS, Person, type LineName, type PersonState, type Surroundings, type Wish } from './Person';
+import { EXITS, Person, traitsOf, type LineName, type PersonState, type Surroundings, type Traits, type Wish } from './Person';
 import { Ways, floorOf, type Spot } from './Ways';
 
 export interface PeopleState { next: number; dice: number; until: number; here: PersonState[]; }
@@ -43,7 +43,8 @@ export class People {
     const { clock, contagion, sky, difficulty: { values } } = this.run, { hours } = clock;
     const day = hours < 5.5 || hours > 22.5 ? 0.15 : Math.min(1, 0.4 + 0.6 * Math.sin((Math.PI * (hours - 5.5)) / 17));
     const weather = 1 - 0.65 * Math.max(sky.storm, sky.snow * 0.7, sky.rain * 0.45);
-    return Math.min(P.most, P.busiest * values.infectedPeople * (0.45 + 0.55 * contagion.level(clock.totalMinutes)) * day * weather);
+    const least = day > 0.55 && weather > 0.6 ? P.least : 0;
+    return Math.min(P.most, Math.max(least, P.busiest * values.infectedPeople * (0.45 + 0.55 * contagion.level(clock.totalMinutes)) * day * weather));
   }
 
   save(): PeopleState { return { next: this.next, dice: this.dice, until: this.until, here: this.all.map(({ life }) => ({ ...life })) }; }
@@ -74,8 +75,15 @@ export class People {
     person.at = [x - O[0], y - O[1] + 1.3, z - O[2]];
   }
 
+  /** Number of whoever comes next. Now and then the ones in between stay away, so that there is somebody who needs medicine. */
+  private nextId(): number {
+    const { seed } = this.run, sick = ({ mood, wish }: Traits) => mood === 'asks' && wish === 'medicine';
+    if (!this.all.some((one) => one.needy && sick(one.traits)) && (this.next === 0 || this.random() < P.sick)) while (!sick(traitsOf(seed, this.next))) this.next++;
+    return this.next++;
+  }
+
   private newcomer(spot: Spot): Person {
-    const id = this.next++, at: Vec3 = [spot[0], this.floor(spot, 0.2), spot[1]];
+    const id = this.nextId(), at: Vec3 = [spot[0], this.floor(spot, 0.2), spot[1]];
     const person = this.add({ id, at, yaw: this.random() * 6.28, doing: 'stand', left: 0, goal: null, errands: 0, given: false, asked: 0, cough: 3 + this.random() * 20 });
     person.life.errands = person.traits.errands;
     return person;

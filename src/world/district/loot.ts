@@ -29,6 +29,19 @@ const PERHAPS: readonly Supply[] = [
   { kind: 'water', in: 'car-hatch' }, { kind: 'jerky', in: 'car-van' }, { kind: 'canister', in: 'car-van' }, { kind: 'bandage', in: 'car-saloon' }, { kind: 'matches', in: 'car-saloon' }, { kind: 'crackers', in: 'car-saloon' },
 ];
 
+/** Suitcases and boxes left behind, in the street, on the stairs and in 9B. What people pack when they have ten minutes. */
+const PACKED: readonly Supply[] = [{ kind: 'towel', in: 'luggage-1' }, { kind: 'painkillers', in: 'luggage-2' }, { kind: 'crackers', in: 'luggage-1' }];
+const PERHAPS_PACKED: readonly Supply[] = [
+  { kind: 'soap', in: 'luggage-1' }, { kind: 'water', in: 'luggage-2' }, { kind: 'chocolate', in: 'luggage-2' }, { kind: 'batteries', count: 2, in: 'luggage-2' },
+  { kind: 'tomatoes', in: 'luggage-3' }, { kind: 'candle', count: 2, in: 'luggage-3' }, { kind: 'toiletRoll', in: 'luggage-4' }, { kind: 'bandage', in: 'luggage-4' }, { kind: 'carrot', in: 'luggage-5' }, { kind: 'apple', in: 'luggage-5' },
+  { kind: 'towel', in: 'luggage-stairs-4' }, { kind: 'jerky', in: 'luggage-stairs-4' }, { kind: 'bandage', in: 'luggage-stairs-4' }, { kind: 'matches', in: 'luggage-stairs-4b' }, { kind: 'candle', in: 'luggage-stairs-2' }, { kind: 'sardines', in: 'luggage-stairs-6' }, { kind: 'soap', in: 'luggage-stairs-7' },
+  { kind: 'towel', in: 'teo-suitcase' }, { kind: 'jam', in: 'teo-suitcase' }, { kind: 'painkillers', in: 'teo-suitcase' }, { kind: 'matches', in: 'teo-box' }, { kind: 'candle', in: 'teo-box' },
+];
+/** A list of its own, so that a run from before luggage could be opened keeps everything else as it was. */
+export function stockLuggage(belongings: Belongings, values: Found, seed: number, older = 0): void {
+  share(belongings, values, (seed ^ 0x3c6ef372) >>> 0, PACKED, PERHAPS_PACKED, older);
+}
+
 /** Not the seed of the flat, or both would share out the same positions of their lists. */
 export function stockDistrict(belongings: Belongings, values: Found, seed: number, older = 0): void {
   share(belongings, values, (seed ^ 0x5bd1e995) >>> 0, CERTAIN, PERHAPS, older);
@@ -49,8 +62,9 @@ export function takenByOthers(belongings: Belongings, lootTaken: number, seed: n
   for (const [place, stacks] of belongings.byPlace()) {
     if (place === GROUND) continue;
     const kind = place.split('-')[0];
-    const draw = kind === 'teo' ? (player === 'teo' ? 0 : teoOpened ? OTHERS.draw.teo : OTHERS.draw.teoLocked)
-      : kind === 'grocery' || kind === 'pharmacy' || kind === 'car' ? (watched ? 0 : OTHERS.draw[kind]) : 0;
+    const stairs = place.startsWith('luggage-stairs');
+    const draw = stairs ? (player === 'stairs' ? 0 : OTHERS.draw.stairs) : kind === 'teo' ? (player === 'teo' ? 0 : teoOpened ? OTHERS.draw.teo : OTHERS.draw.teoLocked)
+      : kind === 'grocery' || kind === 'pharmacy' || kind === 'car' || kind === 'luggage' ? (watched ? 0 : OTHERS.draw[kind]) : 0;
     for (const { uid } of stacks) pass(uid, draw);
   }
   for (const { stack, at } of belongings.loose.values()) {

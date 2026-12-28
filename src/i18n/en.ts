@@ -93,12 +93,12 @@ export const en = {
     steps: {
       street: 'Fetching the street outside', signal: 'Tuning in', rooms: 'Building the rooms', light: 'Setting the light', hands: 'Laying out your things' },
   },
-  verbs: { open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', read: 'Read', try: 'Open', take: 'Take', drinkFrom: 'Drink from', sleepIn: 'Sleep in', search: 'Search', lookAt: 'Look at', reachInto: 'Reach into', talkTo: 'Talk to' },
+  verbs: { open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', read: 'Read', try: 'Open', take: 'Take', drinkFrom: 'Drink from', sleepIn: 'Sleep in', search: 'Search', lookAt: 'Look at', reachInto: 'Reach into', talkTo: 'Talk to', call: 'Press' },
   things: {
     stranger: 'stranger', door: 'door', drawer: 'drawer', cupboard: 'cupboard', fridge: 'fridge', freezer: 'freezer', wardrobe: 'wardrobe',
     curtains: 'curtains', light: 'light', lamp: 'lamp', oven: 'oven', washer: 'washing machine', frontDoor: 'front door',
     postcard: 'postcard', list: 'shopping list', notice: 'notice', leaflet: 'leaflet', neighbour: 'folded note', backpack: 'backpack', item: 'item', tap: 'tap', bed: 'bed', body: 'body', tv: 'television',
-    houseDoor: 'house door', shopDoor: 'shop door', neighbourDoor: 'neighbour\u2019s door', letterbox: 'letterbox', shelf: 'shelves', counter: 'counter', cooler: 'cooler', medicine: 'medicine drawers', car: 'car', crate: 'crate', firstAid: 'first-aid box', barrier: 'barrier', sign: 'sign', letter: 'letter', lift: 'lift', barometer: 'barometer',
+    houseDoor: 'house door', shopDoor: 'shop door', neighbourDoor: 'neighbour\u2019s door', letterbox: 'letterbox', shelf: 'shelves', counter: 'counter', cooler: 'cooler', medicine: 'medicine drawers', car: 'car', crate: 'crate', suitcase: 'suitcase', box: 'box', firstAid: 'first-aid box', barrier: 'barrier', sign: 'sign', letter: 'letter', lift: 'lift button', display: 'window display', barometer: 'barometer',
   },
   search: 'Search',
   fill: 'Fill bottles',
@@ -196,6 +196,7 @@ export const en = {
   },
   /** The night before: a warning, then three news reports. Every spoken line is a recording: see tools/record-voices.py. */
   news: {
+    gantry: ['Ring Road North', 'CITY CENTRE', 'ROAD CLOSED'],
     skip: 'Skip', fiction: 'A fictional broadcast. All places and numbers are invented.',
     warning: { title: 'EMERGENCY WARNING', from: 'City health service', spoken: 'This is an emergency warning from the city health service. Stay indoors, and keep watching this channel.', points: ['Stay indoors', 'Keep away from hospitals unless you cannot breathe', 'Keep watching this channel'] },
     channel: 'KESTREL', kind: 'NEWS', live: 'LIVE', breaking: 'BREAKING NEWS', source: (time: string) => `Ministry of Health, figures of ${time}`,
@@ -382,13 +383,18 @@ export const en = {
   } satisfies Record<ItemKind, { name: string; about: string }>,
   /** Painted and printed words of the district. */
   signs: {
-    market: ['CORNER MARKET', 'fruit  \u00b7  bread  \u00b7  daily needs'], pharmacy: ['LINDEN PHARMACY', 'open all night'],
+    market: ['Corner Market', 'fruit  \u00b7  bread  \u00b7  wine'], pharmacy: ['Linden Pharmacy', 'open all night'],
+    names: { cafe: 'Café Alma', books: 'Books & Paper', tailor: 'Tailor Moreau', florist: 'Fleur', records: 'NIGHT RECORDS', barber: 'BARBER' },
+    glass: { grocery: ['Fresh every morning', 'since 1954'], pharmacy: ['Prescriptions', 'perfume  \u00b7  remedies'] }, posters: { grocery: ['Sun in', 'every crate'], pharmacy: ['Eau de', 'Tilleul'] }, push: 'PUSH',
     line: ['QUARANTINE LINE', 'NO ENTRY  \u00b7  NO EXIT'], sprayed: ['WE ARE', 'STILL HERE'], stayIn: ['ATTENTION', 'STAY IN', 'STAY APART', 'WASH YOUR HANDS', 'REPORT A COUGH'],
     limit: ['ONE', 'PER HOUSEHOLD'], soldOut: ['NO MASKS', 'NO GLOVES', 'NO SYRUP'], fresh: 'FRESH EVERY DAY', cash: 'CASH ONLY',
   },
   neighbourDoors: ['Locked. You knock, and nobody answers.', 'Something heavy stands behind it. It does not move.', 'You listen for a while. Nothing.', 'Locked. The bell is dead too.'],
   clothDoor: 'A cloth hangs on the handle. You leave this one closed.',
-  lift: 'The lift has not come for weeks.',
+  displays: { grocery: 'Wax fruit, tinted water and empty boxes. The real food never stood in the window.', pharmacy: 'Perfume bottles full of coloured water, and boxes with nothing in them. All for show.' },
+  liftDead: 'No light behind the button. Without electricity the lift stays where it is.',
+  floor: (n: number) => `floor ${n}`,
+  groundFloor: 'ground floor, the street',
   flatDoor: (flat: string) => `door of ${flat}`,
   teoLocked: 'Locked. This is Teo\u2019s flat. His spare key lies behind the letterbox of 9A, the door with the cloth on the handle.',
   foundKey: 'You reach through the slot and your fingers find a key on the mat. The tag says 9B: Teo\u2019s door, next to the stairs going down.',
@@ -408,7 +414,7 @@ export const en = {
     },
     notice: {
       heading: 'Notice to all residents',
-      body: 'The lift is out of service until further notice. Please use the stairs one household at a time.\n\nWater pressure may drop in the evenings. Keep some aside.\n\nIf anyone in your home has a cough, hang a cloth on the outside of your door. Someone will leave food. Please do not open until they have gone.',
+      body: 'The lift runs again, for as long as there is electricity. One household at a time, please, and wipe the buttons.\n\nWater pressure may drop in the evenings. Keep some aside.\n\nIf anyone in your home has a cough, hang a cloth on the outside of your door. Someone will leave food. Please do not open until they have gone.',
       signature: 'Building management',
     },
     leaflet: {

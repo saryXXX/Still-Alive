@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import { blend, length3, limb, patches, rgb, sculpt } from './sculpt';
 
-const FLANNEL = rgb('#5b4030'), FLANNEL_DARK = rgb('#2b2320'), THREAD = rgb('#b08d5e');
+const FLANNEL = rgb('#4b504c'), FLANNEL_DARK = rgb('#2c302e'), THREAD = rgb('#7f857c');
 /** 1 inside a stripe that repeats every `every`, 0 outside, soft at its edges. */
 const stripe = (value: number, every: number, wide: number) => Math.min(1, Math.max(0, (wide - Math.abs(value - Math.round(value / every) * every)) / (wide * 0.35) ));
 

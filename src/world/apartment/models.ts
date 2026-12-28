@@ -42,6 +42,20 @@ export function laterTexture(file: string, dot: readonly [number, number, number
   return texture;
 }
 
+const fetching = new Map<string, Promise<void>>();
+/** Puts a picture into its texture. Whatever is needed first can be asked for first. */
+export function fillLater(file: string): Promise<void> {
+  let known = fetching.get(file);
+  if (!known) fetching.set(file, known = (async () => {
+    const { texture } = later.find((one) => one.file === file)!, picture = await createImageBitmap(new Blob([await download(`world/${file}.webp`)]), PLAIN);
+    // The dot may be on the graphics card already, and a picture of another size needs a new place there.
+    texture.dispose();
+    texture.source = new THREE.TextureSource(picture);
+    texture.needsUpdate = true;
+  })().catch((error: unknown) => { fetching.delete(file); throw error; }));
+  return known;
+}
+
 /** Fetches everything for the district and puts it into what is already standing there. */
 export async function fetchDistrict(models: Models): Promise<void> {
   const bin = download('world/district.mesh').then(unzip);
@@ -50,13 +64,7 @@ export async function fetchDistrict(models: Models): Promise<void> {
       const read = reader(bytes);
       for (const [name, info] of Object.entries(MODELS)) if (info.district) info.meshes.forEach((mesh, i) => fill(models[name as ModelName][i]!.geometry, info, mesh, read));
     }),
-    ...later.map(async ({ texture, file }) => {
-      const picture = await createImageBitmap(new Blob([await download(`world/${file}.webp`)]), PLAIN);
-      // The dot may be on the graphics card already, and a picture of another size needs a new place there.
-      texture.dispose();
-      texture.source = new THREE.TextureSource(picture);
-      texture.needsUpdate = true;
-    }),
+    ...later.map(({ file }) => fillLater(file)),
   ]);
 }
 

@@ -7,6 +7,7 @@ import type { DayLight } from '../dayLight';
 import type { Colour } from '../apartment/Builder';
 import { Letterbox, Locked, Reply } from '../apartment/interactables';
 import { DOOR_TOP } from '../apartment/Site';
+import { Lift, LIFT_GAP } from './Lift';
 import { FLOORS, HOME, KERB, STAIRS as S, STOREY, TEO } from './layout';
 import { picture } from '../apartment/textures';
 import { createPlaceLight, placeLit, setOpening, shineIn, skyLight, throughOpening } from './light';
@@ -14,6 +15,8 @@ import { DistrictPlace, letters, weather, type PlaceParts } from './Place';
 
 const HALF = STOREY / 2, STEPS = 10, TREAD = (S.turn - S.landing) / (STEPS - 1), RISE = HALF / STEPS;
 const CREAM = '#d8cfb6', GREEN = '#5d7d6e', LINE = '#26352f', FOOT = '#4b463e', CEILING = '#d5d0c2', DADO = 1.25, RAIL = '#23211f', HANDRAIL = '#6d4327';
+/** Top of the panes above the house door. */
+export const HOUSE_TOP = 2.62;
 const [WEST, EAST] = S.x, [NORTH, SOUTH] = S.z, [WELL0, WELL1] = S.well;
 /** Middle of both flights: the first goes down from a landing, the second arrives at the next. */
 const A = (NORTH + WELL0) / 2, B = (WELL1 + SOUTH) / 2, WIDE = WELL0 - NORTH;
@@ -32,6 +35,7 @@ export const SHUT_IN_DOORS: readonly Vec3[] = [...SHUT_IN_FLOORS.map((floor): Ve
 /** The house around the flat: nine floors of stairs, and the lobby with the door to the street. */
 export class Stairwell extends DistrictPlace {
   readonly letterbox: Letterbox;
+  readonly lift: Lift;
   private readonly teoDoor: Locked;
   private readonly bulb = this.shining('#ffd9a4', 3);
   private readonly frosted = this.shining('#dfe8ea', 0);
@@ -54,9 +58,10 @@ export class Stairwell extends DistrictPlace {
     // Outer walls of the whole shaft, and the open middle nobody can fall into.
     const low = floorHeight(0), high = 3;
     for (const [min, max] of [
-      [[S.landing, low, NORTH - 0.2], [EAST, high, NORTH]], [[WEST, low, SOUTH], [EAST, high, SOUTH + 0.2]], [[EAST, low, NORTH], [EAST + 0.2, high, SOUTH]],
+      [[S.landing, low, NORTH - 0.2], [EAST, high, NORTH]], [[EAST, low, NORTH], [EAST + 0.2, high, SOUTH]],
       [[S.landing, low, WELL0], [S.turn, high, WELL1]],
     ] as [Vec3, Vec3][]) b.solid(min, max);
+    this.lift = this.add(new Lift({ b, add: this.add, sound: (name, at, seconds) => this.onNoise(name, at, seconds), shining: (colour, strength) => this.shining(colour, strength) }));
     b.footprints.length = 0;
     this.letterbox = this.neighbours();
     // Teo's door hangs here, so that the lamp on the landing shines on it.
@@ -68,6 +73,7 @@ export class Stairwell extends DistrictPlace {
     this.plates();
     this.settle([0, 0, 1, 1], 1);
     setOpening(this.light, 0, [HOME[0] + EAST, HOME[1] - HALF + 1.7, (NORTH + SOUTH) / 2], [0, 0.75, 0.7], [-1, 0, 0]);
+    this.light.uLampAt.value[2]!.set(HOME[0] + 11.5, HOME[1] + 1.95, 8.66);
     this.light.uLampAt.value[0]!.set(HOME[0] + (WEST + S.landing) / 2, HOME[1] + 2.75, (NORTH + SOUTH) / 2);
   }
 
@@ -120,7 +126,7 @@ export class Stairwell extends DistrictPlace {
     const high = STOREY - 0.2;
     flat('z', WEST, NORTH, SOUTH, 0, high, 1, ninth ? [DOORS.C] : []);
     flat('x', NORTH, WEST, S.landing, 0, high, 1, ninth ? [DOORS.B] : []);
-    flat('x', SOUTH, WEST, S.landing, 0, high, -1);
+    flat('x', SOUTH, WEST, S.landing, 0, high, -1, [LIFT_GAP]);
     for (const [z, side] of [[NORTH, 1], [SOUTH, -1]] as const) flat('x', z, S.turn, EAST, -HALF, high, side);
     flat('z', EAST, NORTH, SOUTH, -HALF, high, -1, []);
     for (const [z, side, from, to] of [[NORTH + 0.0195, 1, 0, -HALF], [SOUTH - 0.0195, -1, -STOREY, -HALF]] as const) this.slanted(z, side, from, to);
@@ -138,12 +144,6 @@ export class Stairwell extends DistrictPlace {
     b.tube('metal', '#a59f8e', [WEST + 0.035, high - 0.35, m], 0.66, 0.011, 0.011, { touch: false, segments: 8 });
     b.box('gloss', '#c9c2ae', [WEST + 0.02, high - 0.78, m - 0.045], [WEST + 0.06, high - 0.67, m + 0.045], { touch: false, round: 0.008 });
     b.mesh(new THREE.SphereGeometry(0.125, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), this.bulb, [(WEST + S.landing) / 2, high - 0.04, m]);
-    // The lift, stopped for good.
-    const [l0, l1] = [10.95, 12.05];
-    b.box('metal', '#77756d', [l0 - 0.09, 0, SOUTH - 0.05], [l1 + 0.09, 2.2, SOUTH - 0.02], no);
-    for (const x of [l0, (l0 + l1) / 2 + 0.004]) b.box('metal', '#9a988f', [x, 0.01, SOUTH - 0.062], [x + (l1 - l0) / 2 - 0.004, 2.1, SOUTH - 0.05], { touch: false, grain: 1 });
-    b.box('metal', '#b9b5a8', [l1 + 0.17, 1.02, SOUTH - 0.035], [l1 + 0.27, 1.2, SOUTH - 0.02], { touch: false, round: 0.004 });
-    b.tube('gloss', '#5d2b26', [l1 + 0.22, 1.12, SOUTH - 0.037], 0.01, 0.018, 0.018, { touch: false, turn: [Math.PI / 2, 0, 0] });
     if (ninth) { this.doorFrame('z', WEST + 0.02, DOORS.C); this.doorFrame('x', NORTH + 0.02, DOORS.B); }
     if (!ninth) { this.closedDoor('z', WEST + 0.02, DOORS.C, 0); this.closedDoor('x', NORTH + 0.02, DOORS.B, 1); }
     this.closedDoor('z', WEST + 0.02, DOORS.A, 2);
@@ -334,9 +334,6 @@ export class Stairwell extends DistrictPlace {
       knock('B', say(2), [DOORS.B[0], y, NORTH], [DOORS.B[1], y + DOOR_TOP, NORTH + 0.07]);
       if (cloth) this.rag([WEST + 0.09, y + 0.98, DOORS.C[0] + 0.14]);
     }
-    const lift = this.add(new Reply(`lift-${floor}`, 'lift', en.lift));
-    lift.at = [11.5, y + 1.1, SOUTH];
-    b.owned({ thing: lift }, () => { b.touch([10.9, y, SOUTH - 0.06], [12.35, y + 2.2, SOUTH]); });
     // The front door of the player's flat hangs in this wall. Hands have to reach it from the landing, or nobody gets back in.
     const wall: [Vec3, Vec3][] = floor < FLOORS ? [[[WEST - 0.02, y, NORTH], [WEST + 0.02, y + 3, SOUTH]]]
       : [[[WEST - 0.02, y, NORTH], [WEST + 0.02, y + 3, DOORS.C[0]]], [[WEST - 0.02, y, DOORS.C[1]], [WEST + 0.02, y + 3, SOUTH]], [[WEST - 0.02, y + DOOR_TOP, DOORS.C[0]], [WEST + 0.02, y + 3, DOORS.C[1]]]];
@@ -350,7 +347,7 @@ export class Stairwell extends DistrictPlace {
     }
     const left = (name: 'box' | 'trashbag' | 'crate' | 'boots' | 'suitcase' | 'plant-large' | 'wheelchair', at: Vec3, turn: number, scale = 1, solid = true) => {
       const p: Vec3 = [at[0], y + at[1], at[2]];
-      b.model(name, p, turn, { scale });
+      if (name === 'box' || name === 'crate' || name === 'suitcase') this.luggage(`luggage-stairs-${floor}${name === 'box' && floor === 4 ? 'b' : ''}`, name, p, turn, scale); else b.model(name, p, turn, { scale });
       if (solid) b.solid(...b.boxOf(name, p, turn, scale));
     };
     if (floor === 9) left('plant-large', [10.92, 0, 6.08], 0.4, 0.7);
@@ -358,8 +355,8 @@ export class Stairwell extends DistrictPlace {
     if (floor === 7) left('crate', [10.9, 0, 5.95], 0.2);
     if (floor === 6) { left('box', [10.95, 0, 6.0], 0.3); left('boots', [12.2, 0, NORTH + 0.25], 0.8, 0.9, false); }
     if (floor === 5) left('wheelchair', [11.18, 0, 6.08], Math.PI / 2, 0.92);
-    if (floor === 4) { left('suitcase', [11.0, 0, 6.08], 1.45); left('box', [11.3, 0, SOUTH - 0.36], 0.15, 0.85); }
-    if (floor === 2) { left('trashbag', [10.92, 0, 6.05], 1.2); left('box', [11.4, 0, SOUTH - 0.34], 1.7, 0.9); }
+    if (floor === 4) { left('suitcase', [11.0, 0, 6.08], 1.45); left('box', [11.42, 0, 6.1], 0.15, 0.7); }
+    if (floor === 2) { left('trashbag', [10.92, 0, 6.05], 1.2); left('box', [11.4, 0, 6.05], 1.7, 0.75); }
   }
 
   /** A cloth on a handle: somebody is ill behind this door. */
@@ -434,14 +431,19 @@ export class Stairwell extends DistrictPlace {
     wall(at(WEST - 0.1, 0, n), at(WEST + 0.01, high, SOUTH));
     // It goes on until the last flight, so that nobody looks behind the stairs.
     wall(at(S.landing - 0.004, 0, n), at(S.landing + 0.12, high, WELL1 - 0.02));
-    wall(at(WEST, 0, SOUTH - 0.01), at(S.landing, high, SOUTH + 0.1));
-    // House door with a pane of glass, and the wall around it.
-    const [d0, d1] = [11.1, 12.08];
+    // On both sides of the lift, and above it.
+    wall(at(WEST, 0, SOUTH - 0.01), at(LIFT_GAP[0], high, SOUTH + 0.025)); wall(at(LIFT_GAP[1], 0, SOUTH - 0.01), at(S.landing + 0.02, high, SOUTH + 0.025));
+    b.box('wall', CREAM, at(LIFT_GAP[0], DOOR_TOP, SOUTH - 0.01), at(LIFT_GAP[1], high, SOUTH + 0.025));
+    // The house door, the panes above it, and the wall around them.
+    const [d0, d1] = [11.1, 12.08], oak = '#5a2c1a', f0 = n - 0.03, f1 = n + 0.13;
     wall(at(WEST, 0, n), at(d0, high, n + 0.118)); wall(at(d1, 0, n), at(S.landing, high, n + 0.118));
-    b.box('wall', CREAM, at(d0, DOOR_TOP - 0.004, n), at(d1, high, n + 0.118));
+    b.box('wall', CREAM, at(d0, HOUSE_TOP, n), at(d1, high, n + 0.118));
     b.solid(at(d0, DOOR_TOP, n), at(d1, high, n + 0.118));
-    for (const x of [d0 - 0.046, d1 - 0.004]) b.box('wood', '#7f9a8b', at(x, 0, n - 0.03), at(x + 0.05, DOOR_TOP + 0.05, n + 0.13));
-    this.door('house-door', 'x', n + 0.05, d0, d1, ['stairs', 'street'], { floor: y, colour: '#7f9a8b', material: 'wood', name: 'houseDoor', glass: true });
+    for (const x of [d0 - 0.046, d1 - 0.004]) b.box('wood', oak, at(x, 0, f0), at(x + 0.05, HOUSE_TOP + 0.05, f1), { grain: 1 });
+    b.box('wood', oak, at(d0 + 0.004, DOOR_TOP - 0.004, f0), at(d1 - 0.004, DOOR_TOP + 0.07, f1), { touch: false, grain: 0, round: 0.006 });
+    b.box('wood', oak, at(d0 + 0.004, HOUSE_TOP - 0.01, f0), at(d1 - 0.004, HOUSE_TOP + 0.05, f1), { touch: false, grain: 0 });
+    this.fanlight(at((d0 + d1) / 2, DOOR_TOP + 0.07, n + 0.05), (d1 - d0) / 2 - 0.004, HOUSE_TOP - DOOR_TOP - 0.08);
+    this.door('house-door', 'x', n + 0.05, d0, d1, ['stairs', 'street'], { floor: y, name: 'houseDoor', leaf: (a0, a1, top) => this.houseDoor(a0, a1, y, y + top, n + 0.05) });
     // Letterboxes, some of them forced open.
     for (let row = 0; row < 4; row++) for (let i = 0; i < 7; i++) {
       const z = 1.3 + i * 0.3, h = 0.75 + row * 0.24, open = (row * 7 + i) % 9 === 4;
@@ -464,6 +466,52 @@ export class Stairwell extends DistrictPlace {
     this.light.uLampAt.value[1]!.set(HOME[0] + (WEST + S.landing) / 2, KERB + high - 0.2, 1.9);
   }
 
+  /** Panes in iron rays above the house door, with its number in gold. */
+  private fanlight([x, y, z]: Vec3, half: number, high: number): void {
+    const { b } = this, no = { touch: false } as const, iron = '#1b1a19';
+    b.box('glass', '#c9dad6', [x - half, y, z - 0.004], [x + half, y + high, z + 0.004], no);
+    for (let i = 1; i < 8; i++) {
+      const t = (i / 8) * Math.PI, c = Math.cos(t), s = Math.sin(t), r0 = 0.15, r1 = Math.min(half / Math.max(0.01, Math.abs(c)), high / Math.max(0.01, s)), m = (r0 + r1) / 2;
+      b.box('metal', iron, [x + c * m - (r1 - r0) / 2, y + s * m - 0.006, z - 0.012], [x + c * m + (r1 - r0) / 2, y + s * m + 0.006, z + 0.012], { touch: false, turn: [0, 0, t] });
+    }
+    for (const [r, t] of [[0.15, 0.009], [0.29, 0.007]] as const) b.shape('metal', iron, new THREE.TorusGeometry(r, t, 8, 36, Math.PI), [x, y, z]);
+  }
+
+  /** Varnished oak with a tall pane behind wrought iron, raised panels, and a lot of brass. */
+  private houseDoor(a0: number, a1: number, y0: number, y1: number, z: number): void {
+    const { b } = this, oak = '#5a2c1a', dark = '#43200f', brass = '#c39a4b', iron = '#1b1a19', w = 0.125, m = (a0 + a1) / 2, g0 = y0 + 0.86, g1 = y1 - w, half = 0.024;
+    const box = (material: 'wood' | 'metal' | 'glass', c: Colour, u0: number, v0: number, u1: number, v1: number, d0: number, d1: number, round = 0, grain: 0 | 1 = 1) => b.box(material, c, [u0, v0, z + d0], [u1, v1, z + d1], { round, grain });
+    box('wood', oak, a0, y0 + 0.008, a0 + w, y1, -half, half, 0.004); box('wood', oak, a1 - w, y0 + 0.008, a1, y1, -half, half, 0.004);
+    for (const [p, q] of [[y0 + 0.008, y0 + 0.25], [g0 - 0.12, g0], [g1, y1]] as const) box('wood', oak, a0 + w, p, a1 - w, q, -half, half, 0.004, 0);
+    box('wood', dark, a0 + w, y0 + 0.25, a1 - w, g0 - 0.12, -0.009, 0.009);
+    box('glass', '#c9dad6', a0 + w, g0, a1 - w, g1, -0.004, 0.004);
+    for (const s of [-1, 1] as const) {
+      const face = (d0: number, d1: number): [number, number] => (s > 0 ? [d0, d1] : [-d1, -d0]);
+      // Two raised panels below, and mouldings around everything sunken.
+      for (const [u0, u1] of [[a0 + w + 0.02, m - 0.012], [m + 0.012, a1 - w - 0.02]] as const) box('wood', oak, u0, y0 + 0.28, u1, g0 - 0.15, ...face(0.009, 0.02), 0.009);
+      for (const [u0, v0, u1, v1] of [[a0 + w, g0, a0 + w + 0.018, g1], [a1 - w - 0.018, g0, a1 - w, g1], [a0 + w + 0.018, g0, a1 - w - 0.018, g0 + 0.018], [a0 + w + 0.018, g1 - 0.018, a1 - w - 0.018, g1]] as const) box('metal', brass, u0, v0, u1, v1, ...face(0.004, 0.02), 0.004);
+      box('metal', brass, a0 + 0.02, y0 + 0.03, a1 - 0.02, y0 + 0.19, ...face(half, half + 0.003), 0.001);
+      // A long handle to pull, on two feet, and a lock with a rose.
+      const hx = a0 + 0.062, d = (half + 0.055) * s;
+      b.tube('metal', brass, [hx, y0 + 1.12, z + d], 0.62, 0.0135, 0.0135, { touch: false, segments: 14 });
+      for (const h of [0.86, 1.38]) { b.tube('metal', brass, [hx, y0 + h, z + (half + 0.028) * s], 0.055, 0.009, 0.013, { touch: false, turn: [Math.PI / 2, 0, 0], segments: 12 }); b.ball('metal', brass, [hx, y0 + h, z + d], [0.021, 0.021, 0.021]); }
+      for (const h of [0.8, 1.44]) b.ball('metal', brass, [hx, y0 + h, z + d], [0.017, 0.024, 0.017]);
+      b.tube('metal', brass, [hx, y0 + 0.68, z + (half + 0.003) * s], 0.006, 0.026, 0.026, { touch: false, turn: [Math.PI / 2, 0, 0], segments: 18 });
+    }
+    // The iron stands in the middle of the pane, seen from both sides.
+    const ring = (x: number, y: number, r: number, t = 0.0065, arc = Math.PI * 2, turn = 0) => b.shape('metal', iron, new THREE.TorusGeometry(r, t, 7, 26, arc), [x, y, z], [0, 0, turn]);
+    const wide = a1 - a0 - 2 * w, gm = (g0 + g1) / 2;
+    for (let i = 1; i < 4; i++) box('metal', iron, a0 + w + (wide * i) / 4 - 0.006, g0, a0 + w + (wide * i) / 4 + 0.006, g1, -0.01, 0.01);
+    ring(m, gm, 0.17, 0.009); ring(m, gm, 0.115); b.ball('metal', brass, [m, gm, z], [0.034, 0.034, 0.02]);
+    for (let i = 0; i < 8; i++) { const t = (i / 8) * Math.PI * 2; ring(m + Math.cos(t) * 0.072, gm + Math.sin(t) * 0.072, 0.033, 0.005); }
+    for (const v of [-1, 1]) for (const u of [-1, 1]) {
+      ring(m + u * wide * 0.25, gm + v * 0.33, 0.075, 0.0065, Math.PI * 1.6, u * v > 0 ? 0 : Math.PI); ring(m + u * wide * 0.25, gm + v * 0.33 + v * 0.03, 0.034, 0.0055);
+      b.ball('metal', brass, [m + u * wide * 0.25, gm + v * 0.24, z], [0.016, 0.016, 0.014]);
+    }
+  }
+
+  override cutPower(): void { super.cutPower(); this.lift.cutPower(); }
+
   override relight(day: DayLight): void {
     super.relight(day);
     const sky = skyLight(day);
@@ -473,6 +521,7 @@ export class Stairwell extends DistrictPlace {
     this.frosted.emissive.setRGB(sky.x, sky.y, sky.z);
     this.frosted.emissiveIntensity = 0.9;
     for (const i of [0, 1]) this.light.uLampLight.value[i]!.set(2.6, 1.95, 1.25).multiplyScalar(this.power ? 1 : 0);
+    this.light.uLampLight.value[2]!.set(1.5, 1.3, 1.02).multiplyScalar(this.lift.lit);
     this.light.bounce!.shine([throughOpening(sky, 0.55), ...this.light.uLampLight.value.slice(0, 2)]);
   }
 

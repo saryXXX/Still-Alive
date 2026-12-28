@@ -10,7 +10,7 @@ import { ItemViews } from '../items/ItemViews';
 import { HOME } from '../district/layout';
 import { Builder, type Colour } from './Builder';
 import { Frame, type Facing, type Finish, type Shelf } from './Frame';
-import { Body, Hinge, Interactable, Note, type NoteName, type ThingName, type Walker } from './interactables';
+import { Body, Hinge, Interactable, Note, type NoteName, Tap, type ThingName, type Walker } from './interactables';
 import { lit, type AnyLight, type MaterialName, type Materials } from './materials';
 import { cushion, shroud } from './shapes';
 import { picture } from './textures';
@@ -25,7 +25,7 @@ export const metal = (colour: Colour): Finish => ({ material: 'metal', colour })
 const TRIM = '#e4dfd3', OUTSIDE = '#6f6a64';
 
 export interface Opening { from: number; to: number; y0: number; y1: number; }
-interface DoorOptions { /** 1 opens to the south or west, -1 to the north or east. Doors in a wall along X open to the north unless told otherwise, others to the west. */ into?: 1 | -1; floor?: number; colour?: Colour; material?: MaterialName; name?: ThingName; glass?: boolean; make?: (...all: ConstructorParameters<typeof Hinge>) => Hinge; }
+interface DoorOptions { /** 1 opens to the south or west, -1 to the north or east. Doors in a wall along X open to the north unless told otherwise, others to the west. */ into?: 1 | -1; floor?: number; colour?: Colour; material?: MaterialName; name?: ThingName; glass?: boolean; /** Builds a leaf of its own between these edges and up to this height. Otherwise it has two panels. */ leaf?: (from: number, to: number, top: number) => void; make?: (...all: ConstructorParameters<typeof Hinge>) => Hinge; }
 /** Where in this site a dropped item lies, or null when it lies somewhere else. */
 export type Ground = (at: Vec3) => Vec3 | null;
 
@@ -160,6 +160,34 @@ export abstract class Site {
     });
   }
 
+  /** Water comes out at `spout` and falls `drop` metres. `reach` is the part hands can touch. */
+  protected tap(id: string, spout: Vec3, drop: number, reach: [Vec3, Vec3]): void {
+    const { b } = this;
+    const stream = b.detached(() => {
+      b.tube('gloss', '#b7d0d4', [spout[0], spout[1] - drop / 2, spout[2]], drop, 0.0052, 0.0036, { touch: false, segments: 12 });
+      b.tube('gloss', '#c3d8db', [spout[0], spout[1] - drop + 0.001, spout[2]], 0.002, 0.018, 0.026, { touch: false, segments: 20 });
+    });
+    stream.traverse((child) => { child.castShadow = false; });
+    b.root.add(stream);
+    const tap = this.add(new Tap(id, stream, (seconds) => this.onNoise('water', this.toFlat(spout), seconds)));
+    tap.at = spout;
+    b.owned({ thing: tap }, () => { b.touch(...reach); });
+  }
+
+  /** The city's water stops. */
+  cutWater(): void { for (const thing of this.things) if (thing instanceof Tap) thing.dry = true; }
+
+  /** A bowl of steel let into a worktop: `from` and `to` are its corners along the wall and away from it, `y` the height of the top. */
+  protected basin(f: Frame, [u0, w0]: readonly [number, number], [u1, w1]: readonly [number, number], y: number, deep = 0.17): void {
+    const steel = metal('#b3b6b4'), t = 0.006, rim = 0.022, no = { touch: false } as const, low = y - deep;
+    f.box(steel, [u0, low, w0], [u1, low + t, w1]);
+    f.box(steel, [u0, low, w0], [u0 + t, y, w1]); f.box(steel, [u1 - t, low, w0], [u1, y, w1]);
+    f.box(steel, [u0, low, w0], [u1, y, w0 + t]); f.box(steel, [u0, low, w1 - t], [u1, y, w1]);
+    for (const [p, q] of [[[u0 - rim, w0 - rim], [u1 + rim, w0 + t]], [[u0 - rim, w1 - t], [u1 + rim, w1 + rim]], [[u0 - rim, w0 + t], [u0 + t, w1 - t]], [[u1 - t, w0 + t], [u1 + rim, w1 - t]]] as const) f.box(steel, [p[0], y, p[1]], [q[0], y + 0.004, q[1]], { ...no, round: 0.002 });
+    const u = (u0 + u1) / 2, w = (w0 + w1) / 2;
+    this.b.tube('metal', '#8b8e8c', f.at(u, low + t + 0.002, w), 0.004, 0.036, 0.036, no); this.b.tube('matte', '#1b1c1b', f.at(u, low + t + 0.0045, w), 0.002, 0.024, 0.024, no);
+  }
+
   protected frame(x: number, z: number, facing: Facing): Frame { return new Frame(this.b, x, z, facing, this.add); }
 
   /** Straight wall along X or Z. `t0` to `t1` is its thickness. Colours are for its lower and higher side. */
@@ -215,6 +243,7 @@ export abstract class Site {
     // Set in from the edge, so the thickness of the leaf does not turn into the frame.
     const pivot = a1 - 0.025;
     const part = b.part(place(pivot, floor, middle), owner, () => {
+      if (options.leaf) return options.leaf(a0, a1, top);
       const colour = options.colour ?? '#d9d3c4', material = options.material ?? 'matte';
       const slab = (u0: number, u1: number, y0: number, y1: number, t: number) =>
         b.box(material, colour, place(u0, floor + y0, middle - t), place(u1, floor + y1, middle + t), { round: 0.003, grain: 1 });
