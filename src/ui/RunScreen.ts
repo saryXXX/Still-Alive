@@ -1,3 +1,4 @@
+import { BENCH } from '../balance/crafting';
 import type { Run } from '../core/Run';
 import { ITEMS, type ItemKind } from '../balance/items';
 import { WEAPONS } from '../balance/weapons';
@@ -87,7 +88,7 @@ export class RunScreen implements Screen {
     if (this.caption.textContent !== caption) this.caption.textContent = caption;
     const prompt = !locked ? en.clickToLook : focus ? `${focus.verb} ${focus.label}` : '';
     const blow = focus?.strikes && this.run.belongings.inHand && WEAPONS[this.run.belongings.inHand.kind] ? focus.strikes : null;
-    const more = !locked ? null : blow ? [en.click, en.strike[blow]] as const : focus?.storage ? ['Tab', en.search] as const : this.run.canFill ? ['F', en.fill] as const : this.offerCandle();
+    const more = !locked ? null : blow ? [en.click, en.strike[blow]] as const : focus?.storage === BENCH.store ? ['B', en.craft.open] as const : focus?.storage ? ['Tab', en.search] as const : this.run.canFill ? ['F', en.fill] as const : this.offerCandle();
     // A message that arrives behind the inventory waits until it can be read.
     if (this.messageLeft > 0 && this.element.isConnected && (this.messageLeft -= seconds) <= 0) this.message.textContent = '';
     if (this.hintLeft > 0 && locked && (this.hintLeft -= seconds) <= 0) this.hint.remove();
@@ -109,7 +110,7 @@ export class RunScreen implements Screen {
   }
 
   private refreshBelt(): void {
-    const { belt, heldPlace, inHand } = this.run.belongings, charge = inHand && (ITEMS[inHand.kind].shines || ITEMS[inHand.kind].burns) ? Math.ceil(((inHand.left ?? 0) / ITEMS[inHand.kind].portions!) * 20) / 20 : null;
+    const { belt, heldPlace, inHand } = this.run.belongings, charge = inHand && (ITEMS[inHand.kind].shines || ITEMS[inHand.kind].burns || ITEMS[inHand.kind].wears) ? Math.ceil(((inHand.left ?? 0) / ITEMS[inHand.kind].portions!) * 20) / 20 : null;
     const key = `${belt.width} ${heldPlace} ${charge} ${belt.stacks.map(({ uid, x }) => `${uid}:${x}`).join()}`;
     if (key === this.shownBelt) return;
     this.shownBelt = key;
@@ -159,8 +160,8 @@ export class RunScreen implements Screen {
 const keysOf = (text: string): (Node | string)[] => (text === en.mouse ? [text] : text.split(' ').map((part) => (/^[a-z]/.test(part) ? ` ${part}` : keycap(part))));
 
 function controls(className: string): HTMLElement {
-  const { move, look, use, run, crouch, jump, bag, flame, setDown, phone, gauges, belt, pause } = en.controlList;
-  const rows = [[moveKeys, move], [en.mouse, look], [`E ${en.orClick}`, use], ['Shift', run], ['C', crouch], [en.space, jump], ['Tab', bag], ['F', flame], ['G', setDown], ['P', phone], ['H', gauges], ['1 2 3', belt], ['Esc', pause]];
+  const { move, look, use, run, crouch, jump, bag, flame, setDown, craft, phone, gauges, belt, pause } = en.controlList;
+  const rows = [[moveKeys, move], [en.mouse, look], [`E ${en.orClick}`, use], ['Shift', run], ['C', crouch], [en.space, jump], ['Tab', bag], ['F', flame], ['G', setDown], ['B', craft], ['P', phone], ['H', gauges], ['1 2 3', belt], ['Esc', pause]];
   return el('dl', { className: `controls ${className}` }, ...rows.map(([key, text]) => el('div', {}, el('dt', {}, ...keysOf(key!)), el('dd', {}, text!))));
 }
 

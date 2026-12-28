@@ -471,8 +471,12 @@ export class Stairwell extends DistrictPlace {
     this.light.uLampAt.value[1]!.set(HOME[0] + (WEST + S.landing) / 2, KERB + high - 0.2, 1.9);
   }
 
+  /** In front of the vice, for whoever wants to work there. */
+  readonly benchAt: [x: number, y: number, z: number] = [WEST - 2.6 + 0.32, 0, 1.2];
+
   /** The room of the caretaker beside the entrance: a workbench, a shelf, and a door without a key. */
   private caretaker(y: number, high: number): void {
+    this.benchAt[1] = y;
     const { b } = this, [k0, k1] = KEEPER, [x0, x1, z0, z1] = [WEST - 2.6, WEST - 0.1, 0.05, 3.15], at = (x: number, h: number, z: number): Vec3 => [x, y + h, z], no = { touch: false } as const, grey = '#a8a290';
     b.box('concrete', '#857f74', at(x0 - 0.1, -0.1, z0 - 0.1), at(x1, 0.0005, z1 + 0.1), { grain: 0 }); b.solid(at(x0 - 0.1, -0.3, z0 - 0.1), at(x1, 0, z1 + 0.1));
     b.box('wall', '#8f8a7c', at(x0 - 0.1, high, z0 - 0.1), at(x1 + 0.1, high + 0.1, z1 + 0.1), no);

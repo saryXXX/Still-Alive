@@ -138,3 +138,6 @@
 | 2026-12-28 | Nothing worn on the body has weight, bags included, but their contents do | Asked for by the user for clothes; one rule for the whole body is easier to understand | Only clothes free, bags counted |
 | 2026-12-28 | Candlelight is worked out in every material, like the torch, with the walls of its room and the open doors as its limits | Adding a lamp to the scene would build every material again, and a candle would shine through walls | A point light with shadows for each candle |
 | 2026-12-28 | An easier difficulty continues the run from a save | Every system reads its numbers at the start, so nothing can keep an old one | Changing numbers in all systems while they run |
+| 2026-12-28 | Parts are used up when a piece of work is finished, and the minutes spent on it are kept | Stopping halfway must lose nothing, whatever interrupts it | Taking parts at the start and giving them back |
+| 2026-12-28 | Tools wear out now, clothes and doors not yet | Repairing needs something that is worn. The rest belongs to phases 18 and 21 | Repairs without wear |
+| 2026-12-28 | The wooden box is a thing like a bag, opened where it stands | Uses the same rules and saves as bags, and gives wood and nails a purpose before the base | Waiting for shelves and boxes in phase 17 |

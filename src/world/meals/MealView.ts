@@ -108,6 +108,7 @@ const CARRIED: Partial<Record<ItemKind, Carried>> = {
   cleaver: { radius: 0.0125, grip: [0, 0.01, 0.085], at: [0.195, -0.19, -0.37], turn: [-0.75, 0.12, 0.2], roll: EDGE },
   huntingKnife: { radius: 0.0125, grip: [0, 0.013, 0.082], at: [0.19, -0.18, -0.36], turn: [-0.85, 0.1, 0.22], roll: EDGE },
   bat: { radius: 0.0135, grip: [0, 0.035, 0.24], at: [0.12, -0.125, -0.42], turn: [-0.45, 0.1, -0.32], left: 0.095 },
+  nailBat: { radius: 0.0135, grip: [0, 0.035, 0.24], at: [0.12, -0.125, -0.42], turn: [-0.45, 0.1, -0.32], left: 0.095 },
   axe: { radius: 0.0165, grip: [-0.002, 0.018, 0.08], at: [0.16, -0.12, -0.42], turn: [-0.55, 0.1, 0.42], roll: EDGE, left: 0.16 },
   candle: { radius: 0.0285, grip: [0, 0.028, 0], at: [0.17, -0.2, -0.42], turn: [-0.12, 0.35, -0.06], upright: true },
   opener: { radius: 0.0095, grip: [0, 0.01, 0.04], at: [0.19, -0.17, -0.35], turn: [-0.9, 0.1, 0.2] },

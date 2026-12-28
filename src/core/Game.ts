@@ -17,6 +17,8 @@ import type { MealRefusal, Refusal } from '../inventory/Belongings';
 import { SLEEP } from '../balance/needs';
 import { MINUTES_PER_DAY } from './GameClock';
 import { ITEMS, ITEM_KINDS, type ItemKind } from '../balance/items';
+import { WORK_SCREEN } from '../balance/crafting';
+import { craftScreen, type CraftView } from '../ui/CraftScreen';
 import { inventoryScreen, type InventoryView } from '../ui/InventoryScreen';
 import { MealView } from '../world/meals/MealView';
 import { Physics } from '../physics/Physics';
@@ -189,6 +191,7 @@ export class Game {
       if (this.run?.canFill) this.fill(); else this.useCandle();
     };
     this.input.onSetDown = () => this.setDown();
+    this.input.onCraft = () => this.openCraft();
     this.input.onLockChange = (locked) => {
       // Releasing the mouse with Esc means the player wants out.
       if (!locked && this.run && !this.paused && this.input.active) this.pause();
@@ -425,6 +428,7 @@ export class Game {
     run.bus.on('weather:turn', ({ name }) => { if (!run.sleeping) runView.say(en.weather.turns[name]); });
     run.bus.on('weather:signs', ({ name }) => { if (!run.sleeping && name in en.weather.signs) runView.say(en.weather.signs[name as keyof typeof en.weather.signs]); });
     run.bus.on('torch:empty', () => runView.say(en.torchEmpty));
+    run.bus.on('tool:worn', ({ kind }) => runView.say(en.toolWorn(en.items[kind].name)));
     run.bus.on('flame:out', ({ why }) => { if (run.sleeping) return; runView.say(en.candle.out[why]); if (why !== 'burned') run.bus.emit('sound', { name: 'puff', at: null }); });
     run.bus.on('person:trust', ({ why }) => { if (!run.sleeping) runView.say(en.people.why[why]); });
     run.bus.on('phone:message', () => { if (!run.sleeping) runView.say(en.newMessage); });
@@ -907,8 +911,37 @@ export class Game {
       onClose: () => this.closeOverlay(),
       fill: (uid) => { this.closeOverlay(); this.fill(uid); },
       kindle: (uid) => { this.closeOverlay(); this.kindle(uid); },
+      craft: () => { this.clearOverlay(); this.openCraft(); },
     });
     this.showOver(this.bag, ['Tab', 'KeyI']);
+  }
+
+  /** What can be made and repaired here, with what is at hand. */
+  private openCraft(): void {
+    const { run } = this, no = !run || this.forcing || this.meal?.busy ? en.craft.busy : run.call.active ? en.craft.onCall : null;
+    if (!run) return;
+    if (no) { this.runView?.say(no); if (this.screen !== this.runView) this.closeOverlay(); return; }
+    this.craft = craftScreen({ run, icon: (kind) => this.icon(kind), onStart: () => { this.workHeard = 0; }, onClose: () => this.closeOverlay() });
+    this.showOver(this.craft, ['KeyB', 'Tab']);
+  }
+  private craft: CraftView | null = null;
+  /** Seconds until the work is heard again. */
+  private workHeard = 0;
+
+  /** Time runs faster while the hands are busy. */
+  private work(step: number): void {
+    const { run, craft } = this, { workshop } = run!, job = workshop.current!, { minutes } = workshop.workOf(job) ?? { minutes: 1 };
+    const { least, most, perSecond } = WORK_SCREEN, seconds = Math.min(most, Math.max(least, minutes / perSecond));
+    if ((this.workHeard -= step) <= 0) {
+      const { tools = [] } = workshop.workOf(job) ?? {}, tool = tools[Math.floor(Math.random() * tools.length)], name = tool === 'hammer' ? 'hammering' : tool === 'saw' ? 'sawing' : tool === 'blade' ? 'snip' : 'cloth';
+      run!.bus.emit('sound', { name, at: null, gain: 0.7 });
+      this.workHeard = tool === 'saw' ? 1.15 : 0.75 + Math.random() * 0.5;
+    }
+    const how = run!.workOn((step * minutes) / seconds);
+    if (run!.needs.died) return this.die(run!.needs.died);
+    if (!how) return;
+    craft?.ended(how);
+    void this.save('current');
   }
 
   private icon(kind: ItemKind): string {
@@ -984,6 +1017,8 @@ export class Game {
     this.overlay = null;
     this.bag?.dispose();
     this.bag = null;
+    this.craft?.dispose();
+    this.craft = null;
     this.night = null;
   }
 
@@ -1011,6 +1046,7 @@ export class Game {
       else if (how) this.wakeUp(how);
       return;
     }
+    if (run.workshop.current) return this.work(step);
     // A meal in the hands is finished first.
     if (run.exhausted && !this.meal?.busy) {
       run.collapse();
@@ -1080,6 +1116,7 @@ export class Game {
     run.apartment.refreshShadows();
     this.bag?.needs.refresh();
     this.night?.refresh();
+    if (this.run?.workshop.current) this.craft?.refresh();
     this.runView?.refresh(this.paused ? 0 : seconds, this.input.locked);
     const passed = this.paused ? 0 : seconds;
     this.flash = this.flashes.update(passed);

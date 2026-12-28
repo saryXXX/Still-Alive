@@ -360,6 +360,12 @@ const RECIPES = {
   }) },
   /** A breath against a flame. */
   puff: { variants: 2, peak: 0.26, make: (r) => make(0.42, (o) => { hiss(o, r, 0.01, 0.34, new Filter('band', 900 + r() * 200, 0.7), (t) => Math.min(1, t / 0.05) * Math.exp(-t * 9), (t) => 1300 - 1900 * t); }) },
+  /** A nail goes into a board: three blows, each a little higher. */
+  hammering: { variants: 3, peak: 0.55, make: (r) => make(1.15, (o) => { for (let i = 0; i < 3; i++) { const at = 0.01 + i * (0.3 + r() * 0.03), up = 1 + i * 0.09; strike(o, r, at, 0.8, WOOD); strike(o, r, at, 0.5, [[1450 * up, 0.03, 1], [2900 * up, 0.018, 0.5], [4700 * up, 0.01, 0.25]]); tick(o, r, at, 0.6, 2400); } }) },
+  /** Teeth through a board, forward and back. */
+  sawing: { variants: 3, peak: 0.42, make: (r) => make(1.2, (o) => { for (const [at, long, high] of [[0.01, 0.4, 1], [0.44, 0.3, 0.7], [0.76, 0.4, 1.05]] as const) hiss(o, r, at, long, new Filter('band', 1500 * high, 1.1), (t) => Math.sin(Math.min(1, t / long) * Math.PI) * (0.5 + 0.5 * Math.sin(t * 620)) * high, (t) => (1350 + 900 * t) * high); }) },
+  /** A blade through cloth. */
+  snip: { variants: 3, peak: 0.34, make: (r) => make(0.6, (o) => { hiss(o, r, 0.01, 0.34, new Filter('band', 2600 + r() * 500, 0.8), (t) => Math.sin((t / 0.34) * Math.PI) * (0.35 + 0.65 * r()), (t) => 2200 + 2600 * t); tick(o, r, 0.36, 0.35, 3400); }) },
 } satisfies Record<string, Recipe>;
 
 export type SoundName = keyof typeof RECIPES;

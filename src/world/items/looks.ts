@@ -576,6 +576,73 @@ export const LOOKS: Record<ItemKind, Look> = {
     for (const x of [-0.145, 0.145]) { bar(b, 'matte', '#6d4a2e', [x - 0.06, 0, -0.005], [x + 0.06, 0.12, 0.05], 0.016); bar(b, 'matte', '#5a3d25', [x - 0.045, 0.012, 0.04], [x + 0.045, 0.076, 0.072], 0.012); }
     for (const x of [-0.055, 0.055]) ring(b, 'metal', '#a9aaa6', [x, 0.085, 0.006], 0.02, 0.003);
   } },
+  planks: { size: [0.12, 0.022, 0.62], above: true, build: (b) => {
+    b.box('wood', '#b08a5a', [-0.058, 0, -0.31], [0.058, 0.02, 0.31], { round: 0.002, touch: false, grain: 2 });
+    for (const [x, z] of [[-0.03, -0.27], [0.03, -0.268], [-0.028, 0.272], [0.031, 0.27]] as const) b.ball('matte', '#4a3a2a', [x, 0.0199, z], [0.0032, 0.0008, 0.0032]);
+  } },
+  nails: { size: [0.1, 0.055, 0.075], build: (b) => {
+    // An open tin with nails lying across each other.
+    bar(b, 'metal', '#5d6b70', [-0.05, 0, -0.0375], [0.05, 0.004, 0.0375], 0.001);
+    for (const s of [-1, 1]) { bar(b, 'metal', '#5d6b70', [-0.05, 0, s * 0.0365 - 0.001], [0.05, 0.036, s * 0.0365 + 0.001], 0.0008); bar(b, 'metal', '#5d6b70', [s * 0.049 - 0.001, 0, -0.0375], [s * 0.049 + 0.001, 0.036, 0.0375], 0.0008); }
+    for (let i = 0; i < 26; i++) {
+      const a = i * 2.4, x = Math.cos(i * 1.7) * 0.016, z = Math.sin(i * 2.9) * 0.012, y = 0.012 + (i % 6) * 0.0045, tilt = Math.PI / 2 + Math.sin(i * 3.1) * 0.16;
+      b.tube('metal', i % 3 ? '#a3a6a5' : '#8b8e8d', [x, y, z], 0.05, 0.0013, 0.0011, { turn: [tilt, a, 0], touch: false, segments: 6 });
+    }
+    for (let i = 0; i < 9; i++) b.ball('metal', '#b9bcba', [Math.cos(i * 2.2) * 0.034, 0.034 + (i % 3) * 0.003, Math.sin(i * 2.2) * 0.024], [0.0034, 0.0011, 0.0034], [0.3 * Math.sin(i), 0, 0.3 * Math.cos(i)]);
+  } },
+  cloth: { size: [0.17, 0.03, 0.15], build: (b) => { for (const [i, c] of ['#b9b2a2', '#aca593', '#c2bbab'].entries()) b.box('cloth', c, [-0.083 + i * 0.004, i * 0.0095, -0.073 + (i % 2) * 0.004], [0.083 - (i % 2) * 0.005, i * 0.0095 + 0.0105, 0.073 - i * 0.003], { round: 0.005, touch: false }); } },
+  tape: { size: [0.11, 0.05, 0.11], build: (b) => {
+    const side = [[0.037, 0], [0.0545, 0], [0.055, 0.001], [0.055, 0.047], [0.0545, 0.048], [0.037, 0.048], [0.037, 0]].map(([r, y]) => new THREE.Vector2(r, y));
+    b.shape('gloss', '#7f8588', new THREE.LatheGeometry(side, 48), [0, 0, 0]);
+    const core = [[0.0345, 0.001], [0.0371, 0.001], [0.0371, 0.0485], [0.0345, 0.0485], [0.0345, 0.001]].map(([r, y]) => new THREE.Vector2(r, y));
+    b.shape('matte', '#b08d62', new THREE.LatheGeometry(core, 40), [0, 0, 0]);
+    for (const r of [0.042, 0.047, 0.051]) ring(b, 'matte', '#6c7275', [0, 0.0481, 0], r, 0.0004, [Math.PI / 2, 0, 0]);
+    bar(b, 'gloss', '#8d9396', [0.0535, 0.0005, -0.002], [0.0562, 0.0475, 0.022], 0.0004);
+  } },
+  thread: { size: [0.13, 0.05, 0.07], build: (b) => {
+    // Three spools and a card with needles.
+    for (const [x, c] of [[-0.042, '#2f3a4a'], [-0.003, '#8a3b2f'], [0.036, '#d8cfbb']] as const) {
+      for (const y of [0.002, 0.043]) b.tube('wood', '#c9a26b', [x, y, -0.012], 0.004, 0.0165, 0.0165, { touch: false });
+      b.tube('cloth', c, [x, 0.0225, -0.012], 0.037, 0.0135, 0.0135, { touch: false });
+      for (let i = 0; i < 7; i++) ring(b, 'cloth', c, [x, 0.007 + i * 0.0052, -0.012], 0.0134, 0.0009, [Math.PI / 2, 0, 0]);
+    }
+    bar(b, 'matte', '#e6dfcd', [-0.055, 0, 0.012], [0.05, 0.0018, 0.034], 0.0006);
+    for (let i = 0; i < 4; i++) roll(b, 'metal', '#c4c7c5', [-0.002, 0.0028, 0.0155 + i * 0.005], 0.07 - i * 0.006, 0.0006, 0.0003, across);
+  } },
+  saw: { size: [0.14, 0.03, 0.56], above: true, build: (b) => {
+    const blade = new THREE.Shape(), teeth = 46;
+    blade.moveTo(0.052, 0.1); blade.lineTo(-0.052, 0.1);
+    for (let i = 0; i <= teeth; i++) { const t = i / teeth, y = 0.1 - t * 0.38; blade.lineTo(-0.052 - 0.0045, y - 0.0035); blade.lineTo(-0.052, y - 0.0082); }
+    blade.lineTo(-0.012, -0.288); blade.closePath();
+    b.shape('metal', '#9fa4a5', new THREE.ExtrudeGeometry(blade, { depth: 0.0016, bevelEnabled: false }), [0, 0.0142, 0], [Math.PI / 2, 0, 0]);
+    const grip = new THREE.Shape();
+    grip.moveTo(-0.058, 0); grip.quadraticCurveTo(-0.066, 0.05, -0.05, 0.11); grip.quadraticCurveTo(-0.03, 0.142, 0.012, 0.136); grip.quadraticCurveTo(0.05, 0.13, 0.058, 0.08); grip.lineTo(0.056, 0); grip.closePath();
+    const hole = new THREE.Path(); hole.moveTo(-0.034, 0.048); hole.quadraticCurveTo(-0.036, 0.1, -0.012, 0.11); hole.quadraticCurveTo(0.022, 0.112, 0.03, 0.082); hole.quadraticCurveTo(0.028, 0.05, 0.004, 0.044); hole.closePath(); grip.holes.push(hole);
+    b.shape('wood', '#8a4f2a', new THREE.ExtrudeGeometry(grip, { depth: 0.016, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.003, bevelSegments: 3 }), [0, 0.0216, 0.13], [Math.PI / 2, 0, 0]);
+    for (const [x, z] of [[-0.035, 0.155], [0.03, 0.155], [0, 0.148]] as const) b.tube('metal', '#c9a64f', [x, 0.0255, z], 0.002, 0.0055, 0.0055, { touch: false });
+  } },
+  crate: { size: [0.62, 0.36, 0.42], build: (b) => {
+    // Boards nailed to four corner posts, open at the top, with a gap in each end to hold it by.
+    const w = 0.31, d = 0.21, board = (i: number) => ['#b48c5a', '#a88152', '#bb9562'][i % 3]!;
+    for (const x of [-1, 1]) for (const z of [-1, 1]) b.box('wood', '#8f6c43', [x * (w - 0.034) - 0.016, 0.012, z * (d - 0.034) - 0.016], [x * (w - 0.034) + 0.016, 0.35, z * (d - 0.034) + 0.016], { grain: 1, touch: false });
+    for (let i = 0; i < 4; i++) b.box('wood', board(i), [-w + 0.004, 0, -d + 0.004 + i * 0.1035], [w - 0.004, 0.014, -d + 0.1035 + i * 0.1035], { grain: 0, touch: false, round: 0.002 });
+    for (let i = 0; i < 3; i++) {
+      const y0 = 0.016 + i * 0.116, y1 = y0 + 0.108;
+      for (const s of [-1, 1]) {
+        b.box('wood', board(i + (s > 0 ? 1 : 0)), [-w, y0, s * (d - 0.009) - 0.009], [w, y1, s * (d - 0.009) + 0.009], { grain: 0, touch: false, round: 0.002 });
+        const [e0, e1] = [y0, i === 1 ? y0 + 0.07 : y1];
+        b.box('wood', board(i + 2), [s * (w - 0.009) - 0.009, e0, -d + 0.018], [s * (w - 0.009) + 0.009, e1, d - 0.018], { grain: 2, touch: false, round: 0.002 });
+        for (const x of [-1, 1]) for (const y of [y0 + 0.028, y1 - 0.028]) b.ball('metal', '#6e6f6c', [x * (w - 0.034), y, s * (d + 0.0002)], [0.0042, 0.0042, 0.0014]);
+      }
+    }
+  } },
+  nailBat: { size: [0.13, 0.13, 0.82], above: true, build: (b, label, open) => {
+    LOOKS.bat.build(b, label, open);
+    for (let i = 0; i < 12; i++) {
+      const a = i * 2.4, z = -0.37 + (i % 6) * 0.036 + (i > 5 ? 0.018 : 0), c = Math.cos(a), s = Math.sin(a), lie = -Math.atan2(c, s);
+      b.tube('metal', '#9b9d9b', [c * 0.035, 0.035 + s * 0.035, z], 0.056, 0.0013, 0.0004, { turn: [0, 0, lie], touch: false, segments: 6 });
+    }
+  } },
 };
 
 const printed = new Map<string, THREE.Texture>();

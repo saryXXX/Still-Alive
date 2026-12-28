@@ -1,5 +1,5 @@
 # Milestone 2: a safe base
-Written 2026-12-27. Status: phases 14 and 15 approved by the user on 2026-12-28. Phase 14 is done (0.26.0). Everything from phase 16 on is still a proposal.
+Written 2026-12-27. Status: phases 14 and 15 approved by the user on 2026-12-28. Phases 14 (0.26.0) and 15 (0.27.0) are done. Everything from phase 16 on is still a proposal.
 
 Goal: today every run ends because supplies run out. After this milestone a player can live through the first winter in a place they fixed up themselves.
 

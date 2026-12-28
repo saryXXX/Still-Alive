@@ -1,4 +1,13 @@
 # Changelog
+## 0.27.0 (2026-12-28)
+Milestone 2, phase 15, tools and crafting:
+- B opens "Make and repair", also from the inventory. It shows what each piece of work takes, what you have, and where to find a workbench.
+- To make: cloth from a towel, a hoodie or jeans, bandages, a scarf, a waist bag, a shoulder bag, a tool belt, a wooden box and a nailed bat. A box can be taken apart again.
+- The workbench stands in the caretaker's room beside the entrance. Boards, nails and tools that lie on it count as well.
+- New to find: boards, nails, cloth, tape, sewing things and a saw. The first box is possible on every difficulty.
+- Work takes minutes or hours, which pass faster on the screen. Parts are used up only when it is finished. It can be put aside at any time, also through a save, and goes on where it stopped. Thirst, hunger, cold and exhaustion stop it.
+- Tools wear out with blows, forced locks and work. A worn-out tool stays, but does little and opens no locks until it is repaired at the workbench.
+- A wooden box holds 35 squares. Put down somewhere it is opened with E, and picked up with everything in it.
 ## 0.26.0 (2026-12-28)
 Milestone 2, phase 14, a light to carry:
 - Candles burn. Right-click one and choose Light, or take it in hand and press F: a match is struck and held to the wick. A candle lasts eight hours of the game and gets shorter.

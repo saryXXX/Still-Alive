@@ -47,7 +47,8 @@ describe('item data', () => {
       const info = ITEMS[kind];
       expect(en.items[kind].name, kind).toBeTruthy();
       expect(en.items[kind].about, kind).toBeTruthy();
-      expect(info.weight).toBeGreaterThan(info.empty ?? 0);
+      // A worn tool weighs what a new one does. Everything else gets lighter as it is used up.
+      if (info.wears) expect(info.empty, kind).toBe(info.weight); else expect(info.weight, kind).toBeGreaterThan(info.empty ?? 0);
       // Drinks, and food that goes bad within weeks, differ from each other. Dry packets keep for months.
       if (info.drink || (info.keeps ?? Infinity) < 2000) expect(info.stack ?? 1, kind).toBe(1);
       expect(new Store('pack', ...ITEMS.backpack.holds!).findFree(kind), kind).not.toBeNull();

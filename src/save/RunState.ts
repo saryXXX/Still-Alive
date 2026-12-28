@@ -10,7 +10,7 @@ import type { Vec3 } from '../physics/Physics';
 import { GOAL_IDS, type StoryState } from '../story/Story';
 
 /** Raise this when the shape of `RunState` changes, and add the step from the old version to MIGRATIONS. */
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 
 export interface BelongingsState {
   nextUid: number;
@@ -56,6 +56,10 @@ export interface RunState {
   cars: boolean;
   /** The same for more weapons, bags and clothes. */
   arms: boolean;
+  /** The same for boards, nails, cloth and what else is worked with. */
+  crafts: boolean;
+  /** Minutes of work in what has been begun and not finished. */
+  work: Record<string, number>;
   story: StoryState;
   /** Spells of weather the player has noticed: the one around them, and the last one they saw coming. The weather itself follows from the seed. */
   weather: { seen: number; told: number };
@@ -116,6 +120,14 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
       stores: Object.fromEntries(Object.entries(belongings.stores).map(([id, stacks]) => [id, stacks.map(fill)])),
       loose: belongings.loose.map((one) => ({ ...one, stack: fill(one.stack) })) } };
   },
+  // In version 14 no tool wore out. All of them are as good as new.
+  14: (old) => {
+    const belongings = old.belongings as BelongingsState, NEW: Record<string, number> = { knife: 40, pan: 60, crowbar: 100, wrench: 120, hammer: 120, cleaver: 50, bat: 40, huntingKnife: 90, axe: 90 };
+    const fill = (stack: Stack): Stack => (Object.hasOwn(NEW, stack.kind) ? { ...stack, left: NEW[stack.kind]! } : stack);
+    return { ...old, version: 15, crafts: false, work: {}, belongings: { ...belongings,
+      stores: Object.fromEntries(Object.entries(belongings.stores).map(([id, stacks]) => [id, stacks.map(fill)])),
+      loose: belongings.loose.map((one) => ({ ...one, stack: fill(one.stack) })) } };
+  },
 };
 
 type Check = (value: unknown, path: string) => void;
@@ -157,7 +169,7 @@ const state = shape({
   player: shape({ at: point, yaw: number(), pitch: number(-1.6, 1.6), crouch: flag }),
   city: shape({ power: flag, water: flag, since: maybe(number(0)) }),
   belongings: shape({ nextUid: whole(1), unpowered: maybe(number(0)), held: maybe(whole(0, 11)), stores: each(list(stack)), loose: list(shape({ stack, at: point, turn: number() })) }),
-  things: each(number()), stocked: flag, luggage: flag, gear: flag, jugs: flag, cars: flag, arms: flag,
+  things: each(number()), stocked: flag, luggage: flag, gear: flag, jugs: flag, cars: flag, arms: flag, crafts: flag, work: each(number(0)),
   story: shape({ read: whole(), plan: maybe(oneOf(['stay', 'leave'])), plannedAt: number(0), calledAt: maybe(number(0)), phone: flag, reached: list(oneOf(GOAL_IDS)), guided: flag }),
   weather: shape({ seen: whole(-1), told: whole(-1) }),
   illness: shape({ luck: number(), stage: maybe(number(0, 4)), waiting: number(0), speed: number(0.1, 5), turned: maybe(oneOf(['better', 'worse'])), care: share, careHours: number(0), recovered: whole(), bad: number(0), quiet: number(0), dice: whole() }),

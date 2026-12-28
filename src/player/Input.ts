@@ -21,6 +21,7 @@ export class Input {
   onFill: () => void = () => {};
   onGauges: () => void = () => {};
   onSetDown: () => void = () => {};
+  onCraft: () => void = () => {};
   /** A number key: the tool on that place of the belt, counted from 0. */
   onBelt: (place: number) => void = () => {};
   /** The wheel: the next or the previous tool. */
@@ -48,6 +49,7 @@ export class Input {
       if (event.code === 'KeyP') this.onPhone();
       if (event.code === 'KeyF') this.onFill();
       if (event.code === 'KeyG') this.onSetDown();
+      if (event.code === 'KeyB') this.onCraft();
       if (event.code === 'KeyH') this.onGauges();
       if (/^Digit[1-6]$/.test(event.code)) this.onBelt(Number(event.code[5]) - 1);
       if (event.code === 'Tab' || event.code === 'KeyI') this.onBag();

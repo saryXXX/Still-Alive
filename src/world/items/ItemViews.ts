@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { ITEM_KINDS, type ItemKind } from '../../balance/items';
+import { ITEMS, ITEM_KINDS, type ItemKind } from '../../balance/items';
 import { en } from '../../i18n/en';
-import { GROUND, type Belongings } from '../../inventory/Belongings';
+import { GROUND, inside, type Belongings } from '../../inventory/Belongings';
 import { sizeOf, type Stack, type Store } from '../../inventory/Store';
 import { LAYER, type Physics, type Vec3 } from '../../physics/Physics';
 import type { Builder } from '../apartment/Builder';
@@ -16,17 +16,20 @@ import { LOOKS, buildItem } from './looks';
 export class ItemThing extends Interactable {
   constructor(private readonly stack: Stack, place: string, private readonly belongings: Belongings) {
     super(`item-${stack.uid}`, 'item');
-    this.storage = place === GROUND ? null : place;
+    // A box that stands somewhere is opened there.
+    this.storage = place === GROUND ? (this.isBox ? inside(stack.uid) : null) : place;
   }
 
   override get label(): string { return en.items[this.stack.kind].name + (this.stack.count > 1 ? ` (${this.stack.count})` : ''); }
-  get verb(): string { return en.verbs.take; }
+  private get isBox(): boolean { const { holds, worn } = ITEMS[this.stack.kind]; return !!holds && !worn; }
+  get verb(): string { return this.isBox && this.storage === inside(this.stack.uid) ? en.verbs.open : en.verbs.take; }
   override get touch(): Touch { return 'pick'; }
   get kind(): ItemKind { return this.stack.kind; }
   get uid(): number { return this.stack.uid; }
 
   use(): UseResult {
     const { belongings, stack } = this;
+    if (this.isBox && this.storage === inside(stack.uid)) return { search: true };
     const { name } = en.items[stack.kind];
     // What burns goes into the hand, or it would go out.
     if (stack.lit && belongings.pickUp(stack.uid)) return { say: `${en.took} ${name}` };

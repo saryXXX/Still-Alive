@@ -1,4 +1,9 @@
 # Testing log
+## 0.27.0 (2026-12-28)
+- 493 automatic tests pass (six parts), types and build are clean. New `tests/crafting.test.ts`: for every recipe the whole world is counted before and after, work is put aside and continued through a save, parts disappear halfway, the body interrupts, tools wear out and are repaired, saves of version 14 get their materials once.
+- Found by these tests and fixed: the last minute of a piece of work could run over.
+- Real game (Chrome): at the workbench a box was begun, put aside at 52 percent and finished. A box on the floor was opened, and picked up with its contents. The nailed bat in both hands. All new things seen on the floor and on the bench.
+- Not tested: how long work feels to a player, the new sounds by ear, a real older save, reduced motion, Firefox, Safari.
 ## 0.26.0 (2026-12-28)
 - 474 automatic tests pass (three parts), types and build are clean. New `tests/candles.test.ts`: matches and wax are counted to the last one, flames go out where they must, light stays between walls and leaves through open doors, saves of version 13 are read, an easier difficulty reaches every save of that run and no other.
 - Real game (Chrome), at 22:00 without electricity: lit from the inventory with the mouse, set down with G, light from the living room into the dark hall through the open door. Lowered from Survivor to Story in the pause menu: same place, same minute, same things, candle still lit.

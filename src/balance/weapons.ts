@@ -23,6 +23,7 @@ export const WEAPONS: Partial<Record<ItemKind, Weapon>> = {
   bat: { class: 'heavy', damage: 23, tires: 0.08 },
   huntingKnife: { class: 'blade', damage: 27, tires: 0.03 },
   axe: { class: 'heavy', damage: 42, tires: 0.13 },
+  nailBat: { class: 'heavy', damage: 33, tires: 0.09 },
 };
 
 /** How much of the blow each class brings into a material. */

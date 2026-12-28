@@ -513,3 +513,44 @@ kbd { display: inline-grid; place-items: center; min-width: 1.75em; min-height: 
 .picture-choice { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 16px; margin-top: 12px; }
 .picture-choice .rule { grid-column: 1 / -1; margin: 0; }
 .picture-choice select { justify-self: start; min-height: 40px; padding: 6px 12px; font: inherit; color: inherit; background: #1c2024; border: 1px solid rgb(255 255 255 / 0.28); border-radius: 6px; cursor: pointer; }
+
+/* Making and repairing */
+.bag-head .button + .button { margin-left: 0; }
+.take-both { display: inline-flex; gap: 8px; margin-left: auto; }
+.craft-screen { grid-template-rows: auto minmax(0, 1fr); grid-template-columns: min(1180px, 100%); }
+.bag.craft { grid-template: minmax(0, 1fr) / minmax(260px, 0.85fr) minmax(0, 1.25fr); gap: 30px; }
+.craft-list { display: grid; align-content: start; gap: 4px; min-height: 0; overflow: auto; scrollbar-width: thin; padding: 2px 10px 2px 3px; }
+.craft-list h2:not(:first-child) { margin-top: 18px; }
+.craft-list h2 { margin-bottom: 6px; }
+.craft-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 52px; padding: 4px 12px 4px 6px; border: 1px solid transparent; border-radius: 6px; background: none; color: #b9b3a8; font: inherit; line-height: 1.25; text-align: left; cursor: pointer; }
+.craft-row span::first-letter { text-transform: uppercase; }
+.craft-row img { width: 44px; height: 44px; object-fit: contain; opacity: 0.6; }
+.craft-row small { color: var(--gold); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.craft-row.ready { color: #f0e7d8; } .craft-row.ready img { opacity: 1; }
+.craft-row[aria-pressed='true'] { border-color: rgb(222 180 122 / 0.7); background: linear-gradient(100deg, rgb(222 180 122 / 0.24), rgb(222 180 122 / 0.06)); }
+.craft-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.craft-row:active:not(:disabled) { transform: translateY(1px); }
+.craft-row:disabled { opacity: 0.4; cursor: default; }
+@media (hover: hover) and (pointer: fine) { .craft-row:not(:disabled, [aria-pressed='true']):hover { background: rgb(222 180 122 / 0.1); } }
+.craft-none { color: var(--ink-soft); line-height: 1.4; }
+.craft-side { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 18px; min-height: 0; padding-left: 30px; border-left: 1px solid rgb(222 180 122 / 0.36); }
+.craft-detail { overflow: auto; scrollbar-width: thin; }
+.craft-detail header { display: flex; gap: 20px; align-items: center; }
+.craft-detail header h2 { font-size: 1.625rem; margin-bottom: 4px; }
+.craft-detail header p { line-height: 1.45; max-width: 46ch; }
+.craft-detail h3 { margin: 22px 0 8px; font-size: 1.0625rem; font-weight: 600; color: #f4e6cf; }
+.craft-parts { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.craft-parts li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 14px; align-items: center; min-height: 44px; border-bottom: 1px solid rgb(222 180 122 / 0.16); }
+.craft-parts img, .craft-parts .icon { width: 36px; height: 36px; object-fit: contain; }
+.craft-parts small { font-size: 0.9375rem; color: #b9d6a4; font-variant-numeric: tabular-nums; }
+.craft-parts .lacks { color: #b9b3a8; } .craft-parts .lacks img, .craft-parts .lacks .icon { opacity: 0.45; } .craft-parts .lacks small { color: #ffab8f; }
+.craft-time { margin-top: 14px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.craft-work { display: grid; gap: 14px; }
+.craft-bar { height: 14px; border: 1px solid rgb(222 180 122 / 0.5); border-radius: 8px; background: rgb(6 10 15 / 0.7); overflow: hidden; }
+.craft-bar i { display: block; height: 100%; background: linear-gradient(90deg, #c9803a, #ffc67d); transform: scaleX(var(--done, 0)); transform-origin: 0 50%; }
+.craft-act { display: flex; align-items: center; gap: 18px; }
+.craft-act .button { min-width: 170px; justify-content: center; }
+.craft-clock { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+.working .craft-clock { color: #ffd08a; }
+@media (max-width: 760px) { .bag.craft { grid-template: none / minmax(0, 1fr); } .craft-side { padding: 0; border: 0; } .craft-list { max-height: 40vh; } }
+.craft-row .long, .craft-parts .long { transform: rotate(45deg) scale(1.3); }

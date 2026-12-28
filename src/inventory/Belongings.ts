@@ -1,7 +1,7 @@
 import { AGEING, CARRY, ITEMS, STAYS_COLD, WEAR_SLOTS, type Climate, type ItemKind, type WearSlot } from '../balance/items';
 import type { Vec3 } from '../physics/Physics';
 import { SaveError, type BelongingsState } from '../save/RunState';
-import { Slots, Store, freshness, infoOf, isOpened, portionsIn, roomOnStack, sizeOf, under, weightOf, type Spot, type Stack } from './Store';
+import { Slots, Store, freshness, unitsIn, infoOf, isOpened, portionsIn, roomOnStack, sizeOf, under, weightOf, type Spot, type Stack } from './Store';
 
 /** An item lying somewhere outside any container. */
 export interface Loose { readonly stack: Stack; readonly at: Vec3; readonly turn: number; }
@@ -598,6 +598,69 @@ export class Belongings {
     if (!this.isCarried(to) || this.isCarried(from)) return stack.count;
     const each = this.burdenOf(stack, to, 1);
     return each > 0 ? Math.min(stack.count, Math.floor((this.most - this.weight + 1e-9) / each)) : stack.count;
+  }
+
+  // ---------------------------------------------------------------- making and repairing
+
+  /** Everything within reach of the hands except the clothes on the body: what is carried, and what lies in these places. */
+  within(near: readonly string[]): Stack[] { return this.reachable(near).flatMap(({ stacks }) => stacks); }
+  private reachable(near: readonly string[]): Store[] { return [...this.along.filter(({ id }) => !slotOf(id)), ...near.map((id) => this.store(id))]; }
+
+  /** How much of it could be used up. Bags and boxes count only when they are empty. */
+  amount(kind: ItemKind, near: readonly string[]): number { return this.within(near).reduce((sum, stack) => sum + (stack.kind === kind && !this.contents(stack.uid).length ? unitsIn(stack) : 0), 0); }
+
+  /** Uses up exactly this much: what has been begun first, and what is carried before what lies there. Nothing at all when there is too little. */
+  spend(kind: ItemKind, amount: number, near: readonly string[]): boolean {
+    if (this.amount(kind, near) < amount) return false;
+    // Things that wear out are used up as they are, however worn.
+    const all = this.reachable(near).flatMap((store) => store.stacks.filter((stack) => stack.kind === kind && !this.contents(stack.uid).length).map((stack) => ({ stack, place: store.id })));
+    all.sort((a, b) => (a.stack.left ?? 0) - (b.stack.left ?? 0));
+    let left = amount;
+    for (const { stack, place } of all) {
+      if (!left) break;
+      const { wears, portions: many = 1 } = infoOf(stack), portions = wears ? 1 : many, had = unitsIn(stack), take = Math.min(left, had), rest = had - take;
+      left -= take;
+      if (!rest) { this.reduce(stack, place, stack.count); continue; }
+      stack.count = Math.ceil(rest / portions);
+      if (portions > 1) stack.left = rest - (stack.count - 1) * portions;
+      this.tell(place);
+    }
+    return true;
+  }
+
+  /** Takes uses out of a tool of this kind, the most worn one that still works. */
+  wearDown(kind: ItemKind, uses: number, near: readonly string[] = [], not: number | null = null): void {
+    const [tool] = this.within(near).filter((stack) => stack.kind === kind && infoOf(stack).wears && stack.uid !== not && stack.left! > 0).sort((a, b) => a.left! - b.left!);
+    if (tool) this.wearOut(tool.uid, uses);
+  }
+  /** Returns true when this was its last use. */
+  wearOut(uid: number, uses: number): boolean {
+    const found = this.find(uid);
+    if (!found || !infoOf(found.stack).wears || !found.stack.left) return false;
+    found.stack.left = Math.max(0, found.stack.left - uses);
+    this.tell(found.place);
+    return found.stack.left === 0;
+  }
+  /** As good as new. */
+  mend(uid: number): void {
+    const found = this.find(uid);
+    if (!found || !infoOf(found.stack).wears) return;
+    found.stack.left = infoOf(found.stack).portions!;
+    this.tell(found.place);
+  }
+
+  /** What was just made goes onto a pile, into a bag, or to the ground where there is no room or it is too heavy. */
+  receive(kind: ItemKind, count: number, beside: (i: number) => { at: Vec3; turn: number }): void {
+    for (let i = 0, piles = 0; i < count; i++) {
+      const light = this.weight + ITEMS[kind].weight <= this.most + 1e-9;
+      const onto = light && this.bags.flatMap((store) => store.stacks.map((stack) => ({ stack, place: store.id }))).find(({ stack }) => stack.kind === kind && !isOpened(stack) && stack.count < (ITEMS[kind].stack ?? 1));
+      if (onto) { onto.stack.count++; this.tell(onto.place); continue; }
+      const store = light && this.bags.find((one) => one.findFree(kind));
+      if (store) { store.stacks.push(this.create(kind, 1, 0, store.findFree(kind)!)); this.tell(store.id); continue; }
+      const { at, turn } = beside(piles++);
+      this.lay(kind, at, turn, Math.min(count - i, ITEMS[kind].stack ?? 1));
+      i += Math.min(count - i, ITEMS[kind].stack ?? 1) - 1;
+    }
   }
 
   /** True while somebody else takes things, which the player does not hear. */

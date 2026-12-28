@@ -47,6 +47,8 @@ export interface ItemInfo {
   shines?: true;
   /** Burns with an open flame once a match has lit it. `portions` are the minutes until nothing is left. */
   burns?: true;
+  /** Wears out. `portions` are the blows it takes until it has to be repaired. It never disappears. */
+  wears?: true;
 }
 
 /** Places on the body, from head to foot. */
@@ -80,8 +82,8 @@ export const ITEMS = {
   jug: item({ size: [1, 2], weight: 1.7, quality: 'common', portions: 6, drink: { ml: 250 }, empty: 0.2 }),
   canister: item({ size: [2, 3], weight: 5.2, quality: 'common', portions: 20, drink: { ml: 250 }, empty: 0.2 }),
   opener: item({ size: [1, 1], weight: 0.12, quality: 'common', opensTins: true, tool: true }),
-  knife: item({ size: [1, 2], weight: 0.16, quality: 'common', opensTins: true, tool: true, weapon: true }),
-  pan: item({ size: [2, 3], weight: 0.95, quality: 'uncommon', tool: true, weapon: true }),
+  knife: item({ size: [1, 2], weight: 0.16, empty: 0.16, portions: 40, wears: true, quality: 'common', opensTins: true, tool: true, weapon: true }),
+  pan: item({ size: [2, 3], weight: 0.95, empty: 0.95, portions: 60, wears: true, quality: 'uncommon', tool: true, weapon: true }),
   painkillers: item({ size: [1, 1], weight: 0.03, quality: 'common', stack: 10 }),
   bandage: item({ size: [1, 1], weight: 0.04, quality: 'common', stack: 10 }),
   soap: item({ size: [1, 1], weight: 0.1, quality: 'common', stack: 10 }),
@@ -93,13 +95,13 @@ export const ITEMS = {
   candle: item({ size: [1, 1], weight: 0.12, quality: 'common', stack: 10, portions: 480, tool: true, burns: true }),
   matches: item({ size: [1, 1], weight: 0.02, quality: 'common', stack: 10, portions: 20 }),
   torch: item({ size: [1, 2], weight: 0.3, empty: 0.29, quality: 'uncommon', portions: 720, tool: true, shines: true }),
-  crowbar: item({ size: [1, 3], weight: 1.6, quality: 'uncommon', tool: true, weapon: true, pries: true }),
-  wrench: item({ size: [1, 2], weight: 0.9, quality: 'common', tool: true, weapon: true }),
-  hammer: item({ size: [1, 2], weight: 0.8, quality: 'common', tool: true, weapon: true }),
-  cleaver: item({ size: [1, 2], weight: 0.6, quality: 'uncommon', tool: true, weapon: true }),
-  bat: item({ size: [1, 4], weight: 1, quality: 'uncommon', tool: true, weapon: true }),
-  huntingKnife: item({ size: [1, 2], weight: 0.25, quality: 'legendary', opensTins: true, tool: true, weapon: true }),
-  axe: item({ size: [1, 4], weight: 2.2, quality: 'legendary', tool: true, weapon: true }),
+  crowbar: item({ size: [1, 3], weight: 1.6, empty: 1.6, portions: 100, wears: true, quality: 'uncommon', tool: true, weapon: true, pries: true }),
+  wrench: item({ size: [1, 2], weight: 0.9, empty: 0.9, portions: 120, wears: true, quality: 'common', tool: true, weapon: true }),
+  hammer: item({ size: [1, 2], weight: 0.8, empty: 0.8, portions: 120, wears: true, quality: 'common', tool: true, weapon: true }),
+  cleaver: item({ size: [1, 2], weight: 0.6, empty: 0.6, portions: 50, wears: true, quality: 'uncommon', tool: true, weapon: true }),
+  bat: item({ size: [1, 4], weight: 1, empty: 1, portions: 40, wears: true, quality: 'uncommon', tool: true, weapon: true }),
+  huntingKnife: item({ size: [1, 2], weight: 0.25, empty: 0.25, portions: 90, wears: true, quality: 'legendary', opensTins: true, tool: true, weapon: true }),
+  axe: item({ size: [1, 4], weight: 2.2, empty: 2.2, portions: 90, wears: true, quality: 'legendary', tool: true, weapon: true }),
   cap: item({ size: [1, 1], weight: 0.08, quality: 'trashy', worn: 'head', warm: 0.5, dry: 0.02 }),
   bikeHelmet: item({ size: [2, 2], weight: 0.3, quality: 'uncommon', worn: 'head', warm: 1, dry: 0.05 }),
   hoodie: item({ size: [2, 2], weight: 0.5, quality: 'trashy', worn: 'body', warm: 2.5 }),
@@ -132,6 +134,15 @@ export const ITEMS = {
   satchel: item({ size: [3, 2], weight: 0.5, quality: 'uncommon', worn: 'shoulder', holds: [5, 3] }),
   pouch: item({ size: [2, 1], weight: 0.2, quality: 'common', worn: 'waist', holds: [4, 1] }),
   toolBelt: item({ size: [3, 1], weight: 0.6, quality: 'uncommon', worn: 'belt', belt: 6 }),
+  // What things are made and repaired with.
+  planks: item({ size: [1, 3], weight: 1.1, quality: 'common', stack: 5 }),
+  nails: item({ size: [1, 1], weight: 0.25, empty: 0.02, quality: 'common', stack: 5, portions: 40 }),
+  cloth: item({ size: [1, 1], weight: 0.08, quality: 'trashy', stack: 20 }),
+  tape: item({ size: [1, 1], weight: 0.15, empty: 0.02, quality: 'common', stack: 5, portions: 10 }),
+  thread: item({ size: [1, 1], weight: 0.04, empty: 0.03, quality: 'common', stack: 5, portions: 12 }),
+  saw: item({ size: [1, 3], weight: 0.5, quality: 'uncommon' }),
+  crate: item({ size: [4, 3], weight: 3.6, quality: 'common', holds: [7, 5] }),
+  nailBat: item({ size: [1, 4], weight: 1.05, empty: 1.05, portions: 50, wears: true, quality: 'legendary', tool: true, weapon: true }),
 };
 
 export type ItemKind = keyof typeof ITEMS;

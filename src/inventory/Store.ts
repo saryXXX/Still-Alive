@@ -115,6 +115,8 @@ export function under(store: Store, kind: ItemKind, { x, y, turned }: Spot): Set
 /** Somebody has begun to eat from it. */
 export const isOpened = (stack: Stack): boolean => stack.left !== undefined && stack.left < infoOf(stack).portions!;
 export const portionsIn = (stack: Stack): number => { const { portions = 1 } = infoOf(stack); return (stack.count - 1) * portions + (stack.left ?? portions); };
+/** The same as parts of something that is made: nails and strips of tape one by one, a tool as a whole however worn it is. */
+export const unitsIn = (stack: Stack): number => (infoOf(stack).wears ? stack.count : portionsIn(stack));
 
 /** How many more of `from` fit on top of `onto`. Only one of a pile can be open. */
 export function roomOnStack(from: Stack, onto: Stack): number {

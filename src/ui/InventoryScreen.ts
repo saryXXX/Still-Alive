@@ -3,7 +3,7 @@ import { ITEMS, type ItemKind, type WearSlot } from '../balance/items';
 import { MINUTES_PER_DAY } from '../core/GameClock';
 import type { Run } from '../core/Run';
 import { en } from '../i18n/en';
-import { inside, wearing, type MealRefusal, type Refusal } from '../inventory/Belongings';
+import { bagOf, inside, wearing, type MealRefusal, type Refusal } from '../inventory/Belongings';
 import { freshness, infoOf, portionsIn, sizeOf, under, type Spot, type Stack, type Store } from '../inventory/Store';
 import { el, keycap, type Screen } from './dom';
 import { icon as sign, type IconName } from './icons';
@@ -26,6 +26,8 @@ interface Options {
   fill: (uid: number) => void;
   /** Closes the inventory and lights the candle. */
   kindle: (uid: number) => void;
+  /** Closes the inventory and opens what can be made and repaired. */
+  craft: () => void;
 }
 export interface InventoryView extends Screen { readonly needs: NeedsPanel; dispose(): void; }
 
@@ -37,7 +39,7 @@ const LEFT: readonly WearSlot[] = ['head', 'eyes', 'face', 'body', 'vest', 'hand
 const SIGNS: Partial<Record<WearSlot, IconName>> = { back: 'packOutline', eyes: 'eye', vest: 'shield' };
 
 /** The belt on the left, bags and an open container in the middle, and the player with everything they wear on the right. Time keeps running. */
-export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume: eat, figure, onClose, fill, kindle }: Options): InventoryView {
+export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume: eat, figure, onClose, fill, kindle, craft }: Options): InventoryView {
   const { belongings } = run;
   let selected: number | null = null;
   /** A bag that nobody wears, looked into. */
@@ -59,7 +61,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
   const needs = new NeedsPanel(run.needs);
   const close = el('button', { type: 'button', className: 'button', onclick: onClose }, en.bag.close, keycap('Tab'));
   const element = el('main', { className: 'screen bag-screen' },
-    el('header', { className: 'bag-head' }, el('h1', {}, sign('backpack'), en.bag.title), status, close),
+    el('header', { className: 'bag-head' }, el('h1', {}, sign('backpack'), en.bag.title), status, el('button', { type: 'button', className: 'button', onclick: craft }, sign('gears'), en.craft.open, keycap('B')), close),
     el('div', { className: 'bag' }, belt, panels, you, el('div', { className: 'bag-foot' }, detail, el('div', { className: 'bag-side' }, needs.element, load))),
     el('p', { className: 'bag-help' }, ...(storage
       ? [sign('swap'), en.bag.quick.move, keycap('Shift'), en.bag.quick.stack]
@@ -139,7 +141,14 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
 
   function takeAllButton(): HTMLElement {
     const button = el('button', { type: 'button', className: 'button take-all', onclick: takeAll, disabled: !belongings.store(storage!).stacks.length }, en.bag.takeAll, keycap('F'));
-    return button;
+    const box = bagOf(storage!), found = box === null ? null : belongings.find(box);
+    if (!found) return button;
+    // A box on the floor is picked up with everything in it.
+    const lift = el('button', { type: 'button', className: 'button', onclick: () => {
+      const result = belongings.take(box!);
+      if (typeof result === 'number') { onTransfer(); onClose(); } else say(result === 'noRoom' && !belongings.pack ? en.refusals.noRoomPockets : en.refusals[result]);
+    } }, en.bag.pickUp);
+    return el('span', { className: 'take-both' }, button, lift);
   }
 
   /** One place for one thing, whatever its size: on the belt or on the body. */
@@ -271,7 +280,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
       stack.count > 1 ? `${kg(belongings.heft(stack))} (${kg(belongings.heft(stack, 1))} ${en.bag.each})` : kg(belongings.heft(stack)),
       found.place.startsWith('wear-') ? en.bag.light : null,
       belongings.contents(stack.uid).length ? capital(en.bag.within(belongings.contents(stack.uid).length)) : null,
-      info.shines ? en.bag.charge(stack.left ?? 0, info.portions!) : info.burns ? en.bag.burns(stack.left!) : stack.kind === 'matches' ? en.bag.matches(portionsIn(stack)) : info.portions ? (stack.left ? en.bag.left(stack.left, info.portions) : en.bag.emptied) : null,
+      info.wears ? en.bag.lasts(stack.left!, info.portions!) : info.shines ? en.bag.charge(stack.left ?? 0, info.portions!) : info.burns ? en.bag.burns(stack.left!) : stack.kind === 'matches' ? en.bag.matches(portionsIn(stack)) : info.portions ? (stack.left ? en.bag.left(stack.left, info.portions) : en.bag.emptied) : null,
       gives ? [gives.kcal ? `${gives.kcal} ${en.bag.gives.kcal}` : '', gives.ml ? `${gives.ml} ${en.bag.gives.ml}` : ''].filter(Boolean).join(', ') + (info.portions ? ` ${en.bag.gives.per}` : '') : null,
       ...worthOf(stack.kind),
     ].filter((fact) => fact !== null);
@@ -592,6 +601,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
     if (element.inert) return;
     const free = !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && !drag;
     if (event.code === 'KeyF' && free) return takeAll();
+    if (event.code === 'KeyB' && free) return craft();
     if (/^Digit[1-6]$/.test(event.code) && free) return toBelt(Number(event.code[5]) - 1);
     if (event.code === 'KeyR' && !event.repeat) {
       if (drag) {

@@ -17,7 +17,7 @@ import { APARTMENT_ORIGIN, ARRIVAL, Apartment, START } from '../world/apartment/
 import { District } from '../world/district/District';
 import { districtAt } from '../world/district/layout';
 import { SHUT_IN_DOORS } from '../world/district/Stairwell';
-import { stockArms, stockCars, stockDistrict, stockGear, stockJugs, stockLuggage, takenByOthers } from '../world/district/loot';
+import { stockArms, stockCars, stockCrafts, stockDistrict, stockGear, stockJugs, stockLuggage, takenByOthers } from '../world/district/loot';
 import type { Passage, Place } from '../audio/hearing';
 import type { SoundName } from '../audio/synth';
 import { FLAME, ITEMS } from '../balance/items';
@@ -31,6 +31,8 @@ import { forecast, pressure } from '../story/forecast';
 import { Story } from '../story/Story';
 import { HOUSE, LIGHTNING, TRAVEL } from '../balance/climate';
 import { AIR, ILLNESS } from '../balance/disease';
+import { WEAR, WORN_OUT } from '../balance/crafting';
+import { Workshop, type WorkEnd } from './Workshop';
 import { People } from '../people/People';
 import { Contagion, airRoom, susceptibility, type Source } from './Contagion';
 import { EventBus } from './EventBus';
@@ -52,6 +54,8 @@ export class Run {
   readonly district: District;
   readonly player: PlayerController;
   readonly utilities: Utilities;
+  /** Making and repairing. */
+  readonly workshop: Workshop;
   readonly needs: Needs;
   readonly weather: Weather;
   /** The weather of this moment. */
@@ -102,13 +106,16 @@ export class Run {
     this.apartment = new Apartment(this.physics, materials, light, this.belongings, (at) => (districtAt(at) ? null : at));
     this.district = new District(this.physics, materials, this.belongings);
     this.district.share(this.thing('front-door') as Hinge);
-    if (!saved) { supply(this.belongings, difficulty.values, seed); stockDistrict(this.belongings, difficulty.values, seed); stockLuggage(this.belongings, difficulty.values, seed); stockGear(this.belongings, difficulty.values, seed); stockArms(this.belongings, difficulty.values, seed); stockCars(this.belongings, difficulty.values, seed); stockJugs(this.belongings); }
+    if (!saved) { supply(this.belongings, difficulty.values, seed); stockDistrict(this.belongings, difficulty.values, seed); stockLuggage(this.belongings, difficulty.values, seed); stockGear(this.belongings, difficulty.values, seed); stockArms(this.belongings, difficulty.values, seed); stockCrafts(this.belongings, difficulty.values, seed); stockCars(this.belongings, difficulty.values, seed); stockJugs(this.belongings); }
     this.story = new Story(this.clock, this.bus, this.belongings);
     this.call = new Call(this.story, this.bus);
-    const pries = () => { const tool = this.belongings.inHand; return !!tool && !!ITEMS[tool.kind].pries; };
+    const pries = () => { const tool = this.belongings.inHand; return !!tool && !!ITEMS[tool.kind].pries && tool.left !== 0; };
     for (const site of this.district.sites) for (const thing of site.things) if (isForced(thing)) {
       thing.canPry = pries;
-      thing.alert = (how) => this.bus.emit('broken', { at: thing.at.map((v, i) => v + site.origin[i]!) as unknown as Vec3, how });
+      thing.alert = (how) => {
+        if (how === 'force' && pries()) this.wearHand(WEAR.force);
+        this.bus.emit('broken', { at: thing.at.map((v, i) => v + site.origin[i]!) as unknown as Vec3, how });
+      };
     }
     this.district.lockCars(seed);
     const noise = (name: SoundName, at: Vec3, seconds?: number) => this.bus.emit('sound', { name, at, ...(seconds ? { seconds } : {}) });
@@ -126,6 +133,7 @@ export class Run {
     this.bus.on('clock:hour', () => { this.belongings.spoiling = spoiling(this.indoors); this.belongings.pass(1); takenByOthers(this.belongings, difficulty.values.lootTaken, seed, Math.floor(this.clock.totalMinutes / 60), this.here, this.district.teoOpened); });
     this.bus.on('clock:day', () => { this.today = { kcal: 0, ml: 0 }; });
     this.people = new People(this);
+    this.workshop = new Workshop(this);
     this.player = new PlayerController(this.physics, [0, 1, 2].map((i) => APARTMENT_ORIGIN[i]! + START[i]!) as unknown as Vec3);
     if (saved) {
       try { this.restore(saved); } catch (error) {
@@ -152,7 +160,7 @@ export class Run {
       needs: { health, food, water, rest, warmth, wet, stamina, winded }, sleeping: this.sleeping,
       player: { at: [x, y, z], yaw: look.yaw, pitch: look.pitch, crouch: look.crouch },
       city: { power: this.utilities.power, water: this.utilities.water, since: this.utilities.since },
-      belongings: this.belongings.save(), things: { ...this.apartment.save(), ...this.district.save() }, stocked: true, luggage: true, gear: true, jugs: true, cars: true, arms: true,
+      belongings: this.belongings.save(), things: { ...this.apartment.save(), ...this.district.save() }, stocked: true, luggage: true, gear: true, jugs: true, cars: true, arms: true, crafts: true, work: this.workshop.save(),
       story: this.story.state, weather: { ...this.noticed }, illness: this.illness.state, air: this.contagion.air, people: this.people.save(),
       bodies: this.bodies.map(({ thing, store, at, turn }) => ({ id: thing.id, rows: store.height, at, turn })),
     } satisfies RunState);
@@ -172,6 +180,8 @@ export class Run {
     if (!saved.jugs) stockJugs(this.belongings);
     // The largest things first, or they find no room.
     if (!saved.arms) stockArms(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
+    if (!saved.crafts) stockCrafts(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
+    this.workshop.restore(saved.work);
     if (!saved.cars) stockCars(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
     Object.assign(this.utilities, saved.city);
     if (!saved.city.power) { this.apartment.cutPower(); this.district.cutPower(); }
@@ -240,6 +250,7 @@ export class Run {
     this.burnCandles(away);
     this.story.passOn();
     this.people.forget();
+    this.workshop.forget();
     needs.renew();
     this.illness.renew();
     this.contagion.pass(24 * 60, this.around);
@@ -531,8 +542,36 @@ export class Run {
     const tool = this.belongings.inHand, target = thing?.strikes;
     if (!tool) return null;
     this.needs.strain(WEAPONS[tool.kind]?.tires ?? 0);
-    return thing && target ? thing.struck(damageOf(tool.kind, target), this.player) : null;
+    if (!thing || !target) return null;
+    // What is worn out still hits, but does little.
+    const damage = damageOf(tool.kind, target) * (tool.left === 0 ? WORN_OUT : 1), result = thing.struck(damage, this.player);
+    this.wearHand(WEAR.blow);
+    return result;
   }
+  private wearHand(uses: number): void { const tool = this.belongings.inHand; if (tool && this.belongings.wearOut(tool.uid, uses)) this.bus.emit('tool:worn', { kind: tool.kind }); }
+
+  /** Lets time pass with work in the hands, minute by minute. Returns how it ended, or null while it goes on. */
+  workOn(minutes: number): WorkEnd | null {
+    const { workshop, clock, needs } = this;
+    for (let left = minutes; left > 1e-9 && workshop.current; left -= 1) {
+      const step = Math.min(left, 1, workshop.toGo), had = needs.water > 0 && needs.food > 0 && needs.warmth > 0;
+      clock.advanceMinutes(step);
+      this.feelWeather();
+      this.breathe(step, 'awake');
+      this.shine(step);
+      this.burnCandles(step);
+      needs.pass(step, 'awake');
+      if (needs.died) { workshop.stop(); return 'died'; }
+      const how = workshop.work(step);
+      if (how) return how;
+      // The body comes first. What has been done stays done.
+      if (this.exhausted || (had && (needs.water <= 0 || needs.food <= 0 || needs.warmth <= 0))) { workshop.stop(); return 'needs'; }
+    }
+    return null;
+  }
+
+  /** Free places on the floor around the feet, for what does not fit in any bag. */
+  spotBeside(i: number): { at: Vec3; turn: number } { const turn = i * 1.3; return { at: this.dropSpot(turn, 0), turn }; }
 
   /** Opens the container in view, if there is one, and returns its name. */
   search(): string | null {

@@ -1,3 +1,4 @@
+import type { RecipeId, ToolWork } from '../balance/crafting';
 import type { TrustLevel, TrustReason } from '../balance/trust';
 import type { Sign } from '../player/Illness';
 import type { LevelChoice, SettingKey } from '../balance/difficulty';
@@ -80,7 +81,7 @@ export const en = {
   },
   skipOpening: 'E  Get up',
   controls: 'Controls',
-  controlList: { move: 'Move', look: 'Look around', use: 'Use', run: 'Run', crouch: 'Crouch', jump: 'Jump', bag: 'Inventory', flame: 'Light a candle, fill bottles', setDown: 'Put down what you hold', phone: 'Phone', gauges: 'Gauges', belt: 'Belt', pause: 'Pause' },
+  controlList: { move: 'Move', look: 'Look around', use: 'Use', run: 'Run', crouch: 'Crouch', jump: 'Jump', bag: 'Inventory', flame: 'Light a candle, fill bottles', setDown: 'Put down what you hold', craft: 'Make and repair', phone: 'Phone', gauges: 'Gauges', belt: 'Belt', pause: 'Pause' },
   mouse: 'Mouse',
   space: 'Space',
   orClick: 'or click',
@@ -352,7 +353,24 @@ export const en = {
     actions: { lastSleep: 'Wake up', newSurvivor: 'Go on as someone else', permadeath: 'New game' },
   },
   took: 'Taken:',
+  craft: {
+    title: 'Make and repair', open: 'Make and repair', make: 'Make', mend: 'Repair', noneWorn: 'Nothing you have with you is worn.', progress: 'Progress',
+    recipes: {
+      ragTowel: 'cloth from a towel', ragHoodie: 'cloth from a hoodie', ragJeans: 'cloth from jeans', bandage: 'bandage', scarf: 'scarf', pouch: 'waist bag', satchel: 'shoulder bag', toolBelt: 'tool belt',
+      crate: 'wooden box', uncrate: 'boards from a wooden box', nailBat: 'nailed bat',
+    } satisfies Record<RecipeId, string>,
+    repair: (name: string) => `repair the ${name}`, gives: (n: number, name: string) => `Gives ${n} pieces: ${name}.`,
+    needs: 'What it takes', parts: { nails: 'nails', tape: 'strips of tape', thread: 'lengths of thread' } as Partial<Record<ItemKind, string>>, have: (have: number, need: number) => `${need} needed, you have ${have}`,
+    tools: { blade: 'A knife', hammer: 'A hammer', saw: 'A saw' } satisfies Record<ToolWork, string>, tool: 'tool, is not used up', lacking: 'you have none that works',
+    bench: 'A workbench', here: 'you stand at it', benchWhere: 'in the caretaker\u2019s room beside the entrance',
+    time: (minutes: number) => (minutes < 60 ? `Takes ${minutes} minutes` : minutes % 60 ? `Takes ${Math.floor(minutes / 60)} h ${minutes % 60} min` : `Takes ${minutes / 60} ${minutes === 60 ? 'hour' : 'hours'}`),
+    leftOver: (minutes: number) => `${minutes} still to go`, begun: (percent: number) => `${percent}% done`, ready: 'Ready',
+    start: 'Make it', startRepair: 'Repair it', goOn: 'Go on', stop: 'Put aside', stopped: 'You put it aside. Nothing is lost.', done: 'Finished.', missing: 'Something it needs is gone.', body: 'Your body needs you first. What you did so far stays done.',
+    onCall: 'Not with a phone at your ear.', busy: 'Your hands are full.',
+  },
+  toolWorn: (name: string) => `The ${name} is worn out. It needs repair at a workbench.`,
   bag: {
+    lasts: (left: number, all: number) => (left ? `Condition ${Math.max(1, Math.round((left / all) * 100))}%` : 'Worn out: does little until it is repaired'), pickUp: 'Pick up',
     title: 'Inventory', fill: 'Fill with water', swapped: (mine: string, theirs: string) => `Swapped: ${mine} for ${theirs}.`, pack: 'Backpack', pockets: 'Pockets', close: 'Close', empty: 'Nothing selected',
     noPack: 'A backpack would hold much more.',
     help: ['Drag to move or swap,', 'to turn. Right-click to use, wear or drop.'],
@@ -428,6 +446,14 @@ export const en = {
     bleach: { name: 'bleach', about: 'Never mix it with other cleaners.' },
     cleaner: { name: 'surface cleaner', about: 'Half the shelf was gone when you bought it.' },
     toiletRoll: { name: 'toilet roll', about: 'People fought over these. It was almost funny then.' },
+    planks: { name: 'boards', about: 'Sawn pine, still smelling of resin. Good for boxes and handles.' },
+    nails: { name: 'tin of nails', about: 'All sizes, some of them straight.' },
+    cloth: { name: 'cloth', about: 'Pieces of what used to be something else.' },
+    tape: { name: 'tape', about: 'Grey, strong, and the answer to more questions than it should be.' },
+    thread: { name: 'sewing things', about: 'Three spools and a card of needles. Your grandmother would have known more stitches.' },
+    saw: { name: 'saw', about: 'A little rust along the back. The teeth are sharp.' },
+    crate: { name: 'wooden box', about: 'Boards and nails, and a gap at each end to lift it by. Put it down somewhere, then open it.' },
+    nailBat: { name: 'nailed bat', about: 'You hoped you would never make one of these.' },
     towel: { name: 'towel', about: 'Thick cotton, washed thin at the edges.' },
     batteries: { name: 'batteries', about: 'Two in a pack. You never have the size you need.' },
     candle: { name: 'candle', about: 'Lights a room where you set it down. Wind, rain and running put it out.' },

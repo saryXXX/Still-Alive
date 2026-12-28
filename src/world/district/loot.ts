@@ -125,6 +125,19 @@ export function stockArms(belongings: Belongings, values: Found, seed: number, o
   share(belongings, values, (seed ^ 0x2545f491) >>> 0, ARMS, PERHAPS_ARMS, older, true);
 }
 
+/** Boards, nails, cloth and tools to work with. Enough for the first pieces is always there. */
+const CRAFTS: readonly Supply[] = [
+  { kind: 'thread', in: 'dresser-drawer-1' }, { kind: 'tape', in: 'kitchen-drawer-1' }, { kind: 'saw', in: 'lobby-store-1' }, { kind: 'planks', count: 5, in: 'lobby-store-1' }, { kind: 'nails', in: 'lobby-store-1' },
+  { kind: 'planks', count: 3, in: 'boot-van' }, { kind: 'cloth', count: 3, in: 'dresser-drawer-3' },
+];
+const PERHAPS_CRAFTS: readonly Supply[] = [
+  { kind: 'nails', in: 'boot-van' }, { kind: 'tape', in: 'grocery-counter' }, { kind: 'tape', in: 'boot-estate' }, { kind: 'thread', in: 'luggage-4' }, { kind: 'cloth', count: 4, in: 'luggage-3' }, { kind: 'cloth', count: 2, in: 'teo-drawer-1' },
+  { kind: 'planks', count: 2, in: 'grocery-store-2' }, { kind: 'nails', in: 'grocery-counter' }, { kind: 'tape', in: 'lobby-store-1' }, { kind: 'planks', count: 2, in: 'boot-estate' }, { kind: 'hammer', in: 'boot-hatch' }, { kind: 'thread', in: 'teo-suitcase' },
+];
+export function stockCrafts(belongings: Belongings, values: Found, seed: number, older = 0): void {
+  share(belongings, values, (seed ^ 0x6a09e667) >>> 0, CRAFTS, PERHAPS_CRAFTS, older, true);
+}
+
 /** Things to fetch water in. They stand there empty. */
 const EMPTIES = [['sink-cupboard', 'jug'], ['basin-cupboard-1', 'jug'], ['sink-cupboard', 'water'], ['kitchen-cupboard-2', 'water']] as const;
 export function stockJugs(belongings: Belongings): void {
