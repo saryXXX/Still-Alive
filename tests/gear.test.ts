@@ -213,7 +213,7 @@ describe('in the city', () => {
     run.belongings.stock('pack', 'apple');
     const now = JSON.parse(JSON.stringify(run.save({ yaw: 0, pitch: 0, crouch: false }))) as RunState & Record<string, any>;
     const { 'wear-back': _, ...stores } = now.belongings.stores;
-    const { held, ...belongings } = now.belongings, { known, standing, ...people } = now.people as any, { gear, ...rest } = now;
+    const { held, ...belongings } = now.belongings, { known, standing, ...people } = now.people as any, { gear, jugs, ...rest } = now;
     for (const [id, stacks] of Object.entries(stores)) stores[id] = stacks.filter(({ kind }) => !(ITEMS[kind].worn || kind === 'torch' || kind === 'crowbar'));
     stores['body-1'] = [{ uid: belongings.nextUid, kind: 'beans', count: 1, x: 5, y: 8, turned: false }];
     const old = { ...rest, version: 8, people, belongings: { ...belongings, nextUid: belongings.nextUid + 1, stores, pack: true }, bodies: [{ id: 'body-1', at: [3, 0, 3], turn: 0, pack: true }] };
@@ -223,5 +223,41 @@ describe('in the city', () => {
     expect(kinds(again.belongings.store('body-1'))).toEqual(['backpack', 'beans']);
     expect([...again.belongings.all()].some(({ kind }) => kind === 'crowbar')).toBe(true);
     again.dispose();
+  });
+});
+
+describe('stacks and water', () => {
+  it('piles up small things and tins to ten, but nothing fresh and nothing with portions', () => {
+    for (const kind of ['painkillers', 'soap', 'bandage', 'batteries', 'beans', 'tomatoes', 'sardines'] as const) {
+      const mine = fresh(kind);
+      for (let i = 0; i < 9; i++) mine.stock('box', kind);
+      for (const { uid } of [...mine.store('box').stacks]) mine.send(uid, [mine.pockets]);
+      expect(mine.pockets.stacks.map(({ count }) => count), kind).toEqual([10]);
+    }
+    for (const kind of ['milk', 'water', 'jug', 'apple', 'tomato', 'bread', 'cheese'] as const) expect(ITEMS[kind].stack ?? 1, kind).toBe(1);
+  });
+
+  it('puts out empty jugs and bottles, and fills one or all of them at a tap', () => {
+    const { belongings } = run, empties = belongings.store('sink-cupboard').stacks.filter(({ left }) => left === 0);
+    expect(empties.map(({ kind }) => kind).sort()).toEqual(['jug', 'water']);
+    for (const { uid } of empties) expect(belongings.take(uid)).toBe(1);
+    const [jug, bottle] = ['jug', 'water'].map((kind) => empties.find((one) => one.kind === kind)!);
+    expect(belongings.refill(jug!.uid)).toBe(1500);
+    expect([jug!.left, bottle!.left]).toEqual([6, 0]);
+    expect(belongings.refill()).toBe(1000);
+    expect(belongings.canRefill).toBe(false);
+  });
+
+  it('has a tap at the bath', () => { expect(thing('bathtub-tap')).toBeDefined(); });
+
+  it('swaps a thing of mine for one in storage, and both are still there', () => {
+    const mine = fresh('water', 'beans');
+    mine.stock('pockets', 'milk'); mine.stock('pockets', 'apple');
+    for (const [a, b] of [['milk', 'water'], ['apple', 'beans']] as const) {
+      const to = mine.find(uidOf(mine, b))!.stack, spot = { x: to.x, y: to.y, turned: false };
+      expect(mine.canPlace(uidOf(mine, a), 'box', spot)).toBe(true);
+      expect(mine.place(uidOf(mine, a), 'box', spot)).toBe(1);
+    }
+    expect([kinds(mine.store('box')), kinds(mine.pockets)]).toEqual([['apple', 'milk'], ['beans', 'water']]);
   });
 });

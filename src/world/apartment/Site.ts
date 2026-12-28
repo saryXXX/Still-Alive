@@ -332,13 +332,14 @@ export abstract class Site {
     this.b.mesh(new THREE.PlaneGeometry(w, h), material, f.at(0, at[1], 0.0235), [0, turn, 0]);
   }
 
-  protected books(f: Frame, u0: number, u1: number, y: number, w0: number, seed: number): void {
+  protected books(f: Frame, u0: number, u1: number, y: number, w0: number, seed: number, room = 1): void {
     const colours = ['#7b3b32', '#2f4a55', '#c2a35d', '#55603f', '#d6cdb9', '#38343c', '#9c6b45', '#6c7f86', '#a8453a', '#e0d8c5'];
     let u = u0, i = seed;
+    // `room` is the height up to the next board. Taller books would come out of it.
     while (u < u1 - 0.05) {
       i++;
       const r = (Math.sin(i * 91.7) + 1) / 2;
-      const thick = 0.016 + r * 0.032, high = 0.17 + ((i * 37) % 10) * 0.009, deep = 0.12 + ((i * 53) % 7) * 0.009;
+      const thick = 0.016 + r * 0.032, high = Math.min(0.17 + ((i * 37) % 10) * 0.009, room - 0.012 - ((i * 37) % 10) * 0.003), deep = 0.12 + ((i * 53) % 7) * 0.009;
       f.box(matte(colours[(i * 7) % colours.length]!), [u, y, w0], [u + thick, y + high, w0 + deep], { round: 0.003, touch: false });
       u += thick + 0.0015;
       if (i % 9 === 0) u += 0.07;

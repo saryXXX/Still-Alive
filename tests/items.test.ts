@@ -140,7 +140,7 @@ describe('reaching items', () => {
 });
 
 it('counts what was eaten today and starts again at midnight', () => {
-  const uid = [...run.belongings.all()].find((s) => s.kind === 'water')!.uid;
+  const uid = [...run.belongings.all()].find((s) => s.kind === 'water' && s.left! > 0)!.uid;
   let heard = 0;
   run.bus.on('player:meal', ({ ml }) => { heard += ml; });
   run.consume(uid);

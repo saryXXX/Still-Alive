@@ -42,7 +42,8 @@ export class PlayerController {
   /** Whether steps are climbed now. Not from a jump until there is a real floor below again: from an edge, nobody climbs or jumps on. */
   private steps = true;
   /** Pulling themselves up onto something. The hands need to know how far that is, 0 to 1. */
-  climbing: { readonly from: Vec3; readonly to: Vec3; readonly seconds: number; time: number } | null = null;
+  /** `edge` is where the hands take hold, and `yaw` where they reach. */
+  climbing: { readonly from: Vec3; readonly to: Vec3; readonly edge: Vec3; readonly apart: number; readonly yaw: number; readonly seconds: number; time: number } | null = null;
   /** Metres that were climbed when the feet are up there, only in that moment. */
   climbed = 0;
   /** Height of the last floor. A jump does not make the arms any longer. */
@@ -138,7 +139,19 @@ export class PlayerController {
       // Up first, then over the edge: nothing may be in the way of the body on either part.
       const free = [[x, y + rise / 2, z], [x, high, z], [(x + X) / 2, high, (z + Z) / 2], [X, high, Z]].every((at) => this.fits(at as unknown as Vec3));
       if (!free) continue;
-      this.climbing = { from: [x, y, z], to: [X, high, Z], seconds: (seconds.base + seconds.perMetre * rise) / Math.min(1, Math.max(0.55, pace)), time: 0 };
+      // The hands go to the edge itself. On a car the roof begins further back than the door.
+      let brink = far;
+      while (brink > near + 0.03) {
+        const next = physics.floorBelow([x + way[0] * (brink - 0.03), top + 0.02, z + way[1] * (brink - 0.03)], most - least);
+        if (next === null || next < floor - 0.08) break;
+        brink -= 0.03;
+      }
+      // Well onto high things: the roof of a car is rounded and narrower than its solid shape.
+      brink = Math.min(far, brink + (rise > 1 ? 0.2 : 0.05));
+      // As far apart as shoulders, or as narrow as the thing is.
+      const under = (side: number) => physics.floorBelow([x + way[0] * brink - way[1] * side, top + 0.02, z + way[1] * brink + way[0] * side], most - least);
+      const apart = [0.19, 0.15, 0.11].find((wide) => [-wide, wide].every((side) => Math.abs((under(side) ?? -Infinity) - floor) < 0.12)) ?? 0.075;
+      this.climbing = { from: [x, y, z], to: [X, high, Z], edge: [x + way[0] * brink, floor, z + way[1] * brink], apart, yaw, seconds: (seconds.base + seconds.perMetre * rise) / Math.min(1, Math.max(0.55, pace)), time: 0 };
       this.wantsJump = 0;
       this.jumpHeld = true;
       this.airborne = this.leapt = false;

@@ -1,4 +1,13 @@
 # Changelog
+## 0.21.1 (2026-12-28)
+From the user's play test, three pictures:
+- Swapping two things no longer looks as if one vanished. Nothing was lost: a sign covered small things under the mouse, and nobody saw where the other one went. The sign is small and in the corner, the other thing flies to its new place, and a line says what was swapped.
+- The pan is held by its handle.
+- Climbing: both hands reach for the edge, press the body up and let go, and the eyes look down at them. On narrow things the hands are closer together. A tool in the hand is lowered meanwhile.
+- Painkillers, soap, bandages, batteries, candles, matches, toilet paper and tins stack up to 10. Fresh food, milk, bottles and jugs do not.
+- Water jugs, and empty jugs and bottles in the flat to fill. The bath has a tap. At any tap F fills everything, a right click in the inventory only one thing.
+- The scarf looks like a scarf: a knitted loop with stripes and fringes.
+- The books in the bedside table are low enough and no longer come out of the drawer.
 ## 0.21.0 (2026-12-28)
 Asked for by the user after 0.20.0:
 - Climbing: jump towards a car, a suitcase, a crate or a wall up to 1.5 m and you pull yourself up. Cars have their real shape: bonnet, roof and boot can be stood on.

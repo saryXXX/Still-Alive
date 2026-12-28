@@ -215,7 +215,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
       button.title = `${place === storage ? en.bag.sendHint.take : en.bag.sendHint.store}: ${en.items[stack.kind].name}`;
       button.append(el('span', { className: 'across' }, sign('swap')));
       button.addEventListener('click', (event) => transfer(stack.uid, event.shiftKey ? Infinity : 1));
-      button.addEventListener('pointerenter', () => { clearTimeout(hover); if (!menu && !drag) hover = window.setTimeout(() => { if (belongings.find(stack.uid) && button.isConnected) select(stack.uid); }, 70); });
+      button.addEventListener('pointerenter', () => { clearTimeout(hover); if (!menu && !drag) hover = window.setTimeout(() => { if (belongings.find(stack.uid) && button.isConnected) select(stack.uid, false); }, 70); });
       button.addEventListener('pointerleave', () => clearTimeout(hover));
       button.addEventListener('focus', () => { if (!menu && selected !== stack.uid && button.matches(':focus-visible')) select(stack.uid); });
     } else {
@@ -227,9 +227,10 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
     return button;
   }
 
-  function select(uid: number): void {
+  function select(uid: number, quiet = true): void {
     selected = uid;
-    say('');
+    // Only passing over a thing does not wipe away what was just said.
+    if (quiet) say('');
     for (const other of element.querySelectorAll<HTMLElement>('.tile[data-uid]')) { other.ariaPressed = String(Number(other.dataset.uid) === uid);  }
     drawDetail();
   }
@@ -277,6 +278,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
     const { stack, place } = found, info = infoOf(stack), { bag } = en, carried = belongings.isCarried(place), onBelt = place === belongings.belt.id, onBody = place.startsWith('wear-');
     const deeds: (Deed | string | null | boolean | undefined)[] = [
       (info.food || info.drink) && { label: info.drink ? bag.drink : bag.eat, act: () => { void consume(uid); } },
+      info.empty !== undefined && !!info.drink && carried && stack.left! < info.portions! && run.canFill && { label: bag.fill, act: () => { const ml = run.fill(uid); say(ml ? en.filled((ml / 1000).toFixed(2)) : en.refusals.tooHeavy); } },
       info.worn && !onBody && { label: bag.wear, act: () => settle(belongings.wear(uid)) },
       onBody && { label: bag.takeOff, act: () => settle(belongings.takeOff(uid)) },
       info.tool && (belongings.inHand?.uid === uid ? { label: bag.fromHand, act: () => { belongings.hold(null); say(''); } } : { label: bag.toHand, act: () => takeInHand(uid) }),
@@ -467,7 +469,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
       if (e.type === 'pointercancel' || !belongings.find(uid)) return;
       if (target === 'body') settle(belongings.wear(uid));
       else if (target === 'hand') takeInHand(uid);
-      else if (target) settle(belongings.place(uid, target.place, target.spot));
+      else if (target) exchange(uid, target.place, target.spot);
       else if (!document.elementFromPoint(x, y)?.closest('.bag')) putDown(uid);
       draw();
     };
@@ -520,6 +522,17 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
     grid.append(mark);
     // Letting go on a refused place explains why and leaves the item where it was.
     drag.target = { place: store.id, spot };
+  }
+
+  /** Puts it there. When two things change places, the other one is seen to go, and it is said. */
+  function exchange(uid: number, place: string, spot: Spot): void {
+    const { stack } = belongings.find(uid)!, others = [...under(belongings.store(place), stack.kind, spot)].filter((one) => one.uid !== uid), other = others.length === 1 ? others[0]! : null;
+    const from = other && tileOf(other.uid)?.getBoundingClientRect(), was = other && { place, x: other.x, y: other.y };
+    settle(belongings.place(uid, place, spot));
+    const now = other && belongings.find(other.uid);
+    if (!was || !now || (now.place === was.place && now.stack.x === was.x && now.stack.y === was.y)) return;
+    say(en.bag.swapped(en.items[stack.kind].name, en.items[now.stack.kind].name));
+    if (from) requestAnimationFrame(() => fly(now.stack, from, now.stack.uid));
   }
 
   function clearAim(): void {

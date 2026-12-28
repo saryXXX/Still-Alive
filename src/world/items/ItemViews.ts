@@ -135,13 +135,14 @@ export class ItemViews {
 
   private lay(stack: Stack, at: Vec3, turn: number): View {
     const [w, h, d] = LOOKS[stack.kind].size;
-    const group = this.pile(stack.kind, stack.count);
+    // Nobody builds towers of soap: a few stand for all of them.
+    const count = Math.min(stack.count, 3), group = this.pile(stack.kind, count);
     group.position.set(...at);
     group.rotation.y = turn;
     this.b.root.add(group);
     // A generous box, so small things are easy to point at.
     const c = Math.abs(Math.cos(turn)), s = Math.abs(Math.sin(turn));
-    return this.view(stack, GROUND, group, group, at, [w * c + d * s, h * stack.count, w * s + d * c], null);
+    return this.view(stack, GROUND, group, group, at, [w * c + d * s, h * count, w * s + d * c], null);
   }
 
   private stand(stack: Stack, store: Store, shelves: Shelf[]): View {

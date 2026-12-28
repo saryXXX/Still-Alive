@@ -341,7 +341,7 @@ export class Apartment extends Site {
     n.solid([0, 0, 0], [0.46, 0.5, 0.42]);
     const bedside = n.drawer('bedside-drawer', wood(WALNUT), wood(PINE), [0.02, 0.3], [0.44, 0.48], 0.4, { travel: 0.26 });
     this.storage(bedside, 4, 2, [n.shelf([0.065, 0.336, 0.075], [0.395, 0.39], 0.1, bedside.part)]);
-    this.books(n, 0.05, 0.3, 0.14, 0.14, 4);
+    this.books(n, 0.05, 0.3, 0.14, 0.14, 4, 0.16);
     b.tube('gloss', '#7f9390', [0.17, 0.515, 1.16], 0.03, 0.06, 0.065, { touch: false });
     b.ball('gloss', '#7f9390', [0.17, 0.6, 1.16], [0.055, 0.075, 0.055]);
     const shade = lit(new THREE.MeshStandardMaterial({ color: '#e8d9bd', emissive: '#ffb873', side: THREE.DoubleSide, roughness: 0.95 }), this.light);
@@ -749,6 +749,12 @@ export class Apartment extends Site {
     t.solid([0, 0, 0], [1.7, 0.57, 0.73]);
     b.tube('metal', '#c4c5c2', [0.07, 0.72, 6.63], 0.05, 0.012, 0.012, { turn: [0, 0, Math.PI / 2], touch: false });
     b.box('metal', '#c4c5c2', [0.01, 0.7, 6.57], [0.05, 0.74, 6.69], { round: 0.01, touch: false });
+
+    // The spout reaches out over the water.
+    b.tube('metal', '#c4c5c2', [0.12, 0.72, 6.63], 0.1, 0.012, 0.012, { turn: [0, 0, Math.PI / 2], touch: false });
+    b.tube('metal', '#c4c5c2', [0.168, 0.707, 6.63], 0.036, 0.011, 0.012, { touch: false });
+    for (const z of [6.585, 6.675]) b.tube('metal', '#c4c5c2', [0.065, 0.72, z], 0.03, 0.016, 0.016, { turn: [0, 0, Math.PI / 2], touch: false });
+    this.tap('bathtub-tap', [0.168, 0.688, 6.63], 0.323, [[0.01, 0.64, 6.54], [0.2, 0.77, 6.72]]);
 
     // Toilet on the west wall.
     b.box('gloss', w, [0.01, 0.4, 5.32], [0.19, 0.8, 5.7], { round: 0.03 });

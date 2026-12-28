@@ -179,7 +179,9 @@ export class Game {
     this.input.onBelt = (place) => this.takeTool(() => this.run!.belongings.hold(place));
     this.input.onNextTool = (step) => this.takeTool(() => this.run!.belongings.holdNext(step));
     this.input.onFill = () => {
-      const ml = this.run?.fill();
+      const { run, meal } = this;
+      if (run?.canFill && !this.reducedMotion.matches) meal?.reach('hold', run.focusDistance, () => null);
+      const ml = run?.fill();
       if (ml) this.runView?.say(en.filled((ml / 1000).toFixed(2)));
     };
     this.input.onLockChange = (locked) => {
@@ -610,6 +612,17 @@ export class Game {
     if (!call.active) meal.putAway();
   }
 
+  /** The hands on the edge while the player climbs, as the eyes see it now. */
+  private grab(run: Run, seconds: number): void {
+    const { eyes, meal } = this, { climbing, position, eyeHeight } = run.player;
+    if (!climbing) { this.grabbing = false; return meal?.climb(null, seconds); }
+    if (!this.grabbing) { this.grabbing = true; run.bus.emit('sound', { name: 'cloth', at: null, gain: 0.55 }); }
+    const { edge, apart, yaw, time } = climbing, back = eyes.quaternion.clone().invert(), aside = [Math.cos(yaw), -Math.sin(yaw)] as const;
+    const at = [-apart, apart].map((side) => new THREE.Vector3(edge[0] - position.x + aside[0] * side, edge[1] - position.y - eyeHeight, edge[2] - position.z + aside[1] * side).add(this.now).sub(eyes.position).applyQuaternion(back));
+    meal?.climb({ at: [at[0]!, at[1]!], turn: back.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw)), done: time, below: Math.atan2(position.y + eyeHeight - edge[1], Math.max(0.25, Math.hypot(edge[0] - position.x, edge[2] - position.z))) + this.input.pitch }, seconds);
+  }
+  private grabbing = false;
+
   private takeTool(change: () => unknown): void {
     const { run, meal } = this;
     if (!run || meal?.busy || run.sleeping) return;
@@ -912,6 +925,7 @@ export class Game {
     if (Math.abs(view - eyes.fov) > 0.01) { eyes.fov = view; eyes.updateProjectionMatrix(); }
     this.body?.refresh(passed, eyes.position, yaw, this.blend, this.meal?.handsSeen ?? { left: false, right: false }, !this.opening);
     this.carry(run);
+    if (!this.paused) this.grab(run, passed);
     if (this.opening) this.lookFromBed();
     this.audio.listen(eyes.position.toArray(), eyes.rotation.y, eyes.rotation.x);
     backdrop.follow(eyes, seconds);

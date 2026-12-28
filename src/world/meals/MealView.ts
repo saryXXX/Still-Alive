@@ -54,6 +54,7 @@ const ready = (pose: Pose): Pose => ({ ...pose, bend: pose.bend.map((v, i) => (i
 const TIPPED: Partial<Record<ItemKind, { like: 'round' | 'square'; hand: number; radius: number; aside: number; top?: Vec3 }>> = {
   water: { like: 'round', hand: 0.095, radius: 0.037, aside: 0 },
   milk: { like: 'square', hand: 0.1, radius: 0.037, aside: 0.012 },
+  jug: { like: 'round', hand: 0.1, radius: 0.046, aside: 0 },
   canister: { like: 'round', hand: 0.13, radius: 0.044, aside: 0.036, top: [0.036, 0.27, 0] },
   cereal: { like: 'square', hand: 0.12, radius: 0.031, aside: 0.055 },
   peas: { like: 'square', hand: 0.09, radius: 0.031, aside: 0.04 },
@@ -83,12 +84,12 @@ interface Rigged { arm: Arm; group: THREE.Group; hand: Hand; }
 /** Moment at which a reaching hand arrives. */
 export const TOUCHED = 0.17;
 /** How each tool lies in the hand: thickness of its handle, the middle of the grip on it, and where the hand holds it. */
-interface Carried { radius: number; grip: Vec3; at: Vec3; turn: Vec3; }
+interface Carried { radius: number; grip: Vec3; at: Vec3; turn: Vec3; /** Its handle points ahead when it lies there. */ back?: true; }
 const CARRIED: Partial<Record<ItemKind, Carried>> = {
   torch: { radius: 0.0165, grip: [0, 0.025, 0.035], at: [0.185, -0.17, -0.36], turn: [-1.42, 0.06, 0.05] },
   crowbar: { radius: 0.0095, grip: [-0.007, 0.012, 0.13], at: [0.2, -0.2, -0.38], turn: [-0.62, 0.15, 0.2] },
   knife: { radius: 0.0095, grip: [0.0005, 0.008, 0.088], at: [0.19, -0.18, -0.36], turn: [-0.85, 0.1, 0.22] },
-  pan: { radius: 0.0135, grip: [0, 0.03, 0.2], at: [0.21, -0.22, -0.4], turn: [-0.6, 0.1, 0.25] },
+  pan: { radius: 0.0095, grip: [0, 0.04, 0.13], at: [0.2, -0.2, -0.38], turn: [-0.95, 0.25, 0.3], back: true },
   opener: { radius: 0.0095, grip: [0, 0.01, 0.04], at: [0.19, -0.17, -0.35], turn: [-0.9, 0.1, 0.2] },
 };
 export const canCarry = (kind: ItemKind): boolean => kind in CARRIED;
@@ -103,6 +104,13 @@ export class MealView {
   /** Both fists, seen while running. */
   private readonly fists = new THREE.Group();
   private runners: Rigged[] = [];
+  /** Both hands on the edge of something that is climbed. */
+  private readonly ledge = new THREE.Group();
+  private pullers: Rigged[] = [];
+  /** Where the edge is for each hand as the eyes see it, how far the climb is, 0 to 1, and how much the hands are there. */
+  private edge: { at: readonly [THREE.Vector3, THREE.Vector3]; turn: THREE.Quaternion; done: number; below: number } | null = null;
+  private gripped = 0;
+  private leaning = 0;
   /** The tool in the hand while it does nothing else. */
   private readonly tool = new THREE.Group();
   private carried: { kind: ItemKind; rigged: Rigged } | null = null;
@@ -131,8 +139,8 @@ export class MealView {
   ) {
     this.rig.visible = false;
     this.rig.matrixAutoUpdate = false;
-    this.rig.add(this.held, this.fists, this.tool);
-    this.fists.visible = this.tool.visible = false;
+    this.rig.add(this.held, this.fists, this.tool, this.ledge);
+    this.fists.visible = this.tool.visible = this.ledge.visible = false;
     scene.add(this.rig);
   }
 
@@ -141,19 +149,37 @@ export class MealView {
 
   /** Which hands are in front of the eyes. */
   get handsSeen(): { left: boolean; right: boolean } {
-    const arms = this.act?.arms ?? [], fists = this.fists.visible;
+    const arms = this.act?.arms ?? [], fists = this.fists.visible || this.ledge.visible;
     return { left: fists || arms.some(({ left }) => left), right: fists || this.tool.visible || arms.some(({ left }) => !left) };
   }
   /** The tool is up and pointing ahead. */
   get aiming(): number { return this.carried && this.tool.visible ? this.raised : 0; }
 
+  /**
+   * Every picture: the edge that is climbed, or null. Both hands reach for it, press the body up, and let go when it is below.
+   * `below` is how far under the middle of the view the edge lies, in radians, before the head leans over.
+   */
+  climb(edge: { at: readonly [THREE.Vector3, THREE.Vector3]; turn: THREE.Quaternion; done: number; below: number } | null, seconds: number): void {
+    if (this.calm()) edge = null;
+    if (edge) this.edge = edge;
+    const there = edge && edge.done < 0.74 && !this.busy;
+    this.leaning += ((there ? Math.max(0, Math.min(0.62, edge!.below - 0.36)) : 0) - this.leaning) * (1 - Math.exp(-(there ? 13 : 6) * seconds));
+    this.gripped = Math.max(0, Math.min(1, this.gripped + (there ? seconds / 0.11 : -seconds / 0.2)));
+    if (this.gripped > 0 && !this.pullers.length) {
+      this.pullers = [false, true].map((left) => this.build({ left, hold: grasp('reach'), props: [], keys: [] }, this.ledge));
+      this.ledge.traverse((child) => child.layers.set(LAYER));
+    }
+    this.ledge.visible = this.gripped > 0 && this.edge !== null;
+    if (this.ledge.visible) this.fists.visible = false;
+    this.rig.visible = this.ledge.visible || this.tool.visible || this.fists.visible || this.act !== null;
+  }
   /** What should be in the hand. It is raised and lowered by itself, and stays down while the hands eat or hold the phone. */
   carry(kind: ItemKind | null): void { this.wanted = kind && canCarry(kind) ? kind : null; }
   /** Puts weight behind the tool, as for a lock that will not give. */
   heave(): void { if (this.carried && !this.calm()) this.heaving = 0; }
 
   private moveTool(seconds: number): void {
-    const up = this.carried && this.carried.kind === this.wanted && !this.busy;
+    const up = this.carried && this.carried.kind === this.wanted && !this.busy && !this.ledge.visible;
     this.heaving = Math.min(HEAVE, this.heaving + seconds);
     this.raised = this.calm() ? Number(!!up) : Math.max(0, Math.min(1, this.raised + (up ? 1 : -1) * (seconds / RAISE)));
     if (this.raised === 0 && this.carried?.kind !== (this.wanted ?? undefined)) {
@@ -162,13 +188,14 @@ export class MealView {
       if (this.wanted) this.takeUp(this.wanted);
     }
     this.tool.visible = !!this.carried && this.raised > 0;
-    this.rig.visible = this.tool.visible || this.fists.visible || this.act !== null;
+    this.rig.visible = this.tool.visible || this.fists.visible || this.ledge.visible || this.act !== null;
   }
 
   private takeUp(kind: ItemKind): void {
-    const { radius, grip } = CARRIED[kind]!, object = this.items.special(`held ${kind}`, kind), turned = new THREE.Group();
+    const { radius, grip, back } = CARRIED[kind]!, object = this.items.special(`held ${kind}`, kind), turned = new THREE.Group();
     // Tools lie along the ground with their far end ahead. In a fist that end is on the side of the thumb.
     object.position.set(-grip[0], -grip[1], -grip[2]);
+    if (back) object.rotation.y = Math.PI;
     turned.rotation.x = Math.PI / 2;
     turned.add(object);
     this.carried = { kind, rigged: this.build({ hold: grasp('haft', radius), props: [{ object: turned }], keys: [] }, this.tool) };
@@ -243,13 +270,13 @@ export class MealView {
   swing(steps: number, amount: number): void {
     this.pump = { steps, amount: this.act || this.calm() ? 0 : amount };
     // With a tool in the hand the arms stay where they are.
-    const seen = this.pump.amount > 0.03 && !this.wanted && !this.carried;
+    const seen = this.pump.amount > 0.03 && !this.wanted && !this.carried && !this.ledge.visible;
     if (seen && !this.runners.length) {
       this.runners = [false, true].map((left) => this.build({ left, hold: grasp('fist'), props: [], keys: [] }, this.fists));
       this.fists.traverse((child) => child.layers.set(LAYER));
     }
     this.fists.visible = seen;
-    this.rig.visible = seen || this.tool.visible || this.act !== null;
+    this.rig.visible = seen || this.tool.visible || this.ledge.visible || this.act !== null;
   }
 
   /** Tells the hands how large the page is. */
@@ -310,7 +337,7 @@ export class MealView {
     this.phoneUse = null;
     this.held.clear();
     this.arms = [];
-    this.rig.visible = this.tool.visible;
+    this.rig.visible = this.tool.visible || this.ledge.visible;
   }
 
   update(seconds: number): void {
@@ -333,9 +360,11 @@ export class MealView {
 
   /** How far the head tips back now, in radians. */
   get headTilt(): number {
-    if (!this.act || this.calm()) return 0;
+    // Climbing, the eyes follow the hands down to the edge.
+    const down = this.calm() ? 0 : -this.leaning;
+    if (!this.act || this.calm()) return down;
     const { nods, lean } = this.act;
-    let tilt = 0;
+    let tilt = down;
     for (const at of nods) {
       const t = (this.time - at) / 0.34;
       if (t > 0 && t < 1) tilt -= Math.sin(t * Math.PI) * 0.016;
@@ -389,6 +418,18 @@ export class MealView {
       runner.group.position.set(side * (0.215 - 0.03 * way), up + 0.055 * way * amount, -0.31 - 0.085 * way * amount);
       runner.group.rotation.set(0.25 + 0.35 * way * amount, side * 0.3, side * -0.12);
       this.bend(runner);
+    }
+    if (this.ledge.visible && this.edge) for (const puller of this.pullers) {
+      const { at, turn, done } = this.edge, side = puller.arm.left ? -1 : 1, on = smooth(this.gripped), to = at[puller.arm.left ? 0 : 1].clone();
+      // An edge far below the eyes would never be seen: the hands stay just inside the view.
+      to.z = Math.min(to.z, -0.36);
+      to.y = Math.max(to.y, 0.56 * to.z);
+      // The weight comes onto them: a little deeper, and the wrists fold back.
+      const press = Math.sin(Math.PI * Math.min(1, done / 0.8));
+      to.y -= 0.012 * press;
+      puller.group.position.set(side * 0.24, -0.5, -0.24).lerp(to, on);
+      puller.group.quaternion.setFromEuler(new THREE.Euler(-0.6, side * 0.1, 0)).slerp(turn.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1 + 0.22 * press, side * 0.16, side * -0.06))), on);
+      this.bend(puller);
     }
     if (this.carried && this.tool.visible) {
       const { kind, rigged } = this.carried, { at, turn } = CARRIED[kind]!, down = 1 - smooth(this.raised), sway = Math.sin(steps * Math.PI) * (0.006 + 0.02 * amount);
@@ -446,7 +487,7 @@ export class MealView {
 
   private tip(kind: ItemKind): Act {
     const { like, hand, radius, aside, top } = TIPPED[kind]!;
-    const height = kind === 'water' ? 0.24 : kind === 'cereal' ? 0.27 : kind === 'peas' ? 0.2 : boundsOf(kind as ModelName).max[1]!;
+    const height = kind === 'water' || kind === 'jug' ? 0.24 : kind === 'cereal' ? 0.27 : kind === 'peas' ? 0.2 : boundsOf(kind as ModelName).max[1]!;
     const local: Vec3 = top ? [top[0] - aside, top[1] - hand, top[2]] : [-aside, height - hand, 0];
     const object = this.items.special(`held ${kind}`, kind === 'water' ? 'open' : kind);
     object.position.set(-aside, -hand, 0);

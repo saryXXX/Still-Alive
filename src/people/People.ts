@@ -19,7 +19,7 @@ const PRESENTS: readonly ItemKind[] = ['beans', 'bandage', 'water', 'batteries',
 
 /** Items that help with each wish, the most fitting first. */
 const HELPS: Record<Wish, readonly ItemKind[]> = {
-  water: ['water', 'canister'], medicine: ['painkillers'],
+  water: ['water', 'jug', 'canister'], medicine: ['painkillers'],
   food: ['pear', 'apple', 'orange', 'tomato', 'pepper', 'carrot', 'sardines', 'bread', 'crackers', 'beans', 'tomatoes', 'jerky', 'chocolate', 'apricots', 'cereal', 'cheese', 'jam'],
 };
 

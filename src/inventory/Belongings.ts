@@ -492,12 +492,12 @@ export class Belongings {
     return left <= cold * rate ? left / rate : cold + (left - cold * rate) / spoiling;
   }
 
-  /** Fills carried bottles and canisters, as far as the player can carry the weight. Returns millilitres. */
-  refill(): number {
+  /** Fills carried bottles, jugs and canisters, or only one of them, as far as the player can carry the weight. Returns millilitres. */
+  refill(only?: number): number {
     let ml = 0;
     for (const store of this.carried) for (const stack of store.stacks) {
       const { drink, portions = 0, empty, weight } = infoOf(stack);
-      if (!drink || empty === undefined) continue;
+      if (!drink || empty === undefined || (only !== undefined && stack.uid !== only)) continue;
       const each = (weight - empty) / portions;
       const add = Math.min(portions - stack.left!, Math.floor((this.most - this.weight + 1e-9) / each));
       if (add < 1) continue;

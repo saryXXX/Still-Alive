@@ -192,6 +192,18 @@ export const LOOKS: Record<ItemKind, Look> = {
     },
   },
   apple: fruit('#a8402f', [0.037, 0.034, 0.037], true), orange: fruit('#cf7d26', [0.038, 0.037, 0.038], false),
+  jug: {
+    size: [0.15, 0.255, 0.1],
+    build: (b) => {
+      const outline = [[0, 0], [0.04, 0], [0.044, 0.006], [0.046, 0.05], [0.043, 0.13], [0.039, 0.19], [0.043, 0.24], [0.04, 0.24], [0.036, 0.19]].map(([x, y]) => new THREE.Vector2(x, y));
+      b.shape('gloss', '#8fb3a6', new THREE.LatheGeometry(outline, 36), [0, 0, 0]);
+      b.tube('gloss', '#e9ece6', [0, 0.241, 0], 0.012, 0.0425, 0.0445, { touch: false, segments: 36 });
+      b.box('gloss', '#e9ece6', [-0.01, 0.238, -0.056], [0.01, 0.247, -0.03], { round: 0.004, touch: false });
+      const handle = new THREE.CatmullRomCurve3([[-0.036, 0.215, 0], [-0.075, 0.21, 0], [-0.084, 0.15, 0], [-0.07, 0.085, 0], [-0.04, 0.075, 0]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+      b.shape('gloss', '#8fb3a6', new THREE.TubeGeometry(handle, 28, 0.0065, 10), [0, 0, 0]);
+      for (const y of [0.06, 0.1, 0.14]) b.tube('gloss', '#6f978a', [0, y, 0], 0.0015, 0.0462, 0.0466, { touch: false, segments: 36 });
+    },
+  },
   water: {
     size: [0.076, 0.26, 0.076],
     build: (b, label, open) => {
@@ -316,7 +328,30 @@ export const LOOKS: Record<ItemKind, Look> = {
       ring(b, 'cloth', '#2b2e33', [0, 0.075, -0.012], 0.06, 0.005, [Math.PI / 2, 0, Math.PI], Math.PI);
     },
   },
-  scarf: folded([0.25, 0.06, 0.13], ['#8a3b33', '#93443a', '#8a3b33'], (b) => { for (const z of [-0.04, -0.01, 0.02]) bar(b, 'wool', '#d8c7a4', [-0.123, 0.058, z], [0.121, 0.0625, z + 0.009], 0.002); for (let i = 0; i < 12; i++) bar(b, 'wool', '#8a3b33', [-0.12 + i * 0.021, 0.002, 0.06], [-0.114 + i * 0.021, 0.008, 0.088], 0.002); }, 'wool'),
+  scarf: {
+    size: [0.3, 0.07, 0.15], above: true,
+    build: (b) => {
+      // Laid in a loose loop, with both ends and their fringes beside each other.
+      const red = '#8a3b33', cream = '#d8c7a4', flat = 0.42;
+      const strip = (points: Vec3[], radius: number, colour: string) => {
+        const way = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y / flat, z)));
+        const shape = new THREE.TubeGeometry(way, points.length * 8, radius, 12, false), p = shape.attributes.position as THREE.BufferAttribute;
+        // Knitted ribs run along it.
+        for (let i = 0; i < p.count; i++) { const rib = 1 + 0.05 * Math.sin((i % 13) * Math.PI); p.setXYZ(i, p.getX(i) * rib, p.getY(i) * flat, p.getZ(i)); }
+        shape.computeVertexNormals();
+        b.shape('wool', colour, shape, [0, 0, 0]);
+      };
+      const loop = Array.from({ length: 15 }, (_, i): Vec3 => { const a = 0.5 + (i / 14) * Math.PI * 2.05; return [-0.075 + 0.05 * Math.cos(a), 0.014 + i * 0.0016, 0.044 * Math.sin(a)]; });
+      strip(loop, 0.027, red);
+      for (const [z, y, long] of [[-0.036, 0.016, 0.128], [0.03, 0.02, 0.112]] as const) {
+        const at = (u: number): Vec3 => [-0.03 + (long + 0.03) * u, y, z * (0.75 + 0.25 * u) + 0.004 * Math.sin(u * 5)];
+        strip([at(0), at(0.25), at(0.5), at(0.75), at(1)], 0.026, red);
+        for (const [from, to] of [[0.55, 0.62], [0.7, 0.77], [0.85, 0.92]] as const) strip([at(from), at((from + to) / 2), at(to)], 0.0272, cream);
+        const [x, , w] = at(1);
+        for (let i = 0; i < 9; i++) { const v = -0.022 + i * 0.0055; roll(b, 'wool', i % 2 ? cream : red, [x + 0.012, 0.006, w + v], 0.028, 0.0019, 0.0024, [0, 0.1 * Math.sin(i * 2.3), Math.PI / 2]); }
+      }
+    },
+  },
   raincoat: folded([0.28, 0.06, 0.26], ['#c99a1e', '#d6a728', '#d9ac2e'], (b) => { bar(b, 'gloss', '#b98c18', [-0.07, 0.058, -0.125], [0.07, 0.076, -0.05], 0.012); bar(b, 'gloss', '#b98c18', [-0.008, 0.06, -0.05], [0.008, 0.065, 0.12]); for (let i = 0; i < 4; i++) roll(b, 'metal', '#c9cac6', [0, 0.0665, -0.03 + i * 0.042], 0.003, 0.006); }, 'gloss'),
   winterJacket: folded([0.36, 0.14, 0.34], ['#26344a', '#2a3950'], (b) => {
     for (let i = 0; i < 5; i++) b.box('wool', i % 2 ? '#2c3c55' : '#304059', [-0.172, 0.122, -0.16 + i * 0.066], [0.17, 0.153, -0.1 + i * 0.066], { round: 0.014, touch: false });

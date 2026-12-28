@@ -9,7 +9,7 @@ import type { Vec3 } from '../physics/Physics';
 import { GOAL_IDS, type StoryState } from '../story/Story';
 
 /** Raise this when the shape of `RunState` changes, and add the step from the old version to MIGRATIONS. */
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 export interface BelongingsState {
   nextUid: number;
@@ -48,6 +48,8 @@ export interface RunState {
   luggage: boolean;
   /** The same for clothes, bags and tools. */
   gear: boolean;
+  /** Whether empty jugs and bottles have been put out. */
+  jugs: boolean;
   story: StoryState;
   /** Spells of weather the player has noticed: the one around them, and the last one they saw coming. The weather itself follows from the seed. */
   weather: { seen: number; told: number };
@@ -91,6 +93,8 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
     });
     return { ...old, version: 9, belongings: { ...kept, stores, nextUid: next, held: null }, bodies, gear: false, people: { ...(old.people as object), known: [], standing: 0 } };
   },
+  // In version 9 there was nothing empty to fill.
+  9: (old) => ({ ...old, version: 10, jugs: false }),
 };
 
 type Check = (value: unknown, path: string) => void;
@@ -131,7 +135,7 @@ const state = shape({
   player: shape({ at: point, yaw: number(), pitch: number(-1.6, 1.6), crouch: flag }),
   city: shape({ power: flag, water: flag }),
   belongings: shape({ nextUid: whole(1), unpowered: maybe(number(0)), held: maybe(whole(0, 11)), stores: each(list(stack)), loose: list(shape({ stack, at: point, turn: number() })) }),
-  things: each(number()), stocked: flag, luggage: flag, gear: flag,
+  things: each(number()), stocked: flag, luggage: flag, gear: flag, jugs: flag,
   story: shape({ read: whole(), plan: maybe(oneOf(['stay', 'leave'])), plannedAt: number(0), calledAt: maybe(number(0)), phone: flag, reached: list(oneOf(GOAL_IDS)), guided: flag }),
   weather: shape({ seen: whole(-1), told: whole(-1) }),
   illness: shape({ luck: number(), stage: maybe(number(0, 4)), waiting: number(0), speed: number(0.1, 5), turned: maybe(oneOf(['better', 'worse'])), care: share, careHours: number(0), recovered: whole(), bad: number(0), quiet: number(0), dice: whole() }),

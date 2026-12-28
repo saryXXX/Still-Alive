@@ -380,8 +380,9 @@ kbd { display: inline-grid; place-items: center; min-width: 1.75em; min-height: 
 .tile::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(206 164 104 / 0.62); pointer-events: none; }
 .tile[aria-pressed='true']::after { box-shadow: inset 0 0 0 2px #ffc67d, inset 0 0 18px rgb(255 172 84 / 0.5); }
 .tile.sends { cursor: pointer; }
-.tile .across { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 30px; height: 30px; margin: -15px; border-radius: 50%; background: rgb(18 22 29 / 0.86); box-shadow: 0 0 0 1px #ffc67d, 0 0 14px rgb(255 172 84 / 0.5); opacity: 0; transform: scale(0.8); transition: opacity 120ms, transform 140ms var(--ease-out); pointer-events: none; }
-.tile .across .icon { width: 17px; height: 17px; }
+/* In the corner, so that it never covers a small thing. */
+.tile .across { position: absolute; right: 2px; top: 2px; display: grid; place-items: center; width: 18px; height: 18px; pointer-events: none; border-radius: 50%; background: rgb(18 22 29 / 0.86); box-shadow: 0 0 0 1px #ffc67d, 0 0 14px rgb(255 172 84 / 0.5); opacity: 0; transform: scale(0.8); transition: opacity 120ms, transform 140ms var(--ease-out); pointer-events: none; }
+.tile .across .icon { width: 12px; height: 12px; }
 @media (hover: hover) and (pointer: fine) { .tile.sends:hover .across { opacity: 1; transform: none; } }
 .tile.sends:focus-visible .across { opacity: 1; transform: none; }
 .dragging .tile .across { opacity: 0; }

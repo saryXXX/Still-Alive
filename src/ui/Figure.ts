@@ -10,7 +10,7 @@ import type { RoomLight } from '../world/apartment/materials';
 import type { ItemIcons } from './ItemIcons';
 
 /** Where the player's right hand is while they stand with open arms, a little beyond the wrist, and how a tool points from there. */
-const GRIP: Partial<Record<ItemKind, readonly [number, number, number]>> = { torch: [0, 0.025, 0.035], crowbar: [-0.007, 0.012, 0.13], knife: [0, 0.008, 0.088], pan: [0, 0.03, 0.2], opener: [0, 0.01, 0.04] };
+const GRIP: Partial<Record<ItemKind, readonly [number, number, number]>> = { torch: [0, 0.025, 0.035], crowbar: [-0.007, 0.012, 0.13], knife: [0, 0.008, 0.088], pan: [0, 0.04, 0.13], opener: [0, 0.01, 0.04] };
 const none = () => ({ hidden: { value: JOINTS.map(() => 0) }, worn: { value: COVERED.map(() => new THREE.Vector4()) } });
 
 /** The player from outside, with everything they wear: the same body and the same things as in the world, photographed for the inventory. */
@@ -70,7 +70,7 @@ export class Figure {
       place.matrix.copy(this.joints.value[JOINTS.indexOf(joint)]!);
       things.add(place);
     }
-    if (held && GRIP[held]) hang(held, 'R_Hand', [this.hand.x + Math.sign(this.hand.x) * 0.085, this.hand.y - 0.03, this.hand.z - 0.01], [0, 0, 0], 1, GRIP[held]);
+    if (held && GRIP[held]) hang(held, 'R_Hand', [this.hand.x + Math.sign(this.hand.x) * 0.085, this.hand.y - 0.03, this.hand.z - 0.01], [0, held === 'pan' ? Math.PI : 0, 0], 1, GRIP[held]);
   }
 
   private readonly cloths = new Map<string, THREE.Material>();

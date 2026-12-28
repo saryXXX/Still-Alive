@@ -91,3 +91,9 @@ export function takenByOthers(belongings: Belongings, lootTaken: number, seed: n
   }
   for (const uid of gone) belongings.lose(uid);
 }
+
+/** Things to fetch water in. They stand there empty. */
+const EMPTIES = [['sink-cupboard', 'jug'], ['basin-cupboard-1', 'jug'], ['sink-cupboard', 'water'], ['kitchen-cupboard-2', 'water']] as const;
+export function stockJugs(belongings: Belongings): void {
+  for (const [place, kind] of EMPTIES) if (belongings.stock(place, kind)) belongings.store(place).stacks.at(-1)!.left = 0;
+}

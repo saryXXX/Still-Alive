@@ -82,13 +82,13 @@ describe('moving items', () => {
   });
 
   it('fills started stacks first and leaves the rest behind', () => {
-    put('pockets', 'sardines', 3);
+    put('pockets', 'sardines', ITEMS.sardines.stack! - 1);
     for (let i = 0; i < 7; i++) mine.stock('pockets', 'apple');
     const more = put('shelf', 'sardines', 4);
     expect(mine.take(more.uid)).toBe(1);
     expect(more.count).toBe(3);
     expect(mine.find(more.uid)!.place).toBe('shelf');
-    expect(tally().sardines).toBe(7);
+    expect(tally().sardines).toBe(ITEMS.sardines.stack! + 3);
     check();
   });
 
