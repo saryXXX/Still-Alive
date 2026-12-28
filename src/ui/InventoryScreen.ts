@@ -267,6 +267,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
     const kg = (value: number) => `${value.toFixed(2)} ${en.bag.kg}`;
     const facts = [
       stack.count > 1 ? `${kg(belongings.heft(stack))} (${kg(belongings.heft(stack, 1))} ${en.bag.each})` : kg(belongings.heft(stack)),
+      found.place.startsWith('wear-') ? en.bag.light : null,
       belongings.contents(stack.uid).length ? capital(en.bag.within(belongings.contents(stack.uid).length)) : null,
       info.shines ? en.bag.charge(stack.left ?? 0, info.portions!) : info.portions ? (stack.left ? en.bag.left(stack.left, info.portions) : en.bag.emptied) : null,
       gives ? [gives.kcal ? `${gives.kcal} ${en.bag.gives.kcal}` : '', gives.ml ? `${gives.ml} ${en.bag.gives.ml}` : ''].filter(Boolean).join(', ') + (info.portions ? ` ${en.bag.gives.per}` : '') : null,

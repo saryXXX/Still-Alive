@@ -131,8 +131,8 @@ describe('moving items', () => {
     mine.wearPack();
     for (let i = 0; i < 6; i++) mine.stock('pack', 'canister');
     mine.stock('pack', 'painkillers');
-    mine.stock('pack', 'soap', 2); mine.stock('pack', 'opener');
-    // 32.45 of 33 kg carried, the backpack included: one tin of 0.48 kg fits, two do not.
+    mine.stock('pack', 'soap', 3); mine.stock('pack', 'opener'); mine.stock('pack', 'cleaner');
+    // 32.45 of 33 kg carried, without the backpack itself: one tin of 0.48 kg fits, two do not.
     const tins = put('shelf', 'beans', 2);
     expect(mine.take(tins.uid)).toBe(1);
     expect(tins.count).toBe(1);

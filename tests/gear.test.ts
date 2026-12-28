@@ -164,6 +164,32 @@ describe('moving things', () => {
     expect(mine.isCarried(mine.find(apple)!.place)).toBe(false);
   });
 
+  it('what is worn weighs nothing, only what is in it', () => {
+    const mine = fresh('winterJacket', 'boots', 'hikingPack', 'canister', 'apple');
+    for (const kind of ['winterJacket', 'boots', 'hikingPack'] as const) expect(mine.wear(uidOf(mine, kind))).toBe(1);
+    expect(mine.weight).toBe(0);
+    mine.take(uidOf(mine, 'canister'));
+    expect(mine.weight).toBeCloseTo(ITEMS.canister.weight, 9);
+    // Carried in the bag instead, it counts like everything else, and putting it on again makes it light.
+    const jacket = uidOf(mine, 'winterJacket');
+    expect(mine.takeOff(jacket)).toBe(1);
+    expect(mine.weight).toBeCloseTo(ITEMS.canister.weight + ITEMS.winterJacket.weight, 9);
+    expect(mine.wear(jacket)).toBe(1);
+    expect(mine.weight).toBeCloseTo(ITEMS.canister.weight, 9);
+  });
+
+  it('clothes can be put on with as much on the back as possible, and taken off again', () => {
+    const mine = fresh('armyPack', 'guardVest');
+    mine.wear(uidOf(mine, 'armyPack'));
+    while (mine.weight + ITEMS.canister.weight <= mine.most && mine.stock('pack', 'canister'));
+    while (mine.weight + ITEMS.apple.weight <= mine.most && mine.stock('pack', 'apple'));
+    const before = mine.weight, vest = uidOf(mine, 'guardVest');
+    expect(mine.wear(vest)).toBe(1);
+    expect(mine.weight).toBeCloseTo(before, 9);
+    expect(mine.send(vest, [mine.store('box')])).toBe(1);
+    expect(mine.weight).toBeCloseTo(before, 9);
+  });
+
   it('counts what is in a bag before it is lifted', () => {
     const mine = fresh('hikingPack', 'canister', 'canister', 'canister', 'canister');
     const pack = uidOf(mine, 'hikingPack');

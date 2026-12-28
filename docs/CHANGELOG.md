@@ -1,4 +1,7 @@
 # Changelog
+## 0.25.2 (2026-12-28)
+From the user's play test:
+- What is worn no longer counts to the weight the player carries: clothes, vest, mask, and the worn bags themselves. What is in the bags still counts, and so do clothes that are only carried along. The inventory says so on everything worn.
 ## 0.25.1 (2026-12-28)
 - Whoever had played shortly before an update could be left without cars, because the browser still used the old file. Every file now carries a mark of its content, so new versions load at once and unchanged files are not loaded again.
 ## 0.25.0 (2026-12-28)

@@ -367,7 +367,7 @@ export const en = {
     quick: { move: 'Click to move one,', stack: 'and click for the whole stack. Right-click to eat, wear or use it here.' },
     full: (place: string) => `The ${place} is full.`, sendHint: { store: 'Put away', take: 'Take' },
     weight: (now: string, comfortable: number, most: number) => `${now} kg. Comfortable up to ${comfortable} kg, ${most} kg at most.`,
-    heavy: 'Too heavy: running takes far more breath.',
+    heavy: 'Too heavy: running takes far more breath.', light: 'Worn: adds nothing to what you carry',
     look: 'Open', shut: 'Close bag', inside: (name: string) => `Inside: ${name}`, within: (n: number) => (n === 1 ? '1 thing inside' : `${n} things inside`),
     today: (kcal: number, litres: string) => `Today: ${kcal} kcal eaten, ${litres} litres drunk.`,
     eat: 'Eat', drink: 'Drink', drop: 'Drop', split: 'Take one off', turn: 'Turn', take: 'Take', store: 'Put away',

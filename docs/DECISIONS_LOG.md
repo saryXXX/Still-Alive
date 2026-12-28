@@ -135,3 +135,4 @@
 | 2026-12-28 | The insides of the cars are made by tools/car-cabin.mjs | Free, no download, and each car gets its own colours | Bought or downloaded interiors |
 | 2026-12-28 | The run of the player is computed, the walk is recorded | There is no recorded run on disk, and a new one would be a download | Stretching the walk |
 | 2026-12-28 | Luggage in cars shows only while something can be found | Asked for by the user; it must never promise what is not there | Fixed decoration |
+| 2026-12-28 | Nothing worn on the body has weight, bags included, but their contents do | Asked for by the user for clothes; one rule for the whole body is easier to understand | Only clothes free, bags counted |

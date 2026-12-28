@@ -1,4 +1,7 @@
 # Testing log
+## 0.25.2 (2026-12-28)
+- All automatic tests pass (three parts), types and build are clean. New: worn things weigh nothing, taken off they count, clothes go on with the heaviest load.
+- Real game (Chrome): weight before, while and after wearing a jacket.
 ## 0.25.1 (2026-12-28)
 - Found on the live page: "1021101 of 1394059 bytes arrived" for the cars, minutes after the older version had been open. All automatic tests and the build were run again with the fix.
 ## 0.25.0 (2026-12-28)

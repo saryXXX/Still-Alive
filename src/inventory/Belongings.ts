@@ -155,7 +155,8 @@ export class Belongings {
   /** Kilograms that change nothing. */
   get comfortable(): number { return CARRY.comfortable + this.sum('eases'); }
   get most(): number { return CARRY.most + this.sum('eases'); }
-  get weight(): number { return this.along.reduce((sum, store) => sum + store.weight, 0); }
+  /** Kilograms on the shoulders and in the pockets. What is worn does not count, only what is in it. */
+  get weight(): number { return this.along.reduce((sum, store) => sum + (slotOf(store.id) ? 0 : store.weight), 0); }
   get overloaded(): boolean { return this.weight > this.comfortable; }
 
   /** From 0 where weight begins to matter up to 1 with the most. */
@@ -302,8 +303,9 @@ export class Belongings {
     if (store instanceof Slots && !store.accepts(stack.kind)) return 'wrongPlace';
     if (!other || other === stack || more.length) return 'noRoom';
     if (this.barred(stack, store.id) || this.barred(other, place)) return 'wrongPlace';
-    const mine = this.isCarried(store.id), was = this.isCarried(place), whole = (one: Stack) => this.heft(one) + (this.ownRoom(one)?.weight ?? 0);
-    const heavier = mine === was ? 0 : (whole(stack) - whole(other)) * (mine ? 1 : -1);
+    const mine = this.isCarried(store.id), was = this.isCarried(place), into = mine ? store.id : place;
+    const load = (one: Stack) => this.burdenOf(one, into) + (this.ownRoom(one)?.weight ?? 0);
+    const heavier = mine === was ? 0 : (load(stack) - load(other)) * (mine ? 1 : -1);
     if (heavier > 0 && this.weight + heavier > this.most + 1e-9) return 'tooHeavy';
     for (const [at, comes, from] of [[store.id, stack, place], [place, other, store.id]] as const) {
       const slot = slotOf(at);
@@ -487,10 +489,14 @@ export class Belongings {
     return true;
   }
 
+  /** Kilograms this adds in a place the player carries: on the body only what is in it. */
+  private burdenOf(stack: Stack, to: string, count = stack.count): number { return this.heft(stack, count) - (slotOf(to) ? weightOf(stack, count) : 0); }
+
   /** How many can be lifted before the player carries too much. Moving within what is carried is always possible. */
   private liftable(stack: Stack, from: string, to: string): number {
     if (!this.isCarried(to) || this.isCarried(from)) return stack.count;
-    return Math.min(stack.count, Math.floor((this.most - this.weight + 1e-9) / this.heft(stack, 1)));
+    const each = this.burdenOf(stack, to, 1);
+    return each > 0 ? Math.min(stack.count, Math.floor((this.most - this.weight + 1e-9) / each)) : stack.count;
   }
 
   /** True while somebody else takes things, which the player does not hear. */
