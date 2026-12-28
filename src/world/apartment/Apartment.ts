@@ -845,7 +845,8 @@ export class Apartment extends Site {
     const bar = b.physics.addBox([0, 0.03, -0.896], [0.05, DOOR_TOP, 0], LAYER.walk, undefined, part.body);
     const front = new Hinge('front-door', 'frontDoor', { part, origin: b.origin, leaf: [0, -0.896], angle: 1.5, pushes: true, bar });
     leave.thing = this.add(front);
-    this.doors.push({ door: front, rooms: ['hall', 'stairs'] });
+    const [ox, oy, oz] = this.origin;
+    this.doors.push({ door: front, rooms: ['hall', 'stairs'], way: { across: 'x', wall: 10.45 + ox, from: 4.63 + oz, to: 5.53 + oz, floor: oy } });
     b.box('carpet', '#6a5a45', [9.6, 0.001, 4.72], [10.25, 0.018, 5.44], { round: 0.008, touch: false });
     this.paper('neighbour-note', 'neighbour', 'neighbour', [10.05, 0.022, 5.2], [-Math.PI / 2, 0, 0.7], 0.14, 0.2);
 

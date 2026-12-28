@@ -4,7 +4,7 @@ import { MINUTES_PER_DAY } from '../core/GameClock';
 import type { Run } from '../core/Run';
 import { en } from '../i18n/en';
 import { inside, wearing, type MealRefusal, type Refusal } from '../inventory/Belongings';
-import { freshness, infoOf, sizeOf, under, type Spot, type Stack, type Store } from '../inventory/Store';
+import { freshness, infoOf, portionsIn, sizeOf, under, type Spot, type Stack, type Store } from '../inventory/Store';
 import { el, keycap, type Screen } from './dom';
 import { icon as sign, type IconName } from './icons';
 import { NeedsPanel } from './NeedsPanel';
@@ -24,6 +24,8 @@ interface Options {
   onClose: () => void;
   /** Holds it under the tap in view. */
   fill: (uid: number) => void;
+  /** Closes the inventory and lights the candle. */
+  kindle: (uid: number) => void;
 }
 export interface InventoryView extends Screen { readonly needs: NeedsPanel; dispose(): void; }
 
@@ -35,7 +37,7 @@ const LEFT: readonly WearSlot[] = ['head', 'eyes', 'face', 'body', 'vest', 'hand
 const SIGNS: Partial<Record<WearSlot, IconName>> = { back: 'packOutline', eyes: 'eye', vest: 'shield' };
 
 /** The belt on the left, bags and an open container in the middle, and the player with everything they wear on the right. Time keeps running. */
-export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume: eat, figure, onClose, fill }: Options): InventoryView {
+export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume: eat, figure, onClose, fill, kindle }: Options): InventoryView {
   const { belongings } = run;
   let selected: number | null = null;
   /** A bag that nobody wears, looked into. */
@@ -269,7 +271,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
       stack.count > 1 ? `${kg(belongings.heft(stack))} (${kg(belongings.heft(stack, 1))} ${en.bag.each})` : kg(belongings.heft(stack)),
       found.place.startsWith('wear-') ? en.bag.light : null,
       belongings.contents(stack.uid).length ? capital(en.bag.within(belongings.contents(stack.uid).length)) : null,
-      info.shines ? en.bag.charge(stack.left ?? 0, info.portions!) : info.portions ? (stack.left ? en.bag.left(stack.left, info.portions) : en.bag.emptied) : null,
+      info.shines ? en.bag.charge(stack.left ?? 0, info.portions!) : info.burns ? en.bag.burns(stack.left!) : stack.kind === 'matches' ? en.bag.matches(portionsIn(stack)) : info.portions ? (stack.left ? en.bag.left(stack.left, info.portions) : en.bag.emptied) : null,
       gives ? [gives.kcal ? `${gives.kcal} ${en.bag.gives.kcal}` : '', gives.ml ? `${gives.ml} ${en.bag.gives.ml}` : ''].filter(Boolean).join(', ') + (info.portions ? ` ${en.bag.gives.per}` : '') : null,
       ...worthOf(stack.kind),
     ].filter((fact) => fact !== null);
@@ -306,6 +308,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
       belongings.opens(uid) && (opened === uid ? { label: bag.shut, act: () => look(null) } : { label: bag.look, act: () => look(uid) }),
       (info.food || info.drink) && { label: info.drink ? bag.drink : bag.eat, act: () => { void consume(uid); } },
       info.empty !== undefined && !!info.drink && carried && stack.left! < info.portions! && run.canFill && { label: bag.fill, act: () => { if (belongings.roomIn(stack)) fill(uid); else say(en.refusals.tooHeavy); } },
+      info.burns && (stack.lit ? { label: bag.putOut, act: () => { belongings.snuff(uid); say(''); } } : { label: bag.kindle, act: () => { if (belongings.matches) kindle(uid); else say(en.candle.noMatches); } }),
       info.worn && !onBody && { label: bag.wear, act: () => settle(belongings.wear(uid)) },
       onBody && { label: bag.takeOff, act: () => settle(belongings.takeOff(uid)) },
       info.tool && (belongings.inHand?.uid === uid ? { label: bag.fromHand, act: () => { belongings.hold(null); say(''); } } : { label: bag.toHand, act: () => takeInHand(uid) }),

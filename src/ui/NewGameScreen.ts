@@ -1,5 +1,5 @@
 import {
-  LEVELS, SETTINGS, allowedSaving, choicesFor, createProfile, visibleSettings, withChoice,
+  LEVELS, SETTINGS, allowedSaving, canChangeDuringRun, choicesFor, createProfile, visibleSettings, withChoice,
   type Choices, type DifficultyProfile, type LevelChoice, type SettingKey,
 } from '../balance/difficulty';
 import { en } from '../i18n/en';
@@ -12,14 +12,16 @@ interface Options {
   development: boolean;
   onBack: () => void;
   onBegin: (profile: DifficultyProfile) => void;
+  /** A run that has begun: only what is easier than this can be chosen. */
+  below?: DifficultyProfile;
 }
 
-export function newGameScreen({ initial, development, onBack, onBegin }: Options): Screen {
+export function newGameScreen({ initial, development, onBack, onBegin, below }: Options): Screen {
   let choices = initial;
 
   const radios = new Map<LevelChoice, HTMLInputElement>();
   const levelRow = (level: LevelChoice) => {
-    const input = el('input', { type: 'radio', name: 'level', value: level });
+    const input = el('input', { type: 'radio', name: 'level', value: level, disabled: !!below && level !== 'custom' && level !== below.level && !canChangeDuringRun(below, createProfile(choicesFor(level))) });
     input.addEventListener('change', () => {
       if (level !== 'custom') choices = choicesFor(level);
       show(level);
@@ -27,13 +29,17 @@ export function newGameScreen({ initial, development, onBack, onBegin }: Options
     radios.set(level, input);
     return el('label', { className: 'level' }, input, icon(LEVEL_ICONS[level]),
       el('span', { className: 'level-name' }, en.levels[level].name),
-      level === 'survivor' ? el('span', { className: 'level-note' }, en.recommended) : null);
+      level === below?.level ? el('span', { className: 'level-note' }, en.lower.now) : level === 'survivor' && !below ? el('span', { className: 'level-note' }, en.recommended) : null);
   };
 
   const summary = el('p', { className: 'summary' });
   const death = el('p', { className: 'death' });
   const rule = el('p', { className: 'rule' });
   const saving = el('p', { className: 'rule' });
+
+  /** Steps of a setting that are not harder than in the run. */
+  const easier = (key: SettingKey, steps: readonly number[] = SETTINGS[key].options.map((_, i) => i)) => (below ? steps.filter((i) => i <= below.choices[key]) : steps);
+  const begin = el('button', { type: 'submit', className: 'button primary' }, icon('play'), below ? en.lower.change : en.begin);
 
   const steppers = new Map<SettingKey, Stepper>();
   const settingRow = (key: SettingKey) => {
@@ -58,7 +64,8 @@ export function newGameScreen({ initial, development, onBack, onBegin }: Options
     rule.hidden = !rule.textContent;
     saving.textContent = en.savingRules[choices.saving]!;
     const allowed = allowedSaving(choices.death);
-    for (const [key, steps] of steppers) steps.set(choices[key], key === 'saving' ? allowed : undefined);
+    for (const [key, steps] of steppers) steps.set(choices[key], key === 'saving' ? easier(key, allowed) : easier(key));
+    begin.disabled = !!below && !canChangeDuringRun(below, createProfile(choices));
     if (before && before !== death.textContent && !matchMedia('(prefers-reduced-motion: reduce)').matches)
       about.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
   }
@@ -76,21 +83,21 @@ export function newGameScreen({ initial, development, onBack, onBegin }: Options
     el('div', { className: 'detail panel' },
       about,
       keys.length ? el('div', { className: 'divider' }) : null,
-      keys.length ? el('p', { className: 'hint' }, en.customize) : null,
+      keys.length ? el('p', { className: 'hint' }, below ? en.lower.rule : en.customize) : null,
       working.length ? group(working) : null,
       unfinished.length ? el('p', { className: 'preview-note' }, en.notWorkingYet) : null,
       unfinished.length ? group(unfinished) : null),
     el('div', { className: 'actions' },
       el('button', { type: 'button', className: 'button', onclick: onBack }, icon('back'), en.back),
-      el('button', { type: 'submit', className: 'button primary' }, icon('play'), en.begin)),
+      begin),
   );
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    onBegin(createProfile(choices));
+    if (!begin.disabled) onBegin(createProfile(choices));
   });
 
   const level = createProfile(choices).level;
   show(level);
-  const element = el('main', { className: 'screen new-game-screen' }, el('h1', {}, en.chooseDifficulty), form);
+  const element = el('main', { className: 'screen new-game-screen' }, el('h1', {}, below ? en.lower.title : en.chooseDifficulty), form);
   return { element, focus: radios.get(level)!, onEscape: onBack };
 }

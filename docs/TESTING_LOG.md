@@ -1,4 +1,9 @@
 # Testing log
+## 0.26.0 (2026-12-28)
+- 474 automatic tests pass (three parts), types and build are clean. New `tests/candles.test.ts`: matches and wax are counted to the last one, flames go out where they must, light stays between walls and leaves through open doors, saves of version 13 are read, an easier difficulty reaches every save of that run and no other.
+- Real game (Chrome), at 22:00 without electricity: lit from the inventory with the mouse, set down with G, light from the living room into the dark hall through the open door. Lowered from Survivor to Story in the pause menu: same place, same minute, same things, candle still lit.
+- Speed: 53 pictures a second without and 50 with six candles, 20.8 ms in the middle in both.
+- Not tested: a real older save, reduced motion, Firefox, Safari.
 ## 0.25.2 (2026-12-28)
 - All automatic tests pass (three parts), types and build are clean. New: worn things weigh nothing, taken off they count, clothes go on with the heaviest load.
 - Real game (Chrome): weight before, while and after wearing a jacket.

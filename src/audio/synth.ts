@@ -352,6 +352,14 @@ const RECIPES = {
   swing: { variants: 3, peak: 0.3, make: (r) => make(0.36, (o) => { const high = 520 + r() * 160; hiss(o, r, 0.01, 0.32, new Filter('band', high, 1.1), (t) => Math.sin(Math.min(1, t / 0.32) * Math.PI) ** 2, (t) => high + 900 * Math.sin((t / 0.32) * Math.PI)); }) },
   /** The horn of a car whose alarm still works. */
   horn: { peak: 0.78, make: (r) => make(0.62, (o) => { for (const [f, l] of [[415, 1], [523, 0.85]] as const) for (const by of [1, 1.006]) tone(o, 0.01, 0.52, () => f * by, (t) => clamp(t / 0.02, 0, 1) * clamp((0.52 - t) / 0.04, 0, 1) * 0.3 * l, saw); hiss(o, r, 0.01, 0.5, new Filter('band', 1400, 0.8), () => 0.06); }) },
+  /** A match drags along the box, catches, and flares up. */
+  match: { variants: 2, peak: 0.4, make: (r) => make(0.95, (o) => {
+    hiss(o, r, 0.01, 0.17, new Filter('band', 3600 + r() * 700, 0.9), (t) => 0.55 * Math.sin((t / 0.17) * Math.PI) * (0.6 + 0.4 * Math.sin(t * 900)));
+    hiss(o, r, 0.13, 0.78, new Filter('band', 1700, 0.6), (t) => Math.min(1, t / 0.03) * (Math.exp(-t * 7) + 0.1 * Math.exp(-t * 2.2)), (t) => 700 + 2100 * Math.exp(-t * 6));
+    for (let i = 0; i < 7; i++) tick(o, r, 0.16 + r() * 0.5, 0.12 + r() * 0.2, 2600 + r() * 2500);
+  }) },
+  /** A breath against a flame. */
+  puff: { variants: 2, peak: 0.26, make: (r) => make(0.42, (o) => { hiss(o, r, 0.01, 0.34, new Filter('band', 900 + r() * 200, 0.7), (t) => Math.min(1, t / 0.05) * Math.exp(-t * 9), (t) => 1300 - 1900 * t); }) },
 } satisfies Record<string, Recipe>;
 
 export type SoundName = keyof typeof RECIPES;

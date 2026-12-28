@@ -87,7 +87,7 @@ export class RunScreen implements Screen {
     if (this.caption.textContent !== caption) this.caption.textContent = caption;
     const prompt = !locked ? en.clickToLook : focus ? `${focus.verb} ${focus.label}` : '';
     const blow = focus?.strikes && this.run.belongings.inHand && WEAPONS[this.run.belongings.inHand.kind] ? focus.strikes : null;
-    const more = !locked ? null : blow ? [en.click, en.strike[blow]] as const : focus?.storage ? ['Tab', en.search] as const : this.run.canFill ? ['F', en.fill] as const : null;
+    const more = !locked ? null : blow ? [en.click, en.strike[blow]] as const : focus?.storage ? ['Tab', en.search] as const : this.run.canFill ? ['F', en.fill] as const : this.offerCandle();
     // A message that arrives behind the inventory waits until it can be read.
     if (this.messageLeft > 0 && this.element.isConnected && (this.messageLeft -= seconds) <= 0) this.message.textContent = '';
     if (this.hintLeft > 0 && locked && (this.hintLeft -= seconds) <= 0) this.hint.remove();
@@ -100,8 +100,16 @@ export class RunScreen implements Screen {
     this.dot.classList.toggle('active', locked && focus !== null);
   }
 
+  /** What can be done with a candle now. */
+  private offerCandle(): readonly [string, string] | null {
+    const { candle, belongings } = this.run, inHand = candle !== null && candle === belongings.inHand;
+    if (!candle) return null;
+    if (candle.lit) return inHand ? ['G', en.candle.setDown] : ['F', en.candle.putOut];
+    return belongings.matches ? ['F', inHand ? en.candle.lightHeld : en.candle.light] : null;
+  }
+
   private refreshBelt(): void {
-    const { belt, heldPlace, inHand } = this.run.belongings, charge = inHand && ITEMS[inHand.kind].shines ? Math.ceil(((inHand.left ?? 0) / ITEMS[inHand.kind].portions!) * 20) / 20 : null;
+    const { belt, heldPlace, inHand } = this.run.belongings, charge = inHand && (ITEMS[inHand.kind].shines || ITEMS[inHand.kind].burns) ? Math.ceil(((inHand.left ?? 0) / ITEMS[inHand.kind].portions!) * 20) / 20 : null;
     const key = `${belt.width} ${heldPlace} ${charge} ${belt.stacks.map(({ uid, x }) => `${uid}:${x}`).join()}`;
     if (key === this.shownBelt) return;
     this.shownBelt = key;
@@ -151,8 +159,8 @@ export class RunScreen implements Screen {
 const keysOf = (text: string): (Node | string)[] => (text === en.mouse ? [text] : text.split(' ').map((part) => (/^[a-z]/.test(part) ? ` ${part}` : keycap(part))));
 
 function controls(className: string): HTMLElement {
-  const { move, look, use, run, crouch, jump, bag, phone, gauges, belt, pause } = en.controlList;
-  const rows = [[moveKeys, move], [en.mouse, look], [`E ${en.orClick}`, use], ['Shift', run], ['C', crouch], [en.space, jump], ['Tab', bag], ['P', phone], ['H', gauges], ['1 2 3', belt], ['Esc', pause]];
+  const { move, look, use, run, crouch, jump, bag, flame, setDown, phone, gauges, belt, pause } = en.controlList;
+  const rows = [[moveKeys, move], [en.mouse, look], [`E ${en.orClick}`, use], ['Shift', run], ['C', crouch], [en.space, jump], ['Tab', bag], ['F', flame], ['G', setDown], ['P', phone], ['H', gauges], ['1 2 3', belt], ['Esc', pause]];
   return el('dl', { className: `controls ${className}` }, ...rows.map(([key, text]) => el('div', {}, el('dt', {}, ...keysOf(key!)), el('dd', {}, text!))));
 }
 
@@ -176,12 +184,14 @@ interface PauseOptions {
   picture: { chip: string; automatic: () => QualityLevel; choose: () => void };
   /** Given only where the difficulty allows saving at any time. */
   onSave: (() => Promise<boolean>) | null;
+  /** Given only where the run can still be made easier. */
+  onLower: (() => void) | null;
   /** Saves, then leaves. Resolves to false when saving failed and the player is still here. */
   onQuit: () => Promise<boolean>;
   onLeave: () => void;
 }
 
-export function pauseScreen({ settings, onResume, onVolume, picture, onSave, onQuit, onLeave }: PauseOptions): Screen {
+export function pauseScreen({ settings, onResume, onVolume, picture, onSave, onLower, onQuit, onLeave }: PauseOptions): Screen {
   const resume = el('button', { type: 'button', className: 'button primary', onclick: onResume }, icon('play'), en.resume);
   const slider = el('input', { type: 'range', id: 'sensitivity', min: '0.2', max: '3', step: '0.1' });
   slider.value = String(settings.sensitivity);
@@ -236,7 +246,7 @@ export function pauseScreen({ settings, onResume, onVolume, picture, onSave, onQ
     el('h2', {}, en.controls),
     controls('list'),
     el('p', { className: 'rule' }, en.savedOnQuit)),
-    el('div', { className: 'actions' }, resume, save, quit),
+    el('div', { className: 'actions' }, resume, save, onLower && el('button', { type: 'button', className: 'button', onclick: onLower }, icon('gears'), en.lower.open), quit),
     status);
   return { element, focus: resume, onEscape: onResume };
 }

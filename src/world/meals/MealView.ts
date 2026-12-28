@@ -1,3 +1,5 @@
+import { Flame } from '../flames';
+import { CANDLE, candleHeight, candleScale } from '../items/candle';
 import * as THREE from 'three';
 import { LAYERS } from '../layers';
 import { ITEMS, type ItemKind } from '../../balance/items';
@@ -94,7 +96,7 @@ interface Rigged { arm: Arm; group: THREE.Group; hand: Hand; }
 /** Moment at which a reaching hand arrives. */
 export const TOUCHED = 0.17;
 /** How each tool lies in the hand: thickness of its handle, the middle of the grip on it, and where the hand holds it. */
-interface Carried { radius: number; grip: Vec3; at: Vec3; turn: Vec3; /** Its handle points ahead when it lies there. */ back?: true; /** Turned in the fist, so that its edge looks ahead. */ roll?: number; /** Metres below the right hand where the left one holds it too. */ left?: number; }
+interface Carried { radius: number; grip: Vec3; at: Vec3; turn: Vec3; /** Its handle points ahead when it lies there. */ back?: true; /** Turned in the fist, so that its edge looks ahead. */ roll?: number; /** It stands upright, so nothing has to be turned. */ upright?: true; /** Metres below the right hand where the left one holds it too. */ left?: number; }
 const EDGE = Math.PI / 2;
 const CARRIED: Partial<Record<ItemKind, Carried>> = {
   torch: { radius: 0.0165, grip: [0, 0.025, 0.035], at: [0.185, -0.17, -0.36], turn: [-1.42, 0.06, 0.05] },
@@ -107,8 +109,15 @@ const CARRIED: Partial<Record<ItemKind, Carried>> = {
   huntingKnife: { radius: 0.0125, grip: [0, 0.013, 0.082], at: [0.19, -0.18, -0.36], turn: [-0.85, 0.1, 0.22], roll: EDGE },
   bat: { radius: 0.0135, grip: [0, 0.035, 0.24], at: [0.12, -0.125, -0.42], turn: [-0.45, 0.1, -0.32], left: 0.095 },
   axe: { radius: 0.0165, grip: [-0.002, 0.018, 0.08], at: [0.16, -0.12, -0.42], turn: [-0.55, 0.1, 0.42], roll: EDGE, left: 0.16 },
+  candle: { radius: 0.0285, grip: [0, 0.028, 0], at: [0.17, -0.2, -0.42], turn: [-0.12, 0.35, -0.06], upright: true },
   opener: { radius: 0.0095, grip: [0, 0.01, 0.04], at: [0.19, -0.17, -0.35], turn: [-0.9, 0.1, 0.2] },
 };
+/** The head of a match between two fingers, as the right hand sees it, and the seconds at which things happen to it. */
+const MATCH_TIP: Vec3 = [-0.062, 0.002, 0], MATCH = { struck: 0.5, lit: 1.12, out: 1.36 } as const;
+function matchStick(b: Builder): void {
+  b.tube('matte', '#c9a877', [-0.034, 0, 0], 0.052, 0.0013, 0.0013, { turn: [0, 0, Math.PI / 2], touch: false, segments: 5 });
+  b.ball('matte', '#3b1712', MATCH_TIP, [0.0032, 0.0024, 0.0024]);
+}
 export const canCarry = (kind: ItemKind): boolean => kind in CARRIED;
 /** Where both hands hold the crowbar that forces something, in metres from its flat end. */
 const GRIPS = { right: 0.4, left: 0.23 };
@@ -206,6 +215,54 @@ export class MealView {
   }
   /** What should be in the hand. It is raised and lowered by itself, and stays down while the hands eat or hold the phone. */
   carry(kind: ItemKind | null): void { this.wanted = kind && canCarry(kind) ? kind : null; }
+  private readonly flame = new Flame(CANDLE.flame);
+  private wax: THREE.Object3D | null = null;
+  /** The candle in the hand: how much of it is left, and how bright it burns, 0 when it does not. */
+  candle(left: number, glow: number, time: number, still: boolean): void {
+    if (!this.wax) return;
+    const [, grip] = CARRIED.candle!.grip;
+    this.wax.scale.y = candleScale(left);
+    this.flame.root.position.y = candleHeight({ left }) - grip;
+    this.flame.show(glow, time, still);
+  }
+  /** Where the wick of the candle in the hand is, as the eyes see it. */
+  get wick(): THREE.Vector3 | null {
+    if (this.carried?.kind !== 'candle' || !this.tool.visible) return null;
+    const { position, quaternion } = this.carried.rigged.group;
+    return new THREE.Vector3(0, this.flame.root.position.y, 0).applyQuaternion(quaternion).add(position);
+  }
+
+  private readonly spark = new Flame(0.034);
+  /** Where the burning match is, as the eyes see it, or null. */
+  get match(): THREE.Vector3 | null {
+    const group = this.arms[0]?.group;
+    return group && this.moments.length && this.time >= MATCH.struck && this.time < MATCH.out ? this.spark.root.position.clone().applyQuaternion(group.quaternion).add(group.position) : null;
+  }
+  private moments: { at: number; run: () => void }[] = [];
+  /**
+   * Strikes a match and holds it to a wick, `at` where the eyes see it. `lit` runs when the flames meet.
+   * The left hand does it while the right one holds something.
+   */
+  kindle(at: THREE.Vector3, struck: () => void, lit: () => void): boolean {
+    if (this.busy || this.moments.length || (this.act && this.time < TOUCHED)) return false;
+    const left = this.aiming > 0, side = left ? -1 : 1, stick = this.items.special('match', matchStick);
+    this.spark.root.position.set(side * MATCH_TIP[0], MATCH_TIP[1], MATCH_TIP[2]);
+    if (left) stick.rotation.y = Math.PI;
+    // No farther than an arm reaches.
+    const to = at.clone();
+    if (to.length() > 0.62) to.setLength(0.62);
+    const turn: Vec3 = [0.1, side * 0.5, side * -0.25], held = (x: number, y: number, z: number): Vec3 => bring([side * MATCH_TIP[0], MATCH_TIP[1], MATCH_TIP[2]], turn, [to.x + side * x, to.y + y, to.z + z]);
+    const near: Vec3 = held(0.004, 0.012, 0.012), wait = held(0.1, -0.05, 0.05), flick = held(0.15, -0.02, 0.06), away: Vec3 = [side * 0.24, -0.5, -0.26];
+    this.start({
+      seconds: 1.75, nods: [], brief: true, arms: [{
+        left, hold: grasp('spoon'), props: [{ object: stick }, { object: this.spark.root, from: MATCH.struck, until: MATCH.out }],
+        keys: [[0, away, turn], [0.38, wait, turn], [0.5, flick, turn], [0.78, wait, turn], [1.02, near, turn], [1.2, near, turn], [1.42, held(0.13, -0.03, 0.05), turn], [1.75, away, turn]],
+      }],
+    }, null);
+    this.moments = [{ at: MATCH.struck, run: struck }, { at: MATCH.lit, run: lit }];
+    return true;
+  }
+
   /** Forces something open with both hands on the bar. `burst` runs when it gives. */
   pry(heard: (what: 'wedge' | 'strain') => void, burst: () => void, done: () => void): boolean {
     if (this.busy) return false;
@@ -279,12 +336,13 @@ export class MealView {
   }
 
   private takeUp(kind: ItemKind): void {
-    const { radius, grip, back, roll = 0, left } = CARRIED[kind]!, object = this.items.special(`held ${kind}`, kind), turned = new THREE.Group();
+    const { radius, grip, back, roll = 0, left, upright } = CARRIED[kind]!, object = this.items.special(`held ${kind}`, kind), turned = new THREE.Group();
     // Tools lie along the ground with their far end ahead. In a fist that end is on the side of the thumb.
     object.position.set(-grip[0], -grip[1], -grip[2]);
     if (back) object.rotation.y = Math.PI;
-    turned.rotation.x = Math.PI / 2;
+    if (!upright) turned.rotation.x = Math.PI / 2;
     turned.add(object);
+    if (kind === 'candle') { this.wax = object; turned.add(this.flame.root); }
     const held = new THREE.Group();
     held.rotation.y = roll;
     held.add(turned);
@@ -447,6 +505,7 @@ export class MealView {
 
   stop(): void {
     this.act = null;
+    this.moments = [];
     this.finish = null;
     this.phoneUse = null;
     this.held.clear();
@@ -468,6 +527,9 @@ export class MealView {
     if (!this.act) return;
     const before = this.time;
     this.time += seconds;
+    if (this.moments.length) this.spark.show(1, this.alive, this.calm());
+    for (const { at, run } of this.moments) if (before < at && this.time >= at) run();
+    if (!this.act) return;
     const { hold } = this.act;
     if (hold !== undefined && !this.released) this.time = Math.min(this.time, hold);
     for (const at of this.act.nods) if (before < at + 0.1 && this.time >= at + 0.1) this.onMouthful(this.act.lean !== undefined);

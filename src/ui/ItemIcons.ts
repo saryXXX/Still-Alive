@@ -72,6 +72,8 @@ export class ItemIcons {
     light.uAway.value.w = 0;
     const torch = TORCH.uTorchAt.value.w;
     TORCH.uTorchAt.value.w = 0;
+    const flames = TORCH.uFlameAt.value.map(({ w }) => w);
+    for (const at of TORCH.uFlameAt.value) at.w = 0;
     // The room light is worked out again before the next frame, so it needs no restoring.
     light.uRoom.value.forEach((v) => v.set(0.75, 0.735, 0.71));
     light.uWindow.value.forEach((v) => v.set(1.7, 1.75, 1.85));
@@ -112,6 +114,7 @@ export class ItemIcons {
     lamps.forEach(({ lamp, intensity }) => { lamp.intensity = intensity; });
     scene.remove(object);
     TORCH.uTorchAt.value.w = torch;
+    TORCH.uFlameAt.value.forEach((at, i) => { at.w = flames[i]!; });
     return canvas;
   }
 

@@ -1,3 +1,4 @@
+import type { Way } from '../flames';
 import { en } from '../../i18n/en';
 import * as THREE from 'three';
 import type { Passage } from '../../audio/hearing';
@@ -74,6 +75,7 @@ export class District {
   /** The light of this place, for those who walk around in it. */
   lightOf(place: Outside): PlaceLight { return this.places[place].light; }
   get passages(): Passage[] { return this.sites.flatMap((site) => site.passages); }
+  get ways(): Way[] { return this.sites.flatMap((site) => site.ways); }
   get bodies(): Site['bodies'] { return this.sites.flatMap((site) => site.bodies); }
   /** Teo's key has been found, so his door no longer keeps anyone out. */
   get teoOpened(): boolean { return (this.stairs.letterbox.taken || this.stairs.letterbox.forced) && (this.door('teo-door').open || this.door('teo-door').openness > 0); }

@@ -45,6 +45,8 @@ export interface ItemInfo {
   pries?: true;
   /** Gives light in the hand. `portions` are the minutes that its batteries last. */
   shines?: true;
+  /** Burns with an open flame once a match has lit it. `portions` are the minutes until nothing is left. */
+  burns?: true;
 }
 
 /** Places on the body, from head to foot. */
@@ -88,8 +90,8 @@ export const ITEMS = {
   toiletRoll: item({ size: [1, 1], weight: 0.12, quality: 'common', stack: 10 }),
   towel: item({ size: [2, 2], weight: 0.35, quality: 'common' }),
   batteries: item({ size: [1, 1], weight: 0.1, quality: 'common', stack: 10 }),
-  candle: item({ size: [1, 1], weight: 0.12, quality: 'common', stack: 10 }),
-  matches: item({ size: [1, 1], weight: 0.02, quality: 'common', stack: 10 }),
+  candle: item({ size: [1, 1], weight: 0.12, quality: 'common', stack: 10, portions: 480, tool: true, burns: true }),
+  matches: item({ size: [1, 1], weight: 0.02, quality: 'common', stack: 10, portions: 20 }),
   torch: item({ size: [1, 2], weight: 0.3, empty: 0.29, quality: 'uncommon', portions: 720, tool: true, shines: true }),
   crowbar: item({ size: [1, 3], weight: 1.6, quality: 'uncommon', tool: true, weapon: true, pries: true }),
   wrench: item({ size: [1, 2], weight: 0.9, quality: 'common', tool: true, weapon: true }),
@@ -148,6 +150,9 @@ export const CARRY = {
   /** How much more breath running takes: as soon as it is too much, and with the most. */
   breath: [1.5, 3],
 } as const;
+
+/** What puts out an open flame: wind, rain or snow of this strength under the sky, or this many seconds of running with it. */
+export const FLAME = { wind: 0.3, rain: 0.08, snow: 0.15, running: 0.7 } as const;
 
 /** How fast food ages, compared with room temperature. */
 export const AGEING = { room: 1, fridge: 0.2, freezer: 0 } as const;

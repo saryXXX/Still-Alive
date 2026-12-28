@@ -136,3 +136,5 @@
 | 2026-12-28 | The run of the player is computed, the walk is recorded | There is no recorded run on disk, and a new one would be a download | Stretching the walk |
 | 2026-12-28 | Luggage in cars shows only while something can be found | Asked for by the user; it must never promise what is not there | Fixed decoration |
 | 2026-12-28 | Nothing worn on the body has weight, bags included, but their contents do | Asked for by the user for clothes; one rule for the whole body is easier to understand | Only clothes free, bags counted |
+| 2026-12-28 | Candlelight is worked out in every material, like the torch, with the walls of its room and the open doors as its limits | Adding a lamp to the scene would build every material again, and a candle would shine through walls | A point light with shadows for each candle |
+| 2026-12-28 | An easier difficulty continues the run from a save | Every system reads its numbers at the start, so nothing can keep an old one | Changing numbers in all systems while they run |

@@ -3,6 +3,7 @@
 |---|---|---|---|
 | Clothes, bags, belt, thing in the hand | `inventory/Belongings.ts`, `inventory/Store.ts`, `balance/items.ts` | Tested | run, needs, disease, inventory, saves |
 | Clothes on the body, figure | `people/Outfit.ts`, `ui/Figure.ts` | Verified in browser | own body, inventory |
+| Candles, matches, candlelight | `inventory/Belongings.ts`, `world/flames.ts`, `world/torch.ts` | Tested, verified in browser | run, every material |
 | Tools in the hand, torch beam | `world/meals/MealView.ts`, `world/torch.ts` | Verified in browser | game, every material |
 | Trust | `balance/trust.ts`, `people/Person.ts`, `people/People.ts` | Tested | people, run screen, saves |
 | Climbing | `player/PlayerController.ts`, `balance/movement.ts`, `world/district/car-tops.json` | Tested and verified in browser | run |

@@ -43,6 +43,8 @@ export interface GameEvents {
   'phone:call': Record<string, never>;
   /** The batteries of the torch in the hand are used up. */
   'torch:empty': Record<string, never>;
+  /** A flame went out: burned down, by the weather, or by running with it. */
+  'flame:out': { why: 'burned' | 'weather' | 'running' };
   /** The player broke something open, in world coordinates. */
   'broken': { at: Vec3; how: Alert };
   /** Somebody thinks differently of the player now, and why. */

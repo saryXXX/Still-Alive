@@ -9,6 +9,7 @@ import type { Builder } from '../apartment/Builder';
 import type { Shelf } from '../apartment/Frame';
 import { Interactable, type Touch, type UseResult } from '../apartment/interactables';
 import { lit, type AnyLight } from '../apartment/materials';
+import { candleScale } from './candle';
 import { LOOKS, buildItem } from './looks';
 
 /** An item that can be seen and picked up. */
@@ -22,10 +23,13 @@ export class ItemThing extends Interactable {
   get verb(): string { return en.verbs.take; }
   override get touch(): Touch { return 'pick'; }
   get kind(): ItemKind { return this.stack.kind; }
+  get uid(): number { return this.stack.uid; }
 
   use(): UseResult {
     const { belongings, stack } = this;
     const { name } = en.items[stack.kind];
+    // What burns goes into the hand, or it would go out.
+    if (stack.lit && belongings.pickUp(stack.uid)) return { say: `${en.took} ${name}` };
     const result = belongings.take(stack.uid);
     if (typeof result === 'number') return { say: `${en.took} ${name}${result > 1 ? ` (${result})` : ''}` };
     return { say: result === 'noRoom' && !belongings.pack ? en.refusals.noRoomPockets : en.refusals[result] };
@@ -136,7 +140,7 @@ export class ItemViews {
   private lay(stack: Stack, at: Vec3, turn: number): View {
     const [w, h, d] = LOOKS[stack.kind].size;
     // Nobody builds towers of soap: a few stand for all of them.
-    const count = Math.min(stack.count, 3), group = this.pile(stack.kind, count);
+    const count = Math.min(stack.count, 3), group = this.pile(stack, count);
     group.position.set(...at);
     group.rotation.y = turn;
     this.b.root.add(group);
@@ -157,7 +161,7 @@ export class ItemViews {
     let [w, h, d] = LOOKS[stack.kind].size;
     const flat = h > shelf.clear;
     const count = flat ? 1 : Math.max(1, Math.min(stack.count, Math.floor(shelf.clear / h)));
-    const pile = this.pile(stack.kind, count);
+    const pile = this.pile(stack, count);
     const group = new THREE.Group();
     group.add(pile);
     if (flat) {
@@ -185,12 +189,14 @@ export class ItemViews {
     return { key: keyOf(stack), group, pile, collider, at };
   }
 
-  private pile(kind: ItemKind, count: number): THREE.Group {
+  private pile({ kind, left }: Stack, count: number): THREE.Group {
     const group = new THREE.Group();
     for (let i = 0; i < count; i++) {
       const one = this.shape(kind).clone();
       one.position.y = i * LOOKS[kind].size[1];
       one.rotation.y = i * 0.5 * (LOOKS[kind].size[0] === LOOKS[kind].size[2] ? 1 : 0.1);
+      // The open one lies on top.
+      if (kind === 'candle' && i === count - 1) one.scale.y = candleScale(left);
       group.add(one);
     }
     return group;
@@ -204,4 +210,4 @@ export class ItemViews {
   }
 }
 
-const keyOf = ({ x, y, turned, count }: Stack) => `${x},${y},${turned},${count}`;
+const keyOf = ({ kind, left, x, y, turned, count }: Stack) => `${x},${y},${turned},${count}${kind === 'candle' ? `,${Math.floor(left! / 24)}` : ''}`;

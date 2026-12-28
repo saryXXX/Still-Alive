@@ -123,6 +123,9 @@ export function canChangeDuringRun(from: DifficultyProfile, to: DifficultyProfil
   return !sameChoices(from.choices, to.choices) && SETTING_KEYS.every((key) => to.choices[key] <= from.choices[key]);
 }
 
+/** Whether anything in this run could still be made easier. */
+export const canLower = ({ values, choices }: DifficultyProfile): boolean => values.death !== 'permadeath' && visibleSettings(false).some((key) => choices[key] > 0);
+
 /** Settings the menu may show. `development` also shows the ones still being built. */
 export function visibleSettings(development: boolean): SettingKey[] {
   return SETTING_KEYS.filter((key) => {

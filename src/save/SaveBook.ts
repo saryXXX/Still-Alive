@@ -1,5 +1,5 @@
 import { SECOND_CHANCE } from '../balance/needs';
-import { createProfile, type DifficultyProfile, type LevelChoice } from '../balance/difficulty';
+import { createProfile, type Choices, type DifficultyProfile, type LevelChoice } from '../balance/difficulty';
 import { Illness } from '../player/Illness';
 import { MINUTES_PER_DAY } from '../core/GameClock';
 import { readState, type RunState } from './RunState';
@@ -46,6 +46,17 @@ export class SaveBook {
       id: slot === 'manual' ? `${state.run}:manual:${savedAt}` : `${state.run}:${slot}`, run: state.run, slot, savedAt, summary, state: copy,
     }));
     return this.next(() => this.files.change(records, []));
+  }
+
+  /** Every save of this run follows its easier difficulty, so that an older one never brings the harder one back. */
+  lower(run: string, choices: Choices): Promise<void> {
+    return this.next(async () => {
+      const changed = (await this.files.all()).filter((r) => r.run === run).flatMap((record) => {
+        // What cannot be read stays as it is.
+        try { const state = { ...readState(record.state), choices: { ...choices } }; return [{ ...record, state, summary: summaryOf(state) }]; } catch { return []; }
+      });
+      await this.files.change(changed, []);
+    });
   }
 
   /** What the player may load, newest first. Damaged records stay in the list, so they can be deleted. */

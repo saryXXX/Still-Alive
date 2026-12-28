@@ -1,4 +1,11 @@
 # Changelog
+## 0.26.0 (2026-12-28)
+Milestone 2, phase 14, a light to carry:
+- Candles burn. Right-click one and choose Light, or take it in hand and press F: a match is struck and held to the wick. A candle lasts eight hours of the game and gets shorter.
+- G sets down what is in the hand. A candle burns on where it stands, lights the room around it, and its light falls through open doors. E takes it back into the hand, F puts it out.
+- Each flame costs one match, and a box holds twenty. Wind, rain, snow and running put a flame out. In bad weather the match is lost as well.
+- Packing a candle away or falling asleep with it in the hand puts it out.
+- The pause menu can make a run easier: a whole level or single rows, never harder again, and never on Still Alive. The run goes on from the same moment, and all its saves follow.
 ## 0.25.2 (2026-12-28)
 From the user's play test:
 - What is worn no longer counts to the weight the player carries: clothes, vest, mask, and the worn bags themselves. What is in the bags still counts, and so do clothes that are only carried along. The inventory says so on everything worn.

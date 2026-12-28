@@ -1,3 +1,5 @@
+import { Flames, flicker } from '../world/flames';
+import { candleHeight } from '../world/items/candle';
 import { Warmer } from '../world/warm';
 import { Crowd } from '../people/Crowd';
 import { OwnBody } from '../people/OwnBody';
@@ -6,12 +8,12 @@ import { GLOVES, JACKET, makeSleeve } from '../world/meals/Hand';
 import { TORCH } from '../world/torch';
 
 import * as THREE from 'three';
-import { DEFAULT_LEVEL, choicesFor, type Choices, type DifficultyProfile } from '../balance/difficulty';
+import { DEFAULT_LEVEL, canLower, choicesFor, type Choices, type DifficultyProfile } from '../balance/difficulty';
 import { Input } from '../player/Input';
 import { NO_INPUT } from '../player/PlayerController';
 import { en } from '../i18n/en';
 import { el, type Screen } from '../ui/dom';
-import type { MealRefusal } from '../inventory/Belongings';
+import type { MealRefusal, Refusal } from '../inventory/Belongings';
 import { SLEEP } from '../balance/needs';
 import { MINUTES_PER_DAY } from './GameClock';
 import { ITEMS, ITEM_KINDS, type ItemKind } from '../balance/items';
@@ -184,8 +186,9 @@ export class Game {
     this.input.onBelt = (place) => this.takeTool(() => this.run!.belongings.hold(place));
     this.input.onNextTool = (step) => this.takeTool(() => this.run!.belongings.holdNext(step));
     this.input.onFill = () => {
-      this.fill();
+      if (this.run?.canFill) this.fill(); else this.useCandle();
     };
+    this.input.onSetDown = () => this.setDown();
     this.input.onLockChange = (locked) => {
       // Releasing the mouse with Esc means the player wants out.
       if (!locked && this.run && !this.paused && this.input.active) this.pause();
@@ -275,6 +278,9 @@ export class Game {
       if (this.falling) this.backdrop.scene.remove(this.falling.root);
       this.falling?.dispose();
       if (this.airborne) this.backdrop.scene.remove(this.airborne.root);
+      if (this.flames) this.backdrop.scene.remove(this.flames.root);
+      this.flames?.dispose();
+      this.flames = this.toLight = null;
       this.airborne?.dispose();
       this.airborne = null;
       this.warmer = null;
@@ -383,6 +389,8 @@ export class Game {
     this.backdrop.scene.add(falling.root);
     this.airborne = new Airborne(this.run.district.outdoors);
     this.backdrop.scene.add(this.airborne.root);
+    this.flames = new Flames();
+    this.backdrop.scene.add(this.flames.root);
     this.cityPower = this.run.utilities.power ? CITY_POWER : 0;
     this.backdrop.relight(day, this.cityPower, CITY_GAIN);
     this.run.apartment.relight(day, this.run.clock.label);
@@ -417,6 +425,7 @@ export class Game {
     run.bus.on('weather:turn', ({ name }) => { if (!run.sleeping) runView.say(en.weather.turns[name]); });
     run.bus.on('weather:signs', ({ name }) => { if (!run.sleeping && name in en.weather.signs) runView.say(en.weather.signs[name as keyof typeof en.weather.signs]); });
     run.bus.on('torch:empty', () => runView.say(en.torchEmpty));
+    run.bus.on('flame:out', ({ why }) => { if (run.sleeping) return; runView.say(en.candle.out[why]); if (why !== 'burned') run.bus.emit('sound', { name: 'puff', at: null }); });
     run.bus.on('person:trust', ({ why }) => { if (!run.sleeping) runView.say(en.people.why[why]); });
     run.bus.on('phone:message', () => { if (!run.sleeping) runView.say(en.newMessage); });
     this.heardCough = run.clock.totalMinutes > run.startedAt + 240;
@@ -429,8 +438,10 @@ export class Game {
     await progress.begin('light');
     falling.warm(true);
     this.airborne?.warm();
+    this.flames.warm(true);
     await this.renderer.compileAsync(this.backdrop.scene, this.eyes);
     falling.warm(false);
+    this.flames?.warm(false);
     await progress.begin('hands');
     this.meal.prepare(this.renderer, this.eyes);
     for (const kind of ITEM_KINDS) this.icon(kind);
@@ -553,6 +564,7 @@ export class Game {
       onVolume: () => this.audio.mix(this.settings.levels),
       picture: { chip: this.chip, automatic: () => this.able, choose: () => { this.resolution.reset(); this.draw(); } },
       onSave: this.run!.difficulty.values.saving === 'anytime' ? () => this.save('manual') : null,
+      onLower: canLower(this.run!.difficulty) ? () => this.offerEasier() : null,
       onQuit: async () => {
         const saved = await this.save('current');
         if (saved) leave();
@@ -560,6 +572,23 @@ export class Game {
       },
       onLeave: leave,
     }));
+  }
+
+  /** The run goes on from exactly here with an easier difficulty. Everything that has happened stays. */
+  private offerEasier(): void {
+    const { difficulty } = this.run!, back = () => { if (this.run) this.pause(); };
+    this.show(newGameScreen({
+      initial: { ...difficulty.choices }, development: false, below: difficulty, onBack: back,
+      onBegin: ({ choices }) => { void this.lower({ ...choices }); },
+    }));
+  }
+  private async lower(choices: Choices): Promise<void> {
+    const { run } = this;
+    // The mouse may only be caught right after the click.
+    this.input.lock();
+    if (!run || !(await this.save('current'))) return;
+    try { await this.saves.lower(run.id, choices); } catch (error) { console.error(error); return; }
+    if (this.run === run) this.continueFrom(() => this.saves.load(`${run.id}:current`));
   }
 
   /** Writes this moment. Resolves to false when the browser refused. */
@@ -636,6 +665,69 @@ export class Game {
     run.bus.emit('sound', { name: 'draw', at: null, gain: 0.5 });
     if (now && ITEMS[now.kind].shines && !now.left) this.runView?.say(en.torchOff);
   }
+
+  /** Puts what is in the hand where the player looks. A candle keeps burning. */
+  private setDown(): void {
+    const { run, meal } = this;
+    if (!run?.belongings.inHand || run.sleeping || this.forcing || meal?.busy) return;
+    this.toLight = null;
+    if (run.setDown(this.input.yaw, this.input.pitch)) run.bus.emit('sound', { name: 'transfer', at: null, gain: 0.5 });
+  }
+
+  /** Lights the candle in view or in the hand, or blows it out. */
+  private useCandle(): void {
+    const { run } = this, candle = run?.candle;
+    if (!run || !candle || run.sleeping || this.forcing) return;
+    if (!candle.lit) return this.kindle(candle.uid);
+    run.belongings.snuff(candle.uid);
+    run.bus.emit('sound', { name: 'puff', at: null });
+  }
+
+  /** A candle in the hand that is lit as soon as the hand is up. */
+  private toLight: number | null = null;
+  private kindle(uid: number): void {
+    const { run, meal } = this, { belongings } = run!, loose = belongings.loose.get(uid);
+    if (!belongings.matches) return this.runView?.say(en.candle.noMatches);
+    if (!meal || this.reducedMotion.matches) return this.catchFire(uid);
+    if (loose) {
+      this.eyes.updateMatrixWorld();
+      const [x, y, z] = loose.at, [a, b, c] = APARTMENT_ORIGIN;
+      this.strikeMatch(uid, this.eyes.worldToLocal(new THREE.Vector3(x + a, y + b + candleHeight(loose.stack), z + c)));
+      return;
+    }
+    if (belongings.inHand?.uid !== uid) {
+      const result = belongings.sling(uid), held = belongings.belt.stacks.find(({ kind }) => ITEMS[kind].burns);
+      if (typeof result !== 'number' || !held) return this.runView?.say(result === 'noRoom' ? en.candle.noSpot : en.refusals[result as Refusal]);
+      if (belongings.heldPlace !== held.x) belongings.hold(held.x);
+      uid = held.uid;
+    }
+    this.toLight = uid;
+  }
+  private strikeMatch(uid: number, at: THREE.Vector3): void {
+    const { run } = this;
+    this.meal!.kindle(at, () => run!.bus.emit('sound', { name: 'match', at: null }), () => { if (this.run === run) this.catchFire(uid); });
+  }
+  private catchFire(uid: number): void {
+    const result = this.run!.kindle(uid);
+    if (typeof result !== 'string') return;
+    if (result === 'blownOut') this.run!.bus.emit('sound', { name: 'puff', at: null });
+    this.runView?.say(result === 'noMatches' || result === 'blownOut' ? en.candle[result] : en.refusals[result]);
+  }
+
+  /** The candle in the hand, the match, and the light of every flame. */
+  private burn(run: Run): void {
+    const { meal, eyes } = this, { inHand } = run.belongings, still = this.reducedMotion.matches, time = performance.now() / 1000;
+    if (this.toLight !== null) {
+      if (inHand?.uid !== this.toLight) this.toLight = null;
+      else if (meal!.wick && meal!.aiming > 0.95 && !this.overlay) { const uid = this.toLight; this.toLight = null; this.strikeMatch(uid, meal!.wick); }
+    }
+    const glow = inHand?.lit ? flicker(0, time, inHand.left!, still) : 0;
+    if (inHand && ITEMS[inHand.kind].burns) meal?.candle(inHand.left!, glow, time, still);
+    eyes.updateMatrixWorld();
+    const wick = glow ? meal?.wick : null, match = meal?.match, at = wick ?? match;
+    this.flames?.update(run, eyes.position, time, still, at ? { at: at.applyMatrix4(eyes.matrixWorld), glow: wick ? glow * meal!.aiming : 0.45 } : null);
+  }
+  private flames: Flames | null = null;
 
   /** The tool in the hand, the sleeves and gloves, and the beam of the torch. */
   private carry(run: Run): void {
@@ -814,6 +906,7 @@ export class Game {
       drop: (uid) => { run.drop(uid, this.input.yaw, this.input.pitch); },
       onClose: () => this.closeOverlay(),
       fill: (uid) => { this.closeOverlay(); this.fill(uid); },
+      kindle: (uid) => { this.closeOverlay(); this.kindle(uid); },
     });
     this.showOver(this.bag, ['Tab', 'KeyI']);
   }
@@ -1022,6 +1115,7 @@ export class Game {
     if (Math.abs(view - eyes.fov) > 0.01) { eyes.fov = view; eyes.updateProjectionMatrix(); }
     this.body?.refresh(passed, this.standing, yaw, this.blend, this.meal?.handsSeen ?? { left: false, right: false }, !this.opening);
     this.carry(run);
+    this.burn(run);
     if (!this.paused) this.grab(run, passed);
     if (this.opening) this.lookFromBed();
     this.audio.listen(eyes.position.toArray(), eyes.rotation.y, eyes.rotation.x);

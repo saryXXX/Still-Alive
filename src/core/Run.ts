@@ -1,9 +1,11 @@
+import { ItemThing } from '../world/items/ItemViews';
+import type { Way } from '../world/flames';
 import { TIME } from '../balance/time';
 import { createProfile, type DifficultyProfile } from '../balance/difficulty';
 import { MOVEMENT } from '../balance/movement';
 import { SLEEP, SUCCESSOR } from '../balance/needs';
 import { en } from '../i18n/en';
-import { BODY, Belongings, bagOf, type Meal, type MealRefusal } from '../inventory/Belongings';
+import { BODY, Belongings, bagOf, type FlameRefusal, type Meal, type MealRefusal } from '../inventory/Belongings';
 import type { Stack } from '../inventory/Store';
 import { Physics, type Vec3 } from '../physics/Physics';
 import { Needs } from '../player/Needs';
@@ -18,7 +20,7 @@ import { SHUT_IN_DOORS } from '../world/district/Stairwell';
 import { stockArms, stockCars, stockDistrict, stockGear, stockJugs, stockLuggage, takenByOthers } from '../world/district/loot';
 import type { Passage, Place } from '../audio/hearing';
 import type { SoundName } from '../audio/synth';
-import { ITEMS } from '../balance/items';
+import { FLAME, ITEMS } from '../balance/items';
 import { damageOf, WEAPONS } from '../balance/weapons';
 import { Bed, type Hinge, isForced, Openable, Tap, type Interactable, type UseResult } from '../world/apartment/interactables';
 import type { Site } from '../world/apartment/Site';
@@ -27,7 +29,6 @@ import { supply } from '../world/apartment/supplies';
 import { Call } from '../story/Call';
 import { forecast, pressure } from '../story/forecast';
 import { Story } from '../story/Story';
-import { CUT_HOUR } from '../balance/time';
 import { HOUSE, LIGHTNING, TRAVEL } from '../balance/climate';
 import { AIR, ILLNESS } from '../balance/disease';
 import { People } from '../people/People';
@@ -150,7 +151,7 @@ export class Run {
       minutes: this.clock.totalMinutes, startedAt: this.startedAt, survivor: this.survivor, today: this.today,
       needs: { health, food, water, rest, warmth, wet, stamina, winded }, sleeping: this.sleeping,
       player: { at: [x, y, z], yaw: look.yaw, pitch: look.pitch, crouch: look.crouch },
-      city: { power: this.utilities.power, water: this.utilities.water },
+      city: { power: this.utilities.power, water: this.utilities.water, since: this.utilities.since },
       belongings: this.belongings.save(), things: { ...this.apartment.save(), ...this.district.save() }, stocked: true, luggage: true, gear: true, jugs: true, cars: true, arms: true,
       story: this.story.state, weather: { ...this.noticed }, illness: this.illness.state, air: this.contagion.air, people: this.people.save(),
       bodies: this.bodies.map(({ thing, store, at, turn }) => ({ id: thing.id, rows: store.height, at, turn })),
@@ -208,6 +209,8 @@ export class Run {
   get errand() { return this.here === 'stairs' && this.at[1] > -1.6 ? this.district.stairs.errand : null; }
   /** Ways that sound can take. */
   get passages(): Passage[] { return [...this.apartment.passages, ...this.district.passages]; }
+  /** Doorways that light can take. */
+  get ways(): Way[] { return [...this.apartment.ways, ...this.district.ways]; }
   /** Everyone the player used to be, in the order they died. */
   get bodies(): Site['bodies'] {
     const number = (id: string) => Number(id.split('-')[1]);
@@ -232,7 +235,9 @@ export class Run {
     this.survivor++;
     const earliest = clock.totalMinutes + SUCCESSOR.afterHours * 60;
     const morning = (Math.ceil((earliest - SUCCESSOR.atHour * 60) / MINUTES_PER_DAY) * 24 + SUCCESSOR.atHour) * 60;
-    clock.advanceMinutes(morning - clock.totalMinutes);
+    const away = morning - clock.totalMinutes;
+    clock.advanceMinutes(away);
+    this.burnCandles(away);
     this.story.passOn();
     this.people.forget();
     needs.renew();
@@ -247,8 +252,8 @@ export class Run {
 
   /** Hours since the heating stopped with the city's electricity, or null while it runs. */
   private get unheated(): number | null {
-    const { utilities, clock, difficulty: { values } } = this;
-    return utilities.power ? null : clock.totalMinutes / 60 - ((values.powerOff - 1) * 24 + CUT_HOUR.power);
+    const { utilities: { power, since }, clock } = this;
+    return power || since === null ? null : (clock.totalMinutes - since) / 60;
   }
   /** Degrees in the flat. */
   get indoors(): number { return this.weather.indoors(this.clock.totalMinutes, this.unheated); }
@@ -300,6 +305,38 @@ export class Run {
   }
   /** Minutes that the torch has burned and that are not counted yet. */
   private burned = 0;
+  /** Seconds of running with a flame in the hand. */
+  private draught = 0;
+  /** Minutes that flames have burned and that are not counted yet. */
+  private waxed = 0;
+  /** An open flame would not last there: out in the wind, the rain or the snow. */
+  blows(at: Vec3): boolean { const { wind, rain, snow } = this.sky; return districtAt(at) === 'street' && (wind > FLAME.wind || rain > FLAME.rain || snow > FLAME.snow); }
+
+  /** Lights a candle: what is in the hand or packed away, or one that stands somewhere. */
+  kindle(uid: number): Stack | FlameRefusal { return this.belongings.kindle(uid, !this.blows(this.belongings.loose.get(uid)?.at ?? this.at)); }
+
+  /** The candle that is looked at, or else the one in the hand. */
+  get candle(): Stack | null {
+    const { focus, belongings } = this, seen = focus instanceof ItemThing ? belongings.find(focus.uid) : null;
+    if (seen && ITEMS[seen.stack.kind].burns) return seen.stack;
+    const { inHand } = belongings;
+    return inHand && ITEMS[inHand.kind].burns ? inHand : null;
+  }
+
+  /** Candles burn down, and go out where they cannot last. */
+  private burnCandles(minutes: number, step = 0, running = false): void {
+    const { belongings, bus } = this;
+    if (!belongings.burning.length) { this.draught = 0; return; }
+    const whole = Math.floor(this.waxed += minutes);
+    this.waxed -= whole;
+    if (whole && belongings.burnDown(whole).length) bus.emit('flame:out', { why: 'burned' });
+    this.draught = running && belongings.inHand?.lit ? this.draught + step : 0;
+    for (const { uid } of belongings.burning) {
+      const at = belongings.loose.get(uid)?.at, why = this.blows(at ?? this.at) ? 'weather' : !at && this.draught > FLAME.running ? 'running' : null;
+      if (why && belongings.snuff(uid)) bus.emit('flame:out', { why });
+    }
+  }
+
   private shine(minutes: number): void {
     if (!this.belongings.light) return;
     if ((this.burned += minutes) < 1) return;
@@ -386,6 +423,7 @@ export class Run {
     const passed = clock.totalMinutes - before, activity = running ? 'running' : player.speed > 0.5 ? 'walking' : 'awake';
     this.breathe(passed, activity);
     this.shine(passed);
+    this.burnCandles(passed, step, running);
     needs.pass(passed, activity);
     needs.breathe(step, running, this.belongings.effort);
     this.physics.step(step);
@@ -440,6 +478,9 @@ export class Run {
 
   /** Goes to sleep. Call `sleepOn` until it reports how the player woke up. */
   sleep(hours: number, quality = 1): void {
+    // Nobody falls asleep with a flame in the hand.
+    const { inHand } = this.belongings;
+    if (inHand?.lit) this.belongings.snuff(inHand.uid);
     this.sleeping = { hours, until: this.clock.totalMinutes + hours * 60, quality };
   }
 
@@ -456,6 +497,7 @@ export class Run {
       this.feelWeather();
       this.breathe(step, 'asleep');
       needs.pass(step, 'asleep', sleeping.quality);
+      this.burnCandles(step);
       if (needs.died) { this.sleeping = null; return null; }
       if (had && (needs.water <= 0 || needs.food <= 0 || needs.warmth <= 0)) return this.wake('woken');
     }
@@ -532,6 +574,9 @@ export class Run {
 
   /** Puts something down where the player looks: on a table, or on the floor nearby. */
   drop(uid: number, yaw: number, pitch: number): boolean { return this.belongings.drop(uid, this.dropSpot(yaw, pitch), yaw + 0.35); }
+
+  /** Puts one of what is in the hand down there, still burning if it burns. */
+  setDown(yaw: number, pitch: number): boolean { return this.belongings.setDown(this.dropSpot(yaw, pitch), yaw + 0.35); }
 
   private dropSpot(yaw: number, pitch: number): Vec3 {
     const { eye, physics } = this;

@@ -1,4 +1,5 @@
-import { SETTING_KEYS, createProfile, type Choices } from '../balance/difficulty';
+import { cutAt } from '../core/Utilities';
+import { SETTINGS, SETTING_KEYS, createProfile, type Choices } from '../balance/difficulty';
 import { ITEMS } from '../balance/items';
 import type { Stack } from '../inventory/Store';
 import { ROOMS, type AirState } from '../core/Contagion';
@@ -9,7 +10,7 @@ import type { Vec3 } from '../physics/Physics';
 import { GOAL_IDS, type StoryState } from '../story/Story';
 
 /** Raise this when the shape of `RunState` changes, and add the step from the old version to MIGRATIONS. */
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 
 export interface BelongingsState {
   nextUid: number;
@@ -37,7 +38,8 @@ export interface RunState {
   sleeping: { hours: number; until: number; quality: number } | null;
   /** Feet in world coordinates, and where the player looks. */
   player: { at: Vec3; yaw: number; pitch: number; crouch: boolean };
-  city: { power: boolean; water: boolean };
+  /** `since`: clock minutes at which the power stopped. */
+  city: { power: boolean; water: boolean; since: number | null };
   belongings: BelongingsState;
   /** Doors, drawers, lamps and so on, by id. */
   things: Record<string, number>;
@@ -105,6 +107,15 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
   11: (old) => ({ ...old, version: 12, arms: false }),
   // In version 12 bags that nobody wore were always empty.
   12: (old) => ({ ...old, version: 13 }),
+  // In version 13 nobody could light a candle. All of them are whole, and all boxes of matches full.
+  13: (old) => {
+    const belongings = old.belongings as BelongingsState, full: Record<string, number> = { candle: 480, matches: 20 };
+    const fill = (stack: Stack): Stack => (Object.hasOwn(full, stack.kind) ? { ...stack, left: full[stack.kind]! } : stack);
+    const city = old.city as { power: boolean; water: boolean }, day = SETTINGS.powerOff.options[(old.choices as Choices | undefined)?.powerOff ?? 0] ?? 90;
+    return { ...old, version: 14, city: { ...city, since: city.power ? null : cutAt(day) }, belongings: { ...belongings,
+      stores: Object.fromEntries(Object.entries(belongings.stores).map(([id, stacks]) => [id, stacks.map(fill)])),
+      loose: belongings.loose.map((one) => ({ ...one, stack: fill(one.stack) })) } };
+  },
 };
 
 type Check = (value: unknown, path: string) => void;
@@ -129,7 +140,8 @@ const stack: Check = (v, path) => {
   shape({ uid: whole(1), kind: text, count: whole(1), x: whole(), y: whole(), turned: flag })(v, path);
   const one = v as Stack;
   if (!Object.hasOwn(ITEMS, one.kind)) bad(`${path}.kind`);
-  const { portions, stack: most = 1, keeps } = ITEMS[one.kind] as { portions?: number; stack?: number; keeps?: number };
+  const { portions, stack: most = 1, keeps, burns } = ITEMS[one.kind];
+  if (one.lit !== undefined && !(burns && one.lit === true)) bad(`${path}.lit`);
   if (one.count > most) bad(`${path}.count`);
   if (portions) whole(0, portions)(one.left, `${path}.left`); else if (one.left !== undefined) bad(`${path}.left`);
   if (keeps) number(0)(one.age, `${path}.age`); else if (one.age !== undefined) bad(`${path}.age`);
@@ -143,7 +155,7 @@ const state = shape({
   needs: shape({ health: number(Number.MIN_VALUE, 1), food: share, water: share, rest: share, warmth: share, wet: share, stamina: share, winded: flag }),
   sleeping: maybe(shape({ hours: number(0), until: number(0), quality: share })),
   player: shape({ at: point, yaw: number(), pitch: number(-1.6, 1.6), crouch: flag }),
-  city: shape({ power: flag, water: flag }),
+  city: shape({ power: flag, water: flag, since: maybe(number(0)) }),
   belongings: shape({ nextUid: whole(1), unpowered: maybe(number(0)), held: maybe(whole(0, 11)), stores: each(list(stack)), loose: list(shape({ stack, at: point, turn: number() })) }),
   things: each(number()), stocked: flag, luggage: flag, gear: flag, jugs: flag, cars: flag, arms: flag,
   story: shape({ read: whole(), plan: maybe(oneOf(['stay', 'leave'])), plannedAt: number(0), calledAt: maybe(number(0)), phone: flag, reached: list(oneOf(GOAL_IDS)), guided: flag }),

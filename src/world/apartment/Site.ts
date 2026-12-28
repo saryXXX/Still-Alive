@@ -1,3 +1,4 @@
+import type { Way } from '../flames';
 import * as THREE from 'three';
 import { LAYER, type Physics, type Vec3 } from '../../physics/Physics';
 import type { SoundName } from '../../audio/synth';
@@ -35,7 +36,7 @@ export abstract class Site {
   readonly items: ItemViews;
   protected readonly b: Builder;
   protected readonly lights = new THREE.Group();
-  protected readonly doors: { door: Hinge; rooms: [Place, Place] }[] = [];
+  protected readonly doors: { door: Hinge; rooms: [Place, Place]; way: Omit<Way, 'open'> }[] = [];
   /** Height of the walls. */
   protected ceiling = 2.7;
   /** Called for every sound something here makes, with its place in apartment coordinates. */
@@ -51,6 +52,9 @@ export abstract class Site {
 
   /** Doors, and how far each is open. */
   get passages(): Passage[] { return this.doors.map(({ door, rooms }) => ({ rooms, open: door.openness })); }
+
+  /** The same doors as openings in the walls of the world, for light. */
+  get ways(): Way[] { return this.doors.map(({ door, way }) => ({ ...way, open: door.openness })); }
 
   /** False while nobody could see it. */
   get visible(): boolean { return this.b.root.visible; }
@@ -275,7 +279,8 @@ export abstract class Site {
     const leaf: readonly [number, number] = along === 'x' ? [a0 - pivot, 0] : [0, a0 - pivot];
     const door = make(id, options.name ?? 'door', { part, origin: b.origin, leaf, angle: 1.6 * (options.into ?? (along === 'x' ? -1 : 1)), pushes: true, bar });
     owner.thing = this.add(door);
-    this.doors.push({ door, rooms });
+    const [ox, oy, oz] = this.origin, start = along === 'x' ? ox : oz;
+    this.doors.push({ door, rooms, way: { across: along === 'x' ? 'z' : 'x', wall: middle + (along === 'x' ? oz : ox), from: from + start, to: to + start, floor: floor + oy } });
     return door;
   }
 

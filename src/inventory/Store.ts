@@ -9,6 +9,8 @@ export interface Stack {
   left?: number;
   /** Hours aged, counted at room temperature. */
   age?: number;
+  /** It burns: the open one of the pile. Only in the hand, or where it was put down. */
+  lit?: true;
   x: number;
   y: number;
   /** Lies on its side in the grid. */

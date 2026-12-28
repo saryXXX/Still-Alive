@@ -1,11 +1,13 @@
 import { AGEING, CARRY, ITEMS, STAYS_COLD, WEAR_SLOTS, type Climate, type ItemKind, type WearSlot } from '../balance/items';
 import type { Vec3 } from '../physics/Physics';
 import { SaveError, type BelongingsState } from '../save/RunState';
-import { Slots, Store, freshness, infoOf, isOpened, roomOnStack, sizeOf, under, weightOf, type Spot, type Stack } from './Store';
+import { Slots, Store, freshness, infoOf, isOpened, portionsIn, roomOnStack, sizeOf, under, weightOf, type Spot, type Stack } from './Store';
 
 /** An item lying somewhere outside any container. */
 export interface Loose { readonly stack: Stack; readonly at: Vec3; readonly turn: number; }
 export type Refusal = 'noRoom' | 'tooHeavy' | 'wrongPlace' | 'notEmpty' | 'fullBag';
+/** Why something did not catch fire. */
+export type FlameRefusal = Refusal | 'noMatches' | 'blownOut';
 export type MealRefusal = 'needsOpener' | 'spoiled' | 'empty' | 'notFood';
 /** Which place changed. `null` means values such as freshness changed everywhere. */
 type Listener = (place: string | null) => void;
@@ -139,6 +141,104 @@ export class Belongings {
     this.reduce(found.stack, found.place, 1);
     this.tell(null);
     return true;
+  }
+
+  // ---------------------------------------------------------------- open flames
+
+  private readonly flames = new Set<Stack>();
+  /** Everything that burns now. */
+  get burning(): Stack[] { return [...this.flames]; }
+
+  /** Matches that are carried. */
+  get matches(): number { return this.along.flatMap(({ stacks }) => stacks).reduce((sum, stack) => sum + (stack.kind === 'matches' ? portionsIn(stack) : 0), 0); }
+
+  /**
+   * Lights a candle with one match. One that is packed away comes into the hand for it. Where the flame does not hold, the match is used up all the same.
+   */
+  kindle(uid: number, holds = true): Stack | FlameRefusal {
+    const found = this.find(uid);
+    if (!found || !infoOf(found.stack).burns) return 'wrongPlace';
+    if (found.stack.lit) return found.stack;
+    if (!this.matches) return 'noMatches';
+    let { stack } = found;
+    if (found.place !== GROUND) {
+      if (found.place !== this.belt.id) {
+        const onBelt = this.belt.stacks.find(({ kind }) => kind === stack.kind);
+        const result = onBelt ? 1 : this.send(uid, [this.belt], 1);
+        if (typeof result !== 'number') return result;
+        stack = this.belt.stacks.find(({ kind }) => kind === stack.kind)!;
+      }
+      this.held = stack.x;
+      if (stack.lit) return stack;
+    }
+    this.strikeMatch();
+    if (holds) { stack.lit = true; this.flames.add(stack); }
+    this.tell(found.place === GROUND ? GROUND : null);
+    return holds ? stack : 'blownOut';
+  }
+
+  /** The box that is open already comes first. */
+  private strikeMatch(): void {
+    const boxes = this.along.flatMap((store) => store.stacks.filter(({ kind }) => kind === 'matches').map((stack) => ({ stack, place: store.id })));
+    const { stack, place } = boxes.find((box) => isOpened(box.stack)) ?? boxes[0]!;
+    if (stack.left! > 1) stack.left!--;
+    else { this.reduce(stack, place, 1); stack.left = infoOf(stack).portions!; }
+  }
+
+  snuff(uid: number): boolean {
+    const stack = this.find(uid)?.stack;
+    if (!stack?.lit) return false;
+    this.putOut(stack);
+    this.tell(null);
+    return true;
+  }
+
+  private putOut(stack: Stack): void { delete stack.lit; this.flames.delete(stack); }
+
+  /** Every flame burns down. Returns those of which nothing is left. */
+  burnDown(minutes: number): Stack[] {
+    const over: Stack[] = [];
+    for (const stack of this.burning) {
+      const { place } = this.find(stack.uid)!, portions = infoOf(stack).portions!, before = stack.left!;
+      if (before > minutes) {
+        stack.left = before - minutes;
+        // Seen, and shown on the belt, in steps.
+        if (Math.floor(before / 24) !== Math.floor(stack.left / 24)) this.tell(place);
+        continue;
+      }
+      over.push(stack);
+      this.putOut(stack);
+      stack.left = portions;
+      this.reduce(stack, place, 1);
+    }
+    return over;
+  }
+
+  /** Puts down only one of what is in the hand, burning if it burns. */
+  setDown(at: Vec3, turn: number): boolean {
+    const stack = this.inHand;
+    if (!stack) return false;
+    if (stack.count === 1) return this.drop(stack.uid, at, turn);
+    const one: Stack = { ...stack, uid: this.nextUid++, count: 1, x: 0, y: 0 }, { portions } = infoOf(stack);
+    if (stack.lit) { this.putOut(stack); this.flames.add(one); }
+    stack.count--;
+    if (portions) stack.left = portions;
+    this.loose.set(one.uid, { stack: one, at, turn });
+    this.tell(this.belt.id);
+    this.tell(GROUND);
+    return true;
+  }
+
+  /** From where it stands into the hand, without putting it out. Null when the belt has no room. */
+  pickUp(uid: number): Stack | null {
+    const found = this.find(uid), spot = found && this.belt.findFree(found.stack.kind);
+    if (!found || found.place !== GROUND || !spot || this.liftable(found.stack, GROUND, this.belt.id) < found.stack.count) return null;
+    this.held = spot.x;
+    this.detach(found.stack, GROUND);
+    this.belt.stacks.push(Object.assign(found.stack, spot));
+    this.tell(GROUND);
+    this.tell(this.belt.id);
+    return found.stack;
   }
 
   listen(listener: Listener): () => void {
@@ -384,7 +484,8 @@ export class Belongings {
     } else {
       stack.count -= amount;
       const { portions } = infoOf(stack);
-      store.stacks.push({ ...stack, uid: this.nextUid++, count: amount, x, y, turned, ...(portions && { left: portions }) });
+      const { lit: _, ...part } = stack;
+      store.stacks.push({ ...part, uid: this.nextUid++, count: amount, x, y, turned, ...(portions && { left: portions }) });
     }
     this.tell(place);
     if (to !== place) this.tell(to);
@@ -648,6 +749,7 @@ export class Belongings {
     this.nextUid = nextUid;
     this.unpowered = unpowered;
     this.held = held;
+    for (const stack of this.all()) if (stack.lit) this.flames.add(stack);
     for (const id of [...this.stores.keys(), GROUND]) this.tell(id);
   }
 
@@ -681,5 +783,8 @@ export class Belongings {
     }
   }
 
-  private tell(place: string | null): void { for (const listener of [...this.listeners]) listener(place); }
+  private tell(place: string | null): void {
+    // A flame goes out as soon as it is packed away.
+    for (const stack of this.flames) if (stack !== this.inHand && this.loose.get(stack.uid)?.stack !== stack) this.putOut(stack);
+    for (const listener of [...this.listeners]) listener(place); }
 }
