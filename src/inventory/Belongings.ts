@@ -1,7 +1,7 @@
 import { AGEING, CARRY, ITEMS, STAYS_COLD, WEAR_SLOTS, type Climate, type ItemKind, type WearSlot } from '../balance/items';
 import type { Vec3 } from '../physics/Physics';
 import { SaveError, type BelongingsState } from '../save/RunState';
-import { Slots, Store, freshness, infoOf, roomOnStack, sizeOf, under, weightOf, type Spot, type Stack } from './Store';
+import { Slots, Store, freshness, infoOf, isOpened, roomOnStack, sizeOf, under, weightOf, type Spot, type Stack } from './Store';
 
 /** An item lying somewhere outside any container. */
 export interface Loose { readonly stack: Stack; readonly at: Vec3; readonly turn: number; }
@@ -297,6 +297,9 @@ export class Belongings {
     const onto = there ? Math.min(amount, roomOnStack(stack, there)) : 0;
     if (there && onto > 0) {
       there.count += onto;
+      // The open one comes along with the last of them. A pile is as old as the oldest in it.
+      if (onto === stack.count && isOpened(stack)) there.left = stack.left;
+      if (stack.age !== undefined) there.age = Math.max(there.age ?? 0, stack.age);
       this.reduce(stack, place, onto);
       this.tell(to);
       return onto;
@@ -317,7 +320,8 @@ export class Belongings {
       this.open(to);
     } else {
       stack.count -= amount;
-      store.stacks.push({ ...stack, uid: this.nextUid++, count: amount, x, y, turned });
+      const { portions } = infoOf(stack);
+      store.stacks.push({ ...stack, uid: this.nextUid++, count: amount, x, y, turned, ...(portions && { left: portions }) });
     }
     this.tell(place);
     if (to !== place) this.tell(to);
@@ -453,7 +457,11 @@ export class Belongings {
     const info = infoOf(stack);
     const { kcal = 0, ml = 0 } = info.drink ?? info.food!;
     if (stack.left && (stack.left > 1 || info.empty !== undefined)) stack.left--;
-    else this.reduce(stack, place, 1);
+    else {
+      this.reduce(stack, place, 1);
+      // The next one of the pile is full.
+      if (info.portions && stack.count > 0) stack.left = info.portions;
+    }
     this.tell(place);
     return { kind: stack.kind, drink: !!info.drink, kcal, ml };
   }

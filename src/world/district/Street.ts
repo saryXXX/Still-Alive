@@ -6,7 +6,7 @@ import { CASTS } from '../sun';
 import type { Colour } from '../apartment/Builder';
 import { Boot, Reply, type Interactable } from '../apartment/interactables';
 import { Store } from '../../inventory/Store';
-import { CARS, CAR_TOPS, carMaterials, makeCar, type CarName, type CarOptions } from './cars';
+import { CARS, CAR_TOPS, carMaterials, lipOf, makeCar, type CarName, type CarOptions } from './cars';
 import { CORNER, FRONT, GROCERY, HOME, KERB, PHARMACY, STAIRS, STREET, WEST_HOUSE } from './layout';
 import { createPlaceLight } from './light';
 import { FrontBuilder, type FrontLook } from './fronts';
@@ -240,11 +240,14 @@ export class Street extends DistrictPlace {
       group.traverse((one) => { if (one instanceof THREE.LOD) { one.autoUpdate = false; this.near.push(one); } });
       const owner: { thing?: Interactable } = {};
       if (id?.startsWith('boot-')) {
-        owner.thing = this.add(new Boot(id));
+        owner.thing = this.add(new Boot(id, group.userData.gate as THREE.Object3D, { at, turn, lip: lipOf(name)! }));
         owner.thing.at = [at[0], 0.9, at[2]];
         this.belongings.addStore(new Store(id, 7, 5));
       } else if (id) owner.thing = this.container(id, 'car', [at[0], 0.9, at[2]], 6, 3);
-      b.block(at, [width, height, length], turn, id ? owner : undefined, CAR_TOPS[name]);
+      // Only the back of the car leads into its boot.
+      const tops = CAR_TOPS[name], back = id?.startsWith('boot-') ? tops.filter(([, to]) => to! <= -1.8) : tops;
+      b.block(at, [width, height, length], turn, id ? owner : undefined, back);
+      if (back !== tops) b.block(at, [width, height, length], turn, undefined, tops.slice(back.length), false);
     };
     const S = Math.PI / 2;
     park('estate', [-14.2, 0, -5.9], S + 0.03, { colour: '#6a2c22' }, 'boot-estate');

@@ -1,4 +1,11 @@
 # Changelog
+## 0.22.0 (2026-12-28)
+From the user's play test:
+- Breaking into the car: the tailgate is a piece of its own that really opens. Right behind the car the player leans down, knocks the crowbar into the gap, heaves three times with both hands while the lid bends, and it bursts open and stays open. New sounds for all of it. With reduced motion it opens at once.
+- Only the back of that car leads into its boot, and forcing it needs the player right behind it.
+- Bowls, cups and glasses have a bottom, so tables no longer show through. The plate has a rim, and the stick beside it became a fork.
+- Chocolate, crackers, cereal, jerky and dried apricots stack up to 10. One packet of a pile can be open; two open ones never become one.
+- A backpack carries part of the weight: 5 kg more with the plain one, 12 kg more with the trekking pack (was 0 and 4).
 ## 0.21.1 (2026-12-28)
 From the user's play test, three pictures:
 - Swapping two things no longer looks as if one vanished. Nothing was lost: a sign covered small things under the mouse, and nobody saw where the other one went. The sign is small and in the corner, the other thing flies to its new place, and a line says what was swapped.

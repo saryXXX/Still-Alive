@@ -59,6 +59,23 @@ export function hollow(top: number, bottom: number, height: number, segments: nu
   return geometry;
 }
 
+/** A bowl, or a cup with straight sides, closed below and with a rounded rim. It stands on y = 0. */
+export function vessel(top: number, foot: number, height: number, round: boolean, wall = Math.min(0.005, foot * 0.12)): THREE.BufferGeometry {
+  const at = (t: number, inside: number): THREE.Vector2 => {
+    const a = (t * Math.PI) / 2, r = foot + (top - foot) * (round ? Math.sin(a) : t), y = height * (round ? 1 - Math.cos(a) : t);
+    return new THREE.Vector2(r - inside, Math.max(inside, y));
+  };
+  const steps = round ? 10 : 3, side = Array.from({ length: steps + 1 }, (_, i) => i / steps);
+  return new THREE.LatheGeometry([
+    new THREE.Vector2(0.0001, 0), new THREE.Vector2(foot * 0.97, 0), ...side.map((t) => at(t, 0)),
+    new THREE.Vector2(top - wall / 2, height + wall * 0.4), ...side.reverse().map((t) => at(t, wall)), new THREE.Vector2((foot - wall) * 0.9, wall), new THREE.Vector2(0.0001, wall),
+  ], 48);
+}
+
+/** A dinner plate with a raised rim, standing on y = 0. */
+export const plate = (r: number): THREE.BufferGeometry => new THREE.LatheGeometry(
+  [[0.0001, 0.001], [0.56, 0.001], [0.6, 0], [0.66, 0.004], [0.98, 0.0165], [1, 0.0185], [0.985, 0.02], [0.72, 0.0105], [0.66, 0.0075], [0.0001, 0.007]].map(([x, y]) => new THREE.Vector2(x! * r, y!)), 56);
+
 /** Builds rooms from boxes and cylinders in apartment coordinates, and merges them so few draw calls remain. */
 export class Builder {
   readonly root = new THREE.Group();
@@ -113,12 +130,13 @@ export class Builder {
    * Something heavy standing at an angle, such as a car: `size` around the middle of its base. It can be touched and stops the player.
    * `tops` cuts it across its length into pieces from, to and height, so that somebody can stand on what they see.
    */
-  block([x, y, z]: Vec3, [w, h, d]: Vec3, turn: number, owner?: unknown, tops: readonly (readonly number[])[] = [[-d / 2, d / 2, h]]): void {
+  block([x, y, z]: Vec3, [w, h, d]: Vec3, turn: number, owner?: unknown, tops: readonly (readonly number[])[] = [[-d / 2, d / 2, h]], shadow = true): void {
     const p = this.world([x, y, z]), q = { x: 0, y: Math.sin(turn / 2), z: 0, w: Math.cos(turn / 2) };
     for (const [from, to, high] of tops as [number, number, number][]) {
       const middle = (from + to) / 2, X = p[0] + Math.sin(turn) * middle, Z = p[2] + Math.cos(turn) * middle, half = (to - from) / 2;
       this.physics.addBox([X - w / 2, p[1], Z - half], [X + w / 2, p[1] + high, Z + half], LAYER.walk | LAYER.touch, owner, undefined, q);
     }
+    if (!shadow) return;
     // The shadow below it, in short pieces along the longer side.
     const long = Math.max(w, d), wide = Math.min(w, d) * 0.92, along = d > w ? [Math.sin(turn), Math.cos(turn)] : [Math.cos(turn), -Math.sin(turn)], n = Math.max(1, Math.round((long / wide) * 2.5));
     for (let i = 0; i < n; i++) {

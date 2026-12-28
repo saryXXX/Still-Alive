@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { CARRY, ITEMS, ITEM_KINDS, WEAR_SLOTS } from '../src/balance/items';
 import { choicesFor, createProfile, LEVELS } from '../src/balance/difficulty';
 import { Belongings, wearing } from '../src/inventory/Belongings';
-import { Store } from '../src/inventory/Store';
+import { Store, portionsIn, roomOnStack, weightOf, type Stack } from '../src/inventory/Store';
+import { PRY, pryAt } from '../src/world/meals/pry';
+import { carMaterials, lipOf, makeCar } from '../src/world/district/cars';
+import { createPlaceLight } from '../src/world/district/light';
 import { readState, type RunState } from '../src/save/RunState';
 import { stockDistrict, stockGear, stockLuggage } from '../src/world/district/loot';
 import { supply } from '../src/world/apartment/supplies';
@@ -65,7 +68,7 @@ describe('wearing things', () => {
     mine.place(uidOf(mine, 'apple'), 'pack', { x: 2, y: 3, turned: false });
     expect(mine.wear(uidOf(mine, 'hikingPack'))).toBe(1);
     expect([mine.pack!.width, mine.pack!.height, ...kinds(mine.pack)]).toEqual([9, 8, 'apple']);
-    expect(mine.comfortable).toBe(CARRY.comfortable + 4);
+    expect(mine.comfortable).toBe(CARRY.comfortable + ITEMS.hikingPack.eases!);
     mine.place(uidOf(mine, 'apple'), 'pack', { x: 8, y: 7, turned: false });
     expect(mine.wear(uidOf(mine, 'backpack'))).toBe('notEmpty');
     expect(kinds(mine.pack)).toEqual(['apple']);
@@ -259,5 +262,86 @@ describe('stacks and water', () => {
       expect(mine.place(uidOf(mine, a), 'box', spot)).toBe(1);
     }
     expect([kinds(mine.store('box')), kinds(mine.pockets)]).toEqual([['apple', 'milk'], ['beans', 'water']]);
+  });
+});
+
+describe('packets in piles', () => {
+  const only = (mine: Belongings, place = 'pockets') => mine.store(place).stacks[0]!;
+
+  it('piles up chocolate, crackers and cereal to ten, with one open among them', () => {
+    for (const kind of ['chocolate', 'crackers', 'cereal'] as const) {
+      const mine = fresh();
+      const { portions, weight } = ITEMS[kind];
+      mine.addStore(new Store('room', 9, 9));
+      mine.stock('room', kind, 3);
+      const pile = only(mine, 'room');
+      expect(typeof mine.consume(pile.uid)).toBe('object');
+      expect([pile.count, pile.left, portionsIn(pile)]).toEqual([3, portions! - 1, 3 * portions! - 1]);
+      expect(weightOf(pile)).toBeCloseTo(weight * (3 - 1 / portions!), 9);
+      // One taken away is a full one, and the open one stays.
+      expect(mine.split(pile.uid)).toBe(1);
+      const other = mine.store('room').stacks[1]!;
+      expect([pile.count, pile.left, other.count, other.left]).toEqual([2, portions! - 1, 1, portions]);
+      // The open ones go along when all are moved, and nothing is made or lost.
+      expect(mine.place(pile.uid, 'room', other)).toBe(2);
+      expect([other.count, other.left]).toEqual([3, portions! - 1]);
+      // Eating on: the next one is full again.
+      for (let i = 1; i < portions!; i++) mine.consume(other.uid);
+      expect([other.count, other.left]).toEqual([2, portions]);
+      for (let i = 0; i < 2 * portions!; i++) mine.consume(other.uid);
+      expect(mine.find(other.uid)).toBeNull();
+    }
+  });
+
+  it('never makes one out of two open packets, and a pile is as old as its oldest', () => {
+    const mine = fresh();
+    mine.addStore(new Store('room', 9, 9));
+    mine.stock('room', 'crackers'); mine.stock('room', 'crackers', 2);
+    const [a, b] = mine.store('room').stacks as [Stack, Stack], before = 3 * ITEMS.crackers.portions! - 2;
+    mine.consume(a.uid); mine.consume(b.uid);
+    b.age = 50;
+    expect(roomOnStack(a, b)).toBe(0);
+    expect(mine.place(b.uid, 'room', a)).toBe(1);
+    expect([a.count, b.count, portionsIn(a) + portionsIn(b), a.age]).toEqual([2, 1, before, 50]);
+  });
+
+  it('makes a load lighter with a backpack, and much lighter with a better one', () => {
+    const mine = fresh('backpack', 'hikingPack'), bare = mine.comfortable;
+    expect(mine.wear(uidOf(mine, 'backpack'))).toBe(1);
+    const plain = mine.comfortable;
+    expect(mine.wear(uidOf(mine, 'hikingPack'))).toBe(1);
+    expect([bare, plain, mine.comfortable, mine.most]).toEqual([14, 19, 26, 40]);
+  });
+});
+
+describe('forcing a boot', () => {
+  it('takes two knocks and three heaves, and the lid gives only at the end', () => {
+    let last = pryAt(0);
+    expect([last.bar, last.lid, last.lean]).toEqual([0, 0, 0]);
+    for (let t = 0; t <= PRY.seconds; t += 1 / 60) {
+      const now = pryAt(t);
+      for (const value of Object.values(now)) expect(Number.isFinite(value)).toBe(true);
+      // Nothing jumps, except the jolt and what follows it.
+      if (t < PRY.burst) { expect(Math.abs(now.push - last.push)).toBeLessThan(0.05); expect(Math.abs(now.out - last.out)).toBeLessThan(0.03); expect(now.jolt).toBe(0); }
+      last = now;
+    }
+    const heaves = [0.9, 1.45, 1.97].map((t) => pryAt(t).effort), pulls = [1.2, 1.75, 2.3].map((t) => pryAt(t).effort);
+    heaves.forEach((rest, i) => expect(pulls[i]).toBeGreaterThan(rest + 0.3));
+    expect(pryAt(PRY.seconds)).toMatchObject({ bar: 0, lean: 0, effort: 0 });
+  });
+
+  it('works only from right behind the car, and the lid stays open in a save', () => {
+    const boot = run.thing('boot-estate') as Boot, { at, turn, lip } = boot.place;
+    const from = (x: number, z: number) => boot.isBehind({ x: at[0] + x * Math.cos(turn) + z * Math.sin(turn), z: at[2] - x * Math.sin(turn) + z * Math.cos(turn) });
+    expect([from(0, lip[2] - 0.6), from(0.7, lip[2] - 0.5), from(1.4, -2), from(0, 3), from(1.6, lip[2] - 0.5)]).toEqual([true, true, false, false, false]);
+    expect(lipOf('estate')![1]).toBeGreaterThan(0.4);
+    expect(lipOf('saloon')).toBeNull();
+    const lid = makeCar('estate', { colour: '#fff' }, carMaterials(createPlaceLight([-1, 0, -1], [1, 1, 1]))).userData.gate as THREE.Object3D, one = new Boot('boot-x', lid);
+    one.bend(0.05);
+    expect(lid.rotation.x).toBe(0.05);
+    one.state = 1;
+    expect(lid.rotation.x).toBeGreaterThan(1.2);
+    one.state = 0;
+    expect(lid.rotation.x).toBe(0);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARRY, ITEMS } from '../src/balance/items';
+import { ITEMS } from '../src/balance/items';
 import { LEVELS, choicesFor, createProfile } from '../src/balance/difficulty';
 import { TIME } from '../src/balance/time';
 import { EventBus } from '../src/core/EventBus';
@@ -114,9 +114,9 @@ it('fills bottles only as far as the player can carry', () => {
   canister.left = 0;
   mine.stock('pack', 'canister', 1);
   // Tins on top, until a full canister would be too heavy.
-  for (let i = 0; i < 80 && CARRY.most - mine.weight > 2.5; i++) mine.stock(i % 2 ? 'pack' : 'pockets', 'beans', 1);
+  for (let i = 0; i < 80 && mine.most - mine.weight > 2.5; i++) mine.stock(i % 2 ? 'pack' : 'pockets', 'beans', 1);
   const ml = mine.refill();
   expect(ml).toBeGreaterThan(0);
-  expect(mine.weight).toBeLessThanOrEqual(CARRY.most + 1e-6);
+  expect(mine.weight).toBeLessThanOrEqual(mine.most + 1e-6);
   expect(canister.left, `carrying ${mine.weight} kg`).toBeLessThan(ITEMS.canister.portions!);
 });

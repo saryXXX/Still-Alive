@@ -5,7 +5,7 @@ import { Belongings } from '../../inventory/Belongings';
 import type { DayLight } from '../dayLight';
 import { SOURCES, doorway } from '../bounce';
 import { HOME } from '../district/layout';
-import { hollow, type Colour } from './Builder';
+import { hollow, type Colour, plate, vessel } from './Builder';
 import { cushion, drape, duvet, garment, heap, piping, sleeve } from './shapes';
 import { BESIDE_WALL, Frame, type Facing, type Finish } from './Frame';
 import { Bag, Barometer, Bed, Curtains, Flap, Hinge, Interactable, Lamp, Openable, Shutter, Slide, Television } from './interactables';
@@ -645,7 +645,7 @@ export class Apartment extends Site {
     b.tube('metal', '#c4c5c2', [9.5, 1.13, 0.22], 0.06, 0.011, 0.011, { touch: false });
     this.tap('kitchen-tap', [9.5, 1.1, 0.22], 0.37, [[9.44, 0.9, 0.04], [9.56, 1.27, 0.26]]);
     b.tube('gloss', '#dcd7ca', [9.42, 0.745, 0.33], 0.02, 0.11, 0.07, { touch: false });
-    b.tube('gloss', '#8fa3a3', [9.6, 0.76, 0.28], 0.06, 0.075, 0.05, { touch: false, open: true });
+    b.shape('gloss', '#8fa3a3', vessel(0.075, 0.05, 0.06, true), [9.6, 0.73, 0.28]);
     n.box({ material: 'tile', colour: '#d9d6cb' }, [0, 0.9, 0], [2.4, 1.09, 0.008], { touch: false });
     // Things on the worktop.
     n.box(gloss('#b9b6ac'), [0.16, 0.9, 0.16], [0.44, 1.09, 0.34], { round: 0.035 });
@@ -679,7 +679,7 @@ export class Apartment extends Site {
     n.carcass(inside, [0, 1.45], [0.6, 2.2], 0.32, [1.82]);
     this.storage(n.door('wall-cupboard-1', 'cupboard', door, [0.002, 1.45], [0.598, 2.2], 0.32, { hinge: 'start', angle: BESIDE_WALL }), 5, 2, [n.shelf([0.03, 1.837, 0.03], [0.57, 0.28], 0.33)]);
     for (let i = 0; i < 6; i++) b.tube('gloss', '#e4e0d4', [8.2, 1.473 + i * 0.011, 0.17], 0.009, 0.105, 0.07, { touch: false });
-    for (const x of [8.38, 8.47]) b.tube('gloss', '#b8ccd0', [x, 1.525, 0.19], 0.11, 0.033, 0.028, { open: true, touch: false });
+    for (const x of [8.38, 8.47]) b.shape('gloss', '#b8ccd0', vessel(0.033, 0.028, 0.11, false, 0.002), [x, 1.47, 0.19]);
 
     // Fridge and freezer.
     const f = this.frame(10.4, 1.84, 'west');
@@ -705,12 +705,17 @@ export class Apartment extends Site {
     t.solid([0, 0, 0], [1.15, 0.76, 0.72]);
     b.model('trashbag', [10.13, 0, 3.86], 0.7, { scale: 0.92 });
     b.solid([9.92, 0, 3.64], [10.4, 0.5, 4.1]);
-    b.tube('gloss', '#dcd7ca', [9.25, 0.758, 3.66], 0.014, 0.13, 0.085, { touch: false });
-    b.ball('matte', '#8a5a33', [9.23, 0.77, 3.67], [0.05, 0.016, 0.035], [0, 0.6, 0]);
-    b.ball('matte', '#7d8646', [9.29, 0.768, 3.63], [0.03, 0.01, 0.03]);
-    b.box('metal', '#c6c6c0', [9.42, 0.75, 3.56], [9.432, 0.753, 3.75], { touch: false, turn: [0, 0.3, 0] });
-    b.tube('gloss', '#b8ccd0', [9.45, 0.81, 3.9], 0.12, 0.034, 0.028, { open: true, touch: false });
-    b.tube('gloss', '#8fa3a3', [8.98, 0.79, 3.95], 0.075, 0.12, 0.06, { open: true, touch: false });
+    b.shape('gloss', '#dcd7ca', plate(0.13), [9.25, 0.751, 3.66]);
+    b.ball('matte', '#8a5a33', [9.23, 0.768, 3.67], [0.05, 0.016, 0.035], [0, 0.6, 0]);
+    b.ball('matte', '#7d8646', [9.29, 0.765, 3.63], [0.03, 0.01, 0.03]);
+    // The fork beside it: a handle that widens, a neck and four tines.
+    const fork = (z: number, dx = 0): Vec3 => [9.426 + z * Math.sin(0.3) + dx * Math.cos(0.3), 0.7535, 3.655 + z * Math.cos(0.3) - dx * Math.sin(0.3)];
+    for (const [z, long, wide, dx] of [[0.055, 0.09, 0.012, 0], [-0.015, 0.06, 0.006, 0], [-0.052, 0.02, 0.022, 0], ...[-0.009, -0.003, 0.003, 0.009].map((x) => [-0.082, 0.045, 0.0028, x])] as [number, number, number, number][]) {
+      const [x, y, w] = fork(z, dx);
+      b.box('metal', '#c6c6c0', [x - wide / 2, y - 0.0015, w - long / 2], [x + wide / 2, y + 0.0015, w + long / 2], { touch: false, turn: [0, 0.3, 0], round: 0.001 });
+    }
+    b.shape('gloss', '#b8ccd0', vessel(0.034, 0.028, 0.12, false, 0.002), [9.45, 0.751, 3.9]);
+    b.shape('gloss', '#8fa3a3', vessel(0.12, 0.055, 0.075, true), [8.98, 0.751, 3.95]);
     this.chair(9.2, 3.12, Math.PI + 0.35, PINE);
     this.ceilingLamp('kitchen', [9.2, 2.25, 2.2], 8, false, 'drum', [{ at: [8, 1.12, 3.85], facing: 'east' }]);
     this.print([10.4, 1.65, 3.4], 'west', 0.32, 0.45, PINE, (c, cw, ch) => {
@@ -780,7 +785,7 @@ export class Apartment extends Site {
     this.storage(v.door('basin-cupboard-2', 'cupboard', wood(OAK), [0.351, 0.12], [0.698, 0.78], 0.4, { hinge: 'end' }), 3, 2, inBasin(0.355, 0.675));
     v.carcass(matte(CARCASS), [0.05, 1.3], [0.65, 1.9], 0.13, [1.58]);
     this.storage(v.door('mirror-cabinet', 'cupboard', gloss('#aebcbd'), [0.052, 1.3], [0.648, 1.9], 0.13, { hinge: 'start', thick: 0.012 }), 5, 1, [1.597, 1.319].map((y) => v.shelf([0.08, y, 0.014], [0.62, 0.118], 0.25)));
-    b.tube('gloss', '#8fa3a3', [1.36, 0.87, 4.5], 0.1, 0.034, 0.03, { open: true, touch: false });
+    b.shape('gloss', '#8fa3a3', vessel(0.034, 0.03, 0.1, false, 0.0025), [1.36, 0.82, 4.5]);
     for (const [dx, c] of [[-0.01, '#b0423a'], [0.012, '#3f6f8c']] as const) b.box('matte', c, [1.356 + dx, 0.84, 4.497], [1.364 + dx, 1.0, 4.505], { turn: [0.12, 0, dx * 12], touch: false });
 
     // Washing machine beside the bath.
@@ -860,7 +865,7 @@ export class Apartment extends Site {
       }
     };
     shoes(s, 0.06, 0.098, 0.03, '#3b2f2a'); shoes(s, 0.6, 0.098, 0.03, '#6f7f86'); shoes(s, 0.1, 0.436, 0.03, '#a45f3f');
-    b.tube('gloss', '#50707a', [7.28, 0.845, S - 0.15], 0.04, 0.09, 0.055, { open: true, touch: false });
+    b.shape('gloss', '#50707a', vessel(0.09, 0.055, 0.04, true), [7.28, 0.8255, S - 0.15]);
     b.box('metal', '#c0a869', [7.26, 0.832, S - 0.16], [7.3, 0.838, S - 0.145], { touch: false, turn: [0, 0.6, 0] });
     b.box('cloth', '#d9dcd8', [7.55, 0.826, S - 0.22], [7.7, 0.842, S - 0.12], { round: 0.006, turn: [0, 0.2, 0], touch: false });
 

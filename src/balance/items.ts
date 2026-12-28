@@ -7,7 +7,7 @@ export interface ItemInfo {
   /** Weight of one, full. */
   weight: number;
   quality: Quality;
-  /** How many share one place in the grid. */
+  /** How many share one place in the grid. Of packets with portions only one is open, the others are full. */
   stack?: number;
   /** What one portion gives. */
   food?: { kcal: number; ml?: number };
@@ -58,8 +58,8 @@ export const ITEMS = {
   tomatoes: item({ size: [1, 1], weight: 0.46, quality: 'common', stack: 10, food: { kcal: 90, ml: 300 }, tin: true }),
   sardines: item({ size: [1, 1], weight: 0.14, quality: 'common', stack: 10, food: { kcal: 230 } }),
   bread: item({ size: [2, 1], weight: 0.5, quality: 'common', portions: 6, food: { kcal: 200 }, keeps: 110 }),
-  crackers: item({ size: [1, 2], weight: 0.28, quality: 'common', portions: 4, food: { kcal: 290 }, keeps: 4300 }),
-  cereal: item({ size: [2, 2], weight: 0.42, quality: 'common', portions: 5, food: { kcal: 300 }, keeps: 4300 }),
+  crackers: item({ size: [1, 2], weight: 0.28, quality: 'common', stack: 10, portions: 4, food: { kcal: 290 }, keeps: 4300 }),
+  cereal: item({ size: [2, 2], weight: 0.42, quality: 'common', stack: 10, portions: 5, food: { kcal: 300 }, keeps: 4300 }),
   jam: item({ size: [1, 1], weight: 0.6, quality: 'common', portions: 6, food: { kcal: 110 }, keeps: 700 }),
   milk: item({ size: [1, 2], weight: 1.05, quality: 'common', portions: 4, drink: { ml: 250, kcal: 160 }, keeps: 40 }),
   cheese: item({ size: [1, 1], weight: 0.22, quality: 'common', portions: 3, food: { kcal: 270 }, keeps: 90 }),
@@ -70,10 +70,10 @@ export const ITEMS = {
   tomato: item({ size: [1, 1], weight: 0.13, quality: 'common', food: { kcal: 25, ml: 120 }, keeps: 100 }),
   pepper: item({ size: [1, 1], weight: 0.18, quality: 'common', food: { kcal: 50, ml: 160 }, keeps: 130 }),
   // Dried food and tins have no `keeps`: they never go bad.
-  jerky: item({ size: [1, 1], weight: 0.1, quality: 'uncommon', portions: 4, food: { kcal: 80 } }),
-  apricots: item({ size: [1, 1], weight: 0.2, quality: 'common', portions: 5, food: { kcal: 95 } }),
+  jerky: item({ size: [1, 1], weight: 0.1, quality: 'uncommon', stack: 10, portions: 4, food: { kcal: 80 } }),
+  apricots: item({ size: [1, 1], weight: 0.2, quality: 'common', stack: 10, portions: 5, food: { kcal: 95 } }),
   peas: item({ size: [1, 2], weight: 0.45, quality: 'common', portions: 2, food: { kcal: 180, ml: 140 }, keeps: 30 }),
-  chocolate: item({ size: [1, 1], weight: 0.1, quality: 'uncommon', portions: 4, food: { kcal: 135 }, keeps: 8600 }),
+  chocolate: item({ size: [1, 1], weight: 0.1, quality: 'uncommon', stack: 10, portions: 4, food: { kcal: 135 }, keeps: 8600 }),
   water: item({ size: [1, 2], weight: 1.04, quality: 'common', portions: 4, drink: { ml: 250 }, empty: 0.04 }),
   jug: item({ size: [1, 2], weight: 1.7, quality: 'common', portions: 6, drink: { ml: 250 }, empty: 0.2 }),
   canister: item({ size: [2, 3], weight: 5.2, quality: 'common', portions: 20, drink: { ml: 250 }, empty: 0.2 }),
@@ -104,8 +104,8 @@ export const ITEMS = {
   gloves: item({ size: [1, 1], weight: 0.15, quality: 'common', worn: 'hands', warm: 1, grip: 0.4 }),
   workTrousers: item({ size: [2, 2], weight: 0.7, quality: 'common', worn: 'legs', warm: 1.5, dry: 0.1 }),
   boots: item({ size: [2, 2], weight: 1.3, quality: 'uncommon', worn: 'feet', warm: 1.5, dry: 0.1 }),
-  backpack: item({ size: [3, 4], weight: 0.9, quality: 'common', worn: 'back', holds: [8, 7] }),
-  hikingPack: item({ size: [4, 5], weight: 1.8, quality: 'legendary', worn: 'back', holds: [9, 8], eases: 4 }),
+  backpack: item({ size: [3, 4], weight: 0.9, quality: 'common', worn: 'back', holds: [8, 7], eases: 5 }),
+  hikingPack: item({ size: [4, 5], weight: 1.8, quality: 'legendary', worn: 'back', holds: [9, 8], eases: 12 }),
   satchel: item({ size: [3, 2], weight: 0.5, quality: 'uncommon', worn: 'shoulder', holds: [5, 3] }),
   pouch: item({ size: [2, 1], weight: 0.2, quality: 'common', worn: 'waist', holds: [4, 1] }),
   toolBelt: item({ size: [3, 1], weight: 0.6, quality: 'uncommon', worn: 'belt', belt: 6 }),

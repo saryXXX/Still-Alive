@@ -331,6 +331,12 @@ const RECIPES = {
   pry: { peak: 0.7, make: (r) => make(1.5, (o) => { strike(o, r, 0.02, 0.6, LATCH); for (let i = 0; i < 9; i++) strike(o, r, 0.18 + i * 0.075, 0.2 + 0.04 * i, [[210 + i * 17, 0.05, 1], [830, 0.02, 0.5]]); strike(o, r, 0.98, 1, PANEL); strike(o, r, 0.99, 0.9, LATCH); tick(o, r, 1.02, 0.8, 700); }) },
   /** A tool comes off the belt. */
   draw: { peak: 0.32, make: (r) => make(0.32, (o) => { tick(o, r, 0.01, 0.4, 1600); strike(o, r, 0.09, 0.35, [[1900, 0.03, 1], [3300, 0.02, 0.5]]); }) },
+  /** The end of a crowbar goes into the gap below a lid. */
+  wedge: { variants: 2, peak: 0.5, make: (r) => make(0.45, (o) => { tick(o, r, 0.01, 0.6, 1100); strike(o, r, 0.012, 0.9, [[430 + r() * 60, 0.05, 1], [1270, 0.03, 0.6], [2900, 0.02, 0.4]]); strike(o, r, 0.02, 0.5, PANEL); }) },
+  /** Sheet metal groans under the weight, in small jerks that come faster. */
+  strain: { variants: 3, peak: 0.45, make: (r) => make(0.75, (o) => { const deep = 120 + r() * 40; for (let i = 0, t = 0.03; t < 0.62; i++, t += 0.03 + 0.05 * r() * (1 - t)) strike(o, r, t, 0.16 + 0.5 * Math.sin((t / 0.65) * Math.PI), [[deep + i * 9, 0.045, 1], [deep * 2.7 + i * 14, 0.025, 0.6], [1180 + r() * 300, 0.009, 0.25]]); }) },
+  /** The lock breaks, and the lid jumps. */
+  burst: { peak: 0.75, make: (r) => make(1.3, (o) => { strike(o, r, 0.01, 1, LATCH); tick(o, r, 0.012, 0.9, 700); strike(o, r, 0.016, 1, PANEL); strike(o, r, 0.05, 0.7, [[92, 0.12, 1], [211, 0.06, 0.6]]); for (const t of [0.13, 0.21, 0.33]) strike(o, r, t, 0.22, [[2100 + r() * 900, 0.02, 1], [3900, 0.012, 0.6]]); hiss(o, r, 0.2, 0.7, new Filter('band', 900, 0.7), (t) => 0.1 * Math.sin(Math.min(1, t / 0.7) * Math.PI)); strike(o, r, 1.02, 0.35, PANEL); }) },
 } satisfies Record<string, Recipe>;
 
 export type SoundName = keyof typeof RECIPES;

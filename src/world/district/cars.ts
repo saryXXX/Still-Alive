@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Vec3 } from '../../physics/Physics';
 import { download, unzip } from '../../core/download';
 import { emptyShape, reader } from '../apartment/models';
 import data from './cars.json';
@@ -8,7 +9,7 @@ import { placeLit, type PlaceLight } from './light';
 export type CarName = keyof typeof data.cars;
 type Part = 'paint' | 'trim' | 'glass' | 'lens';
 const PARTS: readonly Part[] = ['paint', 'trim', 'glass', 'lens'];
-interface CarInfo { min: number[]; max: number[]; wheels: number[][]; levels: Record<Part, number[]>[]; }
+interface CarInfo { min: number[]; max: number[]; wheels: number[][]; levels: Record<Part, number[]>[]; /** A tailgate that opens: what it turns around, and the middle of its lower edge. */ gate?: { hinge: number[]; lip: number[]; parts: Record<Part, number[]> }; }
 const INFO = data.cars as unknown as Record<CarName, CarInfo>;
 
 /** How much room a car takes, in metres. The front points to positive Z. Known even without its file, so tests can build streets. */
@@ -23,14 +24,18 @@ export const CAR_TOPS: Record<CarName | 'covered-car', readonly (readonly number
 /** Shapes near and far. They stand empty until their file has arrived, and every run uses the same ones. */
 const shapes = Object.fromEntries(Object.entries(INFO).map(([name, { levels }]) => [name, levels.map(() => ({ paint: emptyShape(), trim: emptyShape(), glass: emptyShape(), lens: emptyShape() }))])) as Record<CarName, Record<Part, THREE.BufferGeometry>[]>;
 
+const gates: Partial<Record<CarName, Record<Part, THREE.BufferGeometry>>> = Object.fromEntries(Object.entries(INFO).filter(([, { gate }]) => gate).map(([name]) => [name, { paint: emptyShape(), trim: emptyShape(), glass: emptyShape(), lens: emptyShape() }]));
+/** The lower edge of the tailgate, measured from the middle of the car on the ground. */
+export const lipOf = (name: CarName): Vec3 | null => { const { gate } = INFO[name]; return gate ? [gate.lip[0]!, gate.lip[1]!, gate.lip[2]! - CARS[name].middle] : null; };
+
 export const carShapes = (name: CarName): readonly Record<Part, THREE.BufferGeometry>[] => shapes[name];
 
 let fetched: Promise<void> | null = null;
 /** Fills all shapes, in the order in which tools/pack-cars.mjs wrote them. */
 export const fetchCars = (): Promise<void> => fetched ??= download('world/cars.mesh').then(unzip).then((bytes) => {
   const read = reader(bytes);
-  for (const [name, { min, max, levels }] of Object.entries(INFO)) levels.forEach((level, i) => PARTS.forEach((part) => {
-    const [vertices, count] = level[part] as [number, number], geometry = shapes[name as CarName][i]![part];
+  const fill = ({ min, max }: CarInfo, sizes: Record<Part, number[]>, into: Record<Part, THREE.BufferGeometry>) => PARTS.forEach((part) => {
+    const [vertices, count] = sizes[part] as [number, number], geometry = into[part];
     const raw = read(new Int16Array(vertices * 3), 3), position = new Float32Array(raw.length);
     for (let k = 0; k < raw.length; k++) position[k] = min[k % 3]! + ((raw[k]! + 32767) / 65534) * (max[k % 3]! - min[k % 3]!);
     geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
@@ -40,7 +45,11 @@ export const fetchCars = (): Promise<void> => fetched ??= download('world/cars.m
     if (part === 'trim') { geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3)); geometry.setAttribute('finish', new THREE.BufferAttribute(finish, 2)); }
     geometry.setIndex(new THREE.BufferAttribute(read(new Uint16Array(count), 1), 1));
     geometry.computeBoundingSphere();
-  }));
+  });
+  for (const [name, info] of Object.entries(INFO)) {
+    info.levels.forEach((level, i) => fill(info, level, shapes[name as CarName][i]!));
+    if (info.gate) fill(info, info.gate.parts, gates[name as CarName]!);
+  }
 }).catch((error: unknown) => { fetched = null; throw error; });
 
 export interface CarOptions { colour: string; /** Which tyres are flat: front left, front right, rear left, rear right. */ flat?: readonly number[]; }
@@ -99,6 +108,20 @@ export function makeCar(name: CarName, { colour, flat = [] }: CarOptions, materi
     // Far enough for the change to go unseen, and never back and forth on the border.
     car.addLevel(shape, i * 21, i * 0.1);
   });
+  const { gate } = INFO[name];
+  if (gate) {
+    const hinge = new THREE.Group();
+    hinge.position.set(gate.hinge[0]!, gate.hinge[1]!, gate.hinge[2]! - CARS[name].middle);
+    for (const part of PARTS) {
+      if (!gate.parts[part][1]) continue;
+      const mesh = new THREE.Mesh(gates[name]![part], part === 'paint' ? materials.paint(colour) : materials[part]);
+      mesh.position.set(-gate.hinge[0]!, -gate.hinge[1]!, -gate.hinge[2]!);
+      mesh.userData.shared = true;
+      hinge.add(mesh);
+    }
+    tilt.add(hinge);
+    sunk.userData.gate = hinge;
+  }
   // A flat tyre lets its corner down, and the car leans over it.
   const down = 0.055, { wheels } = INFO[name], long = Math.abs(wheels[0]![2]! - wheels.at(-1)![2]!) || 2.6, wide = 1.5;
   for (const corner of flat) {

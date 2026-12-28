@@ -10,6 +10,7 @@ import { MORSELS, type HandFood } from './bites';
 import { Hand, grasp, type HandShape } from './Hand';
 import { PhoneModel, type Card, type PhoneFace } from './phone';
 import { PHONE } from './phoneSize';
+import { PRY, pryAt, type Pry } from './pry';
 import type { Shapes } from './shapes';
 import { THUMB, mix, type Pose } from './skeleton';
 
@@ -93,6 +94,8 @@ const CARRIED: Partial<Record<ItemKind, Carried>> = {
   opener: { radius: 0.0095, grip: [0, 0.01, 0.04], at: [0.19, -0.17, -0.35], turn: [-0.9, 0.1, 0.2] },
 };
 export const canCarry = (kind: ItemKind): boolean => kind in CARRIED;
+/** Where both hands hold the crowbar that forces something, in metres from its flat end. */
+const GRIPS = { right: 0.4, left: 0.23 };
 /** Seconds to raise or lower a tool, and to use one with force. */
 const RAISE = 0.22, HEAVE = 0.55;
 const DOWN: readonly [Vec3, Vec3] = [[0.2, -0.46, -0.24], [-0.75, 0.1, -0.35]];
@@ -111,6 +114,13 @@ export class MealView {
   private edge: { at: readonly [THREE.Vector3, THREE.Vector3]; turn: THREE.Quaternion; done: number; below: number } | null = null;
   private gripped = 0;
   private leaning = 0;
+  /** Both hands on the crowbar while it forces something open. */
+  private readonly lever = new THREE.Group();
+  private readonly bar = new THREE.Group();
+  private pryers: Rigged[] = [];
+  private prying: { time: number; heard: (what: 'wedge' | 'strain') => void; burst: (() => void) | null; done: () => void } | null = null;
+  /** The gap as the eyes see it, and which way the car faces. */
+  private gap: { at: THREE.Vector3; turn: THREE.Quaternion } | null = null;
   /** The tool in the hand while it does nothing else. */
   private readonly tool = new THREE.Group();
   private carried: { kind: ItemKind; rigged: Rigged } | null = null;
@@ -139,17 +149,20 @@ export class MealView {
   ) {
     this.rig.visible = false;
     this.rig.matrixAutoUpdate = false;
-    this.rig.add(this.held, this.fists, this.tool, this.ledge);
-    this.fists.visible = this.tool.visible = this.ledge.visible = false;
+    this.rig.add(this.held, this.fists, this.tool, this.ledge, this.lever);
+    this.fists.visible = this.tool.visible = this.ledge.visible = this.lever.visible = false;
     scene.add(this.rig);
   }
 
   /** Called with every bite and gulp, at the moment it is seen. */
   onMouthful: (drink: boolean) => void = () => {};
 
+  /** Anything at all to draw. */
+  private get shown(): boolean { return this.fists.visible || this.tool.visible || this.ledge.visible || this.lever.visible || this.act !== null; }
+
   /** Which hands are in front of the eyes. */
   get handsSeen(): { left: boolean; right: boolean } {
-    const arms = this.act?.arms ?? [], fists = this.fists.visible || this.ledge.visible;
+    const arms = this.act?.arms ?? [], fists = this.fists.visible || this.ledge.visible || this.lever.visible;
     return { left: fists || arms.some(({ left }) => left), right: fists || this.tool.visible || arms.some(({ left }) => !left) };
   }
   /** The tool is up and pointing ahead. */
@@ -171,10 +184,41 @@ export class MealView {
     }
     this.ledge.visible = this.gripped > 0 && this.edge !== null;
     if (this.ledge.visible) this.fists.visible = false;
-    this.rig.visible = this.ledge.visible || this.tool.visible || this.fists.visible || this.act !== null;
+    this.rig.visible = this.shown;
   }
   /** What should be in the hand. It is raised and lowered by itself, and stays down while the hands eat or hold the phone. */
   carry(kind: ItemKind | null): void { this.wanted = kind && canCarry(kind) ? kind : null; }
+  /** Forces something open with both hands on the bar. `burst` runs when it gives. */
+  pry(heard: (what: 'wedge' | 'strain') => void, burst: () => void, done: () => void): boolean {
+    if (this.busy) return false;
+    if (this.act) this.stop();
+    if (!this.pryers.length) {
+      const object = this.items.special('held pry', 'crowbar');
+      // Its flat end is where the bar starts, and the rest of it lies along negative Z.
+      object.position.set(0.008, -0.012, -0.25);
+      this.bar.add(object);
+      this.pryers = [false, true].map((left) => this.build({ left, hold: grasp('haft', 0.0095), props: [], keys: [] }, this.lever));
+      this.lever.add(this.bar);
+      this.lever.traverse((child) => child.layers.set(LAYER));
+    }
+    this.prying = { time: 0, heard, burst, done };
+    this.gap = null;
+    return true;
+  }
+  /** What happens at this moment of forcing it, or null. */
+  get effort(): Pry | null { return this.prying && pryAt(this.prying.time); }
+  /** Every picture while something is forced: where the gap is for the eyes. */
+  aim(at: THREE.Vector3, turn: THREE.Quaternion): void {
+    this.gap = { at, turn };
+    this.lever.visible = this.rig.visible = true;
+    this.fists.visible = false;
+  }
+  private endPry(): void {
+    const { prying } = this;
+    this.prying = null;
+    this.lever.visible = false;
+    prying?.done();
+  }
   /** Puts weight behind the tool, as for a lock that will not give. */
   heave(): void { if (this.carried && !this.calm()) this.heaving = 0; }
 
@@ -188,7 +232,7 @@ export class MealView {
       if (this.wanted) this.takeUp(this.wanted);
     }
     this.tool.visible = !!this.carried && this.raised > 0;
-    this.rig.visible = this.tool.visible || this.fists.visible || this.ledge.visible || this.act !== null;
+    this.rig.visible = this.shown;
   }
 
   private takeUp(kind: ItemKind): void {
@@ -201,7 +245,7 @@ export class MealView {
     this.carried = { kind, rigged: this.build({ hold: grasp('haft', radius), props: [{ object: turned }], keys: [] }, this.tool) };
     this.tool.traverse((child) => child.layers.set(LAYER));
   }
-  get busy(): boolean { return this.act !== null && !this.act.brief; }
+  get busy(): boolean { return (this.act !== null && !this.act.brief) || this.prying !== null; }
 
   /** Sends every shape to the graphics card ahead of time, so the first bite never causes a stutter. */
   prepare(renderer: THREE.WebGLRenderer, eyes: THREE.PerspectiveCamera): void {
@@ -212,6 +256,11 @@ export class MealView {
       this.tool.clear();
       this.carried = null;
     }
+    this.pry(() => {}, () => {}, () => {});
+    this.aim(new THREE.Vector3(0, -0.2, -0.5), new THREE.Quaternion());
+    this.rig.traverse((child) => { child.visible = true; child.frustumCulled = false; });
+    this.render(renderer, eyes, false);
+    this.stop();
     for (const meal of [...EDIBLE, 'tap' as const, null]) {
       if (meal) this.play(meal, () => {}); else this.takePhone('call');
       if (!meal) this.swing(0, 1);
@@ -219,6 +268,9 @@ export class MealView {
       this.render(renderer, eyes, false);
       this.stop();
     }
+    // Everything was shown for a moment.
+    this.lever.visible = this.ledge.visible = this.fists.visible = this.tool.visible = false;
+    this.rig.visible = false;
   }
 
   /** Starts the movement. `done` runs when the last bite or gulp is taken. */
@@ -270,13 +322,13 @@ export class MealView {
   swing(steps: number, amount: number): void {
     this.pump = { steps, amount: this.act || this.calm() ? 0 : amount };
     // With a tool in the hand the arms stay where they are.
-    const seen = this.pump.amount > 0.03 && !this.wanted && !this.carried && !this.ledge.visible;
+    const seen = this.pump.amount > 0.03 && !this.wanted && !this.carried && !this.ledge.visible && !this.lever.visible;
     if (seen && !this.runners.length) {
       this.runners = [false, true].map((left) => this.build({ left, hold: grasp('fist'), props: [], keys: [] }, this.fists));
       this.fists.traverse((child) => child.layers.set(LAYER));
     }
     this.fists.visible = seen;
-    this.rig.visible = seen || this.tool.visible || this.ledge.visible || this.act !== null;
+    this.rig.visible = this.shown;
   }
 
   /** Tells the hands how large the page is. */
@@ -337,12 +389,20 @@ export class MealView {
     this.phoneUse = null;
     this.held.clear();
     this.arms = [];
-    this.rig.visible = this.tool.visible || this.ledge.visible;
+    if (this.prying) this.endPry();
+    this.rig.visible = this.shown;
   }
 
   update(seconds: number): void {
     this.alive += seconds;
     this.moveTool(seconds);
+    if (this.prying) {
+      const { prying } = this, before = prying.time;
+      prying.time += seconds;
+      for (const [at, what] of PRY.heard) if (before < at && prying.time >= at) prying.heard(what);
+      if (prying.burst && prying.time >= PRY.burst) { const { burst } = prying; prying.burst = null; burst(); }
+      if (this.prying && prying.time >= PRY.seconds) this.endPry();
+    }
     if (!this.act) return;
     const before = this.time;
     this.time += seconds;
@@ -431,6 +491,7 @@ export class MealView {
       puller.group.quaternion.setFromEuler(new THREE.Euler(-0.6, side * 0.1, 0)).slerp(turn.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1 + 0.22 * press, side * 0.16, side * -0.06))), on);
       this.bend(puller);
     }
+    if (this.lever.visible && this.gap && this.prying) this.poseLever(this.gap, pryAt(this.prying.time));
     if (this.carried && this.tool.visible) {
       const { kind, rigged } = this.carried, { at, turn } = CARRIED[kind]!, down = 1 - smooth(this.raised), sway = Math.sin(steps * Math.PI) * (0.006 + 0.02 * amount);
       const push = Math.sin(Math.PI * Math.min(1, this.heaving / HEAVE)), breath = this.calm() ? 0 : Math.sin(this.alive * 1.3) * 0.0025;
@@ -453,6 +514,25 @@ export class MealView {
       }
       this.bend(rigged);
     }
+  }
+
+  private poseLever({ at, turn }: { at: THREE.Vector3; turn: THREE.Quaternion }, { bar, out, push, effort }: Pry): void {
+    // The free end comes towards the player, who looks along positive Z of the car: their right is its negative X.
+    const shake = effort * 0.006, up = PRY.up - push + shake * Math.sin(this.alive * 47), aside = PRY.aside + shake * Math.sin(this.alive * 39);
+    const free = new THREE.Vector3(-Math.sin(aside) * Math.cos(up), Math.sin(up), -Math.cos(aside) * Math.cos(up));
+    const z = free.clone().negate(), x = new THREE.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x);
+    const there = turn.clone().multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)));
+    const { bar: lever } = this;
+    lever.position.set(0.02, -0.72, -0.3).lerp(at.clone().addScaledVector(free.clone().applyQuaternion(turn), out), bar);
+    lever.quaternion.copy(there).premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.5 * (1 - bar), 0, 0)));
+    for (const { arm, group } of this.pryers) {
+      group.position.set(0, 0, -GRIPS[arm.left ? 'left' : 'right']).applyQuaternion(lever.quaternion).add(lever.position);
+      // Around the bar each hand turns so that its forearm comes from its own side of the body.
+      const along = new THREE.Vector3(0, 0, 1).applyQuaternion(lever.quaternion), back = new THREE.Vector3(...(arm.left ? [-0.34, -0.42, 0.02] as const : [0.75, -0.42, -0.2] as const)).sub(group.position);
+      back.addScaledVector(along, -back.dot(along)).normalize();
+      group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along.clone().cross(back), along, back));
+    }
+    for (const pryer of this.pryers) this.bend(pryer);
   }
 
   /** The forearm always comes from the elbow beside the body, and the fingers are where they are at this moment. */

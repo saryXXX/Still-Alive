@@ -203,6 +203,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
       const bar = el('span', { className: 'portions' });
       bar.style.setProperty('--left', String((stack.left ?? 0) / portions));
       button.append(bar);
+      if (stack.count > 1) button.classList.add('begun');
     }
     for (const [name, value] of Object.entries({ x: stack.x, y: stack.y - firstRow, w, h })) button.style.setProperty(`--${name}`, String(value));
     if (fills) button.classList.add('fills');

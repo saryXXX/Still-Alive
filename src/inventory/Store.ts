@@ -5,7 +5,7 @@ export interface Stack {
   readonly uid: number;
   readonly kind: ItemKind;
   count: number;
-  /** Portions left, for kinds that have them. */
+  /** Portions left, for kinds that have them. In a pile that is the open one, and all others are full. */
   left?: number;
   /** Hours aged, counted at room temperature. */
   age?: number;
@@ -33,8 +33,9 @@ export function freshness({ kind, age = 0 }: Stack): Freshness | null {
 
 export function weightOf(stack: Stack, count = stack.count): number {
   const { weight, portions, empty = 0 } = infoOf(stack);
-  const each = portions ? empty + (weight - empty) * (stack.left ?? portions) / portions : weight;
-  return each * count;
+  // Part of a pile never includes the open one.
+  const gone = portions && count === stack.count ? (weight - empty) * (1 - (stack.left ?? portions) / portions) : 0;
+  return weight * count - gone;
 }
 
 export interface StoreOptions {
@@ -109,8 +110,12 @@ export function under(store: Store, kind: ItemKind, { x, y, turned }: Spot): Set
   return found;
 }
 
-/** How many more of `from` fit on top of `onto`. */
+/** Somebody has begun to eat from it. */
+export const isOpened = (stack: Stack): boolean => stack.left !== undefined && stack.left < infoOf(stack).portions!;
+export const portionsIn = (stack: Stack): number => { const { portions = 1 } = infoOf(stack); return (stack.count - 1) * portions + (stack.left ?? portions); };
+
+/** How many more of `from` fit on top of `onto`. Only one of a pile can be open. */
 export function roomOnStack(from: Stack, onto: Stack): number {
   if (from === onto || from.kind !== onto.kind) return 0;
-  return Math.max(0, (infoOf(onto).stack ?? 1) - onto.count);
+  return Math.max(0, Math.min((infoOf(onto).stack ?? 1) - onto.count, isOpened(from) && isOpened(onto) ? from.count - 1 : Infinity));
 }

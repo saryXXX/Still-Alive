@@ -354,21 +354,46 @@ export class Shelving extends Interactable {
   use(): UseResult { return { search: true }; }
 }
 
+/** How far the lid of a boot opens, in radians, and how long it takes. */
+const BOOT = { angle: 1.32, seconds: 1.1 };
+
 /** The boot of a car that somebody locked. It opens for whoever brings something to force it with, and never shuts again. */
 export class Boot extends Interactable {
   private open = false;
   canPry: () => boolean = () => false;
-  constructor(id: string) { super(id, 'boot'); }
+  /** 0 shut, 1 wide open. */
+  private amount = 0;
+  /** `lid` turns around its hinge. `place` is the middle of the car and the way it faces, and `lip` the lower edge of the lid, from there. */
+  constructor(id: string, private readonly lid: THREE.Object3D | null = null, readonly place: { at: Vec3; turn: number; lip: Vec3 } = { at: [0, 0, 0], turn: 0, lip: [0, 0.6, -2.4] }) { super(id, 'boot'); }
+  /** From the side nobody could put their weight on it. */
+  isBehind({ x, z }: { readonly x: number; readonly z: number }): boolean {
+    const { at, turn, lip } = this.place, dx = x - at[0], dz = z - at[2];
+    return Math.abs(dx * Math.cos(turn) - dz * Math.sin(turn)) < 1 && dx * Math.sin(turn) + dz * Math.cos(turn) < lip[2];
+  }
+  /** The lid bends before the lock gives, in radians. */
+  bend(angle: number): void { if (!this.open && this.lid) this.lid.rotation.x = angle; }
+  override update(seconds: number): boolean {
+    if (!this.open || this.amount >= 1) return false;
+    this.amount = Math.min(1, this.amount + seconds / BOOT.seconds);
+    this.pose();
+    return true;
+  }
+  private pose(): void {
+    // It jumps open, rises on its struts, and swings a little at the top.
+    const t = this.amount - 1, high = 1 + 2.1 * t * t * t + 1.1 * t * t;
+    if (this.lid) this.lid.rotation.x = BOOT.angle * Math.max(0, high);
+  }
   get verb(): string { return this.open ? en.verbs.search : this.canPry() ? en.verbs.pry : en.verbs.try; }
   use(): UseResult {
     if (this.open) return { search: true };
     if (!this.canPry()) { this.noise('locked'); return { say: en.bootLocked }; }
-    this.noise('pry');
-    this.state = 1;
+    this.noise('burst');
+    this.open = true;
+    this.storage = this.id;
     return { say: en.pried };
   }
   override get state(): number { return this.open ? 1 : 0; }
-  override set state(value: number) { this.open = value !== 0; this.storage = this.open ? this.id : null; }
+  override set state(value: number) { this.open = value !== 0; this.storage = this.open ? this.id : null; this.amount = this.open ? 1 : 0; this.pose(); }
 }
 
 /** The letterbox of 9A. Teo's spare key lies behind it. */

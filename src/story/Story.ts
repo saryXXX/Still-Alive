@@ -1,7 +1,7 @@
 import type { EventBus } from '../core/EventBus';
 import type { GameClock } from '../core/GameClock';
 import type { Belongings } from '../inventory/Belongings';
-import { freshness, infoOf } from '../inventory/Store';
+import { freshness, infoOf, portionsIn } from '../inventory/Store';
 import { MESSAGES, NETWORK_ENDS, type MessageId, type Plan } from './messages';
 
 export type GoalId = 'phone' | 'broadcast' | 'drink' | 'pack' | 'answer' | 'eat' | 'sleep' | 'supplies' | 'door';
@@ -108,7 +108,7 @@ export class Story {
     let ml = 0, kcal = 0;
     for (const stack of this.belongings.carried.flatMap((store) => store.stacks)) {
       if (freshness(stack) === 'spoiled') continue;
-      const { food, drink, portions = 1 } = infoOf(stack), servings = (stack.left ?? portions) * stack.count;
+      const { food, drink } = infoOf(stack), servings = portionsIn(stack);
       ml += (drink?.ml ?? 0) * servings;
       kcal += (food?.kcal ?? 0) * servings;
     }

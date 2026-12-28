@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { CARRY, ITEMS, ITEM_KINDS, type ItemKind } from '../src/balance/items';
+import { ITEMS, ITEM_KINDS, type ItemKind } from '../src/balance/items';
 import { seeded } from '../src/core/random';
 import { en } from '../src/i18n/en';
 import { Belongings, GROUND } from '../src/inventory/Belongings';
-import { Store, freshness, sizeOf, weightOf } from '../src/inventory/Store';
+import { Store, freshness, sizeOf, weightOf, portionsIn } from '../src/inventory/Store';
 
 let mine: Belongings, shelf: Store, fridge: Store;
 beforeEach(() => {
@@ -38,7 +38,7 @@ function check(): void {
     expect(count).toBeGreaterThan(0);
     expect(count).toBeLessThanOrEqual(ITEMS[kind].stack ?? 1);
   }
-  expect(mine.weight).toBeLessThanOrEqual(CARRY.most + 1e-6);
+  expect(mine.weight).toBeLessThanOrEqual(mine.most + 1e-6);
 }
 
 describe('item data', () => {
@@ -48,8 +48,8 @@ describe('item data', () => {
       expect(en.items[kind].name, kind).toBeTruthy();
       expect(en.items[kind].about, kind).toBeTruthy();
       expect(info.weight).toBeGreaterThan(info.empty ?? 0);
-      // Opened or ageing things differ from each other, so stacking them would mix their values.
-      if (info.portions || info.keeps) expect(info.stack ?? 1, kind).toBe(1);
+      // Drinks, and food that goes bad within weeks, differ from each other. Dry packets keep for months.
+      if (info.drink || (info.keeps ?? Infinity) < 2000) expect(info.stack ?? 1, kind).toBe(1);
       expect(new Store('pack', ...ITEMS.backpack.holds!).findFree(kind), kind).not.toBeNull();
     }
   });
@@ -115,24 +115,24 @@ describe('moving items', () => {
 
   it('stops at the weight limit, but always allows moving what is already carried', () => {
     mine.wearPack();
-    for (let i = 0; i < 5; i++) mine.stock('pack', 'canister');
+    for (let i = 0; i < 6; i++) mine.stock('pack', 'canister');
     expect(mine.overloaded).toBe(true);
     expect(mine.pace).toBeLessThan(1);
-    const sixth = put('shelf', 'canister');
-    expect(mine.take(sixth.uid)).toBe('tooHeavy');
+    const another = put('shelf', 'canister');
+    expect(mine.take(another.uid)).toBe('tooHeavy');
     const carried = mine.pack!.stacks[0]!;
     expect(mine.place(carried.uid, 'pack', carried)).toBe(1);
     expect(mine.drop(carried.uid, [0, 0, 0], 0)).toBe(true);
-    expect(mine.take(sixth.uid)).toBe(1);
+    expect(mine.take(another.uid)).toBe(1);
     check();
   });
 
   it('lifts only the part of a stack that is light enough', () => {
     mine.wearPack();
-    for (let i = 0; i < 5; i++) mine.stock('pack', 'canister');
+    for (let i = 0; i < 6; i++) mine.stock('pack', 'canister');
     mine.stock('pack', 'painkillers');
     mine.stock('pack', 'soap', 2); mine.stock('pack', 'opener');
-    // 27.25 kg carried, the backpack included: one tin of 0.48 kg fits, two do not.
+    // 32.45 of 33 kg carried, the backpack included: one tin of 0.48 kg fits, two do not.
     const tins = put('shelf', 'beans', 2);
     expect(mine.take(tins.uid)).toBe(1);
     expect(tins.count).toBe(1);
@@ -144,7 +144,8 @@ describe('moving items', () => {
     const pick = <T,>(list: readonly T[]) => list[Math.floor(random() * list.length)]!;
     mine.wearPack();
     for (const kind of ITEM_KINDS) mine.stock(pick(['shelf', 'fridge', 'pack']), kind, ITEMS[kind].stack ?? 1) || mine.lay(kind, [0, 0, 0]);
-    const start = tally();
+    for (const stack of mine.all()) if (['crackers', 'cereal', 'chocolate'].includes(stack.kind)) stack.left = 2;
+    const start = tally(), portions = () => [...mine.all()].reduce((sum, stack) => sum + portionsIn(stack), 0), eaten = portions();
     for (let i = 0; i < 6000; i++) {
       const stack = pick([...mine.all()]);
       const place = pick(['pockets', 'pack', 'shelf', 'fridge']);
@@ -159,6 +160,7 @@ describe('moving items', () => {
     }
     check();
     expect(tally()).toEqual(start);
+    expect(portions()).toBe(eaten);
   });
 });
 

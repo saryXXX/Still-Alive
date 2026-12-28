@@ -33,7 +33,7 @@ import { NewsScreen } from '../ui/NewsScreen';
 import { FOOTAGE_FILES, NewsFootage, fetchFootage } from '../world/news/NewsFootage';
 import { Soundscape } from '../audio/Soundscape';
 import { phoneScreen, type PhoneView } from '../ui/PhoneScreen';
-import type { Interactable } from '../world/apartment/interactables';
+import { Boot, type Interactable } from '../world/apartment/interactables';
 import { ItemThing } from '../world/items/ItemViews';
 import { GAIT } from '../balance/movement';
 import { BEDSIDE, OPENING_SECONDS, eyelids, openingPose } from './Opening';
@@ -658,8 +658,9 @@ export class Game {
   private use(): void {
     const { run, meal } = this;
     const focus = run?.focus;
-    if (!run || !focus) return;
+    if (!run || !focus || this.forcing) return;
     const { touch } = focus;
+    if (focus instanceof Boot && focus.verb === en.verbs.pry) return this.force(focus);
     if (focus.verb === en.verbs.pry && meal && !meal.busy) { meal.heave(); return this.act(focus); }
     if (!touch || !meal || meal.busy || this.reducedMotion.matches) return this.act(focus);
     const kind = focus instanceof ItemThing ? focus.kind : null;
@@ -671,6 +672,35 @@ export class Game {
       return kind && run.belongings.weight > before ? kind : null;
     });
     if (reached) this.runView?.press();
+  }
+
+  /** Forces the boot of a car: the player braces behind it, and it takes the time it takes. */
+  private force(boot: Boot): void {
+    const { run, meal } = this;
+    if (!run || meal?.busy || run.player.climbing) return;
+    if (!boot.isBehind(run.player.position)) return this.runView?.say(en.bootBehind);
+    if (!meal || this.reducedMotion.matches) return this.act(boot);
+    this.forcing = boot;
+    meal.pry((name) => boot.noise(name), () => { if (this.run === run) this.act(boot); }, () => { boot.bend(0); this.forcing = null; });
+    this.runView?.press();
+  }
+  private forcing: Boot | null = null;
+
+  /** Bends the player over the lock, and tells the hands where it is. */
+  private brace(): void {
+    const { eyes, meal, forcing } = this, now = meal?.effort;
+    if (!forcing || !meal || !now) return;
+    const { at, turn, lip } = forcing.place, up = new THREE.Vector3(0, 1, 0), facing = new THREE.Quaternion().setFromAxisAngle(up, turn);
+    const from = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyQuaternion(facing).add(new THREE.Vector3(...at));
+    const gap = from(lip[0], lip[1], lip[2]), k = now.lean;
+    // Weight goes down with every heave, and back when it gives.
+    const spot = from(lip[0] - 0.05, 1.3 - 0.07 * now.push * now.effort, lip[2] - 0.56 - 0.12 * now.jolt - 0.1 * (now.push > 0.8 ? 1 : 0));
+    const look = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.8 - 0.05 * now.push + 0.12 * now.jolt, turn + Math.PI, 0.03 * now.effort * Math.sin(now.push * 90), 'YXZ'));
+    eyes.position.lerp(spot, k);
+    eyes.quaternion.slerp(look, k);
+    forcing.bend(now.lid);
+    const back = eyes.quaternion.clone().invert();
+    meal.aim(gap.sub(eyes.position).applyQuaternion(back), back.multiply(facing));
   }
 
   private act(focus: Interactable): void {
@@ -757,7 +787,7 @@ export class Game {
 
   private openBag(): void {
     const { run } = this;
-    if (!run) return;
+    if (!run || this.forcing) return;
     this.bag = inventoryScreen({
       run, storage: run.search(),
       icon: (kind) => this.icon(kind),
@@ -839,7 +869,9 @@ export class Game {
       return;
     }
     this.before.copy(this.now);
-    run.update(step, input.active ? input.move : NO_INPUT, input.yaw, input.pitch);
+    run.update(step, input.active && !this.forcing ? input.move : NO_INPUT, input.yaw, input.pitch);
+    // Both hands are busy, so nothing else is offered.
+    if (this.forcing) run.focus = null;
     if (run.needs.died) return this.die(run.needs.died);
     if (this.saveDue) void this.save('current');
     this.holdPhone();
@@ -919,6 +951,7 @@ export class Game {
     eyes.position.y += head.up * k;
     eyes.position.z += (-Math.sin(yaw) * head.side - Math.cos(yaw) * head.forward) * k;
     eyes.rotation.set(pitch + head.pitch * k + (this.meal?.headTilt ?? 0), yaw + head.yaw * k, head.roll * k);
+    this.brace();
     if (!this.paused) this.meal?.swing(head.steps, k * Math.max(0, effort - 1));
     // Running widens the view a little.
     const view = 70 + GAIT.runView * Math.max(0, effort - 1) * k;

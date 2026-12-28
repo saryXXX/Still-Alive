@@ -1,4 +1,9 @@
 # Testing log
+## 0.22.0 (2026-12-28)
+- All automatic tests pass, types and build are clean. New: packets in piles with one open, piles as old as their oldest, 6,000 random moves that keep every portion, backpacks that carry weight, the timing of the break-in, where it works from, the lid in a save. Four older tests now use the limit with a backpack on.
+- Real game (Chrome): kitchen table, shoe stand, breaking into the car at twelve moments, refusal from the side, no inventory and no walking meanwhile, search afterwards, save, reload and continue.
+- Not tested: the break-in with reduced motion in the real game, how the new sounds feel (only their data is checked), Firefox, Safari.
+
 ## 0.21.1 (2026-12-28)
 - 414 automatic tests pass (three parts), types and build are clean. New: stacks to ten, empty jugs and filling one or all, bath tap, swaps with a storage keep both things. Two older tests were set up anew because the tin limit changed and empty bottles now exist.
 - Real game (Chrome): F and right click at the bath, drinking from the jug, bedside drawer open and closed, swap with its message, take all, climbing a car and a suitcase, climbing with the pan in hand.

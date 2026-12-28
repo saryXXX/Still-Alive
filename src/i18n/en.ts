@@ -104,6 +104,7 @@ export const en = {
   search: 'Search',
   fill: 'Fill bottles and jugs',
   filled: (litres: string) => `Filled up: ${litres} litres.`,
+  bootBehind: 'You need to stand right behind the car for that.',
   bootLocked: 'Locked. With something long and hard it would give.',
   pried: 'It cracks, bends and gives way.',
   torchEmpty: 'The torch goes dark. Its batteries are used up.',

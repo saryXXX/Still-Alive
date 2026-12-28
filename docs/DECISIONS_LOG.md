@@ -1,6 +1,8 @@
 # Decisions
 | Date | Decision | Why | Alternatives |
 |---|---|---|---|
+| 2026-12-28 | A pile of packets has at most one open one, and is as old as its oldest | Nothing is made or lost by moving things, and age cannot be cheated | Averages; joining two open packets |
+| 2026-12-28 | Only the estate has a tailgate of its own in `cars.mesh` (`GATE` in tools/pack-cars.mjs) | It is the only locked boot; every other car stays one piece | All cars in moving parts |
 | 2026-12-28 | Small things and tins stack to 10; nothing that ages or has portions left stacks | The user asked for it; each opened bottle or older apple keeps its own state | Averages for a whole stack |
 | 2026-12-28 | The belt is a store of its own, and only things on it can be in the hand | The user wants tools apart from the bags; one rule for keys, wheel and menu | A free hand place for anything |
 | 2026-12-28 | Clothes colour and thicken the body model by part instead of being models of their own | No downloads, follows every movement, works for each combination | Clothing models |
