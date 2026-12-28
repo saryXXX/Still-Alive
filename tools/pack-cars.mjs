@@ -7,28 +7,28 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import * as THREE from 'three';
+import { cabin } from './car-cabin.mjs';
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
 
 const CARS = { saloon: 'sedan_1995', limousine: 'sedan_1998', coupe: 'sedan_1990', hatch: 'hatchback_2011', sport: 'hatchback_2007', van: 'van_1992', estate: 'wagon_1980' };
-/** Triangles to keep near and far. */
-const KEEP = { paint: [6500, 900], trim: [6500, 900], glass: [400, 120], lens: [400, 0] };
+/** Triangles to keep far away. Close by every one stays: fewer of them tore the seams open, and one saw through the roof. */
+const KEEP = { paint: 900, trim: 900, glass: 120, lens: 0 };
 /** What opens. A van has two leaves at the back. */
 const PIECES = { Grp_Door_Rear_0: 'boot', Grp_Door_Rear_1: 'boot2', Grp_Door_Left_0: 'left', Grp_Door_Right_0: 'right' };
-/** Seen from close by, so they keep a little more. */
-const FINER = 1.15;
 /** These boots have no inside in the model: one looked through them at the road. Floor, height of the walls, where the back seats begin, and how far apart the wheels leave room, up to which height. */
 const BOOTS = {
   limousine: { floor: 0.44, top: 0.94, seats: -1.32, room: 0.625, wheel: 0.7 },
   hatch: { floor: 0.42, top: 0.94, seats: -1.12, room: 0.575, wheel: 0.63 },
   sport: { floor: 0.46, top: 0.92, seats: -1.1, room: 0.605, wheel: 0.67 },
 };
+/** This one has an inside, but two dark sheets of it cut through each other: floor, height, front and back wall, and half the width. */
+const BOX = { coupe: { floor: 0.53, top: 0.9, front: -1.795, rear: -2.37, half: 0.7 } };
 /** Dark felt. */
 const FELT = [0.034, 0.035, 0.038, 0, 0.96];
 /** Here the outer skin of the front doors belongs to the body in the model, so it stayed behind when a door opened. */
 const SKINNED = ['coupe'];
-/** Here the lid of the boot has no underside. Open and seen from behind it was not there at all. */
-const THIN = ['limousine', 'sport'];
 /** Here the front doors have nothing on the inside, or only a bare slab. */
+const LIDS = ['saloon', 'coupe', 'van'];
 const BARE = ['sport', 'saloon', 'limousine'];
 /** The letters on the plates belong to the makers of the models. */
 const DROP = /^License_Plate_(Black|Blue)$/;
@@ -104,11 +104,19 @@ function lineBoot({ floor, top, seats, room, wheel }, body, max) {
   return { ...into, edge };
 }
 
+function lineBox({ floor, top, front, rear, half }) {
+  const into = { position: [], normal: [], kind: [], index: [] }, felt = lookOf(FELT), middle = [0, (floor + top) / 2, (front + rear) / 2], y = (u) => floor + (top - floor) * u, z = (t) => front + (rear - front) * t;
+  sheet(into, felt, 1, 1, (t, u) => [(t * 2 - 1) * half, floor, z(u)], middle);
+  sheet(into, felt, 1, 1, (t, u) => [(t * 2 - 1) * half, y(u), front], middle);
+  for (const s of [1, -1]) sheet(into, felt, 1, 1, (t, u) => [s * half, y(u), z(t)], middle);
+  return { ...into, edge: top };
+}
+
 await MeshoptSimplifier.ready;
 const palette = [], known = new Map(), cars = {};
 for (const [name, from] of Object.entries(CARS)) {
   const { json, get } = read(`assets-source/cars/generic_${from}.glb`), parts = { paint: null, trim: null, glass: null, lens: null }, min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9], wheels = [];
-  const empty = () => Object.fromEntries(Object.keys(KEEP).map((key) => [key, { position: [], normal: [], kind: [], index: [] }])), pieces = [];
+  const empty = () => Object.fromEntries(Object.keys(KEEP).map((key) => [key, { position: [], normal: [], kind: [], index: [] }])), pieces = [], room = empty().trim, steering = empty().trim, tyres = { r: 0, inner: 9, outer: 0 };
   Object.assign(parts, empty());
   // The cars look along X. Here their front points to positive Z.
   const visit = (i, parent, into = parts) => {
@@ -118,7 +126,7 @@ for (const [name, from] of Object.entries(CARS)) {
     if (node.mesh !== undefined) for (const p of json.meshes[node.mesh].primitives) {
       const m = json.materials[p.material];
       if (DROP.test(m.name)) continue;
-      const pbr = m.pbrMetallicRoughness ?? {}, part = into[m.name === 'Body' ? 'paint' : m.name === 'Body_Glass' ? 'glass' : m.name === 'Lens_Clear' ? 'lens' : 'trim'];
+      const pbr = m.pbrMetallicRoughness ?? {}, part = node.name === 'Interior_Static' ? room : node.name === 'Steering_Wheel' ? steering : into[m.name === 'Body' ? 'paint' : m.name === 'Body_Glass' ? 'glass' : m.name === 'Lens_Clear' ? 'lens' : 'trim'];
       // Coloured lenses are drawn as if they were not clear. Behind clear ones shines the mirror of the lamp.
       let colour = (pbr.baseColorFactor ?? [1, 1, 1, 1]).slice(0, 3);
       if (/^Lamp_Amber|^Lens_Amber/.test(m.name)) colour = [0.55, 0.16, 0.01];
@@ -127,7 +135,8 @@ for (const [name, from] of Object.entries(CARS)) {
       const mirror = m.name === 'Lamp_White', look = [...(mirror ? [0.62, 0.64, 0.66] : colour), mirror ? 0.9 : pbr.metallicFactor ?? 1, mirror ? 0.22 : Math.max(0.06, pbr.roughnessFactor ?? 1)].map(round), kind = lookOf(look);
       const P = get(p.attributes.POSITION), N = get(p.attributes.NORMAL), turn = new THREE.Matrix3().getNormalMatrix(world), base = part.kind.length, v = new THREE.Vector3();
       for (let k = 0; k < P.length; k += 3) {
-        part.position.push(...v.fromArray(P, k).applyMatrix4(world)); v.toArray().forEach((c, a) => { min[a] = Math.min(min[a], c); max[a] = Math.max(max[a], c); });
+        part.position.push(...v.fromArray(P, k).applyMatrix4(world));
+        if (m.name === 'Tire') { tyres.r = Math.max(tyres.r, v.y / 2); tyres.inner = Math.min(tyres.inner, Math.abs(v.x)); tyres.outer = Math.max(tyres.outer, Math.abs(v.x)); } v.toArray().forEach((c, a) => { min[a] = Math.min(min[a], c); max[a] = Math.max(max[a], c); });
         part.normal.push(...v.fromArray(N, k).applyMatrix3(turn).normalize()); part.kind.push(kind);
       }
       const index = get(p.indices), mirrored = world.determinant() < 0;
@@ -138,7 +147,10 @@ for (const [name, from] of Object.entries(CARS)) {
   const front = new THREE.Matrix4().makeRotationY(-Math.PI / 2);
   json.scenes[json.scene ?? 0].nodes.forEach((n) => visit(n, front));
   pieces.sort((a, b) => a.name.localeCompare(b.name));
-  for (const piece of pieces.filter(({ name: one }) => one === 'left' || one === 'right')) {
+  const doors = pieces.filter(({ name: one }) => one === 'left' || one === 'right');
+  const inside = cabin(name, { room, wheel: steering, wheels, tyres, body: parts.paint, doors: doors.map(({ set }) => set.paint), lookOf });
+  console.log(name, 'inside:', inside.seats, 'seats', inside.bench ? 'and a bench,' : ',', inside.triangles, 'triangles');
+  for (const piece of doors) {
     const { trim, paint } = piece.set, s = piece.name === 'left' ? 1 : -1;
     if (SKINNED.includes(name)) {
       let z0 = 9, z1 = -9, y0 = 9; for (let i = 0; i < trim.position.length; i += 3) { z0 = Math.min(z0, trim.position[i + 2]); z1 = Math.max(z1, trim.position[i + 2]); y0 = Math.min(y0, trim.position[i + 1]); }
@@ -152,9 +164,12 @@ for (const [name, from] of Object.entries(CARS)) {
       from.index = stay;
       console.log(name, piece.name, 'skin moved', moved);
     }
+    // What looks into the car gets the colours of its inside.
+    const black = new Set(palette.flatMap(([r, g, b, metal], i) => (metal === 0 && Math.max(r, g, b) < 0.06 ? [i] : [])));
+    for (let i = 0; i < trim.kind.length; i++) if (black.has(trim.kind[i]) && trim.normal[i * 3] * s < -0.35 && trim.position[i * 3 + 1] < 0.92 + (name === 'van' ? 0.5 : 0)) trim.kind[i] = inside.theme.low;
     if (BARE.includes(name)) {
       // A panel a hand's breadth inside the skin, an arm rest with a pocket under it, and a handle.
-      const hit = caster(paint), felt = lookOf(FELT), hard = lookOf([0.055, 0.056, 0.06, 0, 0.6]), cloth = lookOf([0.095, 0.092, 0.088, 0, 0.97]), eye = [0, 0.7, 0.2], skin = (y, z) => { const d = hit([0, y, z], [s, 0, 0], 1.2); return d; };
+      const hit = caster(paint), felt = inside.theme.low, hard = inside.theme.dash, cloth = inside.theme.field, eye = [0, 0.7, 0.2], skin = (y, z) => { const d = hit([0, y, z], [s, 0, 0], 1.2); return d; };
       let z0 = 9, z1 = -9; for (let z = -0.6; z < 1.1; z += 0.01) if (skin(0.6, z)) { z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
       const X = (y, z) => (skin(y, z) ?? skin(0.6, Math.max(z0, Math.min(z1, z))) ?? 0.75);
       // Deep enough to cover what is there.
@@ -172,21 +187,31 @@ for (const [name, from] of Object.entries(CARS)) {
       box(0.68, 0.12, 0.05, 0.52, 0.06); box(0.47, 0.2, 0.13, 0.62, 0.035); box(0.8, 0.5, 0.025, 0.11, 0.02);
     }
   }
-  if (THIN.includes(name)) for (const { set } of pieces.filter(({ name: one }) => one === 'boot')) for (const key of ['paint', 'glass']) {
-    // The same sheet once more, a little further in and facing the other way.
+  // The lining of lids, and the dark windows of the van, lie in front of the metal: in the model they cut through it.
+  const dark = new Set(palette.flatMap(([r, g, b, metal], i) => (metal >= 0 && metal < 0.5 && Math.max(r, g, b) < 0.03 ? [i] : [])));
+  for (const { name: piece, set: { trim: t } } of pieces) if (piece.startsWith('boot') && LIDS.includes(name)) {
+    const felt = lookOf(FELT), van = name === 'van';
+    for (let i = 0; i < t.kind.length; i++) if (dark.has(t.kind[i])) {
+      if (van && t.normal[i * 3 + 2] < 0.3) continue;
+      for (let a = 0; a < 3; a++) t.position[i * 3 + a] += t.normal[i * 3 + a] * (van ? 0.035 : 0.016);
+      if (!van) t.kind[i] = felt;
+    }
+  }
+  // Everything that opens is seen from both sides: the same sheet once more, a little further in and facing the other way.
+  for (const piece of pieces) piece.outer = piece.set.paint.position.slice();
+  for (const { set } of pieces) for (const key of ['paint', 'glass']) {
     const b = set[key], count = b.kind.length, gap = key === 'paint' ? 0.012 : 0.004;
     for (let i = 0; i < count; i++) { const n = b.normal.slice(i * 3, i * 3 + 3); b.position.push(...n.map((v, a) => b.position[i * 3 + a] - v * gap)); b.normal.push(...n.map((v) => -v)); b.kind.push(b.kind[i]); }
     for (let k = 0, end = b.index.length; k < end; k += 3) b.index.push(b.index[k] + count, b.index[k + 2] + count, b.index[k + 1] + count);
   }
-  const lining = BOOTS[name] && lineBoot(BOOTS[name], parts.paint, max);
+  const lining = BOX[name] ? lineBox(BOX[name]) : BOOTS[name] && lineBoot(BOOTS[name], parts.paint, max);
   if (lining) console.log(name, 'boot lined, edge at', lining.edge.toFixed(2), lining.index.length / 3);
   /** One shape after the other in the same lists: [vertices, where the index of each one ends]. */
+  const join = (to, from) => { const base = to.kind.length; for (const k of ['position', 'normal', 'kind']) for (const v of from[k]) to[k].push(v); for (const i of from.index) to.index.push(i + base); };
   const pack = (sets, target, level) => Object.fromEntries(Object.keys(KEEP).map((key) => {
     const all = sets.map((set) => shrink(set[key], target(key, set), level));
-    // Inside the boot, only for close by.
-    if (lining && !level && key === 'trim') { const { P, N, K, packed } = shrink(lining, 1e6, 0), into = all[0], base = into.K.length; all[0] = { P: [...into.P, ...P], N: [...into.N, ...N], K: [...into.K, ...K], packed: [...into.packed, ...[...packed].map((i) => i + base)] }; }
     const P = [], N = [], K = [], I = [], ends = [];
-    for (const one of all) { const base = K.length; P.push(...one.P); N.push(...one.N); K.push(...one.K); for (const i of one.packed) I.push(i + base); ends.push(I.length); }
+    for (const one of all) { const base = K.length; for (const [to, from] of [[P, one.P], [N, one.N], [K, one.K]]) for (const v of from) to.push(v); for (const i of one.packed) I.push(i + base); ends.push(I.length); }
     if (K.length > 65535) throw new Error('too many vertices');
     store(Int16Array.from(P), 3); store(Int8Array.from(N), 3); store(Int8Array.from(K), 1); store(Uint16Array.from(I), 1);
     return [key, [K.length, ...ends]];
@@ -198,15 +223,28 @@ for (const [name, from] of Object.entries(CARS)) {
     const most = Math.round(keep) * 3;
     if (!most) index = new Uint32Array(0);
     else if (index.length > most) [index] = MeshoptSimplifier.simplifyWithAttributes(index, position, 3, attributes, 4, [0.5, 0.5, 0.5, 1], null, most, level ? 0.05 : 0.01, level ? ['Prune', 'Permissive'] : ['Prune']);
-    const map = new Map(), order = [], packed = Uint16Array.from(index, (i) => { if (!map.has(i)) { map.set(i, order.length); order.push(i); } return map.get(i); });
-    const P = new Int16Array(order.length * 3), N = new Int8Array(order.length * 3), K = new Int8Array(order.length);
-    order.forEach((i, to) => { for (let k = 0; k < 3; k++) { P[to * 3 + k] = Math.round(((position[i * 3 + k] - min[k]) / (max[k] - min[k])) * 65534 - 32767); N[to * 3 + k] = Math.round(b.normal[i * 3 + k] * 127); } K[to] = b.kind[i]; });
+    // Corners that came out the same are stored once.
+    const map = new Map(), first = new Map(), P = [], N = [], K = [], packed = Uint16Array.from(index, (i) => {
+      let to = map.get(i);
+      if (to !== undefined) return to;
+      const p = [0, 1, 2].map((k) => Math.round(((position[i * 3 + k] - min[k]) / (max[k] - min[k])) * 65534 - 32767)), n = [0, 1, 2].map((k) => Math.round(b.normal[i * 3 + k] * 127)), id = [...p, ...n, b.kind[i]].join();
+      to = first.get(id);
+      if (to === undefined) { first.set(id, to = K.length); P.push(...p); N.push(...n); K.push(b.kind[i]); }
+      map.set(i, to);
+      return to;
+    });
     return { P, N, K, packed };
   };
+  // Far away the plain black shape of the model is enough.
+  const plain = empty().trim; join(plain, room); join(plain, steering);
   const sets = [parts, ...pieces.map(({ set }) => set)], whole = empty();
-  for (const set of sets) for (const key of Object.keys(KEEP)) { const to = whole[key], from = set[key], base = to.kind.length; for (const k of ['position', 'normal', 'kind']) for (const v of from[k]) to[k].push(v); for (const i of from.index) to.index.push(i + base); }
-  const levels = [pack(sets, (key, set) => (whole[key].index.length ? KEEP[key][0] * FINER * set[key].index.length / whole[key].index.length : 0), 0), pack([whole], (key) => KEEP[key][1], 1)];
-  cars[name] = { min: min.map(round), max: max.map(round), wheels, levels, pieces: pieces.map(({ name: piece, hinge: at, set: { paint: { position } } }) => {
+  for (const set of sets) for (const key of Object.keys(KEEP)) join(whole[key], set[key]);
+  join(whole.trim, plain);
+  // Close by: the made inside and the lining of the boot.
+  join(parts.trim, inside.set);
+  if (lining) join(parts.trim, lining);
+  const levels = [pack(sets, () => 1e6, 0), pack([whole], (key) => KEEP[key], 1)];
+  cars[name] = { min: min.map(round), max: max.map(round), wheels, levels, pieces: pieces.map(({ name: piece, hinge: at, outer: position }) => {
     // Where a crowbar goes in: the lower edge of a boot, and the edge of a door behind its handle.
     const boot = piece.startsWith('boot'); let best = 0, hinge = at;
     const score = (i) => (boot ? -position[i + 1] : -position[i + 2] * 4 - Math.abs(position[i + 1] - hinge[1] - 0.02));

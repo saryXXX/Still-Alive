@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RUNNING as R } from '../balance/movement';
 import { clipOf, JOINTS, PARENTS, type Clip, type ClipName } from './bodies';
 import type { Voice } from './Person';
 
@@ -133,14 +134,42 @@ const LEGS = ['L', 'R'].map((side) => ({ hip: J(`${side}_Thigh`), knee: J(`${sid
 const hipAt = new THREE.Vector3(), kneeAt = new THREE.Vector3(), footAt = new THREE.Vector3(), aim = new THREE.Vector3(), out = new THREE.Vector3(), was = new THREE.Vector3(), now = new THREE.Vector3();
 /** Turns a joint around itself so that what pointed along `was` points along `now`, and puts it at `at`. */
 function swing(joint: THREE.Matrix4, at: THREE.Vector3): void { joint.setPosition(0, 0, 0).premultiply(about.makeRotationFromQuaternion(turn.setFromUnitVectors(was.normalize(), now.normalize()))).setPosition(at); }
+/** Somebody runs: `phase` in full strides, 0 when the left foot comes down, `step` the metres of one step, and `amount` how much of it mixes with the walk. `rest` is where every joint is at rest. */
+export interface Running { phase: number; step: number; amount: number; rest: readonly THREE.Matrix4[]; }
+/** Where a running foot is: metres behind the hips and above the ground, and how far the toes point down. */
+export function runFoot(phase: number, step: number): { back: number; up: number; down: number } {
+  const t = ((phase % 1) + 1) % 1, behind = R.stands * 2 * step - R.ahead;
+  if (t < R.stands) {
+    // On the ground it moves exactly as fast as the ground, then the heel comes up over the toes.
+    const s = t / R.stands, off = Math.max(0, (s - 0.45) / 0.55) ** 2;
+    return { back: -R.ahead + s * (behind + R.ahead), up: R.heel * off, down: 0.55 * off };
+  }
+  const u = (t - R.stands) / (1 - R.stands), v = 1 - u, rush = 0.75;
+  return {
+    back: behind * v * v * (1 + 2 * u) - R.ahead * u * u * (3 - 2 * u) + rush * (u * v * v - u * u * v),
+    up: R.heel * v ** 3 + R.lift * Math.sin(Math.PI * u ** 0.72) ** 2,
+    down: 0.55 * v ** 3 + 1.05 * Math.sin(Math.PI * Math.min(1, u / 0.75)) ** 2 - 0.2 * Math.sin(Math.PI * u) * u * u,
+  };
+}
+const TORSO = JOINTS.map((_, i) => i >= J('Spine') && i < LEFT_LEG);
+/** Leans the upper body forward and turns the shoulders against the hips. */
+function leanInto(world: readonly THREE.Matrix4[], lean: number, twist: number): void {
+  where.setFromMatrixPosition(world[J('Spine')]!);
+  about.makeRotationFromQuaternion(more.setFromAxisAngle(X, -lean).multiply(turn.setFromAxisAngle(Y, twist))).setPosition(where).multiply(new THREE.Matrix4().makeTranslation(-where.x, -where.y, -where.z));
+  world.forEach((one, j) => { if (TORSO[j]) one.premultiply(about); });
+}
 /** Lowers the body by `low` metres while the feet stay on the ground: knees forward, as when crouching. `long` lengthens the steps, and `up` draws the feet up in a jump. The body faces -Z. */
-export function bendLegs(world: readonly THREE.Matrix4[], low: number, long: number, up: number): void {
+export function bendLegs(world: readonly THREE.Matrix4[], low: number, long: number, up: number, running?: Running): void {
+  const run = running?.amount ? running : null, fast = run?.amount ?? 0;
+  if (run) { low += R.low * fast; leanInto(world, R.lean * fast, R.twist * fast * Math.cos(2 * Math.PI * run.phase)); }
   const feet = LEGS.map(({ foot, toe }) => [world[foot]!.clone(), world[toe]!.clone()] as const);
   for (const one of world) one.elements[13]! -= low;
   LEGS.forEach(({ hip, knee, foot, toe }, i) => {
     hipAt.setFromMatrixPosition(world[hip]!); kneeAt.setFromMatrixPosition(world[knee]!); footAt.setFromMatrixPosition(world[foot]!);
     const thigh = hipAt.distanceTo(kneeAt), calf = kneeAt.distanceTo(footAt), [oldFoot, oldToe] = feet[i]!;
     aim.setFromMatrixPosition(oldFoot); aim.z *= long; aim.y += up;
+    const legs = run && runFoot(run.phase + i / 2, run.step), restFoot = run?.rest[foot], turned = legs && turn.setFromAxisAngle(X, -legs.down).clone();
+    if (legs && restFoot) aim.lerp(out.setFromMatrixPosition(restFoot).multiply(now.set(0.6, 1, 0)).add(now.set(0, legs.up + up, legs.back)), fast);
     const moved = aim.clone().sub(out.setFromMatrixPosition(oldFoot));
     const way = aim.clone().sub(hipAt), far = clamp(way.length(), Math.abs(thigh - calf) + 0.02, thigh + calf - 0.004);
     way.normalize();
@@ -154,6 +183,13 @@ export function bendLegs(world: readonly THREE.Matrix4[], low: number, long: num
     const step = newFoot.clone().sub(aim);
     out.setFromMatrixPosition(oldToe).add(moved).add(step);
     world[toe]!.copy(oldToe).setPosition(out);
+    if (!turned || !restFoot) return;
+    // The running foot, turned around its ankle, with the toes that belong to it.
+    const share = (joint: THREE.Matrix4, from: THREE.Matrix4) => { joint.decompose(was, more, now); more.slerp(turn.setFromRotationMatrix(from).premultiply(turned), fast); };
+    const toes = out.clone();
+    share(world[foot]!, restFoot); world[foot]!.compose(newFoot, more, full);
+    const own = new THREE.Vector3().setFromMatrixPosition(run!.rest[toe]!).sub(was.setFromMatrixPosition(restFoot)).applyQuaternion(turned).add(newFoot);
+    share(world[toe]!, run!.rest[toe]!); world[toe]!.compose(toes.lerp(own, fast), more, full);
   });
 }
 /** For the graphics card: how every joint has moved from its rest. */

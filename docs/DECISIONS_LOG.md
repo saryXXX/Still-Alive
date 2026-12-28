@@ -131,3 +131,7 @@
 | 2026-12-28 | New breakable doors lead into real rooms, not to an empty wall | No fake doors; force must be worth it | Doors that open onto nothing |
 | 2026-12-28 | Damage of weapons is real for glass and wood, and the inventory names blows, not promises about fights | Nobody can be fought yet, and nothing may pretend to work | Damage numbers for enemies that do not exist |
 | 2026-12-28 | Boot linings and door panels are made by tools/pack-cars.mjs from the metal of each car | They fit without hand work and cost nothing while playing | Separate meshes built in the game |
+| 2026-12-28 | A bag that is not worn holds as much as when worn, its weight counts in full, and only one bag deep | Asked for by the user; without a limit bags in bags would hold everything | Extra slots without limits |
+| 2026-12-28 | The insides of the cars are made by tools/car-cabin.mjs | Free, no download, and each car gets its own colours | Bought or downloaded interiors |
+| 2026-12-28 | The run of the player is computed, the walk is recorded | There is no recorded run on disk, and a new one would be a download | Stretching the walk |
+| 2026-12-28 | Luggage in cars shows only while something can be found | Asked for by the user; it must never promise what is not there | Fixed decoration |

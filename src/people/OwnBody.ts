@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Run } from '../core/Run';
 import { MOVEMENT as M } from '../balance/movement';
+import { strideAt } from '../player/Gait';
 import type { AnyLight, RoomLight } from '../world/apartment/materials';
 import { CASTS_LIVING } from '../world/sun';
 import { JOINTS, ready, restOf, shapes, type BodyName } from './bodies';
@@ -14,6 +15,8 @@ export const OWN: BodyName = 'm3';
 const BEHIND = 0.25;
 /** The stride of the recorded walk that puts a foot down at every whole step of the gait. */
 const FIRST_FOOT = 0.25;
+/** And 0 when that is the left one, 0.5 when it is the right one. */
+const LEFT_DOWN = 0;
 const HEAD = ['Neck', 'Head', 'MJaw'], ARMS = ['UpperArm', 'Forearm', 'Hand', 'Finger2'];
 const LEFT = ARMS.map((name) => `L_${name}`), RIGHT = ARMS.map((name) => `R_${name}`);
 const STANDING = M.standHeight - M.eyeDrop;
@@ -36,6 +39,10 @@ export class OwnBody {
   private y: number | null = null;
   private aside = 0;
   private air = 0;
+  private fast = 0;
+  private load = 0;
+  /** Where every joint is while nothing moves. */
+  private readonly rest = this.undo.map((one) => one.clone().invert());
 
   constructor(private readonly run: Run, private readonly home: RoomLight) {
     this.mesh.userData.shared = this.shadow.userData.shared = true;
@@ -57,7 +64,7 @@ export class OwnBody {
     return material;
   }
 
-  /** `eyes` is where the camera stands. `busy` are the arms that are in front of the eyes, and `shown` is false while somebody lies in bed. */
+  /** `eyes` is where the head would be if it did not move with the steps. `busy` are the arms that are in front of the eyes, and `shown` is false while somebody lies in bed. */
   refresh(seconds: number, eyes: THREE.Vector3, yaw: number, blend: number, busy: { left: boolean; right: boolean }, shown: boolean): void {
     this.outfit.refresh(this.run.belongings);
     this.root.visible = shown && ready();
@@ -72,9 +79,14 @@ export class OwnBody {
     // The legs follow the same steps as the head and the sound of the feet, backwards as well.
     const { steps } = gait.at(blend), gone = this.steps === null || Math.abs(steps - this.steps) > 1 ? 0 : steps - this.steps;
     this.steps = steps;
+    // Under too much weight they walk like somebody who is worn out. The steps go on where they were.
+    const was = strideOf('m', m.weak);
+    this.load = ease(this.load, this.run.belongings.burden, 3);
+    m.weak = 0.05 + 0.42 * this.load;
     const clip = strideOf('m', m.weak), back = forward < -0.2 ? -1 : 1;
-    m.walked += (gone / 2) * clip * back;
-    m.speed = ease(m.speed, player.airborne ? 0 : player.speed, 10);
+    m.walked = (m.walked / was + (gone / 2) * back) * clip;
+    m.speed = ease(m.speed, player.airborne ? 0 : player.speed, player.speed > m.speed ? 9 : 6.5);
+    this.fast = ease(this.fast, back > 0 && !player.airborne && !player.crouching ? Math.max(0, Math.min(1, gait.effort - 1)) : 0, 9);
     if (player.speed > 0.3) {
       // Standing feet come down exactly when they are heard.
       const off = (((m.walked / clip - (steps / 2 + FIRST_FOOT) * back + 0.25) % 0.5) + 0.5) % 0.5 - 0.25;
@@ -88,7 +100,7 @@ export class OwnBody {
     const { y } = player.position;
     this.y = this.y === null || Math.abs(y - this.y) > 1 || player.airborne ? y : ease(this.y, y, 16);
     const world = stand(poseOf(m, 'm', this.pose), restOf(OWN), m, this.ground), long = player.speed > 0.4 ? Math.min(1.45, Math.max(1, (2 * player.speed) / (Math.max(0.1, this.pace(player.speed)) * clip))) : 1;
-    bendLegs(world, Math.max(0, STANDING - player.eyeHeight), 1 + (long - 1) * Math.min(1, m.speed / 1.5), this.air * 0.12);
+    bendLegs(world, Math.max(0, STANDING - player.eyeHeight), 1 + (long - 1) * Math.min(1, m.speed / 1.5), this.air * 0.12, { phase: m.walked / clip - FIRST_FOOT + LEFT_DOWN, step: strideAt(Math.max(M.walk, player.speed), false), amount: this.fast * (3 - 2 * this.fast) * this.fast, rest: this.rest });
     applyPose(world, this.undo, this.joints.value);
     this.root.position.set(eyes.x + Math.sin(yaw) * BEHIND, this.y, eyes.z + Math.cos(yaw) * BEHIND);
     this.root.rotation.y = yaw + this.aside;

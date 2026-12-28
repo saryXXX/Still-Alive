@@ -10,6 +10,8 @@ export interface Motion {
   crouching: boolean;
   /** 0 to 1: out of breath, or carrying too much. */
   strain: number;
+  /** 0 to 1: how much too much is on the back. */
+  load?: number;
   /** Both feet are off the ground. */
   airborne?: boolean;
 }
@@ -26,10 +28,11 @@ const KEYS = Object.keys(HEAD()) as (keyof Head)[];
 class Follower {
   value = 0;
   private speed = 0;
-  constructor(private readonly quickness: number) {}
+  /** `firm` below 1 swings a little past the target before it settles, as a body does. */
+  constructor(private readonly quickness: number, private readonly firm = 1) {}
   step(target: number, seconds: number): void {
     const { quickness: q } = this;
-    this.speed += ((target - this.value) * q * q - 2 * q * this.speed) * seconds;
+    this.speed += ((target - this.value) * q * q - 2 * q * this.firm * this.speed) * seconds;
     this.value += this.speed * seconds;
   }
 }
@@ -59,7 +62,8 @@ export class Gait {
   private readonly drawn = HEAD();
   private readonly pace = new Follower(9);
   private readonly lean = new Follower(8);
-  private readonly tip = new Follower(8);
+  private readonly tip = new Follower(8, 0.55);
+  private readonly burden = new Follower(4);
   private breath = 0;
   private lastYaw: number | null = null;
   private lastForward = 0;
@@ -74,7 +78,7 @@ export class Gait {
   }
 
   /** Returns the foot that comes down in this moment, if one does. */
-  update({ speed, forward, side, yaw, crouching, strain, airborne = false }: Motion, seconds: number): Footfall | null {
+  update({ speed, forward, side, yaw, crouching, strain, load = 0, airborne = false }: Motion, seconds: number): Footfall | null {
     Object.assign(this.before, this.head);
     const { walk: walking, run: fastest } = MOVEMENT, moving = speed >= 0.25 && !airborne;
     let landed: Footfall | null = null;
@@ -103,7 +107,10 @@ export class Gait {
     const wanted = !moving ? 0 : speed <= walking ? speed / walking : 1 + (speed - walking) / (fastest - walking);
     this.pace.step(Math.min(2, wanted), seconds);
     const run = Math.max(0, Math.min(1, this.effort - 1)), walk = Math.max(0, Math.min(1, this.effort)) - run;
-    const mix = (key: 'up' | 'side' | 'roll') => (GAIT.walk[key] * walk + GAIT.run[key] * run) * (crouching ? GAIT.crouched : 1);
+    this.burden.step(load, seconds);
+    // Slow waves that never meet the rhythm of the feet: one step a little deeper, the next a little lighter.
+    const uneven = 1 + GAIT.uneven * (0.6 * Math.sin(this.steps * 0.83) + 0.4 * Math.sin(this.steps * 0.37 + 1.3));
+    const mix = (key: 'up' | 'side' | 'roll') => (GAIT.walk[key] * walk + GAIT.run[key] * run) * (crouching ? GAIT.crouched : 1) * (1 + GAIT.loaded[key] * this.burden.value) * uneven;
 
     // Leans into a sideways step and into a quick turn, and tips when starting or stopping.
     const turned = this.lastYaw === null ? 0 : Math.atan2(Math.sin(yaw - this.lastYaw), Math.cos(yaw - this.lastYaw)) / seconds;
@@ -120,9 +127,9 @@ export class Gait {
     const cycle = this.steps * Math.PI, bounce = cycle * 2 - 0.6;
     const up = -Math.cos(bounce + 0.28 * Math.sin(bounce)) * mix('up'), sway = Math.sin(cycle) * mix('side');
     const { head } = this;
-    head.up = up + chest;
+    head.up = up + chest - GAIT.into.down * run;
     head.side = sway;
-    head.forward = Math.sin(bounce) * mix('up') * 0.3;
+    head.forward = Math.sin(bounce) * mix('up') * 0.45 + GAIT.into.forward * run;
     head.roll = -Math.sin(cycle - 0.25) * mix('roll') + this.lean.value;
     // Eyes hold on to what they look at while the head moves around them. That is why walking does not look shaky to us.
     head.pitch = -Math.atan(up / GAIT.gaze) * GAIT.hold + this.tip.value + chest * 0.35;

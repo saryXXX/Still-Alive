@@ -28,10 +28,11 @@ describe('Gait', () => {
 
   it('moves more when running, less when crouched, and never far enough to feel ill', () => {
     const range = (motion: Motion) => {
-      const gait = new Gait(); let most = 0, tilt = 0;
-      walk(gait, motion, 6, () => { most = Math.max(most, Math.abs(gait.head.up)); tilt = Math.max(tilt, Math.abs(gait.head.roll), Math.abs(gait.head.pitch)); });
+      const gait = new Gait(); let high = -1, low = 1, tilt = 0;
+      walk(gait, motion, 2);
+      walk(gait, motion, 6, () => { high = Math.max(high, gait.head.up); low = Math.min(low, gait.head.up); tilt = Math.max(tilt, Math.abs(gait.head.roll), Math.abs(gait.head.pitch)); });
       expect(tilt).toBeLessThan(0.035);
-      return most;
+      return (high - low) / 2;
     };
     const walking = range(at(MOVEMENT.walk)), running = range(at(MOVEMENT.run)), crouched = range(at(MOVEMENT.crouch, { crouching: true }));
     expect(crouched).toBeLessThan(walking);

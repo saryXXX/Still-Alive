@@ -106,7 +106,7 @@ export class Story {
   /** Enough water and food for a day outside, in pockets and backpack. */
   private get packed(): boolean {
     let ml = 0, kcal = 0;
-    for (const stack of this.belongings.carried.flatMap((store) => store.stacks)) {
+    for (const stack of this.belongings.along.flatMap((store) => store.stacks)) {
       if (freshness(stack) === 'spoiled') continue;
       const { food, drink } = infoOf(stack), servings = portionsIn(stack);
       ml += (drink?.ml ?? 0) * servings;

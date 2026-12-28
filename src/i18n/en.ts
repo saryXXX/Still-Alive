@@ -367,7 +367,8 @@ export const en = {
     quick: { move: 'Click to move one,', stack: 'and click for the whole stack. Right-click to eat, wear or use it here.' },
     full: (place: string) => `The ${place} is full.`, sendHint: { store: 'Put away', take: 'Take' },
     weight: (now: string, comfortable: number, most: number) => `${now} kg. Comfortable up to ${comfortable} kg, ${most} kg at most.`,
-    heavy: 'Too heavy to run.',
+    heavy: 'Too heavy: running takes far more breath.',
+    look: 'Open', shut: 'Close bag', inside: (name: string) => `Inside: ${name}`, within: (n: number) => (n === 1 ? '1 thing inside' : `${n} things inside`),
     today: (kcal: number, litres: string) => `Today: ${kcal} kcal eaten, ${litres} litres drunk.`,
     eat: 'Eat', drink: 'Drink', drop: 'Drop', split: 'Take one off', turn: 'Turn', take: 'Take', store: 'Put away',
     each: 'each', kg: 'kg', left: (left: number, all: number) => `${left} of ${all} portions left`,
@@ -377,7 +378,7 @@ export const en = {
     until: (day: number) => `Good until day ${day}`, whileCold: 'while the power stays on', frozen: 'Keeps as long as it stays frozen', forever: 'Never goes bad',
   },
   refusals: {
-    noRoom: 'There is no room for that.', noRoomPockets: 'Your pockets are full. A backpack would help.', wrongPlace: 'That does not go there.', notEmpty: 'Empty it first.', tooHeavy: 'You cannot carry any more weight.',
+    noRoom: 'There is no room for that.', noRoomPockets: 'Your pockets are full. A backpack would help.', wrongPlace: 'That does not go there.', notEmpty: 'Empty it first.', fullBag: 'Empty that bag before it goes into another one.', tooHeavy: 'You cannot carry any more weight.',
     needsOpener: 'You need a tin opener or a knife.', spoiled: 'It has gone bad. You cannot get it down.', empty: 'It is empty.', notFood: 'You cannot eat that.',
   },
   tookTheirPack: 'You take their backpack. Their things are still here. Press Tab to look.',

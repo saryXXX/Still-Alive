@@ -9,7 +9,7 @@ import type { Vec3 } from '../physics/Physics';
 import { GOAL_IDS, type StoryState } from '../story/Story';
 
 /** Raise this when the shape of `RunState` changes, and add the step from the old version to MIGRATIONS. */
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 
 export interface BelongingsState {
   nextUid: number;
@@ -103,6 +103,8 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
   10: (old) => ({ ...old, version: 11, cars: false }),
   // In version 11 there were four weapons and two backpacks.
   11: (old) => ({ ...old, version: 12, arms: false }),
+  // In version 12 bags that nobody wore were always empty.
+  12: (old) => ({ ...old, version: 13 }),
 };
 
 type Check = (value: unknown, path: string) => void;

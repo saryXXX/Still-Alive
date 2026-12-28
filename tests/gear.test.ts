@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CARRY, ITEMS, ITEM_KINDS, WEAR_SLOTS } from '../src/balance/items';
 import { choicesFor, createProfile, LEVELS } from '../src/balance/difficulty';
-import { Belongings, wearing } from '../src/inventory/Belongings';
+import { inside, Belongings, wearing } from '../src/inventory/Belongings';
 import { Store, portionsIn, roomOnStack, weightOf, type Stack } from '../src/inventory/Store';
 import { PRY, pryAt } from '../src/world/meals/pry';
 import { carMaterials, lipOf, makeCar, type CarBody } from '../src/world/district/cars';
@@ -45,24 +45,26 @@ describe('wearing things', () => {
     expect(kinds(mine.store('box'))).toEqual(['raincoat']);
   });
 
-  it('gives and takes room with a bag, which only comes off when it is empty', () => {
+  it('gives and takes room with a bag, which takes along what is in it', () => {
     const mine = fresh('backpack', 'satchel', 'apple');
     mine.wear(uidOf(mine, 'backpack')); mine.wear(uidOf(mine, 'satchel'));
     expect(mine.bags.map(({ id, width, height }) => [id, width * height])).toEqual([['pack', 56], ['satchel', 15], ['pockets', 8]]);
     const apple = uidOf(mine, 'apple'), pack = uidOf(mine, 'backpack');
     mine.place(apple, 'pack', { x: 7, y: 6, turned: false });
-    expect(mine.takeOff(pack)).toBe('notEmpty');
-    expect(mine.place(pack, 'box', { x: 0, y: 0, turned: false })).toBe('notEmpty');
-    expect(mine.canPlace(pack, 'box', { x: 0, y: 0, turned: false })).toBe(false);
-    expect(mine.drop(pack, [0, 0, 0], 0)).toBe(false);
-    mine.place(apple, 'pockets', { x: 0, y: 0, turned: false });
     // Never into itself.
     expect(mine.place(pack, 'pack', { x: 0, y: 0, turned: false })).toBe('noRoom');
-    expect(mine.place(pack, 'box', { x: 0, y: 0, turned: false })).toBe(1);
+    const free = mine.store('box').findFree('backpack')!;
+    expect(mine.canPlace(pack, 'box', free)).toBe(true);
+    expect(mine.place(pack, 'box', free)).toBe(1);
     expect(mine.pack).toBeNull();
+    expect(mine.contents(pack).map(({ uid }) => uid)).toEqual([apple]);
+    // On the ground as well, and all of it is there again when it is put on.
+    expect(mine.drop(pack, [0, 0, 0], 0)).toBe(true);
+    expect(mine.wear(pack)).toBe(1);
+    expect(mine.find(apple)).toMatchObject({ place: 'pack', stack: { x: 7, y: 6 } });
   });
 
-  it('keeps what is in the backpack when a larger one takes its place, and does not lose it to a smaller one', () => {
+  it('keeps what is in the backpack when a larger one takes its place, and leaves it in there when a smaller one comes', () => {
     const mine = fresh('backpack', 'hikingPack', 'apple');
     mine.wear(uidOf(mine, 'backpack'));
     mine.place(uidOf(mine, 'apple'), 'pack', { x: 2, y: 3, turned: false });
@@ -70,8 +72,9 @@ describe('wearing things', () => {
     expect([mine.pack!.width, mine.pack!.height, ...kinds(mine.pack)]).toEqual([9, 8, 'apple']);
     expect(mine.comfortable).toBe(CARRY.comfortable + ITEMS.hikingPack.eases!);
     mine.place(uidOf(mine, 'apple'), 'pack', { x: 8, y: 7, turned: false });
-    expect(mine.wear(uidOf(mine, 'backpack'))).toBe('notEmpty');
-    expect(kinds(mine.pack)).toEqual(['apple']);
+    expect(mine.wear(uidOf(mine, 'backpack'))).toBe(1);
+    expect(kinds(mine.pack)).toEqual([]);
+    expect(mine.contents(uidOf(mine, 'hikingPack')).map(({ kind }) => kind)).toEqual(['apple']);
     expect([...mine.all()].length).toBe(3);
   });
 
@@ -115,10 +118,10 @@ describe('moving things', () => {
     const roll = (n: number) => { dice = (dice * 48271) % 2147483647; return dice % n; };
     for (let i = 0; i < 6000; i++) {
       const before = JSON.stringify(mine.save().stores);
-      const uid = ids[roll(ids.length)]!, places = ['box', ...mine.carried.map(({ id }) => id)], to = places[roll(places.length)]!, act = roll(8);
+      const uid = ids[roll(ids.length)]!, places = ['box', ...mine.along.map(({ id }) => id), ...ids.filter((one) => mine.opens(one)).map(inside)], to = places[roll(places.length)]!, act = roll(9);
       const spot = { x: roll(9), y: roll(8), turned: roll(2) === 1 };
       if (act === 0) mine.wear(uid); else if (act === 1) mine.takeOff(uid); else if (act === 2) mine.sling(uid); else if (act === 3) mine.take(uid);
-      else if (act === 4) mine.hold(roll(6)); else {
+      else if (act === 4) mine.hold(roll(6)); else if (act === 8) mine.packInto(uid, ids[roll(ids.length)]!); else {
         const can = mine.canPlace(uid, to, spot), did = mine.place(uid, to, spot);
         expect(typeof did === 'number', `${mine.find(uid)!.stack.kind} to ${to} ${JSON.stringify(spot)} ${did}`).toBe(can);
       }
@@ -129,6 +132,45 @@ describe('moving things', () => {
     other.addStore(new Store('box', 12, 12));
     other.restore(structuredClone(state));
     expect(other.save()).toEqual(state);
+  });
+
+  it('packs things into a bag that nobody wears: they weigh as much as ever and take no room', () => {
+    const mine = fresh('backpack', 'satchel', 'pouch', 'canister', 'apple', 'matches');
+    mine.wear(uidOf(mine, 'backpack'));
+    const satchel = uidOf(mine, 'satchel'), pouch = uidOf(mine, 'pouch'), apple = uidOf(mine, 'apple');
+    mine.take(satchel);
+    const weight = mine.weight, cells = mine.pack!.stacks.length;
+    expect(mine.opens(satchel)).toBe(true);
+    expect(mine.packInto(apple, satchel)).toBe(1);
+    expect(mine.pack!.stacks.length).toBe(cells);
+    expect(mine.weight).toBeCloseTo(weight + ITEMS.apple.weight, 9);
+    expect(mine.isCarried(mine.find(apple)!.place)).toBe(true);
+    expect(mine.heft(mine.find(satchel)!.stack)).toBeCloseTo(ITEMS.satchel.weight + ITEMS.apple.weight, 9);
+    // It can be eaten out of there.
+    expect(mine.mealRefusal(apple)).toBeNull();
+    // Not into itself, and a bag with something in it into no other bag. An empty one may go in.
+    expect(mine.packInto(satchel, satchel)).toBe('noRoom');
+    mine.take(pouch);
+    mine.packInto(uidOf(mine, 'matches'), pouch);
+    expect(mine.packInto(pouch, satchel)).toBe('fullBag');
+    mine.take(uidOf(mine, 'matches'));
+    expect(mine.packInto(pouch, satchel)).toBe(1);
+    // Now it is one deep already.
+    expect(mine.opens(pouch)).toBe(false);
+    expect(mine.packInto(uidOf(mine, 'matches'), pouch)).toBe('wrongPlace');
+    // Everything goes along with the bag.
+    mine.send(satchel, [mine.store('box')]);
+    expect(mine.weight).toBeCloseTo(weight - ITEMS.satchel.weight + ITEMS.matches.weight, 9);
+    expect(mine.isCarried(mine.find(apple)!.place)).toBe(false);
+  });
+
+  it('counts what is in a bag before it is lifted', () => {
+    const mine = fresh('hikingPack', 'canister', 'canister', 'canister', 'canister');
+    const pack = uidOf(mine, 'hikingPack');
+    for (const { uid, kind } of [...mine.store('box').stacks]) if (kind === 'canister') mine.packInto(uid, pack);
+    const inIt = mine.contents(pack).length, kg = mine.heft(mine.find(pack)!.stack);
+    expect(inIt).toBeGreaterThan(0);
+    expect(mine.wear(pack)).toBe(kg > CARRY.most ? 'tooHeavy' : 1);
   });
 
   it('takes everything that fits at once, light things first, and says what stays', () => {

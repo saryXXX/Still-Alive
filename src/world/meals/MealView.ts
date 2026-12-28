@@ -74,6 +74,9 @@ export const canPlay = (kind: ItemKind) => kind in TIPPED || kind in MORSELS || 
 const POCKET: readonly [Vec3, Vec3] = [[0.16, -0.5, -0.2], [-1.1, 0, -0.25]];
 const GLANCE: readonly [Vec3, Vec3] = [[0.012, -0.045, -0.27], [-0.2, -0.06, 0]];
 /** Field of view, up and down, that the hands are arranged for. */
+/** Hands that swing while walking and while running. */
+let loose: Pose | null = null, closed: Pose | null = null;
+const LOOSE = (): Pose => (loose ??= mix(grasp('round', 0.041), grasp('fist'), 0.45)), FIST = (): Pose => (closed ??= grasp('fist'));
 const VIEW = Math.tan((35 * Math.PI) / 180);
 const EAR: readonly [Vec3, Vec3] = [[0.112, -0.07, -0.068], [-0.1, -1.5, 0.1]];
 /** Upright and close enough to read. It overshoots a little and settles, as a hand does. */
@@ -143,7 +146,7 @@ export class MealView {
   /** 0 out of sight, 1 held up. */
   private raised = 0;
   private heaving = HEAVE;
-  private pump = { steps: 0, amount: 0 };
+  private pump = { steps: 0, amount: 0, stroll: 0 };
   /** Size of the page in pixels, for placing the phone. */
   private page = { width: 1600, height: 900 };
   private act: Act | null = null;
@@ -376,11 +379,12 @@ export class MealView {
     return true;
   }
 
-  /** Where the arms are while running. `amount` is 0 when they hang out of sight. */
-  swing(steps: number, amount: number): void {
-    this.pump = { steps, amount: this.act || this.calm() ? 0 : amount };
+  /** Where the arms are while running and while walking. Both are 0 when they hang out of sight. */
+  swing(steps: number, amount: number, stroll = 0): void {
+    const free = !this.act && !this.calm();
+    this.pump = { steps, amount: free ? amount : 0, stroll: free ? stroll : 0 };
     // With a tool in the hand the arms stay where they are.
-    const seen = this.pump.amount > 0.03 && !this.wanted && !this.carried && !this.ledge.visible && !this.lever.visible;
+    const seen = Math.max(this.pump.amount, this.pump.stroll - 0.25) > 0.03 && !this.wanted && !this.carried && !this.ledge.visible && !this.lever.visible;
     if (seen && !this.runners.length) {
       this.runners = [false, true].map((left) => this.build({ left, hold: grasp('fist'), props: [], keys: [] }, this.fists));
       this.fists.traverse((child) => child.layers.set(LAYER));
@@ -530,12 +534,15 @@ export class MealView {
   // ---------------------------------------------------------------- posing
 
   private pose(): void {
-    const { steps, amount } = this.pump;
+    const { steps, amount, stroll } = this.pump;
     if (this.fists.visible) for (const runner of this.runners) {
       const side = runner.arm.left ? -1 : 1, way = Math.sin(steps * Math.PI) * side;
-      const up = -0.42 + 0.17 * amount;
-      runner.group.position.set(side * (0.215 - 0.03 * way), up + 0.055 * way * amount, -0.31 - 0.085 * way * amount);
-      runner.group.rotation.set(0.25 + 0.35 * way * amount, side * 0.3, side * -0.12);
+      // Walking, a loose hand comes up into view with every other step. Running, bent arms pump, and the hands close.
+      const walk = stroll * (1 - amount), front = Math.max(0, way), late = Math.sin(steps * Math.PI - 0.5) * side;
+      const swing = walk * 0.13 * (way * 0.5 + 0.5) ** 1.5 + amount * (0.06 * way + 0.02 * front);
+      runner.group.position.set(side * (0.215 + 0.035 * walk - 0.035 * way * amount - 0.02 * way * walk), -0.44 + 0.19 * amount + 0.03 * walk + swing, -0.31 - 0.1 * way * amount - (0.06 + 0.07 * way) * walk);
+      runner.group.rotation.set(0.25 + 0.4 * way * amount - 0.35 * walk + 0.3 * late * walk, side * (0.3 - 0.12 * walk), side * (-0.12 - 0.1 * late * (walk + amount * 0.6)));
+      runner.arm.hold = mix(LOOSE(), FIST(), smooth(Math.min(1, amount * 1.6)));
       this.bend(runner);
     }
     if (this.ledge.visible && this.edge) for (const puller of this.pullers) {

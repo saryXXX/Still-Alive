@@ -145,6 +145,8 @@ export const CARRY = {
   most: 28,
   /** Walking speed when carrying the most. */
   slowest: 0.6,
+  /** How much more breath running takes: as soon as it is too much, and with the most. */
+  breath: [1.5, 3],
 } as const;
 
 /** How fast food ages, compared with room temperature. */

@@ -160,6 +160,8 @@ export class Game {
   private body: OwnBody | null = null;
   private figure: Figure | null = null;
   private readonly before = new THREE.Vector3();
+  /** The eyes without the movement of the steps. */
+  private readonly standing = new THREE.Vector3();
   private readonly now = new THREE.Vector3();
   private blend = 0;
 
@@ -1004,6 +1006,7 @@ export class Game {
     // Between two simulation steps, draw the point in between.
     if (!this.paused) this.blend = this.loop.between;
     eyes.position.lerpVectors(this.before, this.now, this.blend);
+    this.standing.copy(eyes.position);
     const { yaw, pitch } = this.input, head = run.gait.at(this.blend), { effort } = head, k = this.movement;
     eyes.position.x += (Math.cos(yaw) * head.side - Math.sin(yaw) * head.forward) * k;
     eyes.position.y += head.up * k;
@@ -1013,11 +1016,11 @@ export class Game {
     eyes.rotation.set(pitch + head.pitch * k + (this.meal?.headTilt ?? 0) - 0.022 * jolt, yaw + head.yaw * k, head.roll * k + 0.012 * jolt);
     this.brace();
     if (this.filling) { eyes.updateMatrixWorld(); const [x, y, z] = this.filling.tap.at, [a, b, c] = this.filling.tap.origin; this.meal?.under(eyes.worldToLocal(new THREE.Vector3(x + a, y + b, z + c))); }
-    if (!this.paused) this.meal?.swing(head.steps, k * Math.max(0, effort - 1));
+    if (!this.paused) this.meal?.swing(head.steps, k * Math.max(0, effort - 1), k * Math.min(1, effort) * THREE.MathUtils.smoothstep(pitch, -0.5, -0.24));
     // Running widens the view a little.
     const view = 70 + GAIT.runView * Math.max(0, effort - 1) * k;
     if (Math.abs(view - eyes.fov) > 0.01) { eyes.fov = view; eyes.updateProjectionMatrix(); }
-    this.body?.refresh(passed, eyes.position, yaw, this.blend, this.meal?.handsSeen ?? { left: false, right: false }, !this.opening);
+    this.body?.refresh(passed, this.standing, yaw, this.blend, this.meal?.handsSeen ?? { left: false, right: false }, !this.opening);
     this.carry(run);
     if (!this.paused) this.grab(run, passed);
     if (this.opening) this.lookFromBed();

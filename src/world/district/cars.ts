@@ -86,6 +86,15 @@ function dirty<T extends THREE.MeshStandardMaterial>(material: T, light: PlaceLi
         float up = inverseTransformDirection(normalize(vNormal), viewMatrix).y, spots = patches(vec2(q.x + q.z, q.y * 1.7) * 3.1) * 0.6 + patches(vec2(q.x - q.z, q.y) * 11.0) * 0.4;
         float splashed = smoothstep(0.85, 0.12, q.y) * smoothstep(0.15, 0.75, spots + 0.25), settled = smoothstep(0.35, 0.95, up) * (0.22 + 0.5 * patches(q.xz * 2.3));
         float dirt = clamp(0.62 * splashed + 0.55 * settled * (1.0 - uWet) , 0.0, 0.8);
+        ${part === 'trim' ? `if (vFinish.x < -0.5) {
+          // Inside: no road dirt. Cloth is woven, carpet is rough, and it gets darker towards the floor.
+          metalnessFactor = 0.0; dirt = 0.05 * spots;
+          vec2 thread = vec2(q.x + q.z, q.y + q.z * 0.6) * 1100.0;
+          float near = 1.0 - smoothstep(0.5, 2.2, max(fwidth(thread.x), fwidth(thread.y)));
+          if (vFinish.y > 0.96) diffuseColor.rgb *= 1.0 + 0.2 * near * sin(thread.x) * sin(thread.y) + 0.16 * (patches(vec2(q.x + q.y, q.z - q.y) * 46.0) - 0.5);
+          else if (vFinish.y > 0.45 && vFinish.y < 0.6) roughnessFactor += 0.22 * (patches(vec2(q.x + q.y, q.z - q.y) * 90.0) - 0.4);
+          diffuseColor.rgb *= mix(0.42, 1.0, smoothstep(0.25, 1.0, q.y));
+        }` : ''}
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.115, 0.095, 0.072), vec3(0.24, 0.225, 0.2), settled), dirt);
         roughnessFactor = mix(roughnessFactor, 0.88, dirt); metalnessFactor *= 1.0 - dirt;
       }`);
@@ -117,10 +126,18 @@ export class CarBody {
   private readonly panes = new Map<PieceName, THREE.Mesh>();
   constructor(readonly name: CarName, private readonly car: THREE.LOD, private readonly colour: string, private readonly materials: CarMaterials) {}
 
+  /** Puts something inside that stays there when doors open. From far away nobody sees it. */
+  carry(load: THREE.Object3D): void {
+    this.load.push(load);
+    this.car.levels[0]!.object.add(load);
+  }
+  private readonly load: THREE.Object3D[] = [];
+
   private takeApart(): void {
     if (this.hinges.size) return;
     const { name, car, materials } = this, near = car.levels[0]!.object, layers = near.children[0]?.layers.mask ?? 1, { levels, pieces } = INFO[name];
     near.clear();
+    if (this.load.length) near.add(...this.load);
     // From far away it would look shut again.
     for (const level of car.levels.slice(1)) level.distance = 1e6;
     const fillUp = (group: THREE.Object3D, i: number, hinge: number[]) => {

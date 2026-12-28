@@ -203,7 +203,7 @@ export class People {
   /** What the player carries that would help with this, or null. */
   private offerFor(wish: Wish): number | null {
     const { belongings } = this.run;
-    for (const kind of HELPS[wish]) for (const store of belongings.carried) for (const stack of store.stacks) if (stack.kind === kind && stack.left !== 0 && belongings.isGood(stack.uid)) return stack.uid;
+    for (const kind of HELPS[wish]) for (const store of belongings.along) for (const stack of store.stacks) if (stack.kind === kind && stack.left !== 0 && belongings.isGood(stack.uid)) return stack.uid;
     return null;
   }
   private hand(person: Person): boolean {

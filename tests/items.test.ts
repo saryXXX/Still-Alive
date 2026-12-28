@@ -1,3 +1,4 @@
+import { MOVEMENT } from '../src/balance/movement';
 import { describe, expect, it } from 'vitest';
 import { ITEMS } from '../src/balance/items';
 import { LEVELS, choicesFor, createProfile, type Level } from '../src/balance/difficulty';
@@ -135,7 +136,10 @@ describe('reaching items', () => {
     const light = speedNow();
     for (let i = 0; i < 5; i++) run.belongings.stock('pack', 'canister');
     for (let i = 0; i < 40; i++) run.update(1 / 60, { side: 0, forward: -1, run: false, crouch: false }, 0, 0);
-    expect(speedNow()).toBeLessThan(light / 2);
+    const heavy = speedNow();
+    // Slower for certain, but still a run: it costs breath instead (tests/burden.test.ts).
+    expect(heavy).toBeLessThan(light * 0.8);
+    expect(heavy).toBeGreaterThan(MOVEMENT.walk);
   });
 });
 

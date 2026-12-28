@@ -1,4 +1,13 @@
 # Changelog
+## 0.25.0 (2026-12-28)
+From the user's play test:
+- Car interiors are new in all seven cars: cushioned seats in cloth or leather, head rests, belts, dashboards with dials, vents, radio, heater and glove box, sills, mats and small things people left behind. No more road seen through the floor.
+- The rear leaves of the van and every other door are solid from both sides. The gaps along the roof of the hatchback are closed. The lids of two cars, the boot of the coupe and the dark rear windows of the van no longer flicker through each other.
+- Boxes, crates and suitcases stand in the boot, on the front passenger seat and in the back of a car as long as there is something to find there: more of them when there is more, none when it is empty.
+- Whoever carries too much can still run, more slowly, and it takes 1.5 to 3 times as much breath, depending on the weight.
+- Bags that nobody wears can be opened and filled: right-click, Open, or drop a thing on the bag. What is inside weighs as much as ever and takes no room outside. One bag deep: a filled bag goes into no other bag. A worn bag may be taken off with everything in it.
+- Walking and running: recorded legs for walking, a real running stride with knees and heels, loose hands that swing into view, uneven steps, a body that leans into a run and settles after a stop, and a heavy tired walk under too much weight.
+- The places on the body in the inventory no longer overlap the line about warmth, rain and air.
 ## 0.24.1 (2026-12-28)
 From the user's play test:
 - Searching the seats of a car shows its inventory again. Since 0.23.0 the screen stopped with an error, because seats have two doors and no thing of their own.

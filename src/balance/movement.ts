@@ -30,6 +30,12 @@ export const MOVEMENT = {
   landing: { give: 0.03, most: 0.16 },
 } as const;
 
+/**
+ * The legs of somebody who runs, in metres and in shares of a full stride of two steps. The rest of the body comes from recorded walks.
+ * `stands` is how long a foot stays on the ground, `ahead` where it comes down in front of the hips, `lift` how high the heel goes behind.
+ */
+export const RUNNING = { stands: 0.29, ahead: 0.3, lift: 0.4, heel: 0.11, low: 0.06, lean: 0.17, twist: 0.13 } as const;
+
 /** How the head moves with the body: metres and radians at full walking and running speed. */
 export const GAIT = {
   /** Length of one step in metres. Also sets the rhythm of the footsteps: 127 a minute walking, 167 running, as real people do. */
@@ -44,6 +50,12 @@ export const GAIT = {
   turnLean: 0.011,
   tip: 0.02,
   breath: 0.0022,
+  /** No two steps are the same: share by which they differ. */
+  uneven: 0.09,
+  /** Running, the upper body leans into it: metres the head comes forward and down. */
+  into: { forward: 0.05, down: 0.035 },
+  /** With too much on the back: how much deeper the knees give and how much further the weight goes from foot to foot. */
+  loaded: { up: 0.35, side: 0.8, roll: 0.7 },
   /** Degrees the view widens at full running speed. */
   runView: 4,
 } as const;

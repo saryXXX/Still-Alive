@@ -6,9 +6,11 @@ import { LAYER, type Vec3 } from '../../physics/Physics';
 import type { DayLight } from '../dayLight';
 import { CASTS } from '../sun';
 import type { Colour } from '../apartment/Builder';
+import { boundsOf } from '../apartment/models';
 import { Boot, CarDoor, Reply, type CarLock, UPRIGHT, type Walker } from '../apartment/interactables';
 import { Store } from '../../inventory/Store';
 import { CARS, CAR_TOPS, carMaterials, hingeOf, lipOf, makeCar, Shards, type CarBody, type CarName, type CarOptions } from './cars';
+import { CARGO, piecesFor, type Packed } from './cargo';
 import { CORNER, FRONT, GROCERY, HOME, KERB, PHARMACY, STAIRS, STREET, WEST_HOUSE } from './layout';
 import { createPlaceLight } from './light';
 import { FrontBuilder, type FrontLook } from './fronts';
@@ -260,6 +262,24 @@ export class Street extends DistrictPlace {
     }
   }
 
+  /** Boxes and cases tell from outside whether there is anything to find in this place. They go when it is empty. */
+  private load(body: CarBody, place: string, packed: readonly Packed[], first = 1): void {
+    const { b } = this, pieces = packed.map(({ name, at, turn = 0, scale = 1, flat }) => {
+      // Lying down, half its thickness is under its middle, and its handle points to the back of the car.
+      const long = (boundsOf(name).max[1]! * scale) / 2, thick = boundsOf(name).max[2]! * scale;
+      const piece = b.detached(() => { b.model(name, flat ? [0, thick, long] : [0, 0, 0], 0, { scale, touch: false, tilt: flat ? [-Math.PI / 2, 0, 0] : undefined });
+        // An open crate with nothing in it would say the opposite.
+        if (name === 'crate') b.model('box', [0, 0.02 * scale, 0], Math.PI / 2 + 0.05, { scale: scale * 0.74, touch: false });
+      });
+      piece.position.set(...at); piece.rotation.y = turn; piece.name = `cargo-${place}`; piece.visible = false;
+      body.carry(piece);
+      return piece;
+    });
+    const show = () => { const n = piecesFor(this.belongings.store(place).stacks.length, pieces.length, first); pieces.forEach((piece, i) => { piece.visible = i < n; }); };
+    this.belongings.listen((changed) => { if (!changed || changed === place) show(); });
+    show();
+  }
+
   private cars(): void {
     const { b } = this, materials = carMaterials(this.light);
     const park = (name: CarName, at: Vec3, turn: number, options: CarOptions, opens = true) => {
@@ -289,6 +309,7 @@ export class Street extends DistrictPlace {
         return door;
       });
       this.belongings.addStore(new Store(seats, 6, 3));
+      this.load(body, boot.id, CARGO[name].boot); this.load(body, seats, CARGO[name].seats, 2);
       this.parked.push({ lock, boot, doors, at: put(0, 0.8, length * 0.4) });
       // Only the back of the car leads into its boot.
       const n = Math.max(1, tops.filter(([, to]) => to! <= hingeOf(name, 'boot')[2] + 0.12).length);

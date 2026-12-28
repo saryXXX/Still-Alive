@@ -148,7 +148,9 @@ describe('moving items', () => {
     const start = tally(), portions = () => [...mine.all()].reduce((sum, stack) => sum + portionsIn(stack), 0), eaten = portions();
     for (let i = 0; i < 6000; i++) {
       const stack = pick([...mine.all()]);
-      const place = pick(['pockets', 'pack', 'shelf', 'fridge']);
+      // The backpack may lie somewhere with everything in it, and is put on again now and then.
+      const place = pick(['pockets', mine.pack ? 'pack' : 'pockets', 'shelf', 'fridge']);
+      if (!mine.pack && random() < 0.1) mine.wear([...mine.all()].find(({ kind }) => kind === 'backpack')!.uid);
       const spot = { x: Math.floor(random() * 7) - 1, y: Math.floor(random() * 8) - 1, turned: random() < 0.5 };
       const act = random();
       if (act < 0.45) mine.place(stack.uid, place, spot, random() < 0.3 ? 1 + Math.floor(random() * 3) : undefined);

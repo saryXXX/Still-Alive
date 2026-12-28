@@ -65,7 +65,7 @@ export class Soundscape {
         // Values such as freshness change everywhere at once, without anyone touching anything.
         if (place === null || this.handled > 0 || run.belongings.unheard) return;
         this.handled = 0.12;
-        const own = place === GROUND || run.belongings.carried.some((store) => store.id === place);
+        const own = place === GROUND || run.belongings.isCarried(place);
         speaker.play(own && place !== GROUND ? 'cloth' : 'putDown', { gain: 0.4, echo: 0.1 });
       }),
     );

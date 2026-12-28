@@ -2,7 +2,8 @@ import { TIME } from '../balance/time';
 import { createProfile, type DifficultyProfile } from '../balance/difficulty';
 import { MOVEMENT } from '../balance/movement';
 import { SLEEP, SUCCESSOR } from '../balance/needs';
-import { BODY, Belongings, type Meal, type MealRefusal } from '../inventory/Belongings';
+import { en } from '../i18n/en';
+import { BODY, Belongings, bagOf, type Meal, type MealRefusal } from '../inventory/Belongings';
 import type { Stack } from '../inventory/Store';
 import { Physics, type Vec3 } from '../physics/Physics';
 import { Needs } from '../player/Needs';
@@ -195,7 +196,7 @@ export class Run {
   /** Everything that can be used, inside and outside. */
   thing(id: string): Interactable | undefined { return this.apartment.things.find((t) => t.id === id) ?? this.district.thing(id); }
   /** What a place with things in it is called. Both doors of a car lead to the same seats, which are no thing of their own. */
-  nameOf(storage: string): string { return this.thing(storage)?.label ?? this.district.nameOf(storage) ?? ''; }
+  nameOf(storage: string): string { const bag = bagOf(storage), found = bag === null ? null : this.belongings.find(bag); return found ? en.items[found.stack.kind].name : this.thing(storage)?.label ?? this.district.nameOf(storage) ?? ''; }
   /** Which room or place this is, in apartment coordinates. */
   placeAt(at: Vec3): Place { return districtAt(at) ?? this.apartment.roomAt(at[0], at[2]); }
   /** Where the player is, in apartment coordinates. */
@@ -380,20 +381,20 @@ export class Run {
     const before = clock.totalMinutes;
     clock.advanceSeconds(step);
     // Faster than walking on their own feet, not merely holding the key against a wall.
-    const running = player.running && player.speed > MOVEMENT.walk;
+    const running = player.running && player.speed > MOVEMENT.walk * Math.min(1, this.belongings.pace);
     this.feelWeather();
     const passed = clock.totalMinutes - before, activity = running ? 'running' : player.speed > 0.5 ? 'walking' : 'awake';
     this.breathe(passed, activity);
     this.shine(passed);
     needs.pass(passed, activity);
-    needs.breathe(step, running);
+    needs.breathe(step, running, this.belongings.effort);
     this.physics.step(step);
     this.apartment.update(step, player);
     this.district.update(step, player);
     const { overloaded, pace } = this.belongings;
     const weak = needs.winded || !this.illness.canRun;
-    // Somebody with too much on their back still gets over things, only not as high and more slowly.
-    player.update(overloaded || weak ? { ...input, run: false, jump: input.jump && !weak, spring: MOVEMENT.loadedJump } : input, yaw, step, pace * needs.pace * this.going);
+    // Somebody with too much on their back still runs and gets over things, only more slowly, not as high, and soon out of breath.
+    player.update(overloaded || weak ? { ...input, run: input.run && !weak, jump: input.jump && !weak, spring: MOVEMENT.loadedJump } : input, yaw, step, pace * needs.pace * this.going);
     if (player.leapt) needs.strain(MOVEMENT.jump.breath);
     if (player.climbed) needs.strain(player.climbed * MOVEMENT.climb.breath * (overloaded ? 1.6 : 1) * this.belongings.climbing);
     this.footsteps(step, yaw);
@@ -410,6 +411,7 @@ export class Run {
     const landed = this.gait.update({
       speed: player.speed, side: vx * Math.cos(yaw) - vz * Math.sin(yaw), forward: -vx * Math.sin(yaw) - vz * Math.cos(yaw), yaw, crouching: player.crouching,
       strain: Math.max(needs.winded ? 1 : Math.max(0, 1 - needs.stamina / 0.6), this.belongings.overloaded ? 0.5 : 0),
+      load: this.belongings.burden,
       airborne: player.airborne || player.climbing !== null,
     }, step);
     const { at } = this, floor = () => (this.here === 'street' && this.sky.cover > 0.35 ? 'stepSoft' : this.district.floorAt(at) ?? this.apartment.floorAt(at[0], at[2]));
@@ -519,7 +521,7 @@ export class Run {
   }
 
   /** Carried bottles and jugs that still take water, in the order in which they are held under the tap. */
-  toFill(only?: number): Stack[] { return this.belongings.carried.flatMap((store) => store.stacks).filter((stack) => (only === undefined || stack.uid === only) && this.belongings.roomIn(stack) > 0); }
+  toFill(only?: number): Stack[] { return this.belongings.along.flatMap((store) => store.stacks).filter((stack) => (only === undefined || stack.uid === only) && this.belongings.roomIn(stack) > 0); }
 
   private swallow(meal: Meal): void {
     this.today.kcal += meal.kcal;

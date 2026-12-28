@@ -99,11 +99,11 @@ export class Needs {
   }
 
   /** Breath, in real seconds: this follows the legs, not the calendar. */
-  breathe(seconds: number, running: boolean): void {
+  breathe(seconds: number, running: boolean, load = 1): void {
     const most = this.mostStamina;
     if (running) {
       this.sinceRun = 0;
-      this.stamina = Math.max(0, this.stamina - seconds / STAMINA.runSeconds);
+      this.stamina = Math.max(0, this.stamina - (seconds * load) / STAMINA.runSeconds);
       if (this.stamina === 0) this.winded = true;
     } else if ((this.sinceRun += seconds) > STAMINA.delay) this.stamina += (seconds * this.burden.recovery) / STAMINA.recoverSeconds;
     this.stamina = Math.min(this.stamina, most);

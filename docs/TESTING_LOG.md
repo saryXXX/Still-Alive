@@ -1,4 +1,9 @@
 # Testing log
+## 0.25.0 (2026-12-28)
+- 457 automatic tests pass (three parts; one still checked that nobody runs with too much weight, was changed to the new rule and run again), types and build are clean. New: running legs (feet stay where they land, knees bend forward, bones keep their length), bags within bags, 6,000 random moves with filled bags and a save at the end, running while overloaded.
+- Real game (Chrome): cabins, boots and lids of all seven cars from several sides, the van with its leaves open, a bag opened, filled by a click and by dragging, an overloaded run, walking and running straight ahead and looking down.
+- Luggage in cars: seen in all seven boots and through all front doors. New `tests/cargo.test.ts`: it shows exactly while something is inside, also after loading, rests on floors and cushions, and pokes through nothing.
+- Not tested: how the walk feels in motion to a person (only pictures and numbers), a real older save, reduced motion, Firefox, Safari.
 ## 0.24.1 (2026-12-28)
 - Reproduced: E on the open door of every car threw "reading 'label'", and afterwards moves of items elsewhere threw it as well.
 - In the browser: seats and boots of all seven cars open in about 0.2 s with the right name and things. Pharmacy: frames at 7 ms, items move within 0.05 s.

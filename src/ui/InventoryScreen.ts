@@ -3,8 +3,8 @@ import { ITEMS, type ItemKind, type WearSlot } from '../balance/items';
 import { MINUTES_PER_DAY } from '../core/GameClock';
 import type { Run } from '../core/Run';
 import { en } from '../i18n/en';
-import { wearing, type MealRefusal, type Refusal } from '../inventory/Belongings';
-import { freshness, infoOf, sizeOf, under, weightOf, type Spot, type Stack, type Store } from '../inventory/Store';
+import { inside, wearing, type MealRefusal, type Refusal } from '../inventory/Belongings';
+import { freshness, infoOf, sizeOf, under, type Spot, type Stack, type Store } from '../inventory/Store';
 import { el, keycap, type Screen } from './dom';
 import { icon as sign, type IconName } from './icons';
 import { NeedsPanel } from './NeedsPanel';
@@ -38,12 +38,14 @@ const SIGNS: Partial<Record<WearSlot, IconName>> = { back: 'packOutline', eyes: 
 export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume: eat, figure, onClose, fill }: Options): InventoryView {
   const { belongings } = run;
   let selected: number | null = null;
+  /** A bag that nobody wears, looked into. */
+  let opened: number | null = null;
   let message = '';
   /** What the pointer is over, for the number keys. */
   let pointed: number | null = null;
   let hover = 0;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let drag: { uid: number; turned: boolean; ghost: HTMLElement; x: number; y: number; target: { place: string; spot: Spot } | 'body' | 'hand' | null } | null = null;
+  let drag: { uid: number; turned: boolean; ghost: HTMLElement; x: number; y: number; target: { place: string; spot: Spot } | { bag: number } | 'body' | 'hand' | null } | null = null;
 
   const panels = el('div', { className: 'bag-panels' });
   const belt = el('section', { className: 'bag-belt' });
@@ -66,19 +68,30 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
   const cellOf = (grid: HTMLElement) => grid.clientWidth / Number(grid.dataset.columns);
   const tileOf = (uid: number | string) => element.querySelector<HTMLElement>(`[data-uid="${uid}"]`);
 
+  /** The bags the player has on, and the one that is open. */
+  const ownBags = (): Store[] => [...belongings.bags, ...(opened === null ? [] : [belongings.store(inside(opened))])];
+  /** Where one click sends something from this place, or null when nothing is open. */
+  const across = (place: string): Store[] | null => {
+    const bag = opened === null ? null : inside(opened);
+    if (place === storage || place === bag) return belongings.bags;
+    return storage ? [belongings.store(storage)] : bag ? [belongings.store(bag)] : null;
+  };
+  function look(uid: number | null): void { opened = uid; say(''); draw(); }
+
   // ---------------------------------------------------------------- drawing
 
   function draw(): void {
     const focused = (document.activeElement as HTMLElement | null)?.dataset.uid;
+    if (opened !== null && (!belongings.opens(opened) || (belongings.find(opened)!.place !== storage && !belongings.isCarried(belongings.find(opened)!.place)))) opened = null;
     if (selected !== null) {
       const place = belongings.find(selected)?.place;
-      if (!place || (place !== storage && !belongings.isCarried(place))) selected = null;
+      if (!place || (place !== storage && !(opened !== null && place === inside(opened)) && !belongings.isCarried(place))) selected = null;
     }
-    const own = belongings.bags;
+    const own = ownBags(), bag = opened === null ? null : belongings.find(opened)!.stack;
     panels.replaceChildren(
       ...(storage ? [el('div', { className: 'bag-other' }, panel(capital(run.nameOf(storage)), belongings.store(storage), 'door', takeAllButton()))] : []),
       el('div', { className: 'bag-own' },
-        ...own.map((store) => panel(en.bag.bags[store.id as keyof typeof en.bag.bags], store, store.id === 'pockets' ? 'pocket' : 'backpack')),
+        ...own.map((store) => (bag && store.id === inside(bag.uid) ? panel(en.bag.inside(en.items[bag.kind].name), store, 'backpack', el('button', { type: 'button', className: 'button take-all', onclick: () => look(null) }, en.bag.shut)) : panel(en.bag.bags[store.id as keyof typeof en.bag.bags], store, store.id === 'pockets' ? 'pocket' : 'backpack'))),
         belongings.pack ? null : el('p', { className: 'bag-wish' }, el('span', {}, en.bag.noPack), sign('packOutline'))));
     drawBelt();
     drawYou();
@@ -95,7 +108,10 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
   function fit(): void {
     const { clientWidth: wide, clientHeight: high } = panels, own = panels.querySelector<HTMLElement>('.bag-own');
     if (!wide || !own) return;
-    const HEAD = 38, GAP = 26, sizes = belongings.bags.map(({ width, height }) => ({ width, height })), other = storage ? belongings.store(storage) : null;
+    // Six places with their names have to fit beside the figure, above what the clothes are worth.
+    const beside = you.querySelector<HTMLElement>('.you-body')?.clientHeight ?? 0;
+    if (getComputedStyle(panels).flexWrap === 'wrap' || !beside) element.style.removeProperty('--slot'); else element.style.setProperty('--slot', `${Math.floor(Math.max(30, Math.min(72, (beside - 10) / LEFT.length - 17)))}px`);
+    const HEAD = 38, GAP = 26, sizes = ownBags().map(({ width, height }) => ({ width, height })), other = storage ? belongings.store(storage) : null;
     const sections = [...own.querySelectorAll<HTMLElement>('.bag-panel')], wish = own.querySelector<HTMLElement>('.bag-wish'), narrow = getComputedStyle(panels).flexWrap === 'wrap';
     let best = { cell: 0, columns: [sizes.map((_, i) => i)] };
     for (let many = 1; many <= Math.min(3, sizes.length); many++) {
@@ -201,6 +217,9 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
       ariaLabel: `${en.items[stack.kind].name}${stack.count > 1 ? `, ${stack.count}` : ''}${state && state !== 'fresh' ? `, ${en.bag.freshness[state]}` : ''}`,
     }, ...face(stack, stack.turned));
     if (state && state !== 'fresh') button.append(el('span', { className: `state ${state}` }));
+    const { length: within } = belongings.contents(stack.uid);
+    if (within) { button.append(el('span', { className: 'within' }, sign('pocket'), String(within))); button.ariaLabel += `, ${en.bag.within(within)}`; }
+    if (stack.uid === opened) button.classList.add('opened');
     const { portions } = infoOf(stack);
     if (portions && stack.left !== portions) {
       const bar = el('span', { className: 'portions' });
@@ -214,9 +233,9 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
     button.addEventListener('pointerleave', () => { if (pointed === stack.uid) pointed = null; });
     button.addEventListener('contextmenu', (event) => { event.preventDefault(); clearTimeout(hover); if (!drag) openMenu(stack.uid, event); });
     // What is worn or on the belt is only looked at. One wrong click must not undress anybody.
-    if (storage && !fills) {
+    if (across(place) && !fills && stack.uid !== opened) {
       button.classList.add('sends');
-      button.title = `${place === storage ? en.bag.sendHint.take : en.bag.sendHint.store}: ${en.items[stack.kind].name}`;
+      button.title = `${place === storage || place === (opened === null ? null : inside(opened)) ? en.bag.sendHint.take : en.bag.sendHint.store}: ${en.items[stack.kind].name}`;
       button.append(el('span', { className: 'across' }, sign('swap')));
       button.addEventListener('click', (event) => transfer(stack.uid, event.shiftKey ? Infinity : 1));
       button.addEventListener('pointerenter', () => { clearTimeout(hover); if (!menu && !drag) hover = window.setTimeout(() => { if (belongings.find(stack.uid) && button.isConnected) select(stack.uid, false); }, 70); });
@@ -247,7 +266,8 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
     const gives = info.drink ?? info.food;
     const kg = (value: number) => `${value.toFixed(2)} ${en.bag.kg}`;
     const facts = [
-      stack.count > 1 ? `${kg(weightOf(stack))} (${kg(weightOf(stack, 1))} ${en.bag.each})` : kg(weightOf(stack)),
+      stack.count > 1 ? `${kg(belongings.heft(stack))} (${kg(belongings.heft(stack, 1))} ${en.bag.each})` : kg(belongings.heft(stack)),
+      belongings.contents(stack.uid).length ? capital(en.bag.within(belongings.contents(stack.uid).length)) : null,
       info.shines ? en.bag.charge(stack.left ?? 0, info.portions!) : info.portions ? (stack.left ? en.bag.left(stack.left, info.portions) : en.bag.emptied) : null,
       gives ? [gives.kcal ? `${gives.kcal} ${en.bag.gives.kcal}` : '', gives.ml ? `${gives.ml} ${en.bag.gives.ml}` : ''].filter(Boolean).join(', ') + (info.portions ? ` ${en.bag.gives.per}` : '') : null,
       ...worthOf(stack.kind),
@@ -282,6 +302,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
     if (!found) return [];
     const { stack, place } = found, info = infoOf(stack), { bag } = en, carried = belongings.isCarried(place), onBelt = place === belongings.belt.id, onBody = place.startsWith('wear-');
     const deeds: (Deed | string | null | boolean | undefined)[] = [
+      belongings.opens(uid) && (opened === uid ? { label: bag.shut, act: () => look(null) } : { label: bag.look, act: () => look(uid) }),
       (info.food || info.drink) && { label: info.drink ? bag.drink : bag.eat, act: () => { void consume(uid); } },
       info.empty !== undefined && !!info.drink && carried && stack.left! < info.portions! && run.canFill && { label: bag.fill, act: () => { if (belongings.roomIn(stack)) fill(uid); else say(en.refusals.tooHeavy); } },
       info.worn && !onBody && { label: bag.wear, act: () => settle(belongings.wear(uid)) },
@@ -354,9 +375,9 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
   /** One click: over to the other side at once, onto a started stack if there is one. */
   function transfer(uid: number, count: number): void {
     const found = belongings.find(uid);
-    if (!found || !storage || drag) return;
-    const { stack, place } = found, taking = place === storage;
-    const to = taking ? belongings.bags : [belongings.store(storage)];
+    const to = found && across(found.place);
+    if (!found || !to || drag) return;
+    const { stack, place } = found, taking = to[0] === belongings.bags[0];
     const button = tileOf(uid), from = button?.getBoundingClientRect();
     // For keyboards: afterwards the next item on the same side is ready, not the one that left.
     const beside = [button?.nextElementSibling, button?.previousElementSibling].map((node) => (node as HTMLElement | null | undefined)?.dataset.uid).find(Boolean);
@@ -364,7 +385,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
     message = '';
     const result = belongings.send(uid, to, count);
     if (typeof result !== 'number') {
-      say(result === 'tooHeavy' ? en.refusals.tooHeavy : taking ? (belongings.pack ? en.refusals.noRoom : en.refusals.noRoomPockets) : en.bag.full(run.nameOf(storage)));
+      say(result === 'tooHeavy' || result === 'fullBag' ? en.refusals[result] : taking ? (belongings.pack ? en.refusals.noRoom : en.refusals.noRoomPockets) : en.bag.full(run.nameOf(to[0]!.id)));
       shake(uid);
       return;
     }
@@ -474,6 +495,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
       if (e.type === 'pointercancel' || !belongings.find(uid)) return;
       if (target === 'body') settle(belongings.wear(uid));
       else if (target === 'hand') takeInHand(uid);
+      else if (target && 'bag' in target) settle(belongings.packInto(uid, target.bag));
       else if (target) exchange(uid, target.place, target.spot);
       else if (!document.elementFromPoint(x, y)?.closest('.bag')) putDown(uid);
       draw();
@@ -508,6 +530,13 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
       // Anywhere on the figure: it goes where it belongs.
       drag.target = 'body';
       you.querySelector(`[data-store="${wearing(info.worn)}"]`)?.classList.add('aimed', 'fits');
+      return;
+    }
+    // Dropped on a bag, things go into it. Bags change places instead.
+    const bag = below?.closest<HTMLElement>('.tile[data-uid]'), into = Number(bag?.dataset.uid);
+    if (bag && into !== uid && !info.holds && belongings.opens(into) && belongings.contentsFit(uid, into)) {
+      drag.target = { bag: into };
+      bag.classList.add('aimed', 'fits');
       return;
     }
     if (!grid) return;
