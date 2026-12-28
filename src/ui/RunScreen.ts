@@ -1,5 +1,6 @@
 import type { Run } from '../core/Run';
 import { ITEMS, type ItemKind } from '../balance/items';
+import { WEAPONS } from '../balance/weapons';
 import { en } from '../i18n/en';
 import type { NoteName } from '../world/apartment/interactables';
 import { isBuiltIn, LEVELS_OF_QUALITY, type QualityChoice, type QualityLevel } from '../core/quality';
@@ -85,7 +86,8 @@ export class RunScreen implements Screen {
     const caption = nadia ? `${en.call.name}: ${nadia.text}` : call.active ? '' : someone ? `${someone.known ?? en.people.voices[someone.traits.voice]}: ${someone.speaking!.text}` : this.run.hearsTelevision ? this.run.apartment.tv.text ?? '' : '';
     if (this.caption.textContent !== caption) this.caption.textContent = caption;
     const prompt = !locked ? en.clickToLook : focus ? `${focus.verb} ${focus.label}` : '';
-    const more = !locked ? null : focus?.storage ? ['Tab', en.search] as const : this.run.canFill ? ['F', en.fill] as const : null;
+    const blow = focus?.strikes && this.run.belongings.inHand && WEAPONS[this.run.belongings.inHand.kind] ? focus.strikes : null;
+    const more = !locked ? null : blow ? [en.click, en.strike[blow]] as const : focus?.storage ? ['Tab', en.search] as const : this.run.canFill ? ['F', en.fill] as const : null;
     // A message that arrives behind the inventory waits until it can be read.
     if (this.messageLeft > 0 && this.element.isConnected && (this.messageLeft -= seconds) <= 0) this.message.textContent = '';
     if (this.hintLeft > 0 && locked && (this.hintLeft -= seconds) <= 0) this.hint.remove();

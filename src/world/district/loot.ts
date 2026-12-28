@@ -79,6 +79,8 @@ export function takenByOthers(belongings: Belongings, lootTaken: number, seed: n
     if (place === GROUND) continue;
     const kind = place.split('-')[0];
     const stairs = place.startsWith('luggage-stairs');
+    // Nobody else gets behind the locked doors.
+    if (place.includes('-store-')) continue;
     const draw = stairs ? (player === 'stairs' ? 0 : OTHERS.draw.stairs) : kind === 'teo' ? (player === 'teo' ? 0 : teoOpened ? OTHERS.draw.teo : OTHERS.draw.teoLocked)
       : kind === 'grocery' || kind === 'pharmacy' || kind === 'car' || kind === 'luggage' || kind === 'boot' ? (watched ? 0 : OTHERS.draw[kind]) : 0;
     for (const { uid } of stacks) pass(uid, draw);
@@ -90,6 +92,24 @@ export function takenByOthers(belongings: Belongings, lootTaken: number, seed: n
     pass(stack.uid, seen ? 0 : where === 'teo' ? (teoOpened ? OTHERS.draw.teo : 0) : OTHERS.draw.ground);
   }
   for (const uid of gone) belongings.lose(uid);
+}
+
+/** What lies on the seats and in the boots of the cars that nobody could open before. */
+const CARS: readonly Supply[] = [
+  { kind: 'water', in: 'boot-saloon' }, { kind: 'canister', in: 'boot-hatch' }, { kind: 'beans', count: 2, in: 'boot-limousine' }, { kind: 'torch', in: 'car-estate' }, { kind: 'bandage', count: 2, in: 'car-coupe' }, { kind: 'boots', in: 'boot-van' },
+  // Behind locked doors that nobody forced before.
+  { kind: 'beans', count: 3, in: 'grocery-store-1' }, { kind: 'water', in: 'grocery-store-2' }, { kind: 'painkillers', count: 2, in: 'pharmacy-store-1' }, { kind: 'bandage', count: 3, in: 'pharmacy-store-2' }, { kind: 'batteries', count: 3, in: 'lobby-store-1' }, { kind: 'gloves', in: 'lobby-store-1' },
+];
+const PERHAPS_CARS: readonly Supply[] = [
+  { kind: 'towel', in: 'boot-saloon' }, { kind: 'toiletRoll', in: 'boot-saloon' }, { kind: 'crackers', count: 2, in: 'boot-hatch' }, { kind: 'cereal', in: 'boot-hatch' }, { kind: 'gloves', in: 'boot-van' }, { kind: 'cleaner', in: 'boot-van' }, { kind: 'toolBelt', in: 'boot-van' },
+  { kind: 'chocolate', in: 'car-estate' }, { kind: 'jerky', in: 'car-estate' }, { kind: 'matches', in: 'car-sport' }, { kind: 'chocolate', in: 'car-sport' }, { kind: 'satchel', in: 'boot-sport' }, { kind: 'water', count: 1, in: 'boot-sport' }, { kind: 'apricots', count: 2, in: 'boot-sport' },
+  { kind: 'painkillers', in: 'car-limousine' }, { kind: 'mask', in: 'car-limousine' }, { kind: 'winterJacket', in: 'boot-limousine' }, { kind: 'sardines', count: 3, in: 'boot-limousine' },
+  { kind: 'tomatoes', count: 3, in: 'grocery-store-1' }, { kind: 'cereal', count: 2, in: 'grocery-store-1' }, { kind: 'sardines', count: 4, in: 'grocery-store-2' }, { kind: 'chocolate', count: 3, in: 'grocery-store-2' }, { kind: 'toiletRoll', count: 3, in: 'grocery-store-2' },
+  { kind: 'mask', in: 'pharmacy-store-1' }, { kind: 'soap', count: 3, in: 'pharmacy-store-1' }, { kind: 'respirator', in: 'pharmacy-store-2' }, { kind: 'cleaner', in: 'pharmacy-store-2' }, { kind: 'candle', count: 3, in: 'lobby-store-1' }, { kind: 'matches', count: 2, in: 'lobby-store-1' }, { kind: 'toolBelt', in: 'lobby-store-1' },
+  { kind: 'batteries', count: 2, in: 'car-coupe' }, { kind: 'scarf', in: 'car-coupe' }, { kind: 'tomatoes', count: 2, in: 'boot-coupe' }, { kind: 'candle', count: 2, in: 'boot-coupe' }, { kind: 'pan', in: 'boot-coupe' }, { kind: 'raincoat', in: 'boot-coupe' },
+];
+export function stockCars(belongings: Belongings, values: Found, seed: number, older = 0): void {
+  share(belongings, values, (seed ^ 0x1b873593) >>> 0, CARS, PERHAPS_CARS, older, true);
 }
 
 /** Things to fetch water in. They stand there empty. */

@@ -65,7 +65,7 @@ export function filmCars(): CarMaterials {
   };
   trim.customProgramCacheKey = () => 'news-trim';
   return {
-    trim,
+    trim, crumbs: trim,
     glass: new THREE.MeshStandardMaterial({ color: '#080b0d', roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.8, depthWrite: false }),
     lens: new THREE.MeshStandardMaterial({ color: '#c4ccd0', roughness: 0.05, transparent: true, opacity: 0.25, depthWrite: false }),
     paint(colour) {

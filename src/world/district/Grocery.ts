@@ -1,8 +1,7 @@
 import type { Vec3 } from '../../physics/Physics';
 import { en } from '../../i18n/en';
 import type { Shelf } from '../apartment/Frame';
-import { Reply } from '../apartment/interactables';
-import { DOOR_TOP, gloss, matte, metal } from '../apartment/Site';
+import { gloss, matte, metal } from '../apartment/Site';
 import { GROCERY as G, KERB } from './layout';
 import { letters, weather, type PlaceParts } from './Place';
 import { gilded } from './fronts';
@@ -11,7 +10,7 @@ import { SHELF_DEEP, Shop } from './Shop';
 /** The corner market below the flat. Emptied by its own customers within a week. */
 export class Grocery extends Shop {
   constructor(parts: PlaceParts) {
-    super(parts, { name: 'grocery', x: G.x, z: G.z, high: G.top - KERB, door: G.door, windows: [[-13.1, -7.2], [-4.2, -2.5]], out: -1, paint: '#b9bda6', floor: '#a59f8f', frame: '#1d4735', panes: ['#7fa889', '#d0a95f'] });
+    super(parts, { name: 'grocery', x: G.x, z: G.z, high: G.top - KERB, door: G.door, store: { door: [-8.4, -7.5], x: [-10.2, -5.9], deep: 2.6 }, windows: [[-13.1, -7.2], [-4.2, -2.5]], out: -1, paint: '#b9bda6', floor: '#a59f8f', frame: '#1d4735', panes: ['#7fa889', '#d0a95f'] });
     this.windows();
     this.aisles();
     this.till();
@@ -85,7 +84,7 @@ export class Grocery extends Shop {
   }
 
   private coolers(): void {
-    const { b } = this, f = this.frame(-13.3, 9.38, 'north'), white = gloss('#cfd0c8');
+    const f = this.frame(-13.3, 9.38, 'north'), white = gloss('#cfd0c8');
     for (let i = 0; i < 4; i++) {
       const u = i * 0.92;
       f.carcass(white, [u, 0.12], [u + 0.9, 2.05], 0.62, [0.6, 1.08, 1.56]);
@@ -98,11 +97,6 @@ export class Grocery extends Shop {
       });
       this.storage(door, 5, 2, [f.shelf([u + 0.05, 0.62, 0.08], [u + 0.85, 0.54], 0.4), f.shelf([u + 0.05, 1.1, 0.08], [u + 0.85, 0.54], 0.4)], 'fridge');
     }
-    // The door to the yard, blocked from behind.
-    const [d0, d1] = [-8.4, -7.5], back = this.add(new Reply('grocery-back-door', 'neighbourDoor', en.neighbourDoors[1]!));
-    back.at = [-7.95, 1, 9.4];
-    b.owned({ thing: back }, () => { b.box('metal', '#6d736b', [d0, 0, 9.36], [d1, DOOR_TOP, 9.4], { grain: 1 }); b.box('metal', '#a19a8c', [d0 + 0.08, 1, 9.31], [d0 + 0.2, 1.02, 9.36]); });
-    for (const x of [d0 - 0.06, d1]) b.box('matte', '#8f8975', [x, 0, 9.35], [x + 0.06, DOOR_TOP + 0.06, 9.4]);
   }
 
   private produce(): void {

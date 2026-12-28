@@ -4,7 +4,7 @@ import { choicesFor, createProfile, LEVELS } from '../src/balance/difficulty';
 import { Belongings, wearing } from '../src/inventory/Belongings';
 import { Store, portionsIn, roomOnStack, weightOf, type Stack } from '../src/inventory/Store';
 import { PRY, pryAt } from '../src/world/meals/pry';
-import { carMaterials, lipOf, makeCar } from '../src/world/district/cars';
+import { carMaterials, lipOf, makeCar, type CarBody } from '../src/world/district/cars';
 import { createPlaceLight } from '../src/world/district/light';
 import { readState, type RunState } from '../src/save/RunState';
 import { stockDistrict, stockGear, stockLuggage } from '../src/world/district/loot';
@@ -332,16 +332,17 @@ describe('forcing a boot', () => {
 
   it('works only from right behind the car, and the lid stays open in a save', () => {
     const boot = run.thing('boot-estate') as Boot, { at, turn, lip } = boot.place;
-    const from = (x: number, z: number) => boot.isBehind({ x: at[0] + x * Math.cos(turn) + z * Math.sin(turn), z: at[2] - x * Math.sin(turn) + z * Math.cos(turn) });
+    const from = (x: number, z: number) => !!boot.grip({ y: 0, x: at[0] + x * Math.cos(turn) + z * Math.sin(turn), z: at[2] - x * Math.sin(turn) + z * Math.cos(turn) });
     expect([from(0, lip[2] - 0.6), from(0.7, lip[2] - 0.5), from(1.4, -2), from(0, 3), from(1.6, lip[2] - 0.5)]).toEqual([true, true, false, false, false]);
     expect(lipOf('estate')![1]).toBeGreaterThan(0.4);
-    expect(lipOf('saloon')).toBeNull();
-    const lid = makeCar('estate', { colour: '#fff' }, carMaterials(createPlaceLight([-1, 0, -1], [1, 1, 1]))).userData.gate as THREE.Object3D, one = new Boot('boot-x', lid);
+    const car = makeCar('estate', { colour: '#fff' }, carMaterials(createPlaceLight([-1, 0, -1], [1, 1, 1]))).userData.body as CarBody;
+    let lid = 0;
+    const one = new Boot('boot-x', (angle) => { lid = angle; car.turn('boot', angle); });
     one.bend(0.05);
-    expect(lid.rotation.x).toBe(0.05);
+    expect(lid).toBe(0.05);
     one.state = 1;
-    expect(lid.rotation.x).toBeGreaterThan(1.2);
+    expect(lid).toBeGreaterThan(1.2);
     one.state = 0;
-    expect(lid.rotation.x).toBe(0);
+    expect(lid).toBe(0);
   });
 });

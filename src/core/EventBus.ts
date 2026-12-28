@@ -1,3 +1,4 @@
+import type { Alert } from '../world/apartment/interactables';
 import type { Place } from '../audio/hearing';
 import type { Footfall } from '../player/Gait';
 import type { SoundName } from '../audio/synth';
@@ -42,6 +43,8 @@ export interface GameEvents {
   'phone:call': Record<string, never>;
   /** The batteries of the torch in the hand are used up. */
   'torch:empty': Record<string, never>;
+  /** The player broke something open, in world coordinates. */
+  'broken': { at: Vec3; how: Alert };
   /** Somebody thinks differently of the player now, and why. */
   'person:trust': { person: Person; change: number; why: TrustReason };
 }

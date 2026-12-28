@@ -10,7 +10,9 @@ import { MORSELS, type HandFood } from './bites';
 import { Hand, grasp, type HandShape } from './Hand';
 import { PhoneModel, type Card, type PhoneFace } from './phone';
 import { PHONE } from './phoneSize';
+import { SWINGS, type WeaponClass } from '../../balance/weapons';
 import { PRY, pryAt, type Pry } from './pry';
+import { joltAt, strikeAt } from './strike';
 import type { Shapes } from './shapes';
 import { THUMB, mix, type Pose } from './skeleton';
 
@@ -124,7 +126,7 @@ export class MealView {
   private pryers: Rigged[] = [];
   private prying: { time: number; heard: (what: 'wedge' | 'strain') => void; burst: (() => void) | null; done: () => void } | null = null;
   /** The gap as the eyes see it, and which way the car faces. */
-  private gap: { at: THREE.Vector3; turn: THREE.Quaternion } | null = null;
+  private gap: { at: THREE.Vector3; turn: THREE.Quaternion; roll: number } | null = null;
   /** The tool in the hand while it does nothing else. */
   private readonly tool = new THREE.Group();
   private carried: { kind: ItemKind; rigged: Rigged } | null = null;
@@ -212,8 +214,9 @@ export class MealView {
   /** What happens at this moment of forcing it, or null. */
   get effort(): Pry | null { return this.prying && pryAt(this.prying.time); }
   /** Every picture while something is forced: where the gap is for the eyes. */
-  aim(at: THREE.Vector3, turn: THREE.Quaternion): void {
-    this.gap = { at, turn };
+  aim(at: THREE.Vector3, turn: THREE.Quaternion, roll = 0): void {
+    // For a gap that stands upright the whole movement lies on its side.
+    this.gap = { at, turn: roll ? turn.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), roll)) : turn, roll };
     this.lever.visible = this.rig.visible = true;
     this.fists.visible = false;
   }
@@ -226,9 +229,26 @@ export class MealView {
   /** Puts weight behind the tool, as for a lock that will not give. */
   heave(): void { if (this.carried && !this.calm()) this.heaving = 0; }
 
+  /** A blow with the tool in the hand. `lands` is called when it arrives. False while the hand has something else to do. */
+  strike(kind: WeaponClass, lands: () => void): boolean {
+    if (this.striking || this.busy || !this.carried || this.raised < 0.9) return false;
+    this.striking = { kind, time: 0, lands };
+    return true;
+  }
+  private striking: { kind: WeaponClass; time: number; lands: (() => void) | null } | null = null;
+  /** The jerk that goes through the player when a blow lands, -1 to 1. */
+  get jolt(): number { return this.striking && !this.calm() ? joltAt(this.striking.kind, this.striking.time) : 0; }
+
   private moveTool(seconds: number): void {
     const up = this.carried && this.carried.kind === this.wanted && !this.busy && !this.ledge.visible;
     this.heaving = Math.min(HEAVE, this.heaving + seconds);
+    const { striking } = this;
+    if (striking) {
+      striking.time += seconds;
+      const { hit, seconds: long } = SWINGS[striking.kind];
+      if (striking.lands && striking.time >= hit) { const { lands } = striking; striking.lands = null; lands(); }
+      if (striking.time >= long || !up) this.striking = null;
+    }
     this.raised = this.calm() ? Number(!!up) : Math.max(0, Math.min(1, this.raised + (up ? 1 : -1) * (seconds / RAISE)));
     if (this.raised === 0 && this.carried?.kind !== (this.wanted ?? undefined)) {
       this.tool.clear();
@@ -517,6 +537,10 @@ export class MealView {
       const push = Math.sin(Math.PI * Math.min(1, this.heaving / HEAVE)), breath = this.calm() ? 0 : Math.sin(this.alive * 1.3) * 0.0025;
       rigged.group.position.set(at[0] + sway + 0.02 * down - 0.1 * push, at[1] - 0.34 * down + Math.abs(sway) * 0.7 + breath + 0.05 * push, at[2] + 0.06 * down - 0.1 * push);
       rigged.group.rotation.set(turn[0] + 0.5 * down - 0.75 * push, turn[1] + 0.25 * push, turn[2] + sway * 2);
+      if (this.striking && !this.calm()) {
+        const [x, y, z, rx, ry, rz] = strikeAt(this.striking.kind, this.striking.time), { position, rotation } = rigged.group;
+        position.x += x; position.y += y; position.z += z; rotation.x += rx; rotation.y += ry; rotation.z += rz;
+      }
       this.bend(rigged);
     }
     const t = this.time;

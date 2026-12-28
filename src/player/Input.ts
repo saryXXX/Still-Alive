@@ -14,6 +14,8 @@ export class Input {
   sensitivity = 1;
   active = false;
   onUse: () => void = () => {};
+  /** The left button of the mouse. */
+  onClick: () => void = () => {};
   onBag: () => void = () => {};
   onPhone: () => void = () => {};
   onFill: () => void = () => {};
@@ -61,7 +63,7 @@ export class Input {
     }, { passive: true });
     addEventListener('mousedown', (event) => {
       if (!this.active || event.button !== 0) return;
-      if (this.locked) this.onUse(); else this.lock();
+      if (this.locked) this.onClick(); else this.lock();
     });
     document.addEventListener('pointerlockchange', () => this.onLockChange(this.locked));
   }

@@ -337,6 +337,21 @@ const RECIPES = {
   strain: { variants: 3, peak: 0.45, make: (r) => make(0.75, (o) => { const deep = 120 + r() * 40; for (let i = 0, t = 0.03; t < 0.62; i++, t += 0.03 + 0.05 * r() * (1 - t)) strike(o, r, t, 0.16 + 0.5 * Math.sin((t / 0.65) * Math.PI), [[deep + i * 9, 0.045, 1], [deep * 2.7 + i * 14, 0.025, 0.6], [1180 + r() * 300, 0.009, 0.25]]); }) },
   /** The lock breaks, and the lid jumps. */
   burst: { peak: 0.75, make: (r) => make(1.3, (o) => { strike(o, r, 0.01, 1, LATCH); tick(o, r, 0.012, 0.9, 700); strike(o, r, 0.016, 1, PANEL); strike(o, r, 0.05, 0.7, [[92, 0.12, 1], [211, 0.06, 0.6]]); for (const t of [0.13, 0.21, 0.33]) strike(o, r, t, 0.22, [[2100 + r() * 900, 0.02, 1], [3900, 0.012, 0.6]]); hiss(o, r, 0.2, 0.7, new Filter('band', 900, 0.7), (t) => 0.1 * Math.sin(Math.min(1, t / 0.7) * Math.PI)); strike(o, r, 1.02, 0.35, PANEL); }) },
+  /** A car door: the latch, and a heavy leaf on its hinges. */
+  carDoor: { variants: 2, peak: 0.5, make: (r) => make(0.8, (o) => { strike(o, r, 0.01, 0.8, LATCH); strike(o, r, 0.05, 0.9, [[96, 0.07, 1], [182, 0.045, 0.7], [410, 0.02, 0.3]]); tick(o, r, 0.05, 0.4, 800); creak(o, r, 0.16, 0.4, 0.07, 310); }) },
+  /** A window that takes the blow and cracks. */
+  crack: { variants: 2, peak: 0.6, make: (r) => make(0.7, (o) => { strike(o, r, 0.008, 1, [[240, 0.05, 1], [710, 0.03, 0.6]]); tick(o, r, 0.01, 0.9, 2600, 0.005); for (let i = 0; i < 16; i++) tick(o, r, 0.03 + r() * r() * 0.45, 0.2 + r() * 0.5, 3200 + r() * 4500, 0.002); }) },
+  /** It bursts, and hundreds of crumbs of glass rain down. */
+  shatter: { variants: 2, peak: 0.78, make: (r) => make(2.1, (o) => {
+    strike(o, r, 0.008, 0.9, [[180, 0.06, 1], [430, 0.035, 0.6]]); hiss(o, r, 0.008, 0.5, new Filter('high', 2600, 0.7), (t) => Math.exp(-t * 11));
+    for (let i = 0; i < 150; i++) { const at = 0.02 + r() ** 1.7 * 1.5; strike(o, r, at, 0.34 * Math.exp(-at * 1.7) * (0.3 + r()), [[2700 + r() * 5200, 0.006 + r() * 0.022, 1], [6100 + r() * 3000, 0.005, 0.5]]); }
+  }) },
+  /** Wood takes a blow. */
+  splinter: { variants: 3, peak: 0.75, make: (r) => make(0.6, (o) => { strike(o, r, 0.008, 1, [[82, 0.09, 1], ...WOOD]); strike(o, r, 0.01, 0.5, PANEL); tick(o, r, 0.01, 0.8, 900, 0.018); for (let i = 0; i < 9; i++) tick(o, r, 0.03 + r() * 0.22, 0.25 + r() * 0.4, 1200 + r() * 2200, 0.004); }) },
+  /** Something swung through the air. */
+  swing: { variants: 3, peak: 0.3, make: (r) => make(0.36, (o) => { const high = 520 + r() * 160; hiss(o, r, 0.01, 0.32, new Filter('band', high, 1.1), (t) => Math.sin(Math.min(1, t / 0.32) * Math.PI) ** 2, (t) => high + 900 * Math.sin((t / 0.32) * Math.PI)); }) },
+  /** The horn of a car whose alarm still works. */
+  horn: { peak: 0.78, make: (r) => make(0.62, (o) => { for (const [f, l] of [[415, 1], [523, 0.85]] as const) for (const by of [1, 1.006]) tone(o, 0.01, 0.52, () => f * by, (t) => clamp(t / 0.02, 0, 1) * clamp((0.52 - t) / 0.04, 0, 1) * 0.3 * l, saw); hiss(o, r, 0.01, 0.5, new Filter('band', 1400, 0.8), () => 0.06); }) },
 } satisfies Record<string, Recipe>;
 
 export type SoundName = keyof typeof RECIPES;

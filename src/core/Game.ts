@@ -33,7 +33,8 @@ import { NewsScreen } from '../ui/NewsScreen';
 import { FOOTAGE_FILES, NewsFootage, fetchFootage } from '../world/news/NewsFootage';
 import { Soundscape } from '../audio/Soundscape';
 import { phoneScreen, type PhoneView } from '../ui/PhoneScreen';
-import { Boot, type Interactable, Tap } from '../world/apartment/interactables';
+import { WEAPONS } from '../balance/weapons';
+import { type Forced, type Grip, type Interactable, isForced, Tap, type UseResult } from '../world/apartment/interactables';
 import { infoOf } from '../inventory/Store';
 import { ItemThing } from '../world/items/ItemViews';
 import { GAIT } from '../balance/movement';
@@ -174,6 +175,7 @@ export class Game {
     this.input = new Input(ui);
     this.icons = new ItemIcons(this.renderer, this.roomLight);
     this.input.onUse = () => this.use();
+    this.input.onClick = () => this.click();
     this.input.onBag = () => this.openBag();
     this.input.onPhone = () => this.usePhone();
     this.input.onGauges = () => this.runView?.toggleGauges();
@@ -659,8 +661,7 @@ export class Game {
     const focus = run?.focus;
     if (!run || !focus || this.forcing) return;
     const { touch } = focus;
-    if (focus instanceof Boot && focus.verb === en.verbs.pry) return this.force(focus);
-    if (focus.verb === en.verbs.pry && meal && !meal.busy) { meal.heave(); return this.act(focus); }
+    if (focus.verb === en.verbs.pry) { if (isForced(focus)) return this.force(focus); if (meal && !meal.busy) { meal.heave(); return this.act(focus); } }
     if (!touch || !meal || meal.busy || this.reducedMotion.matches) return this.act(focus);
     const kind = focus instanceof ItemThing ? focus.kind : null;
     const reached = meal.reach(touch, run.focusDistance, () => {
@@ -673,38 +674,53 @@ export class Game {
     if (reached) this.runView?.press();
   }
 
-  /** Forces the boot of a car: the player braces behind it, and it takes the time it takes. */
-  private force(boot: Boot): void {
+  /** Somebody with a weapon in the hand hits what a blow can break, or the air. Everything else is used, as with E. */
+  private click(): void {
+    const { run, meal } = this, focus = run?.focus ?? null, tool = run?.belongings.inHand, weapon = tool && WEAPONS[tool.kind];
+    if (!run || this.forcing || this.filling) return;
+    if (!weapon || (focus && !focus.strikes)) return this.use();
+    if (run.needs.winded || run.player.climbing) return;
+    const lands = () => { if (this.run !== run || this.overlay) return; const result = run.hit(focus); if (result) this.answer(result); };
+    if (!meal || this.reducedMotion.matches) return lands();
+    if (meal.strike(weapon.class, lands)) run.bus.emit('sound', { name: 'swing', at: null });
+  }
+
+  /** Forces something open: the player braces before it, and it takes the time it takes. */
+  private force(boot: Interactable & Forced): void {
     const { run, meal } = this;
     if (!run || meal?.busy || run.player.climbing) return;
-    if (!boot.isBehind(run.player.position)) return this.runView?.say(en.bootBehind);
+    const grip = boot.grip(run.player.position);
+    if (!grip) return this.runView?.say(boot.refusal);
     if (!meal || this.reducedMotion.matches) return this.act(boot);
-    this.forcing = boot;
+    this.forcing = { boot, grip };
     meal.pry((name) => boot.noise(name), () => { if (this.run === run) this.act(boot); }, () => { boot.bend(0); this.forcing = null; });
     this.runView?.press();
   }
-  private forcing: Boot | null = null;
+  private forcing: { boot: Forced; grip: Grip } | null = null;
 
   /** Bends the player over the lock, and tells the hands where it is. */
   private brace(): void {
     const { eyes, meal, forcing } = this, now = meal?.effort;
     if (!forcing || !meal || !now) return;
-    const { at, turn, lip } = forcing.place, up = new THREE.Vector3(0, 1, 0), facing = new THREE.Quaternion().setFromAxisAngle(up, turn);
+    const { at, turn, lip, roll = 0 } = forcing.grip, upright = roll ? 1 : 0, up = new THREE.Vector3(0, 1, 0), facing = new THREE.Quaternion().setFromAxisAngle(up, turn);
     const from = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyQuaternion(facing).add(new THREE.Vector3(...at));
     const gap = from(lip[0], lip[1], lip[2]), k = now.lean;
     // Weight goes down with every heave, and back when it gives.
-    const spot = from(lip[0] - 0.05, 1.3 - 0.07 * now.push * now.effort, lip[2] - 0.56 - 0.12 * now.jolt - 0.1 * (now.push > 0.8 ? 1 : 0));
-    const look = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.8 - 0.05 * now.push + 0.12 * now.jolt, turn + Math.PI, 0.03 * now.effort * Math.sin(now.push * 90), 'YXZ'));
+    const spot = from(lip[0] - 0.05 + 0.1 * Math.sign(roll), (upright ? lip[1] + 0.52 : 1.3) - 0.07 * now.push * now.effort, lip[2] - 0.56 - 0.04 * upright - 0.12 * now.jolt - 0.1 * (now.push > 0.8 ? 1 : 0));
+    const look = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.8 + 0.12 * upright - 0.05 * now.push + 0.12 * now.jolt, turn + Math.PI, 0.03 * now.effort * Math.sin(now.push * 90), 'YXZ'));
     eyes.position.lerp(spot, k);
     eyes.quaternion.slerp(look, k);
-    forcing.bend(now.lid);
+    forcing.boot.bend(now.lid);
     const back = eyes.quaternion.clone().invert();
-    meal.aim(gap.sub(eyes.position).applyQuaternion(back), back.multiply(facing));
+    meal.aim(gap.sub(eyes.position).applyQuaternion(back), back.multiply(facing), roll);
   }
 
   private act(focus: Interactable): void {
     const result = this.run?.use(focus);
-    if (!result) return;
+    if (result) this.answer(result);
+  }
+
+  private answer(result: NonNullable<UseResult>): void {
     if ('say' in result) return this.runView?.say(result.say);
     if ('sleep' in result) return this.askSleep();
     if ('search' in result) return this.openBag();

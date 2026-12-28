@@ -1,4 +1,9 @@
 # Testing log
+## 0.23.0 (2026-12-28)
+- 438 automatic tests pass (three parts; two loud sounds and one test were corrected and run again), types and build are clean. New: locks by seed, forcing and breaking windows, the alarm and its end, steel doors by force and by blows, all of it in a save, older runs get the new things, people remember noise, weapon classes and the path of a blow.
+- Real game (Chrome): all seven cars open, a window broken with the pan, a car door forced, the three new rooms opened and seen from inside, the light in both shops worked out again, the van's leaves and the coupe's boot from close up.
+- Not tested: how the horn and the breaking glass sound, beating a door in by hand in the real game (only automatically), Firefox, Safari.
+
 ## 0.22.1 (2026-12-28)
 - 423 automatic tests pass (three parts), types and build are clean. New: filling portion by portion, and only the thing that was asked for.
 - Real game (Chrome): jug, bottle and canister filled one after the other at the kitchen tap in nine pictures, a pharmacy drawer opened, the register from both sides, the goggles in the bag and on the figure.

@@ -243,7 +243,7 @@ export class Builder {
     return this.root;
   }
 
-  private world(v: Vec3): Vec3 { return [v[0] + this.origin[0], v[1] + this.origin[1], v[2] + this.origin[2]]; }
+  world(v: Vec3): Vec3 { return [v[0] + this.origin[0], v[1] + this.origin[1], v[2] + this.origin[2]]; }
 
   private add(material: MaterialName, colour: Colour, source: THREE.BufferGeometry, centre: Vec3, turn: Vec3 | undefined, grain: Axis, sides?: BoxOptions['sides']): void {
     const geometry = source.index ? source.toNonIndexed() : source;

@@ -5,7 +5,7 @@ import { en } from '../../i18n/en';
 import { LAYER, type Vec3 } from '../../physics/Physics';
 import type { DayLight } from '../dayLight';
 import type { Colour } from '../apartment/Builder';
-import { Letterbox, Locked, Reply } from '../apartment/interactables';
+import { barred, Letterbox, Locked, Reply } from '../apartment/interactables';
 import { DOOR_TOP } from '../apartment/Site';
 import { Lift, LIFT_GAP } from './Lift';
 import { FLOORS, HOME, KERB, STAIRS as S, STOREY, TEO } from './layout';
@@ -22,6 +22,8 @@ const [WEST, EAST] = S.x, [NORTH, SOUTH] = S.z, [WELL0, WELL1] = S.well;
 const A = (NORTH + WELL0) / 2, B = (WELL1 + SOUTH) / 2, WIDE = WELL0 - NORTH;
 /** Doors on every landing: flats C and A on the west wall, B on the north wall. */
 const DOORS = { C: [4.62, 5.54], A: [6.62, 7.5], B: [11.2, 12.1] } as const;
+/** The door of the caretaker in the west wall of the lobby. */
+const KEEPER = [2.18, 3.06] as const;
 const DOOR_COLOURS = ['#6e4d35', '#59614f', '#694a3b'];
 const MATS = ['#5b4a36', '#6d3b30', '#3f4d49', '#6b6353', '#4b3d4a'];
 
@@ -428,7 +430,10 @@ export class Stairwell extends DistrictPlace {
       wider(0, 0.11, 0.014, 'terrazzo', FOOT); wider(DADO - 0.018, DADO + 0.018, 0.0015, 'wall', LINE);
       b.solid(min, max);
     };
-    wall(at(WEST - 0.1, 0, n), at(WEST + 0.01, high, SOUTH));
+    const [k0, k1] = KEEPER;
+    wall(at(WEST - 0.1, 0, n), at(WEST + 0.01, high, k0)); wall(at(WEST - 0.1, 0, k1), at(WEST + 0.01, high, SOUTH));
+    b.box('wall', CREAM, at(WEST - 0.1, DOOR_TOP, k0), at(WEST + 0.01, high, k1)); b.solid(at(WEST - 0.1, DOOR_TOP, k0), at(WEST + 0.01, high, k1));
+    this.caretaker(y, high);
     // It goes on until the last flight, so that nobody looks behind the stairs.
     wall(at(S.landing - 0.004, 0, n), at(S.landing + 0.12, high, WELL1 - 0.02));
     // On both sides of the lift, and above it.
@@ -464,6 +469,36 @@ export class Stairwell extends DistrictPlace {
     b.tube('metal', '#4a4640', at((WEST + S.landing) / 2, high - 0.02, 1.9), 0.04, 0.11, 0.13, no);
     b.mesh(new THREE.SphereGeometry(0.1, 20, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), this.bulb, at((WEST + S.landing) / 2, high - 0.04, 1.9));
     this.light.uLampAt.value[1]!.set(HOME[0] + (WEST + S.landing) / 2, KERB + high - 0.2, 1.9);
+  }
+
+  /** The room of the caretaker beside the entrance: a workbench, a shelf, and a door without a key. */
+  private caretaker(y: number, high: number): void {
+    const { b } = this, [k0, k1] = KEEPER, [x0, x1, z0, z1] = [WEST - 2.6, WEST - 0.1, 0.05, 3.15], at = (x: number, h: number, z: number): Vec3 => [x, y + h, z], no = { touch: false } as const, grey = '#a8a290';
+    b.box('concrete', '#857f74', at(x0 - 0.1, -0.1, z0 - 0.1), at(x1, 0.0005, z1 + 0.1), { grain: 0 }); b.solid(at(x0 - 0.1, -0.3, z0 - 0.1), at(x1, 0, z1 + 0.1));
+    b.box('wall', '#8f8a7c', at(x0 - 0.1, high, z0 - 0.1), at(x1 + 0.1, high + 0.1, z1 + 0.1), no);
+    for (const [min, max] of [[at(x0 - 0.1, 0, z0 - 0.1), at(x0, high, z1 + 0.1)], [at(x0, 0, z0 - 0.1), at(x1, high, z0)], [at(x0, 0, z1), at(x1, high, z1 + 0.1)]] as [Vec3, Vec3][]) { b.box('wall', grey, min, max); b.solid(min, max); }
+    // The inside of the lobby wall.
+    b.box('wall', grey, at(x1 - 0.008, 0, z0), at(x1 - 0.002, high, k0), no); b.box('wall', grey, at(x1 - 0.008, 0, k1), at(x1 - 0.002, high, z1), no); b.box('wall', grey, at(x1 - 0.008, DOOR_TOP, k0), at(x1 - 0.002, high, k1), no);
+    for (const z of [k0 - 0.05, k1 - 0.006]) b.box('wood', '#4b3324', at(WEST - 0.115, 0, z), at(WEST + 0.026, DOOR_TOP + 0.05, z + 0.056), { ...no, grain: 1 });
+    b.box('wood', '#4b3324', at(WEST - 0.115, DOOR_TOP - 0.006, k0), at(WEST + 0.026, DOOR_TOP + 0.05, k1), { ...no, grain: 0 });
+    const door = this.door('caretaker-door', 'z', WEST - 0.045, k0, k1, ['stairs', 'stairs'], { floor: y, name: 'storeDoor', colour: '#5b4a38', material: 'wood', into: -1, make: barred(en.keeperLocked) });
+    door.title = en.keeperDoor;
+    // A workbench with a vice along the far wall, and a shelf above it.
+    b.box('wood', '#7d6143', at(x0 + 0.02, 0.84, 0.3), at(x0 + 0.62, 0.9, 2.1), { grain: 0, round: 0.006 });
+    for (const z of [0.36, 1.98]) for (const x of [x0 + 0.06, x0 + 0.52]) b.box('wood', '#6a5138', at(x, 0, z), at(x + 0.07, 0.84, z + 0.07), { grain: 1 });
+    b.box('wood', '#6f573c', at(x0 + 0.06, 0.2, 0.36), at(x0 + 0.58, 0.225, 2.04), { grain: 0 });
+    b.solid(at(x0 + 0.02, 0, 0.3), at(x0 + 0.62, 0.9, 2.1));
+    b.box('metal', '#3f5a63', at(x0 + 0.42, 0.9, 0.5), at(x0 + 0.62, 1.03, 0.62), { round: 0.01 }); b.box('metal', '#3f5a63', at(x0 + 0.66, 0.9, 0.5), at(x0 + 0.72, 1.03, 0.62), { round: 0.01 }); b.tube('metal', '#8f918f', at(x0 + 0.79, 0.955, 0.56), 0.16, 0.01, 0.01, { ...no, turn: [0, 0, Math.PI / 2], segments: 10 });
+    b.box('wood', '#7d6143', at(x0 + 0.01, 1.52, 0.3), at(x0 + 0.27, 1.55, 2.1), { grain: 0 });
+    for (const [z, h, r, colour] of [[0.45, 0.16, 0.06, '#8a3b2a'], [0.62, 0.13, 0.05, '#4d6b58'], [0.95, 0.19, 0.055, '#b0a58c'], [1.55, 0.14, 0.065, '#37556b'], [1.82, 0.17, 0.05, '#8f8a7c']] as const) b.tube('gloss', colour, at(x0 + 0.13, 1.55 + h / 2, z), h, r, r, { ...no, segments: 20 });
+    // Outlines of tools on a board. Most of the tools are gone.
+    b.box('wood', '#9a8159', at(x0 + 0.002, 0.98, 0.4), at(x0 + 0.014, 1.46, 2.0), { ...no, grain: 0 });
+    for (const [z, h] of [[0.6, 0.22], [0.85, 0.3], [1.15, 0.18], [1.45, 0.26], [1.75, 0.2]] as const) { b.box('matte', '#3d3226', at(x0 + 0.014, 1.1, z), at(x0 + 0.016, 1.1 + h, z + 0.022), no); b.box('matte', '#3d3226', at(x0 + 0.014, 1.1 + h, z - 0.04), at(x0 + 0.016, 1.13 + h, z + 0.06), no); }
+    this.shelving('lobby-store-1', 'workbench', at(x0 + 0.3, 0.9, 1.2), 7, 3, [
+      { corner: [x0 + 0.1, y + 0.9, 1.95], across: [0, -1.15], forward: [0.4, 0], clear: 0.5, part: null }, { corner: [x0 + 0.1, y + 0.226, 1.95], across: [0, -1.5], forward: [0.42, 0], clear: 0.5, part: null }]);
+    b.model('box', at(x0 + 0.45, 0, 2.72), 0.3); b.solid(...b.boxOf('box', at(x0 + 0.45, 0, 2.72), 0.3));
+    b.tube('metal', '#4a4640', at((x0 + x1) / 2, high - 0.02, 1.6), 0.04, 0.09, 0.1, no);
+    b.mesh(new THREE.SphereGeometry(0.075, 20, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), this.bulb, at((x0 + x1) / 2, high - 0.04, 1.6));
   }
 
   /** Panes in iron rays above the house door, with its number in gold. */

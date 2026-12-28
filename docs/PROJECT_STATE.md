@@ -1,7 +1,7 @@
 # Project state
 Updated 2026-12-28
 
-- **Online:** 0.22.1 (`main`) at https://saryxxx.github.io/Still-Alive/, published 2026-12-28
+- **Online:** 0.23.0 (`main`) at https://saryxxx.github.io/Still-Alive/, published 2026-12-28
 - **Milestone 1, playable survival prototype: built.** Phases done: 1 foundation, 2 difficulty core, 3 movement, 4 apartment and look rework, 5 items and inventory, plus eating animations, taps, power and water cuts, expiry dates, 6 needs, sleep and death, 7 saving and death rules, 8 opening and sound, 9 city district, 10 weather and seasons, 11 disease, 12 people, 13 balance and full test
 - **Milestone 2, a safe base: planned, not started.** Ten phases, 14 to 23, in `MILESTONE_2_PLAN.md`, waiting for approval
 - **Now:** playtest C by the user and a friend is still open (`CURRENT_TASK.md`). What works and what does not: `MILESTONE_1_STATUS.md`
@@ -13,7 +13,7 @@ Updated 2026-12-28
 - Walking, running, crouching, jumping, collisions, stairs.
 - Five furnished rooms with photographed surfaces and real furniture models, brick city outside. Doors, drawers, cupboards, wardrobe, curtains, fridge, oven and washing machine open and close. Lamps switch on and off. Five notes can be read.
 - The way out: front door, nine floors of stairs, lobby, street. The street ends at barriers.
-- Corner Market, Linden Pharmacy, three cars and flat 9B can be searched. The key to 9B lies behind the letterbox of 9A.
+- Corner Market, Linden Pharmacy, seven cars (seats and boots) and flat 9B can be searched. Three locked rooms open by force: behind the market, behind the pharmacy, and the room of the caretaker. The key to 9B lies behind the letterbox of 9A.
 - A lift between all floors while there is electricity, a body to see when looking down, and suitcases and boxes that can be searched.
 - Finite supplies outside, fewer on harder levels, slowly taken by others, also when dropped outside. Never at home, never where the player is, and 9B only after its door was opened.
 - 34 kinds of items at home in 20 containers and on tables. Furniture shows exactly what it holds. Take, store, move, turn, split, drop, eat, drink.

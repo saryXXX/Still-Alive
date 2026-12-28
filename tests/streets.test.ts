@@ -78,13 +78,13 @@ describe('the way out', () => {
       return top;
     };
     for (const [name, x, z, high] of [
-      ['estate', -14.2, -5.9, 1.34], ['hatch', -6.9, -6.6, 1.4], ['saloon', -3.4, -16.6, 1.27], ['sport', 0.4, -19.3, 1.35], ['limousine', 15.6, -22.7, 1.39], ['coupe', 5.6, -27.8, 1.39], ['covered car', 17.4, -6, 1.38],
+      ['estate', -14.2, -5.9, 1.34], ['hatch', -6.9, -6.6, 1.4], ['saloon', -3.4, -16.6, 1.27], ['sport', 0.4, -19.3, 1.35], ['limousine', 15.6, -22.7, 1.39], ['coupe', 5.6, -26.1, 1.39], ['covered car', 17.4, -6, 1.38],
       ['suitcase', 1.9, -13.2, 0.4], ['crate', -7.9, -0.9, 0.3],
     ] as const) expect(Math.max(...[0.4, 2.2].map((a) => climb(x, z, a, 2.6, 5))), name).toBeGreaterThan(high - 0.06);
     // A van is too high from the ground, but its bonnet leads up there.
     expect(Math.max(...[0.2, 3.3, -1.3].map((a) => climb(4.1, -6.9, a, 1.9, 4)))).toBeGreaterThan(1.15);
     // From the roofs next to the barriers, in all directions.
-    for (const [x, y, z] of [[17.4, 1.5, -6], [-16.6, 1.5, -22.9], [15.6, 1.5, -22.7], [5.6, 1.5, -27.8], [-14.2, 1.5, -5.9], [6.2, 2.1, -7.4]] as const) for (let i = 0; i < 6; i++) {
+    for (const [x, y, z] of [[17.4, 1.5, -6], [-16.6, 1.5, -22.9], [15.6, 1.5, -22.7], [5.6, 1.5, -26.1], [-14.2, 1.5, -5.9], [6.2, 2.1, -7.4]] as const) for (let i = 0; i < 6; i++) {
       run.player.stand([x, y, z]);
       for (let k = 0; k < 200; k++) {
         run.needs.stamina = 1; run.needs.winded = false;

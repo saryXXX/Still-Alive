@@ -5,7 +5,7 @@ import { TRUST, type TrustReason } from '../balance/trust';
 import type { Run } from '../core/Run';
 import { seeded } from '../core/random';
 import { LAYER, type Vec3 } from '../physics/Physics';
-import type { Openable } from '../world/apartment/interactables';
+import type { Alert, Openable } from '../world/apartment/interactables';
 import { APARTMENT_ORIGIN as O } from '../world/apartment/Apartment';
 import { EXITS, Person, traitsOf, type LineName, type PersonState, type Surroundings, type Traits, type Wish } from './Person';
 import { Ways, floorOf, type Spot } from './Ways';
@@ -42,11 +42,21 @@ export class People {
 
   constructor(private readonly run: Run) {
     this.dice = (run.seed ^ 0x6a09e667) >>> 0;
+    run.bus.on('broken', ({ at, how }) => this.overhear(at, how));
     run.bus.on('player:cough', () => {
       const player = this.down;
       if (!player || run.belongings.wears('face')) return;
       for (const one of this.all) if (one.on === floorOf([player[0], player[2]]) && Math.hypot(one.life.at[0] - player[0], one.life.at[2] - player[2]) < TRUST.near.coughed) one.mind('coughed');
     });
+  }
+
+  /** Whoever hears it or sees it remembers. */
+  private overhear(at: Vec3, how: Alert): void {
+    const [sure, far] = TRUST.notices[how];
+    if (this.down) for (const one of this.all) {
+      const [x, y, z] = one.life.at, away = Math.hypot(x - at[0], z - at[2]);
+      if (away < sure || (away < far && this.run.physics.isOpen([x, y + 1.55, z], this.run.eye))) one.mind('broke');
+    }
   }
 
   /** What somebody thinks of the player: from what happened between them, or else from what the street says. */

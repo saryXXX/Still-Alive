@@ -10,7 +10,7 @@ import { SHELF_DEEP, Shop } from './Shop';
 /** Across the street. The first place that ran out of everything. */
 export class Pharmacy extends Shop {
   constructor(parts: PlaceParts) {
-    super(parts, { name: 'pharmacy', x: P.x, z: P.z, high: P.top - KERB, door: P.door, windows: [[13.3, 15.7], [18.3, 20.8]], out: 1, paint: '#ccd3cb', floor: '#c3c2b8', frame: '#1c3347', panes: ['#8fb2c4', '#d9d2b0'] });
+    super(parts, { name: 'pharmacy', x: P.x, z: P.z, high: P.top - KERB, door: P.door, store: { door: [20.36, 21.26], x: [18.3, 21.4], deep: 2.4 }, windows: [[13.3, 15.7], [18.3, 20.8]], out: 1, paint: '#ccd3cb', floor: '#c3c2b8', frame: '#1c3347', panes: ['#8fb2c4', '#d9d2b0'] });
     this.windows();
     const { b } = this, [x0, x1] = P.x, [z0] = P.z;
     const pale = matte('#c9cdc4');
@@ -48,7 +48,7 @@ export class Pharmacy extends Shop {
     for (const z of [-28.4, -27.85]) this.chair(20.95, z, Math.PI / 2, '#6f7f78');
     b.model('wheelchair', [14.9, 0, -29.0], 0.9); b.solid(...b.boxOf('wheelchair', [14.9, 0, -29.0], 0.9));
     b.model('plant-large', [18.05, 0, -27.65], 0.4, { scale: 0.75 }); b.solid(...b.boxOf('plant-large', [18.05, 0, -27.65], 0.4, 0.75));
-    b.model('box', [20.7, 0, -34.7], 0.3); b.solid(...b.boxOf('box', [20.7, 0, -34.7], 0.3)); b.model('box', [20.65, 0.34, -34.72], 0.5, { scale: 0.8 });
+    b.model('box', [21.05, 0, -32.75], 0.3); b.solid(...b.boxOf('box', [21.05, 0, -32.75], 0.3)); b.model('box', [21.02, 0.34, -32.77], 0.5, { scale: 0.8 });
     // First-aid box on the counter, forgotten under a newspaper.
     const kit: Vec3 = [17.55, 1.02, -31.86];
     b.model('medical-box', kit, 0.25, { touch: false });

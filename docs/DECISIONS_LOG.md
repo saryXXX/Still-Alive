@@ -126,3 +126,6 @@
 | 2026-12-28 | The news uses the cars and people of the game and waits for their files (about 3 MB) | They are needed anyway a minute later, and boxes never look like footage | New downloads; shapes in code |
 | 2026-12-28 | Beacons flash less than twice a second | Faster flashing can harm people with epilepsy | Real speed |
 | 2026-12-28 | The first newcomer always needs medicine, later ones by a chance while nobody else does | The user met nobody who asked and thought it was removed | Pure chance |
+| 2026-12-28 | Which cars are locked follows from the seed; only what the player did to them is saved | Nothing extra to save, and loading gives the same street | Saving every lock |
+| 2026-12-28 | Three cars are never locked, and the estate's boot always is | Something is reachable without a crowbar, and older runs keep their car | All by chance |
+| 2026-12-28 | New breakable doors lead into real rooms, not to an empty wall | No fake doors; force must be worth it | Doors that open onto nothing |

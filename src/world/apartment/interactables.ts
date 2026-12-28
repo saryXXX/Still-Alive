@@ -4,6 +4,7 @@ import type { SoundName } from '../../audio/synth';
 import { lineAt, programmeOn, type Spoken } from '../../story/broadcast';
 import { MOVEMENT } from '../../balance/movement';
 import type { Vec3 } from '../../physics/Physics';
+import { CAR_LOCKS, STRENGTH, type Target } from '../../balance/weapons';
 import { en } from '../../i18n/en';
 import type { Part } from './Builder';
 
@@ -32,6 +33,10 @@ export abstract class Interactable {
   get label(): string { return this.title || en.things[this.name]; }
   abstract get verb(): string;
   abstract use(player: Walker): UseResult;
+  /** What it is made of, if a blow can break it. */
+  get strikes(): Target | null { return null; }
+  /** Somebody hit it. */
+  struck(_damage: number, _player: Walker): UseResult { return null; }
   /** Makes a sound where this is. The apartment connects it. */
   noise: (name: SoundName) => void = () => {};
   /** Returns true while something moves, so shadows can follow. */
@@ -49,7 +54,7 @@ const ease = (t: number) => t * t * (3 - 2 * t);
 
 /** Sounds of opening and of falling shut. Sliding things sound the same both ways, and as soon as they move. */
 const NOISES: Partial<Record<ThingName, readonly [open: SoundName, shut: SoundName]>> = {
-  door: ['doorOpen', 'doorShut'], frontDoor: ['doorOpen', 'doorShut'], houseDoor: ['doorOpen', 'doorShut'], shopDoor: ['doorOpen', 'doorShut'], drawer: ['drawerOpen', 'drawerShut'], cupboard: ['cupboardOpen', 'cupboardShut'], wardrobe: ['slideOpen', 'slideOpen'],
+  storeDoor: ['metalOpen', 'metalShut'], door: ['doorOpen', 'doorShut'], frontDoor: ['doorOpen', 'doorShut'], houseDoor: ['doorOpen', 'doorShut'], shopDoor: ['doorOpen', 'doorShut'], drawer: ['drawerOpen', 'drawerShut'], cupboard: ['cupboardOpen', 'cupboardShut'], wardrobe: ['slideOpen', 'slideOpen'],
   fridge: ['fridgeOpen', 'fridgeShut'], freezer: ['fridgeOpen', 'fridgeShut'], oven: ['metalOpen', 'metalShut'], washer: ['metalOpen', 'metalShut'], curtains: ['curtain', 'curtain'],
 };
 
@@ -124,7 +129,7 @@ interface HingeOptions {
 const LEAF = { radius: 0.2, least: 0.5, patience: 0.6 } as const;
 
 export class Hinge extends Openable {
-  constructor(id: string, name: ThingName, private readonly options: HingeOptions) {
+  constructor(id: string, name: ThingName, protected readonly options: HingeOptions) {
     super(id, name);
     this.seconds = options.pushes ? 0.62 : 0.4;
     this.at = options.part.pivot;
@@ -357,43 +362,114 @@ export class Shelving extends Interactable {
 /** How far the lid of a boot opens, in radians, and how long it takes. */
 const BOOT = { angle: 1.32, seconds: 1.1 };
 
-/** The boot of a car that somebody locked. It opens for whoever brings something to force it with, and never shuts again. */
-export class Boot extends Interactable {
-  private open = false;
+/** Where somebody stands to force something: a point, the way it faces, and the gap for the crowbar from there. `roll` turns the bar for a gap that stands upright. */
+export interface Grip { at: Vec3; turn: number; lip: Vec3; roll?: number }
+/** The bar for an upright gap comes from the right, or the arms would cross. */
+export const UPRIGHT = Math.PI / 2;
+/** How loudly something was broken: the crowbar, a window, or the alarm of a car. */
+export type Alert = 'force' | 'glass' | 'alarm';
+
+/** Something that gives way to a crowbar in both hands. */
+export interface Forced {
+  /** Something in the hand could break the lock. */
+  canPry: () => boolean;
+  /** People nearby may notice. */
+  alert: (how: Alert) => void;
+  /** Where to stand, for a player who is there. Null where nobody could put their weight on it. */
+  grip(player: Walker['position']): Grip | null;
+  /** Said when they stand in the wrong place. */
+  readonly refusal: string;
+  /** It bends before the lock gives, in radians. */
+  bend(angle: number): void;
+}
+export const isForced = (thing: Interactable): thing is Interactable & Forced => 'grip' in thing;
+
+/** The boot of a car. Locked ones open for whoever brings something to force them with. None of them shuts again. */
+export class Boot extends Interactable implements Forced {
   canPry: () => boolean = () => false;
+  alert: (how: Alert) => void = () => {};
+  protected open = false;
   /** 0 shut, 1 wide open. */
-  private amount = 0;
-  /** `lid` turns around its hinge. `place` is the middle of the car and the way it faces, and `lip` the lower edge of the lid, from there. */
-  constructor(id: string, private readonly lid: THREE.Object3D | null = null, readonly place: { at: Vec3; turn: number; lip: Vec3 } = { at: [0, 0, 0], turn: 0, lip: [0, 0.6, -2.4] }) { super(id, 'boot'); }
+  protected amount = 0;
+  /** `move` turns the lid. `place` is the middle of the car and the way it faces, and the lower edge of the lid from there. */
+  constructor(id: string, protected readonly move: (angle: number) => void = () => {}, readonly place: Grip = { at: [0, 0, 0], turn: 0, lip: [0, 0.6, -2.4] }, name: ThingName = 'boot', private readonly wide = BOOT.angle) { super(id, name); }
+  locked = true;
+  get refusal(): string { return en.bootBehind; }
   /** From the side nobody could put their weight on it. */
-  isBehind({ x, z }: { readonly x: number; readonly z: number }): boolean {
+  grip({ x, z }: Walker['position']): Grip | null {
     const { at, turn, lip } = this.place, dx = x - at[0], dz = z - at[2];
-    return Math.abs(dx * Math.cos(turn) - dz * Math.sin(turn)) < 1 && dx * Math.sin(turn) + dz * Math.cos(turn) < lip[2];
+    return Math.abs(dx * Math.cos(turn) - dz * Math.sin(turn) - lip[0]) < 1 && dx * Math.sin(turn) + dz * Math.cos(turn) < lip[2] ? this.place : null;
   }
-  /** The lid bends before the lock gives, in radians. */
-  bend(angle: number): void { if (!this.open && this.lid) this.lid.rotation.x = angle; }
+  bend(angle: number): void { if (!this.open) this.move(angle); }
   override update(seconds: number): boolean {
     if (!this.open || this.amount >= 1) return false;
     this.amount = Math.min(1, this.amount + seconds / BOOT.seconds);
     this.pose();
     return true;
   }
-  private pose(): void {
+  protected pose(): void {
     // It jumps open, rises on its struts, and swings a little at the top.
     const t = this.amount - 1, high = 1 + 2.1 * t * t * t + 1.1 * t * t;
-    if (this.lid) this.lid.rotation.x = BOOT.angle * Math.max(0, high);
+    this.move(this.wide * Math.max(0, high));
   }
-  get verb(): string { return this.open ? en.verbs.search : this.canPry() ? en.verbs.pry : en.verbs.try; }
+  get verb(): string { return this.open ? en.verbs.search : !this.locked ? en.verbs.open : this.canPry() ? en.verbs.pry : en.verbs.try; }
+  /** It stands open from now on. */
+  protected spring(): void { this.open = true; this.storage = this.id; }
+  protected get closed(): string { return en.bootLocked; }
   use(): UseResult {
     if (this.open) return { search: true };
-    if (!this.canPry()) { this.noise('locked'); return { say: en.bootLocked }; }
+    if (!this.locked) { this.noise('carDoor'); this.spring(); return null; }
+    if (!this.canPry()) { this.noise('locked'); return { say: this.closed }; }
     this.noise('burst');
-    this.open = true;
-    this.storage = this.id;
+    this.spring();
+    this.alert('force');
     return { say: en.pried };
   }
   override get state(): number { return this.open ? 1 : 0; }
   override set state(value: number) { this.open = value !== 0; this.storage = this.open ? this.id : null; this.amount = this.open ? 1 : 0; this.pose(); }
+}
+
+/** What the two front doors of a car share. */
+export interface CarLock { held: boolean; /** Seconds that the alarm still sounds. */ alarm: number; /** It has one that works. */ armed: boolean }
+
+/** A front door of a car. Behind it lie the seats. A locked one can be forced, or opened through its broken window. */
+export class CarDoor extends Boot {
+  /** Its window is gone. */
+  broken = false;
+  private pane: number = STRENGTH.window;
+  constructor(id: string, private readonly seats: string, private readonly lock: CarLock, move: (angle: number) => void, private readonly shatter: (gone: boolean, now: boolean) => void, place: Grip) { super(id, move, place, 'carDoor', 1.05); }
+  private get held(): boolean { return this.lock.held && !this.broken; }
+  override get label(): string { return this.open ? en.things.car : super.label; }
+  override get refusal(): string { return en.carBeside; }
+  protected override get closed(): string { return en.carLocked; }
+  override get verb(): string { this.locked = this.held; return super.verb; }
+  override use(): UseResult { this.locked = this.held; return super.use(); }
+  protected override spring(): void {
+    // Whoever gets in by force hears the alarm. The other door can be opened from inside.
+    if (this.lock.held && this.lock.armed && !this.lock.alarm) this.sound();
+    this.lock.held = false;
+    this.open = true;
+    this.storage = this.seats;
+  }
+  private sound(): void { this.lock.armed = false; this.lock.alarm = CAR_LOCKS.alarmSeconds; this.alert('alarm'); }
+  override get strikes(): Target | null { return this.broken || this.open ? null : 'glass'; }
+  override struck(damage: number): UseResult {
+    this.pane -= damage;
+    if (this.pane > 0) { this.noise('crack'); return { say: damage < 5 ? en.glassHolds : en.glassCracks }; }
+    this.noise('shatter');
+    this.broken = true;
+    this.shatter(true, true);
+    this.alert('glass');
+    if (this.lock.held && this.lock.armed) this.sound();
+    return { say: en.glassBroken };
+  }
+  override get state(): number { return (this.open ? 1 : 0) + (this.broken ? 2 : 0); }
+  override set state(value: number) {
+    this.open = value % 2 === 1; this.broken = value >= 2;
+    this.storage = this.open ? this.seats : null; this.amount = this.open ? 1 : 0;
+    if (this.open) this.lock.held = false;
+    this.pose(); this.shatter(this.broken, false);
+  }
 }
 
 /** The letterbox of 9A. Teo's spare key lies behind it. */
@@ -414,24 +490,54 @@ export class Letterbox extends Interactable {
   override set state(value: number) { this.taken = value === 1 || value === 2 || value === 4; this.used = value >= 2; this.forced = value >= 3; }
 }
 
-/** A door that needs a key. Once open it is like any other. */
-export class Locked extends Hinge {
+/** A door that needs a key, or has none that anybody would find. It can be forced with a crowbar, or beaten in. Once open it is like any other. */
+export class Locked extends Hinge implements Forced {
   /** Somebody has found it locked. */
   tried = false;
   /** Called whenever the key turns. */
   unlocked: () => void = () => {};
-  /** Something in the hand could break the lock. */
   canPry: () => boolean = () => false;
-  constructor(private readonly free: () => boolean, private readonly refusal: string, private readonly broken: () => void, ...rest: ConstructorParameters<typeof Hinge>) { super(...rest); }
+  alert: (how: Alert) => void = () => {};
+  private holds: number = STRENGTH.door;
+  /** Set for a door without any key, which remembers itself that its lock is gone. */
+  lock: { gone: boolean } | null = null;
+  override get state(): number { return this.lock?.gone && !this.open ? 2 : super.state; }
+  override set state(value: number) { if (this.lock) this.lock.gone = value > 0; super.state = value === 1 ? 1 : 0; }
+  constructor(private readonly free: () => boolean, private readonly closed: string, private readonly broken: () => void, ...rest: ConstructorParameters<typeof Hinge>) { super(...rest); }
+  get refusal(): string { return en.doorBefore; }
+  grip({ x, z }: Walker['position']): Grip | null {
+    const { origin, part: { pivot }, leaf } = this.options, at: Vec3 = [origin[0] + pivot[0] + leaf[0], origin[1] + pivot[1], origin[2] + pivot[2] + leaf[1]];
+    const long = Math.hypot(...leaf), along = [leaf[0] / long, leaf[1] / long] as const, dx = x - at[0], dz = z - at[2];
+    // The side of the door on which the player stands.
+    const side = Math.sign(dx * -along[1] + dz * along[0]) || 1, out = [-along[1] * side, along[0] * side] as const, turn = Math.atan2(-out[0], -out[1]);
+    if (Math.hypot(dx, dz) > 1.5) return null;
+    return { at, turn, lip: [0, 1.04, -0.03], roll: UPRIGHT };
+  }
+  bend(): void { /* A door in its frame hardly moves. */ }
   override get verb(): string { return this.free() ? super.verb : this.canPry() ? en.verbs.pry : en.verbs.try; }
+  private burst(player: Walker): UseResult { this.broken(); this.noise('burst'); super.use(player); this.alert('force'); return { say: en.pried }; }
   override use(player: Walker): UseResult {
     if (this.free()) { this.unlocked(); return super.use(player); }
-    if (this.canPry()) { this.broken(); this.noise('pry'); super.use(player); return { say: en.pried }; }
+    if (this.canPry()) return this.burst(player);
     this.tried = true;
     this.noise('locked');
-    return { say: this.refusal };
+    return { say: this.closed };
+  }
+  override get strikes(): Target | null { return this.free() ? null : 'wood'; }
+  override struck(damage: number, player: Walker): UseResult {
+    this.holds -= damage;
+    if (this.holds <= 0) return this.burst(player);
+    this.noise('splinter');
+    return { say: damage < 8 ? en.doorHolds : this.holds < STRENGTH.door / 2 ? en.doorGives : en.doorSplinters };
   }
 }
+
+/** Makes a door that has no key: it opens by force or not at all. */
+export const barred = (closed: string) => (...all: ConstructorParameters<typeof Hinge>): Locked => {
+  const lock = { gone: false }, door = new Locked(() => lock.gone, closed, () => { lock.gone = true; }, ...all);
+  door.lock = lock;
+  return door;
+};
 
 /** Asks how long to sleep. */
 export class Bed extends Interactable {

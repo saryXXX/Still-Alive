@@ -107,6 +107,8 @@ export class District {
     return flat;
   }
 
+  /** Decides which cars are locked. The same seed locks the same ones. */
+  lockCars(seed: number): void { (this.places.street as Street).lockCars(seed); }
   /** Before a picture is drawn: how finely each car has to be shown. */
   lookAt(eyes: THREE.Camera): void { (this.places.street as Street).look(eyes); }
   get streetSeen(): boolean { return this.places.street.visible; }

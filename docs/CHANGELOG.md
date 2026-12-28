@@ -1,4 +1,12 @@
 # Changelog
+## 0.23.0 (2026-12-28)
+From the user's play test:
+- Seven parked cars open for real: the boot, both front doors (the van: two leaves at the back), with their real interiors. Seats and boot are searched separately, and every car has things of its own.
+- Many cars are locked, the same ones for the same run. The hatchback, the van and the saloon never are. The crowbar forces a door or a boot. Any tool can break a side window with a click: it cracks, falls out as crumbs, and the door opens through it. Some cars have an alarm that sounds for 16 seconds.
+- Noise is noticed: people nearby trust the player less after a forced lock, a broken window or an alarm, the louder the further away.
+- Three new doors to break open, with real rooms behind: a storeroom behind the grocery, one behind the pharmacy, and the room of the caretaker beside the entrance of the house. Crowbar, or many blows. Nobody else gets in there.
+- A tool in the hand strikes with a click. Knife, torch, pan and crowbar have a class, a damage and a movement of their own.
+- The second line of a prompt no longer lies under the trust meter.
 ## 0.22.1 (2026-12-28)
 From the user's play test, three pictures:
 - Filling at a tap is animated: one hand holds the jug, bottle or canister under the water, the other turns the tap on and off, and the water rises inside. Several are filled one after the other. Walking or looking away stops it and keeps what has run in. With reduced motion everything is filled at once.

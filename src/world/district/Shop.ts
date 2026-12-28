@@ -3,14 +3,14 @@ import type { Vec3 } from '../../physics/Physics';
 import type { DayLight } from '../dayLight';
 import type { Shelf } from '../apartment/Frame';
 import { en } from '../../i18n/en';
-import { Reply } from '../apartment/interactables';
+import { barred, Reply } from '../apartment/interactables';
 import { gilded } from './fronts';
 import { DOOR_TOP, type Opening } from '../apartment/Site';
 import { KERB } from './layout';
 import { createPlaceLight, setOpening, shineIn, skyLight, throughOpening } from './light';
 import { DistrictPlace, type PlaceParts } from './Place';
 
-export interface ShopPlan { name: 'grocery' | 'pharmacy'; x: readonly [number, number]; z: readonly [number, number]; /** Height of the room. */ high: number; door: readonly [number, number]; windows: readonly (readonly [number, number])[]; /** The street lies north (-1) or south (1) of the shop. */ out: 1 | -1; paint: string; floor: string; /** Painted timber of the windows and the door, and the small panes above them. */ frame: string; panes: readonly [string, string]; }
+export interface ShopPlan { name: 'grocery' | 'pharmacy'; x: readonly [number, number]; z: readonly [number, number]; /** Height of the room. */ high: number; door: readonly [number, number]; /** A locked room behind the shop: its door, how far it reaches along the back wall, and how deep it is. */ store: { door: readonly [number, number]; x: readonly [number, number]; deep: number }; windows: readonly (readonly [number, number])[]; /** The street lies north (-1) or south (1) of the shop. */ out: 1 | -1; paint: string; floor: string; /** Painted timber of the windows and the door, and the small panes above them. */ frame: string; panes: readonly [string, string]; }
 
 /** Boards of the steel shelves, by height, with the free space above each. */
 const BOARDS = [[0.59, 0.44], [1.06, 0.45], [1.54, 0.4]] as const;
@@ -40,7 +40,8 @@ export abstract class Shop extends DistrictPlace {
     this.wall('z', x0 - 0.1, x0, z0, z1, [null, plan.paint]);
     this.wall('z', x1, x1 + 0.1, z0, z1, [plan.paint, null]);
     const back = out < 0 ? z1 : z0;
-    this.wall('x', out < 0 ? back : back - 0.1, out < 0 ? back + 0.1 : back, x0, x1, out < 0 ? [plan.paint, null] : [null, plan.paint]);
+    this.wall('x', out < 0 ? back : back - 0.1, out < 0 ? back + 0.1 : back, x0, x1, out < 0 ? [plan.paint, null] : [null, plan.paint], [{ from: plan.store.door[0], to: plan.store.door[1], y0: 0, y1: DOOR_TOP }]);
+    this.storeroom(back);
     const holes: Opening[] = [...plan.windows.map(([from, to]) => ({ from, to, y0: SILL, y1: GLASS_TOP })), { from: plan.door[0], to: plan.door[1], y0: 0, y1: GLASS_TOP }].sort((a, c) => a.from - c.from);
     this.wall('x', out < 0 ? z0 - 0.14 : z1, out < 0 ? z0 : z1 + 0.14, x0, x1, out < 0 ? [null, plan.paint] : [plan.paint, null], holes);
     for (const w of plan.windows) this.shopWindow(w);
@@ -54,6 +55,39 @@ export abstract class Shop extends DistrictPlace {
     this.share = (open * 2.5) / ((x1 - x0) * (z1 - z0));
   }
   private readonly share: number;
+
+  /** Behind the shop: bare walls, a steel door, and shelves that the crowd never reached. */
+  private storeroom(back: number): void {
+    const { b, plan: { store: { door: [d0, d1], x: [x0, x1], deep }, name, out, high } } = this, way = -out, near = back + way * 0.1, far = near + way * deep, z0 = Math.min(near, far), z1 = Math.max(near, far), grey = '#a3a196';
+    b.box('concrete', '#8b877d', [x0 - 0.1, -0.12, z0 - 0.1], [x1 + 0.1, 0.0005, z1 + 0.1], { grain: 0 });
+    b.solid([x0 - 0.1, -0.3, z0 - 0.1], [x1 + 0.1, 0, z1 + 0.1]);
+    b.box('wall', '#8f8c82', [x0 - 0.1, high, z0 - 0.1], [x1 + 0.1, high + 0.1, z1 + 0.1]);
+    this.wall('z', x0 - 0.1, x0, z0, z1, [null, grey]); this.wall('z', x1, x1 + 0.1, z0, z1, [grey, null]);
+    this.wall('x', way > 0 ? far : far - 0.1, way > 0 ? far + 0.1 : far, x0 - 0.1, x1 + 0.1, way > 0 ? [grey, null] : [null, grey]);
+    const middle = back + way * 0.05;
+    this.casing('x', Math.min(back, near), Math.max(back, near), { from: d0, to: d1, y0: 0, y1: DOOR_TOP });
+    const leaf = this.door(`${name}-store-door`, 'x', middle, d0, d1, [name, name], {
+      name: 'storeDoor', into: way as 1 | -1, make: barred(en.storeLocked),
+      leaf: (a0, a1, top) => {
+        b.box('metal', '#6d736b', [a0, 0.008, middle - 0.021], [a1, top, middle + 0.021], { grain: 1, round: 0.004 });
+        for (const side of [-1, 1]) {
+          const face = (d: number, e: number): [number, number] => (side > 0 ? [middle + d, middle + e] : [middle - e, middle - d]);
+          for (const [y0, y1] of [[0.16, 0.92], [1.1, top - 0.14]] as const) { const [p, q] = face(0.021, 0.025); b.box('metal', '#757b73', [a0 + 0.1, y0, p], [a1 - 0.1, y1, q], { round: 0.003 }); }
+          { const [p, q] = face(0.021, 0.029); b.box('metal', '#8f8d85', [a0 + 0.028, 0.92, p], [a0 + 0.078, 1.1, q], { round: 0.004 }); }
+          { const [p, q] = face(0.029, 0.066); b.box('metal', '#a19a8c', [a0 + 0.045, 1.0, p], [a0 + 0.062, 1.017, q], { round: 0.004 }); }
+          { const [p, q] = face(0.055, 0.07); b.box('metal', '#a19a8c', [a0 + 0.045, 0.999, p], [a0 + 0.17, 1.018, q], { round: 0.005 }); }
+        }
+      },
+    });
+    leaf.title = en.storeDoor;
+    // Shelves along the far wall, and boxes that nobody unpacked.
+    const side: Side = way > 0 ? 'north' : 'south', count = Math.floor((x1 - x0 - 0.1) / 1.03);
+    for (let i = 0; i < count; i++) this.rack(x0 + 0.56 + i * 1.03, far - way * (SHELF_DEEP / 2 + 0.03), side, i < 2 ? `${name}-store-${i + 1}` : undefined);
+    const corner = d0 - x0 > x1 - d1 ? x0 + 0.4 : x1 - 0.4;
+    for (const [dx, dy, turn, scale] of [[0, 0, 0.2, 1], [0.05, 0.34, 0.5, 0.85]] as const) b.model('box', [corner + dx, dy, near + way * 0.42], turn, { scale });
+    b.solid(...b.boxOf('box', [corner, 0, near + way * 0.42], 0.2));
+    b.mesh(new THREE.PlaneGeometry(0.14, 1.1), this.tubes, [(x0 + x1) / 2, high - 0.03, (z0 + z1) / 2], [Math.PI / 2, 0, 0]);
+  }
 
   private at(x: number, y: number, d: number): Vec3 { return [x, y, this.face + d * this.plan.out]; }
   private span(x0: number, y0: number, d0: number, x1: number, y1: number, d1: number): [Vec3, Vec3] {

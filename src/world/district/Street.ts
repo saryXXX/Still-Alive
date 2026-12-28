@@ -1,18 +1,22 @@
 import * as THREE from 'three';
+import { CAR_LOCKS } from '../../balance/weapons';
+import { seeded } from '../../core/random';
 import { en } from '../../i18n/en';
 import { LAYER, type Vec3 } from '../../physics/Physics';
 import type { DayLight } from '../dayLight';
 import { CASTS } from '../sun';
 import type { Colour } from '../apartment/Builder';
-import { Boot, Reply, type Interactable } from '../apartment/interactables';
+import { Boot, CarDoor, Reply, type CarLock, UPRIGHT, type Walker } from '../apartment/interactables';
 import { Store } from '../../inventory/Store';
-import { CARS, CAR_TOPS, carMaterials, lipOf, makeCar, type CarName, type CarOptions } from './cars';
+import { CARS, CAR_TOPS, carMaterials, hingeOf, lipOf, makeCar, Shards, type CarBody, type CarName, type CarOptions } from './cars';
 import { CORNER, FRONT, GROCERY, HOME, KERB, PHARMACY, STAIRS, STREET, WEST_HOUSE } from './layout';
 import { createPlaceLight } from './light';
 import { FrontBuilder, type FrontLook } from './fronts';
 import { HOUSE_TOP } from './Stairwell';
 import { DistrictPlace, letters, weather, type PlaceParts } from './Place';
 
+/** Columns and rows of the boots. */
+const BOOT_SIZE: Partial<Record<CarName, [number, number]>> = { estate: [7, 5], van: [8, 6], limousine: [7, 5] };
 const LAMPS: readonly Vec3[] = [[-10.5, KERB, -4.9], [8.4, KERB, -4.9], [-15.2, KERB, -25.4], [10.6, KERB, -25.0]];
 const CEIL = 3.55;
 type Front = { from: number; to: number; kind: 'wall' | 'door' | 'door-painted' | 'window' | 'window-painted' | 'open' };
@@ -232,32 +236,73 @@ export class Street extends DistrictPlace {
   /** Chooses how finely each car is drawn, the same for every step of one picture. */
   look(eyes: THREE.Camera): void { for (const car of this.near) car.update(eyes); }
 
+  /** Glass on its way down, and the cars that can be opened. */
+  private readonly falling: Shards[] = [];
+  readonly parked: { lock: CarLock; boot: Boot; doors: CarDoor[]; at: Vec3 }[] = [];
+  /** Which cars somebody locked. The first ones never are, because their seats could always be searched. */
+  lockCars(seed: number): void {
+    const random = seeded((seed ^ 0x2545f491) >>> 0);
+    for (const { lock, boot } of this.parked) {
+      const [held, shut, armed] = [random(), random(), random()], easy = ['boot-hatch', 'boot-van', 'boot-saloon'].includes(boot.id);
+      lock.held = !easy && held < CAR_LOCKS.locked;
+      lock.armed = lock.held && armed < CAR_LOCKS.alarm;
+      boot.locked = boot.id === 'boot-estate' || shut < CAR_LOCKS.bootLocked;
+    }
+  }
+  override update(seconds: number, player: Walker): void {
+    super.update(seconds, player);
+    for (let i = this.falling.length; i--;) if (!this.falling[i]!.update(seconds)) this.falling.splice(i, 1);
+    for (const { lock, at } of this.parked) {
+      if (!lock.alarm) continue;
+      const before = Math.floor(lock.alarm / 0.8);
+      lock.alarm = Math.max(0, lock.alarm - seconds);
+      if (Math.floor(lock.alarm / 0.8) !== before) this.onNoise('horn', this.toFlat(at));
+    }
+  }
+
   private cars(): void {
     const { b } = this, materials = carMaterials(this.light);
-    const park = (name: CarName, at: Vec3, turn: number, options: CarOptions, id?: string) => {
-      const { width, height, length } = CARS[name], group = makeCar(name, options, materials);
+    const park = (name: CarName, at: Vec3, turn: number, options: CarOptions, opens = true) => {
+      const { width, height, length } = CARS[name], group = makeCar(name, options, materials), size: Vec3 = [width, height, length], tops = CAR_TOPS[name];
       group.position.set(...at); group.rotation.y = turn; b.root.add(group);
       group.traverse((one) => { if (one instanceof THREE.LOD) { one.autoUpdate = false; this.near.push(one); } });
-      const owner: { thing?: Interactable } = {};
-      if (id?.startsWith('boot-')) {
-        owner.thing = this.add(new Boot(id, group.userData.gate as THREE.Object3D, { at, turn, lip: lipOf(name)! }));
-        owner.thing.at = [at[0], 0.9, at[2]];
-        this.belongings.addStore(new Store(id, 7, 5));
-      } else if (id) owner.thing = this.container(id, 'car', [at[0], 0.9, at[2]], 6, 3);
+      if (!opens) return b.block(at, size, turn, undefined, tops);
+      const body = group.userData.body as CarBody, lock: CarLock = { held: true, alarm: 0, armed: false }, sin = Math.sin(turn), cos = Math.cos(turn);
+      const put = (x: number, y: number, z: number): Vec3 => [at[0] + x * cos + z * sin, y, at[2] - x * sin + z * cos];
+      const lip = lipOf(name), boot = this.add(new Boot(`boot-${name}`, (angle) => body.turn('boot', angle), { at, turn, lip }));
+      boot.at = put(0, 0.9, lip[2]);
+      this.belongings.addStore(new Store(boot.id, ...BOOT_SIZE[name] ?? [7, 4]));
+      const seats = `car-${name}`, doors = (['left', 'right'] as const).map((side) => {
+        const [x, y, z] = lipOf(name, side), out = side === 'left' ? 1 : -1, hinge = hingeOf(name, side), long = hinge[2] - z;
+        // The window lies above the middle of the door, a little further in.
+        const shards = new Shards([x * 0.93, y + 0.24, z + long * 0.42], out, long * 0.6, materials.crumbs);
+        const door = this.add(new CarDoor(`${seats}-${side}`, seats, lock, (angle) => body.turn(side, angle), (gone, now) => {
+          body.shatter(side, gone);
+          if (!gone) return void shards.mesh.removeFromParent();
+          group.add(shards.mesh);
+          if (now) this.falling.push(shards); else shards.settle();
+        }, { at, turn: turn - out * (Math.PI / 2), lip: [out * z, y, -out * x], roll: UPRIGHT }));
+        door.at = put(x, 0.9, z + long / 2);
+        // Wider than the car itself, so that hands meet it first.
+        const half = long / 2 + 0.04, [cx, , cz] = b.world(put(out * (width / 2), 0, z + long / 2)), q = { x: 0, y: Math.sin(turn / 2), z: 0, w: Math.cos(turn / 2) };
+        b.physics.addBox([cx - 0.03, 0.3, cz - half], [cx + 0.03, height - 0.06, cz + half], LAYER.touch, { thing: door }, undefined, q);
+        return door;
+      });
+      this.belongings.addStore(new Store(seats, 6, 3));
+      this.parked.push({ lock, boot, doors, at: put(0, 0.8, length * 0.4) });
       // Only the back of the car leads into its boot.
-      const tops = CAR_TOPS[name], back = id?.startsWith('boot-') ? tops.filter(([, to]) => to! <= -1.8) : tops;
-      b.block(at, [width, height, length], turn, id ? owner : undefined, back);
-      if (back !== tops) b.block(at, [width, height, length], turn, undefined, tops.slice(back.length), false);
+      const n = Math.max(1, tops.filter(([, to]) => to! <= hingeOf(name, 'boot')[2] + 0.12).length);
+      b.block(at, size, turn, { thing: boot }, tops.slice(0, n)); b.block(at, size, turn, undefined, tops.slice(n), false);
     };
     const S = Math.PI / 2;
-    park('estate', [-14.2, 0, -5.9], S + 0.03, { colour: '#6a2c22' }, 'boot-estate');
-    park('hatch', [-6.9, 0, -6.6], S - 0.16, { colour: '#a3aaa4', flat: [1] }, 'car-hatch');
-    park('van', [6.2, 0, -7.4], -S + 0.24, { colour: '#c9c6ba', flat: [0, 3] }, 'car-van');
-    park('saloon', [-3.4, 0, -16.6], 2.35, { colour: '#2f4450' }, 'car-saloon');
+    park('estate', [-14.2, 0, -5.9], S + 0.03, { colour: '#6a2c22' });
+    park('hatch', [-6.9, 0, -6.6], S - 0.16, { colour: '#a3aaa4', flat: [1] });
+    park('van', [6.2, 0, -7.4], -S + 0.24, { colour: '#c9c6ba', flat: [0, 3] });
+    park('saloon', [-3.4, 0, -16.6], 2.35, { colour: '#2f4450' });
     park('sport', [0.4, 0, -19.3], 1.72, { colour: '#5d6a4c' });
     park('limousine', [15.6, 0, -22.7], -S - 0.04, { colour: '#1f2223', flat: [2] });
-    park('coupe', [5.6, 0, -27.8], 0.12, { colour: '#8d887a' });
-    park('hatch', [-8.6, 0, -34.4], 3.3, { colour: '#41515b' }); park('van', [27, 0, -12], S + 0.4, { colour: '#59664f' }); park('coupe', [-25.6, 0, -10.4], S - 0.3, { colour: '#77675a' });
+    park('coupe', [5.6, 0, -26.1], 0.12, { colour: '#8d887a' });
+    park('hatch', [-8.6, 0, -34.4], 3.3, { colour: '#41515b' }, false); park('van', [27, 0, -12], S + 0.4, { colour: '#59664f' }, false); park('coupe', [-25.6, 0, -10.4], S - 0.3, { colour: '#77675a' }, false);
     for (const [x, z, turn] of [[17.4, -6.0, S], [-16.6, -22.9, S + 0.05]] as const) { b.model('covered-car', [x, 0, z], turn, { touch: false }); b.block([x, 0, z], [1.78, 1.4, 4.36], turn, undefined, CAR_TOPS['covered-car']); }
   }
 

@@ -71,4 +71,5 @@ Planned systems and their order: `MILESTONE_1_PLAN.md`.
 | Own body | `people/OwnBody.ts`, `bendLegs` in `people/pose.ts` | Tested (knees), verified in browser | player, steps, light of places |
 | Shop fronts and house entrance | `world/district/fronts.ts`, `Shop.ts`, `Stairwell.ts` | Verified in browser | street, power |
 | Kinds of houses | `world/facades.ts`, `world/CityBackdrop.ts` | Tested (balconies), verified in browser | city, menu, news |
+| Breaking things open | `balance/weapons.ts`, `world/apartment/interactables.ts` (`CarDoor`, `Boot`, `Locked`, `barred`), `world/meals/strike.ts`, `world/meals/pry.ts` | Tested and verified in browser | run, cars, people |
 | Props of the news | `world/news/props.ts`, `world/news/sets.ts` | Verified in browser | cars, people |
