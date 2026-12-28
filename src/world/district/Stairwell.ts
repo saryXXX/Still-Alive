@@ -36,7 +36,7 @@ export const SHUT_IN_DOORS: readonly Vec3[] = [...SHUT_IN_FLOORS.map((floor): Ve
 export class Stairwell extends DistrictPlace {
   readonly letterbox: Letterbox;
   readonly lift: Lift;
-  private readonly teoDoor: Locked;
+  readonly teoDoor: Locked;
   private readonly bulb = this.shining('#ffd9a4', 3);
   private readonly frosted = this.shining('#dfe8ea', 0);
   private tiled: THREE.MeshStandardMaterial | null = null;
@@ -66,7 +66,7 @@ export class Stairwell extends DistrictPlace {
     this.letterbox = this.neighbours();
     // Teo's door hangs here, so that the lamp on the landing shines on it.
     this.teoDoor = this.door('teo-door', 'x', TEO.z[1] + 0.05, DOORS.B[0], DOORS.B[1], ['stairs', 'teo'], {
-      colour: '#7d8a7a', material: 'wood', name: 'neighbourDoor', make: (...all) => new Locked(() => this.letterbox.taken, en.teoLocked, ...all),
+      colour: '#7d8a7a', material: 'wood', name: 'neighbourDoor', make: (...all) => new Locked(() => this.letterbox.taken || this.letterbox.forced, en.teoLocked, () => { this.letterbox.used = this.letterbox.forced = true; }, ...all),
     }) as Locked;
     this.teoDoor.title = en.flatDoor('9B');
     this.teoDoor.unlocked = () => { this.letterbox.used = true; };

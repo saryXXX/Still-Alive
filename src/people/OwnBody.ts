@@ -5,6 +5,7 @@ import type { AnyLight, RoomLight } from '../world/apartment/materials';
 import { CASTS_LIVING } from '../world/sun';
 import { JOINTS, ready, restOf, shapes, type BodyName } from './bodies';
 import { dress, silhouette } from './Crowd';
+import { Outfit } from './Outfit';
 import { applyPose, bendLegs, groundOf, makePose, poseOf, stand, strideOf, undoOf, type Motion } from './pose';
 
 /** Nobody else in the district looks like this. */
@@ -13,7 +14,8 @@ export const OWN: BodyName = 'm3';
 const BEHIND = 0.25;
 /** The stride of the recorded walk that puts a foot down at every whole step of the gait. */
 const FIRST_FOOT = 0.25;
-const HEAD = ['Neck', 'Head', 'MJaw'], ARMS = ['L_UpperArm', 'L_Forearm', 'L_Hand', 'L_Finger2', 'R_UpperArm', 'R_Forearm', 'R_Hand', 'R_Finger2'];
+const HEAD = ['Neck', 'Head', 'MJaw'], ARMS = ['UpperArm', 'Forearm', 'Hand', 'Finger2'];
+const LEFT = ARMS.map((name) => `L_${name}`), RIGHT = ARMS.map((name) => `R_${name}`);
 const STANDING = M.standHeight - M.eyeDrop;
 
 /** What the player sees of themselves when looking down: chest, arms, legs and shoes, without the head that looks. */
@@ -26,6 +28,7 @@ export class OwnBody {
   private readonly motion: Motion = { speed: 0, walked: 0, weak: 0.05, sit: 0, ask: 0, search: 0, cough: 0, speak: 0, sinceCough: 99, look: 0, nod: 0, time: 0 };
   /** Joints that are not drawn: 1 the head, 2 also the arms, while the hands are busy in front of the eyes. */
   private readonly hidden = { value: JOINTS.map(() => 0) };
+  readonly outfit = new Outfit();
   private readonly made = new Map<string, THREE.Material>();
   private readonly mesh = new THREE.Mesh(shapes[OWN][0]!.body);
   private readonly shadow = new THREE.Mesh(shapes[OWN][1]!.body, silhouette(this.joints));
@@ -50,19 +53,20 @@ export class OwnBody {
 
   private clothes(place: string, light: AnyLight): THREE.Material {
     let material = this.made.get(place);
-    if (!material) this.made.set(place, material = dress(OWN, 'body', '#ffffff', light, this.joints, this.hidden));
+    if (!material) this.made.set(place, material = dress(OWN, 'body', '#ffffff', light, this.joints, { hidden: this.hidden, worn: this.outfit.worn }));
     return material;
   }
 
-  /** `eyes` is where the camera stands. `busy` while the hands are in front of the eyes, and `shown` is false while somebody lies in bed. */
-  refresh(seconds: number, eyes: THREE.Vector3, yaw: number, blend: number, busy: boolean, shown: boolean): void {
+  /** `eyes` is where the camera stands. `busy` are the arms that are in front of the eyes, and `shown` is false while somebody lies in bed. */
+  refresh(seconds: number, eyes: THREE.Vector3, yaw: number, blend: number, busy: { left: boolean; right: boolean }, shown: boolean): void {
+    this.outfit.refresh(this.run.belongings);
     this.root.visible = shown && ready();
     if (!this.root.visible) { this.steps = this.y = null; return; }
     const { run: { player, gait, here, district, at }, motion: m, hidden } = this, site = district.siteAt(at);
     this.mesh.material = site ? this.clothes(here, site.light) : this.clothes('home', this.home);
     this.shadow.visible = here === 'street';
     const ease = (from: number, to: number, quick: number) => from + (to - from) * (1 - Math.exp(-quick * seconds));
-    JOINTS.forEach((name, i) => { hidden.value[i] = HEAD.includes(name) || (busy && ARMS.includes(name)) ? 1 : 0; });
+    JOINTS.forEach((name, i) => { hidden.value[i] = HEAD.includes(name) || (busy.left && LEFT.includes(name)) || (busy.right && RIGHT.includes(name)) ? 1 : 0; });
 
     const { x: vx, z: vz } = player.moving, forward = -vx * Math.sin(yaw) - vz * Math.cos(yaw), side = vx * Math.cos(yaw) - vz * Math.sin(yaw);
     // The legs follow the same steps as the head and the sound of the feet, backwards as well.

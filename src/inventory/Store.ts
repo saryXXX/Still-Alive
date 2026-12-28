@@ -46,10 +46,10 @@ export interface StoreOptions {
 /** A grid that holds items: pockets, a backpack, a cupboard, a drawer. */
 export class Store {
   readonly stacks: Stack[] = [];
-  readonly shelfRows: number;
+  shelfRows: number;
   readonly climate: Climate;
 
-  constructor(readonly id: string, readonly width: number, readonly height: number, options: StoreOptions = {}) {
+  constructor(readonly id: string, public width: number, public height: number, options: StoreOptions = {}) {
     this.shelfRows = options.shelfRows ?? height;
     this.climate = options.climate ?? 'room';
   }
@@ -82,6 +82,31 @@ export class Store {
     }
     return null;
   }
+}
+
+/** Places for one thing each, whatever its size: a part of the body, or the belt. */
+export class Slots extends Store {
+  constructor(id: string, width: number, readonly accepts: (kind: ItemKind) => boolean) { super(id, width, 1); }
+
+  override at(x: number, y: number): Stack | undefined { return y === 0 ? this.stacks.find((stack) => stack.x === x) : undefined; }
+
+  override isFree(kind: ItemKind, { x, y, turned }: Spot, ignore?: Stack): boolean {
+    if (!Number.isInteger(x) || x < 0 || x >= this.width || y !== 0 || turned || !this.accepts(kind)) return false;
+    const there = this.at(x, 0);
+    return !there || there === ignore;
+  }
+
+  override findFree(kind: ItemKind): Spot | null {
+    for (let x = 0; x < this.width; x++) if (this.isFree(kind, { x, y: 0, turned: false })) return { x, y: 0, turned: false };
+    return null;
+  }
+}
+
+/** Every stack that an item of this kind would cover there. */
+export function under(store: Store, kind: ItemKind, { x, y, turned }: Spot): Set<Stack> {
+  const [w, h] = store instanceof Slots ? [1, 1] : sizeOf(kind, turned), found = new Set<Stack>();
+  for (let i = x; i < x + w; i++) for (let j = y; j < y + h; j++) { const there = store.at(i, j); if (there) found.add(there); }
+  return found;
 }
 
 /** How many more of `from` fit on top of `onto`. */

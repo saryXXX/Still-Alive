@@ -100,9 +100,9 @@ const VERTEX = /* glsl */ `
   attribute vec3 aSize;
   attribute vec4 aInfo; // x: seed, y: kind, z: house, w: first storey
   varying vec3 vWorld;
-  varying vec3 vNormalW;
+  flat varying vec3 vNormalW; // The same all over a side: windows are drawn by lot from it, and the smallest rounding would draw again.
   varying vec2 vFace;
-  varying vec2 vSize;
+  flat varying vec2 vSize;
   flat varying vec4 vInfo;
   void main() {
     vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0);
@@ -121,9 +121,9 @@ const FRAGMENT = /* glsl */ `
   ${AIR}
   uniform float uPower, uDark;
   uniform sampler2DArray uColour, uRelief, uMask;
-  varying vec3 vNormalW;
+  flat varying vec3 vNormalW; // The same all over a side: windows are drawn by lot from it, and the smallest rounding would draw again.
   varying vec2 vFace;
-  varying vec2 vSize;
+  flat varying vec2 vSize;
   flat varying vec4 vInfo;
 
   float smoothNoise(vec2 p) {

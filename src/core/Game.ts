@@ -1,6 +1,10 @@
 import { Warmer } from '../world/warm';
 import { Crowd } from '../people/Crowd';
 import { OwnBody } from '../people/OwnBody';
+import { Figure } from '../ui/Figure';
+import { GLOVES, JACKET, makeSleeve } from '../world/meals/Hand';
+import { TORCH } from '../world/torch';
+
 import * as THREE from 'three';
 import { DEFAULT_LEVEL, choicesFor, type Choices, type DifficultyProfile } from '../balance/difficulty';
 import { Input } from '../player/Input';
@@ -10,7 +14,7 @@ import { el, type Screen } from '../ui/dom';
 import type { MealRefusal } from '../inventory/Belongings';
 import { SLEEP } from '../balance/needs';
 import { MINUTES_PER_DAY } from './GameClock';
-import { ITEM_KINDS, type ItemKind } from '../balance/items';
+import { ITEMS, ITEM_KINDS, type ItemKind } from '../balance/items';
 import { inventoryScreen, type InventoryView } from '../ui/InventoryScreen';
 import { MealView } from '../world/meals/MealView';
 import { Physics } from '../physics/Physics';
@@ -82,7 +86,7 @@ export class Game {
   paused = false;
   readonly renderer: THREE.WebGLRenderer;
   readonly input: Input;
-  readonly eyes = new THREE.PerspectiveCamera(70, 1, 0.04, 900);
+  readonly eyes = new THREE.PerspectiveCamera(70, 1, 0.07, 900);
   private readonly settings = loadSettings();
   private readonly backdrop = new CityBackdrop();
   private readonly menuRoom = new MenuRoom();
@@ -152,6 +156,7 @@ export class Game {
   private get movement(): number { return this.reducedMotion.matches || !this.settings.headMovement ? 0 : 1; }
   private crowd: Crowd | null = null;
   private body: OwnBody | null = null;
+  private figure: Figure | null = null;
   private readonly before = new THREE.Vector3();
   private readonly now = new THREE.Vector3();
   private blend = 0;
@@ -171,6 +176,8 @@ export class Game {
     this.input.onBag = () => this.openBag();
     this.input.onPhone = () => this.usePhone();
     this.input.onGauges = () => this.runView?.toggleGauges();
+    this.input.onBelt = (place) => this.takeTool(() => this.run!.belongings.hold(place));
+    this.input.onNextTool = (step) => this.takeTool(() => this.run!.belongings.holdNext(step));
     this.input.onFill = () => {
       const ml = this.run?.fill();
       if (ml) this.runView?.say(en.filled((ml / 1000).toFixed(2)));
@@ -253,7 +260,8 @@ export class Game {
     if (this.run) {
       this.crowd?.dispose();
       this.body?.dispose();
-      this.body = null;
+      this.figure?.dispose();
+      this.body = this.figure = null;
       this.crowd = null;
       this.backdrop.scene.remove(this.run.apartment.root, this.run.district.root);
       this.backdrop.open(false);
@@ -364,7 +372,7 @@ export class Game {
     this.backdrop.open(true);
     this.now.set(...this.run.eye);
     this.before.copy(this.now);
-    this.runView = new RunScreen(this.run, this.settings, () => this.pause());
+    this.runView = new RunScreen(this.run, this.settings, () => this.pause(), (kind) => this.icon(kind));
     const day = this.daylight(this.run);
     const falling = this.falling = new Precipitation(this.run.district.outdoors);
     this.backdrop.scene.add(falling.root);
@@ -403,11 +411,14 @@ export class Game {
     run.bus.on('air:stale', () => { if (!run.sleeping) runView.say(pick(en.stale)); });
     run.bus.on('weather:turn', ({ name }) => { if (!run.sleeping) runView.say(en.weather.turns[name]); });
     run.bus.on('weather:signs', ({ name }) => { if (!run.sleeping && name in en.weather.signs) runView.say(en.weather.signs[name as keyof typeof en.weather.signs]); });
+    run.bus.on('torch:empty', () => runView.say(en.torchEmpty));
+    run.bus.on('person:trust', ({ why }) => { if (!run.sleeping) runView.say(en.people.why[why]); });
     run.bus.on('phone:message', () => { if (!run.sleeping) runView.say(en.newMessage); });
     this.heardCough = run.clock.totalMinutes > run.startedAt + 240;
     run.bus.on('clock:hour', () => { this.saveDue ||= run.difficulty.values.saving === 'autoOnly'; });
     const { skin, matte: food } = this.materials!;
-    this.meal = new MealView(this.backdrop.scene, this.run.apartment.items, shapes, { skins: [makeSkin(skin as THREE.MeshStandardMaterial, hand), makeSkin(skin as THREE.MeshStandardMaterial, hand)], food }, new HandShape(hand), () => this.reducedMotion.matches);
+    const sleeve = makeSleeve(food as THREE.MeshStandardMaterial);
+    this.meal = new MealView(this.backdrop.scene, this.run.apartment.items, shapes, { skins: [makeSkin(skin as THREE.MeshStandardMaterial, hand), makeSkin(skin as THREE.MeshStandardMaterial, hand)], food, sleeve }, new HandShape(hand), () => this.reducedMotion.matches);
     this.meal.fit(innerWidth, innerHeight);
     this.meal.onMouthful = (drink) => run.bus.emit('sound', { name: drink ? 'gulp' : 'bite', at: null, gain: 0.5 });
     await progress.begin('light');
@@ -599,12 +610,44 @@ export class Game {
     if (!call.active) meal.putAway();
   }
 
+  private takeTool(change: () => unknown): void {
+    const { run, meal } = this;
+    if (!run || meal?.busy || run.sleeping) return;
+    const before = run.belongings.inHand;
+    change();
+    const now = run.belongings.inHand;
+    if (now === before) return;
+    run.bus.emit('sound', { name: 'draw', at: null, gain: 0.5 });
+    if (now && ITEMS[now.kind].shines && !now.left) this.runView?.say(en.torchOff);
+  }
+
+  /** The tool in the hand, the sleeves and gloves, and the beam of the torch. */
+  private carry(run: Run): void {
+    const { meal, eyes } = this, { belongings } = run, beam = TORCH.uTorchAt.value;
+    meal?.carry(belongings.inHand?.kind ?? null);
+    const outfit = this.body?.outfit;
+    if (outfit) {
+      const { sleeves, gloves } = outfit;
+      for (const [cover, colour] of [[JACKET, sleeves], [GLOVES, gloves]] as const) if (colour) cover.value.set(colour.r, colour.g, colour.b, 1); else cover.value.w = 0;
+    }
+    const left = belongings.light, lift = meal?.aiming ?? 0;
+    // The last minutes flicker.
+    const weak = left > 12 ? 1 : 0.55 + 0.25 * Math.sin(performance.now() * 0.011) * Math.sin(performance.now() * 0.0037);
+    beam.w = left && lift > 0.3 ? lift * weak : 0;
+    if (!beam.w) return;
+    eyes.updateMatrixWorld();
+    const at = new THREE.Vector3(0.17, -0.13, -0.42).applyMatrix4(eyes.matrixWorld), to = new THREE.Vector3(-0.15, 0.02, -6).applyMatrix4(eyes.matrixWorld);
+    beam.set(at.x, at.y, at.z, beam.w);
+    TORCH.uTorchTo.value.copy(to.sub(at).normalize());
+  }
+
   /** The hand goes there first, and things happen when it arrives. */
   private use(): void {
     const { run, meal } = this;
     const focus = run?.focus;
     if (!run || !focus) return;
     const { touch } = focus;
+    if (focus.verb === en.verbs.pry && meal && !meal.busy) { meal.heave(); return this.act(focus); }
     if (!touch || !meal || meal.busy || this.reducedMotion.matches) return this.act(focus);
     const kind = focus instanceof ItemThing ? focus.kind : null;
     const reached = meal.reach(touch, run.focusDistance, () => {
@@ -707,6 +750,7 @@ export class Game {
       icon: (kind) => this.icon(kind),
       onTransfer: () => run.bus.emit('sound', { name: 'transfer', at: null, gain: 0.55 }),
       consume: (uid) => this.eat(uid),
+      figure: (turn, width, height) => (this.figure ??= new Figure(this.icons, this.roomLight, run.belongings, (kind) => run.apartment.items.shape(kind))).draw(this.backdrop.scene, turn, width, height),
       drop: (uid) => { run.drop(uid, this.input.yaw, this.input.pitch); },
       onClose: () => this.closeOverlay(),
     });
@@ -866,14 +910,16 @@ export class Game {
     // Running widens the view a little.
     const view = 70 + GAIT.runView * Math.max(0, effort - 1) * k;
     if (Math.abs(view - eyes.fov) > 0.01) { eyes.fov = view; eyes.updateProjectionMatrix(); }
-    this.body?.refresh(passed, eyes.position, yaw, this.blend, this.meal?.handsSeen ?? false, !this.opening);
+    this.body?.refresh(passed, eyes.position, yaw, this.blend, this.meal?.handsSeen ?? { left: false, right: false }, !this.opening);
+    this.carry(run);
     if (this.opening) this.lookFromBed();
     this.audio.listen(eyes.position.toArray(), eyes.rotation.y, eyes.rotation.x);
     backdrop.follow(eyes, seconds);
     this.falling?.update(run.sky, eyes.position, passed, run.here === 'street', this.reducedMotion.matches);
     const quality = QUALITY[this.level], still = this.reducedMotion.matches, { streetSeen } = run.district, beam = beamAt(run.clock.hours, daylightAt(run.clock.totalMinutes));
     this.airborne?.update(run.sky, eyes.position, { days: run.clock.totalMinutes / 1440 + 1, night: Math.max(0, 1 - day.ambient[1] / 0.09), streetSeen, home: !run.here, daylight: this.sunlit.set(...day.horizon).multiplyScalar(0.8) }, passed, still);
-    if (streetSeen) this.sunShadows.update(renderer, backdrop.scene, beam, seconds, quality.sunEvery);
+    if (streetSeen) run.district.lookAt(eyes);
+    if (streetSeen) this.sunShadows.update(renderer, backdrop.scene, beam, seconds, quality.peopleShadows);
     if (this.warmer && this.crowd?.fresh.length) this.warmer.add(this.crowd.fresh.splice(0));
     if (!this.paused && this.warmer && !this.warmer.done) this.warmer.step(renderer, backdrop.scene, this.finish?.picture ?? null);
     if (this.finish) this.finish.render(renderer, backdrop.scene, eyes, gradeFor(day, run.sky, run.here !== 'street'), {

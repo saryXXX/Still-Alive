@@ -42,6 +42,22 @@ export function stockLuggage(belongings: Belongings, values: Found, seed: number
   share(belongings, values, (seed ^ 0x3c6ef372) >>> 0, PACKED, PERHAPS_PACKED, older);
 }
 
+/** Clothes, bags and tools. Some of it helps so much that it is there on every level. */
+const GEAR: readonly Supply[] = [
+  { kind: 'torch', in: 'shoe-cupboard-2' }, { kind: 'winterJacket', in: 'wardrobe-right' }, { kind: 'woolHat', in: 'wardrobe-left' }, { kind: 'workTrousers', in: 'wardrobe-right' },
+  { kind: 'mask', in: 'pharmacy-counter' }, { kind: 'crowbar', in: 'car-van' }, { kind: 'pouch', in: 'luggage-2' }, { kind: 'raincoat', in: 'teo-suitcase' },
+  { kind: 'hikingPack', in: 'boot-estate' }, { kind: 'respirator', in: 'boot-estate' },
+];
+const PERHAPS_GEAR: readonly Supply[] = [
+  { kind: 'scarf', in: 'wardrobe-left' }, { kind: 'gloves', in: 'luggage-3' }, { kind: 'toolBelt', in: 'car-hatch' }, { kind: 'utilityVest', in: 'luggage-4' },
+  { kind: 'satchel', in: 'luggage-stairs-6' }, { kind: 'boots', in: 'luggage-stairs-7' }, { kind: 'mask', in: 'pharmacy-drawer-3' }, { kind: 'goggles', in: 'pharmacy-drawer-2' },
+  { kind: 'torch', in: 'grocery-counter' }, { kind: 'batteries', count: 2, in: 'boot-estate' }, { kind: 'guardVest', in: 'boot-estate' }, { kind: 'woolHat', in: 'luggage-5' }, { kind: 'scarf', in: 'luggage-stairs-2' },
+];
+/** A list of its own as well. Where the player has filled a place meanwhile, the thing is simply not there. */
+export function stockGear(belongings: Belongings, values: Found, seed: number, older = 0): void {
+  share(belongings, values, (seed ^ 0x7f4a7c15) >>> 0, GEAR, PERHAPS_GEAR, older, true);
+}
+
 /** Not the seed of the flat, or both would share out the same positions of their lists. */
 export function stockDistrict(belongings: Belongings, values: Found, seed: number, older = 0): void {
   share(belongings, values, (seed ^ 0x5bd1e995) >>> 0, CERTAIN, PERHAPS, older);
@@ -64,7 +80,7 @@ export function takenByOthers(belongings: Belongings, lootTaken: number, seed: n
     const kind = place.split('-')[0];
     const stairs = place.startsWith('luggage-stairs');
     const draw = stairs ? (player === 'stairs' ? 0 : OTHERS.draw.stairs) : kind === 'teo' ? (player === 'teo' ? 0 : teoOpened ? OTHERS.draw.teo : OTHERS.draw.teoLocked)
-      : kind === 'grocery' || kind === 'pharmacy' || kind === 'car' || kind === 'luggage' ? (watched ? 0 : OTHERS.draw[kind]) : 0;
+      : kind === 'grocery' || kind === 'pharmacy' || kind === 'car' || kind === 'luggage' || kind === 'boot' ? (watched ? 0 : OTHERS.draw[kind]) : 0;
     for (const { uid } of stacks) pass(uid, draw);
   }
   for (const { stack, at } of belongings.loose.values()) {

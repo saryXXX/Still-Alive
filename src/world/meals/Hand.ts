@@ -96,6 +96,24 @@ const list = (values: readonly (readonly number[])[]) => `vec3[](${values.map((v
  * Skin on top of the lighting the rooms use. Everything is worked out from where a point of the hand rests, so it stays in place when the
  * hand moves: pores, folds at every joint, lines in the palm, veins, redder knuckles and fingertips, and nails.
  */
+/** Red, green and blue of the gloves, and 1 while some are worn. */
+export const GLOVES = { value: new THREE.Vector4() };
+
+/** What is worn over the flannel shirt, as with the gloves. */
+export const JACKET = { value: new THREE.Vector4() };
+/** The sleeve in front of the eyes: checked flannel, or plain cloth of the jacket over it. */
+export function makeSleeve(base: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  const sleeve = base.clone(), light = base.onBeforeCompile;
+  sleeve.onBeforeCompile = (shader, renderer) => {
+    light.call(base, shader, renderer);
+    shader.uniforms.uJacket = JACKET;
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uJacket;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (uJacket.w > 0.5) diffuseColor.rgb = uJacket.rgb * (0.85 + 1.4 * dot(diffuseColor.rgb, vec3(0.333)));');
+  };
+  sleeve.customProgramCacheKey = () => 'sleeve';
+  return sleeve;
+}
+
 export function makeSkin(base: THREE.MeshStandardMaterial, data: HandData): THREE.MeshStandardMaterial {
   const skin = base.clone(), light = base.onBeforeCompile;
   const uJoints = { value: data.rest.map(() => new THREE.Matrix4()) };
@@ -196,7 +214,7 @@ export function makeSkin(base: THREE.MeshStandardMaterial, data: HandData): THRE
   `;
   skin.onBeforeCompile = (shader, renderer) => {
     light.call(base, shader, renderer);
-    shader.uniforms.uJoints = uJoints;
+    Object.assign(shader.uniforms, { uJoints, uGloves: GLOVES });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vRest, vRestNormal;\nattribute vec4 skinIndex, skinWeight;\nuniform mat4 uJoints[${data.rest.length}];`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
@@ -204,7 +222,7 @@ export function makeSkin(base: THREE.MeshStandardMaterial, data: HandData): THRE
         vRest = position; vRestNormal = normal; objectNormal = mat3(joint) * objectNormal;`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = (joint * vec4(position, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FUNCTIONS}`)
+      .replace('#include <common>', `#include <common>\nuniform vec4 uGloves;\n${FUNCTIONS}`)
       .replace('#include <color_fragment>', /* glsl */ `
         float sHeight, sWarm, sNail, sFold, sMoon;
         skinAt(vRest, normalize(vRestNormal), length(fwidth(vRest)), sHeight, sWarm, sNail, sFold, sMoon);
@@ -214,6 +232,11 @@ export function makeSkin(base: THREE.MeshStandardMaterial, data: HandData): THRE
         tone = mix(tone, vec3(0.33, 0.235, 0.2), 0.42 * sVein);
         tone = mix(tone, vec3(0.2, 0.074, 0.046), 0.62 * sFold);
         tone = mix(tone, mix(vec3(0.56, 0.31, 0.245), vec3(0.66, 0.5, 0.42), sPale), sNail);
+        if (uGloves.w > 0.5) {
+          // Leather: grain instead of pores, darker in the folds, and no nails.
+          tone = uGloves.rgb * (0.86 + 0.22 * sNoise(vRest * 240.0) + 0.1 * sNoise(vRest * 60.0)) * (1.0 - 0.45 * sFold);
+          sNail = 0.0; sHeight *= 0.6;
+        }
         diffuseColor.rgb = tone;`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor + 0.12 * sFold, 0.3, sNail);')
       .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
@@ -225,7 +248,7 @@ export function makeSkin(base: THREE.MeshStandardMaterial, data: HandData): THRE
           normal = normalize(abs(det) * normal - slope * faceDirection);
         }`)
       // Light goes a little way through skin: shadows on it have a warm edge.
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += reflectedLight.directDiffuse * vec3(0.12, 0.035, 0.02) + reflectedLight.indirectDiffuse * vec3(0.1, 0.02, 0.01);');
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (uGloves.w < 0.5) reflectedLight.indirectDiffuse += reflectedLight.directDiffuse * vec3(0.12, 0.035, 0.02) + reflectedLight.indirectDiffuse * vec3(0.1, 0.02, 0.01);');
   };
   skin.customProgramCacheKey = () => 'hand';
   return skin;

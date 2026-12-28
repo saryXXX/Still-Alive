@@ -54,7 +54,7 @@ export function supply(belongings: Belongings, values: Found, seed: number): voi
 
 export interface Found { startingLoot: number; itemCondition: number; }
 /** Places what is certain, and a share of what is not. `older` are hours that already went by. */
-export function share(belongings: Belongings, { startingLoot, itemCondition }: Found, seed: number, certain: readonly Supply[], perhaps: readonly Supply[], older = 0): void {
+export function share(belongings: Belongings, { startingLoot, itemCondition }: Found, seed: number, certain: readonly Supply[], perhaps: readonly Supply[], older = 0, mayMiss = false): void {
   const random = seeded(seed);
   // An exact share, in random order, so bad luck cannot make a level much harder than intended.
   const shuffled = perhaps.map((item) => ({ item, order: random() })).sort((a, b) => a.order - b.order).map(({ item }) => item);
@@ -64,6 +64,6 @@ export function share(belongings: Belongings, { startingLoot, itemCondition }: F
     const fresh = Math.min(0.97, Math.max(0.12, itemCondition + (random() - 0.5) * 0.3));
     const age = keeps ? keeps * (1 - fresh) + older * AGEING[place ? belongings.store(place).climate : 'room'] : 0;
     if (at) belongings.lay(kind, at, turn, count, age);
-    else if (!belongings.stock(place!, kind, count, age)) throw new Error(`${kind} does not fit in ${place}`);
+    else if (!belongings.stock(place!, kind, count, age) && !mayMiss) throw new Error(`${kind} does not fit in ${place}`);
   }
 }

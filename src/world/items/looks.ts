@@ -50,6 +50,30 @@ function fruit(colour: string, [x, y, z]: Vec3, stalk: boolean): Look {
   };
 }
 
+/** Cloth folded into a flat pile. */
+function folded([w, h, d]: Vec3, colours: readonly string[], more: (b: Builder) => void = () => {}, material: 'cloth' | 'wool' | 'gloss' | 'matte' = 'cloth'): Look {
+  const each = h / colours.length;
+  return { size: [w, h, d], above: true, build: (b) => {
+    colours.forEach((colour, i) => b.box(material, colour, [-w / 2 + i * 0.003, i * each, -d / 2 + i * 0.004], [w / 2 - (i % 2) * 0.004, i * each + each * 1.08, d / 2], { round: Math.min(0.014, each * 0.45), touch: false }));
+    more(b);
+  } };
+}
+const bar = (b: Builder, material: 'matte' | 'metal' | 'gloss' | 'wool' | 'cloth', colour: string, min: Vec3, max: Vec3, round = 0.003) => b.box(material, colour, min, max, { round, touch: false });
+const roll = (b: Builder, material: 'matte' | 'metal' | 'gloss' | 'wool' | 'cloth', colour: string, at: Vec3, height: number, top: number, bottom = top, turn: Vec3 = [0, 0, 0]) => b.tube(material, colour, at, height, top, bottom, { turn, touch: false, segments: 24 });
+const ring = (b: Builder, material: 'matte' | 'metal' | 'cloth', colour: string, at: Vec3, radius: number, thick: number, turn: Vec3 = [0, 0, 0], arc = Math.PI * 2) => b.shape(material, colour, new THREE.TorusGeometry(radius, thick, 8, 36, arc), at, turn);
+
+/** A pack standing on its base: the body, a lid, pockets and straps. */
+function bag([w, h, d]: Vec3, colour: string, dark: string, strap: string, extra: (b: Builder) => void = () => {}): Look {
+  return { size: [w, h, d], build: (b) => {
+    bar(b, 'wool', colour, [-w / 2, 0, -d * 0.36], [w / 2, h * 0.86, d * 0.26], Math.min(w, d) * 0.2);
+    bar(b, 'wool', dark, [-w * 0.51, h * 0.7, -d * 0.38], [w * 0.51, h * 0.94, d * 0.31], Math.min(w, d) * 0.13);
+    bar(b, 'wool', dark, [-w * 0.36, h * 0.1, d * 0.2], [w * 0.36, h * 0.52, d * 0.46], 0.025);
+    for (const x of [-w * 0.22, w * 0.22]) { bar(b, 'matte', strap, [x - 0.011, h * 0.4, d * 0.46], [x + 0.011, h * 0.88, d * 0.475]); bar(b, 'metal', '#b9a679', [x - 0.015, h * 0.55, d * 0.465], [x + 0.015, h * 0.6, d * 0.49]); }
+    ring(b, 'matte', strap, [0, h * 0.94, -d * 0.1], 0.034, 0.006, [0, 0, 0], Math.PI);
+    extra(b);
+  } };
+}
+
 export const LOOKS: Record<ItemKind, Look> = {
   beans: model('beans'), tomatoes: model('tomatoes'), sardines: model('sardines', 0.85, 0, true),
   milk: model('milk', 1, 0), canister: model('canister'), cleaner: model('cleaner', 0.95), bleach: model('bleach', 0.95), pan: model('pan', 1, 0, true),
@@ -229,6 +253,120 @@ export const LOOKS: Record<ItemKind, Look> = {
       label('matches', 0.054, 0.037, [0, 0.0168, 0], (c, w, h) => { fill(c, '#c2a35d'); fill(c, '#8f2f28', w * 0.04, h * 0.06, w * 0.92, h * 0.88); word(c, 'MATCHES', w / 2, h * 0.6, h * 0.3, '#f0dfb4', w * 0.8); }, [-Math.PI / 2, 0, 0]);
     },
   },
+  torch: {
+    size: [0.052, 0.05, 0.21], above: true,
+    build: (b) => {
+      const along: Vec3 = [Math.PI / 2, 0, 0];
+      roll(b, 'matte', '#2a2d31', [0, 0.025, 0.03], 0.14, 0.0165, 0.0165, along);
+      for (let i = 0; i < 6; i++) roll(b, 'matte', '#1c1e21', [0, 0.025, -0.01 + i * 0.016], 0.006, 0.0175, 0.0175, along);
+      roll(b, 'matte', '#33373c', [0, 0.025, -0.06], 0.045, 0.0165, 0.0255, along);
+      roll(b, 'metal', '#c9cac6', [0, 0.025, -0.0845], 0.006, 0.0258, 0.0258, along);
+      roll(b, 'gloss', '#f2ecd6', [0, 0.025, -0.0882], 0.002, 0.0222, 0.0222, along);
+      bar(b, 'gloss', '#a8382c', [-0.0055, 0.04, -0.035], [0.0055, 0.0445, -0.018], 0.002);
+      roll(b, 'metal', '#8f908c', [0, 0.025, 0.102], 0.006, 0.0165, 0.0165, along);
+    },
+  },
+  crowbar: {
+    size: [0.1, 0.03, 0.5], above: true,
+    build: (b) => {
+      const path = new THREE.CatmullRomCurve3([[0.058, 0.012, -0.2], [0.045, 0.012, -0.226], [0.018, 0.012, -0.236], [-0.004, 0.012, -0.218], [-0.008, 0.012, -0.17], [-0.008, 0.012, 0.1], [-0.006, 0.013, 0.2], [0.006, 0.018, 0.238]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+      b.shape('gloss', '#8d2a22', new THREE.TubeGeometry(path, 60, 0.0098, 6), [0, 0, 0]);
+      bar(b, 'metal', '#a9aaa6', [0.047, 0.004, -0.203], [0.072, 0.02, -0.172], 0.004);
+      b.box('metal', '#a9aaa6', [-0.006, 0.012, 0.222], [0.022, 0.021, 0.25], { round: 0.003, turn: [-0.2, 0, 0], touch: false });
+    },
+  },
+  woolHat: {
+    size: [0.21, 0.17, 0.21],
+    build: (b) => {
+      b.ball('wool', '#4a5a66', [0, 0.06, 0], [0.098, 0.1, 0.098]);
+      roll(b, 'wool', '#3d4b56', [0, 0.03, 0], 0.058, 0.1, 0.102);
+      for (let i = 0; i < 20; i++) { const a = (i * Math.PI) / 10; bar(b, 'wool', '#465560', [Math.cos(a) * 0.101 - 0.004, 0.004, Math.sin(a) * 0.101 - 0.004], [Math.cos(a) * 0.101 + 0.004, 0.056, Math.sin(a) * 0.101 + 0.004], 0.003); }
+      b.ball('wool', '#5b6c79', [0, 0.158, 0], [0.026, 0.022, 0.026]);
+    },
+  },
+  goggles: {
+    size: [0.19, 0.075, 0.12],
+    build: (b) => {
+      b.box('matte', '#2b2e33', [-0.085, 0.008, 0.012], [0.085, 0.072, 0.048], { round: 0.026, touch: false });
+      b.box('gloss', '#8fb0b4', [-0.074, 0.017, 0.044], [0.074, 0.064, 0.053], { round: 0.02, touch: false });
+      ring(b, 'cloth', '#3b4148', [0, 0.04, 0.012], 0.084, 0.0065, [Math.PI / 2, 0, 0], Math.PI);
+      for (const x of [-0.05, 0.05]) roll(b, 'matte', '#17191c', [x, 0.071, 0.03], 0.004, 0.006);
+    },
+  },
+  mask: {
+    size: [0.175, 0.012, 0.1], above: true,
+    build: (b) => {
+      b.box('cloth', '#a9c8d6', [-0.0875, 0.001, -0.046], [0.0875, 0.006, 0.046], { round: 0.004, touch: false });
+      for (let i = 0; i < 4; i++) b.box('cloth', i % 2 ? '#b6d2de' : '#9dbdcc', [-0.082, 0.005, -0.034 + i * 0.018], [0.082, 0.0085, -0.018 + i * 0.018], { round: 0.0015, touch: false });
+      bar(b, 'metal', '#dfe6e8', [-0.04, 0.006, -0.043], [0.04, 0.009, -0.038], 0.001);
+      for (const s of [-1, 1]) ring(b, 'cloth', '#eef1f0', [s * 0.082, 0.004, 0], 0.036, 0.0014, [Math.PI / 2, 0, s < 0 ? Math.PI / 2 : -Math.PI / 2], Math.PI);
+    },
+  },
+  respirator: {
+    size: [0.21, 0.13, 0.15],
+    build: (b) => {
+      b.ball('matte', '#4a4f55', [0, 0.062, 0], [0.055, 0.06, 0.055]);
+      b.ball('matte', '#3b4046', [0, 0.05, 0.034], [0.036, 0.034, 0.026]);
+      for (const s of [-1, 1]) {
+        roll(b, 'matte', '#33373c', [s * 0.058, 0.054, 0.03], 0.026, 0.026, 0.028, [0, 0, s * -1.2]);
+        roll(b, 'cloth', '#c67a8e', [s * 0.074, 0.06, 0.036], 0.022, 0.041, 0.041, [0, 0, s * -1.2]);
+        roll(b, 'matte', '#e2dedb', [s * 0.0855, 0.0645, 0.036], 0.002, 0.03, 0.03, [0, 0, s * -1.2]);
+      }
+      roll(b, 'gloss', '#22252a', [0, 0.046, 0.06], 0.008, 0.017, 0.017, [Math.PI / 2, 0, 0]);
+      ring(b, 'cloth', '#2b2e33', [0, 0.075, -0.012], 0.06, 0.005, [Math.PI / 2, 0, Math.PI], Math.PI);
+    },
+  },
+  scarf: folded([0.25, 0.06, 0.13], ['#8a3b33', '#93443a', '#8a3b33'], (b) => { for (const z of [-0.04, -0.01, 0.02]) bar(b, 'wool', '#d8c7a4', [-0.123, 0.058, z], [0.121, 0.0625, z + 0.009], 0.002); for (let i = 0; i < 12; i++) bar(b, 'wool', '#8a3b33', [-0.12 + i * 0.021, 0.002, 0.06], [-0.114 + i * 0.021, 0.008, 0.088], 0.002); }, 'wool'),
+  raincoat: folded([0.28, 0.06, 0.26], ['#c99a1e', '#d6a728', '#d9ac2e'], (b) => { bar(b, 'gloss', '#b98c18', [-0.07, 0.058, -0.125], [0.07, 0.076, -0.05], 0.012); bar(b, 'gloss', '#b98c18', [-0.008, 0.06, -0.05], [0.008, 0.065, 0.12]); for (let i = 0; i < 4; i++) roll(b, 'metal', '#c9cac6', [0, 0.0665, -0.03 + i * 0.042], 0.003, 0.006); }, 'gloss'),
+  winterJacket: folded([0.36, 0.14, 0.34], ['#26344a', '#2a3950'], (b) => {
+    for (let i = 0; i < 5; i++) b.box('wool', i % 2 ? '#2c3c55' : '#304059', [-0.172, 0.122, -0.16 + i * 0.066], [0.17, 0.153, -0.1 + i * 0.066], { round: 0.014, touch: false });
+    bar(b, 'wool', '#8a7a63', [-0.1, 0.14, -0.175], [0.1, 0.18, -0.115], 0.02); bar(b, 'metal', '#b9a679', [-0.004, 0.15, -0.11], [0.004, 0.1575, 0.165], 0.002);
+  }, 'wool'),
+  utilityVest: folded([0.28, 0.05, 0.3], ['#7a704f', '#827856'], (b) => {
+    for (const x of [-0.13, 0.025]) for (const z of [-0.08, 0.04]) { bar(b, 'wool', '#8a805d', [x, 0.048, z], [x + 0.105, 0.066, z + 0.095], 0.008); bar(b, 'wool', '#6c6345', [x, 0.06, z], [x + 0.105, 0.071, z + 0.03], 0.005); }
+    bar(b, 'metal', '#b9a679', [-0.006, 0.049, -0.14], [0.006, 0.056, 0.145], 0.002);
+  }),
+  guardVest: folded([0.34, 0.075, 0.38], ['#1f2327', '#262b30'], (b) => {
+    bar(b, 'matte', '#2d3338', [-0.13, 0.07, -0.13], [0.13, 0.092, 0.13], 0.014); for (let i = 0; i < 5; i++) bar(b, 'matte', '#1b1f23', [-0.125, 0.09, -0.1 + i * 0.048], [0.125, 0.0955, -0.086 + i * 0.048], 0.002);
+    for (const s of [-1, 1]) { bar(b, 'cloth', '#33393f', [s * 0.115 - 0.028, 0.06, -0.185], [s * 0.115 + 0.028, 0.085, -0.11], 0.01); bar(b, 'cloth', '#33393f', [s * 0.158 - 0.012, 0.03, 0.0], [s * 0.158 + 0.012, 0.08, 0.11], 0.008); }
+  }),
+  gloves: {
+    size: [0.24, 0.035, 0.24], above: true,
+    build: (b) => { for (const s of [-1, 1]) {
+      const x = s * 0.058;
+      bar(b, 'cloth', '#8b6a42', [x - 0.044, 0, -0.03], [x + 0.044, 0.03, 0.06], 0.013); bar(b, 'cloth', '#5d6a6c', [x - 0.047, 0, 0.055], [x + 0.047, 0.032, 0.112], 0.012);
+      for (let i = 0; i < 4; i++) b.box('cloth', i % 2 ? '#93714a' : '#876640', [x - 0.044 + i * 0.0222, 0.002, -0.098 - (i === 1 || i === 2 ? 0.014 : 0)], [x - 0.0235 + i * 0.0222, 0.024, -0.02], { round: 0.0095, touch: false });
+      b.box('cloth', '#8b6a42', [x - s * 0.05 - 0.0115, 0.002, -0.05], [x - s * 0.05 + 0.0115, 0.024, 0.03], { round: 0.0095, turn: [0, s * 0.5, 0], touch: false });
+    } },
+  },
+  workTrousers: folded([0.3, 0.07, 0.26], ['#4c4f45', '#54574c', '#50534a'], (b) => { bar(b, 'cloth', '#3d4038', [-0.15, 0.066, -0.13], [0.147, 0.079, -0.095], 0.005); bar(b, 'cloth', '#5e6155', [-0.12, 0.066, -0.05], [-0.01, 0.077, 0.08], 0.006); roll(b, 'metal', '#b9a679', [0.0, 0.08, -0.112], 0.003, 0.007); }),
+  boots: {
+    size: [0.25, 0.2, 0.31],
+    build: (b) => { for (const x of [-0.065, 0.065]) {
+      bar(b, 'matte', '#1d1b19', [x - 0.049, 0, -0.145], [x + 0.049, 0.024, 0.15], 0.011); bar(b, 'matte', '#5a3d28', [x - 0.045, 0.018, -0.14], [x + 0.045, 0.085, 0.07], 0.026);
+      b.ball('matte', '#614330', [x, 0.045, 0.085], [0.046, 0.036, 0.06]); roll(b, 'matte', '#533722', [x, 0.125, -0.088], 0.14, 0.047, 0.05); roll(b, 'wool', '#3b2a1d', [x, 0.19, -0.088], 0.02, 0.049, 0.049);
+      for (let i = 0; i < 5; i++) b.box('cloth', '#c9b384', [x - 0.026, 0.092 + i * 0.019, -0.04 + 0.018 * (i === 0 ? 1.6 : 0)], [x + 0.026, 0.0965 + i * 0.019, -0.034 + 0.018 * (i === 0 ? 1.6 : 0)], { round: 0.002, touch: false });
+    } },
+  },
+  backpack: bag([0.31, 0.46, 0.25], '#4d5a4a', '#44503f', '#6b4a30'),
+  hikingPack: bag([0.38, 0.66, 0.3], '#a5432c', '#33383c', '#1f2225', (b) => {
+    roll(b, 'wool', '#3f6a78', [0, 0.69, -0.03], 0.4, 0.062, 0.062, [0, 0, Math.PI / 2]); for (const x of [-0.12, 0.12]) ring(b, 'matte', '#1f2225', [x, 0.69, -0.03], 0.064, 0.005, [0, Math.PI / 2, 0]);
+    for (const s of [-1, 1]) bar(b, 'wool', '#33383c', [s * 0.19 - 0.035, 0.05, -0.05], [s * 0.19 + 0.035, 0.26, 0.05], 0.025);
+  }),
+  satchel: { size: [0.36, 0.3, 0.12], build: (b) => {
+    bar(b, 'wool', '#6a5237', [-0.17, 0, -0.045], [0.17, 0.22, 0.04], 0.026); bar(b, 'wool', '#5b452d', [-0.176, 0.075, 0.018], [0.176, 0.232, 0.054], 0.016);
+    for (const x of [-0.09, 0.09]) { bar(b, 'matte', '#3a2a1b', [x - 0.012, 0.045, 0.05], [x + 0.012, 0.19, 0.057]); bar(b, 'metal', '#c3a24c', [x - 0.016, 0.07, 0.054], [x + 0.016, 0.092, 0.061]); }
+    ring(b, 'matte', '#3a2a1b', [0, 0.15, -0.01], 0.155, 0.007, [0, 0, 0], Math.PI);
+  } },
+  pouch: { size: [0.26, 0.11, 0.08], build: (b) => {
+    bar(b, 'wool', '#31404a', [-0.1, 0, -0.03], [0.1, 0.1, 0.035], 0.03); bar(b, 'wool', '#3a4b57', [-0.075, 0.01, 0.02], [0.075, 0.062, 0.05], 0.016); bar(b, 'metal', '#c9cac6', [-0.08, 0.078, 0.028], [0.08, 0.083, 0.038], 0.002);
+    for (const s of [-1, 1]) bar(b, 'cloth', '#1f2225', [s * 0.112 - 0.02, 0.038, -0.018], [s * 0.112 + 0.02, 0.066, -0.01]);
+  } },
+  toolBelt: { size: [0.44, 0.17, 0.09], build: (b) => {
+    bar(b, 'matte', '#5a3d25', [-0.22, 0.11, -0.012], [0.22, 0.155, 0.004], 0.004); bar(b, 'metal', '#b9a679', [-0.028, 0.102, 0], [0.028, 0.163, 0.012], 0.006);
+    for (const x of [-0.145, 0.145]) { bar(b, 'matte', '#6d4a2e', [x - 0.06, 0, -0.005], [x + 0.06, 0.12, 0.05], 0.016); bar(b, 'matte', '#5a3d25', [x - 0.045, 0.012, 0.04], [x + 0.045, 0.076, 0.072], 0.012); }
+    for (const x of [-0.055, 0.055]) ring(b, 'metal', '#a9aaa6', [x, 0.085, 0.006], 0.02, 0.003);
+  } },
 };
 
 const printed = new Map<string, THREE.Texture>();

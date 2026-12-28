@@ -327,6 +327,10 @@ const RECIPES = {
   /** The motor of the lift behind its walls, and cables that run over a wheel. */
   liftRide: { loops: 0.5, peak: 0.42, make: (r) => make(4.5, (o) => { for (const [f, l] of [[48, 1], [96, 0.55], [143, 0.22], [287, 0.07]] as const) tone(o, 0, 4.5, () => f, (t) => l * (1 + 0.08 * Math.sin(t * 8.4 + f))); hiss(o, r, 0, 4.5, new Filter('band', 310, 0.7), (t) => 0.3 + 0.07 * Math.sin(t * 13)); for (let i = 0; i < 7; i++) strike(o, r, 0.2 + i * 0.6, 0.12, [[182, 0.05, 1], [410, 0.02, 0.4]]); }) },
   liftBell: { peak: 0.4, make: (r) => make(1.5, (o) => { strike(o, r, 0.01, 1, [[1318, 0.3, 1], [2637, 0.16, 0.3], [3960, 0.07, 0.12]]); }) },
+  /** Steel bites, wood or sheet metal groans, and something gives way. */
+  pry: { peak: 0.7, make: (r) => make(1.5, (o) => { strike(o, r, 0.02, 0.6, LATCH); for (let i = 0; i < 9; i++) strike(o, r, 0.18 + i * 0.075, 0.2 + 0.04 * i, [[210 + i * 17, 0.05, 1], [830, 0.02, 0.5]]); strike(o, r, 0.98, 1, PANEL); strike(o, r, 0.99, 0.9, LATCH); tick(o, r, 1.02, 0.8, 700); }) },
+  /** A tool comes off the belt. */
+  draw: { peak: 0.32, make: (r) => make(0.32, (o) => { tick(o, r, 0.01, 0.4, 1600); strike(o, r, 0.09, 0.35, [[1900, 0.03, 1], [3300, 0.02, 0.5]]); }) },
 } satisfies Record<string, Recipe>;
 
 export type SoundName = keyof typeof RECIPES;

@@ -341,13 +341,10 @@ export class Bag extends Interactable {
 
 /** Someone who died here. What they carried is still with them. */
 export class Body extends Interactable {
-  constructor(id: string, public pack: boolean, private readonly wear: () => boolean) { super(id, 'body'); this.storage = id; }
+  /** `wear` puts their backpack on, if there is one and the player has none. */
+  constructor(id: string, private readonly wear: () => boolean) { super(id, 'body'); this.storage = id; }
   get verb(): string { return en.verbs.search; }
-  use(): UseResult {
-    if (!this.pack || !this.wear()) return { search: true };
-    this.pack = false;
-    return { say: en.tookTheirPack };
-  }
+  use(): UseResult { return this.wear() ? { say: en.tookTheirPack } : { search: true }; }
 }
 
 /** Open shelves, a car or a crate: always open to anyone who looks. */
@@ -357,11 +354,29 @@ export class Shelving extends Interactable {
   use(): UseResult { return { search: true }; }
 }
 
+/** The boot of a car that somebody locked. It opens for whoever brings something to force it with, and never shuts again. */
+export class Boot extends Interactable {
+  private open = false;
+  canPry: () => boolean = () => false;
+  constructor(id: string) { super(id, 'boot'); }
+  get verb(): string { return this.open ? en.verbs.search : this.canPry() ? en.verbs.pry : en.verbs.try; }
+  use(): UseResult {
+    if (this.open) return { search: true };
+    if (!this.canPry()) { this.noise('locked'); return { say: en.bootLocked }; }
+    this.noise('pry');
+    this.state = 1;
+    return { say: en.pried };
+  }
+  override get state(): number { return this.open ? 1 : 0; }
+  override set state(value: number) { this.open = value !== 0; this.storage = this.open ? this.id : null; }
+}
+
 /** The letterbox of 9A. Teo's spare key lies behind it. */
 export class Letterbox extends Interactable {
   taken = false;
-  /** The key has opened the door it belongs to. */
+  /** The door it belongs to has been open, and whether somebody broke it. */
   used = false;
+  forced = false;
   constructor(id: string) { super(id, 'letterbox'); }
   get verb(): string { return this.taken ? en.verbs.lookAt : en.verbs.reachInto; }
   use(): UseResult {
@@ -370,8 +385,8 @@ export class Letterbox extends Interactable {
     this.taken = true;
     return { say };
   }
-  override get state(): number { return this.used ? 2 : this.taken ? 1 : 0; }
-  override set state(value: number) { this.taken = value !== 0; this.used = value === 2; }
+  override get state(): number { return this.forced ? (this.taken ? 4 : 3) : this.used ? 2 : this.taken ? 1 : 0; }
+  override set state(value: number) { this.taken = value === 1 || value === 2 || value === 4; this.used = value >= 2; this.forced = value >= 3; }
 }
 
 /** A door that needs a key. Once open it is like any other. */
@@ -380,10 +395,13 @@ export class Locked extends Hinge {
   tried = false;
   /** Called whenever the key turns. */
   unlocked: () => void = () => {};
-  constructor(private readonly free: () => boolean, private readonly refusal: string, ...rest: ConstructorParameters<typeof Hinge>) { super(...rest); }
-  override get verb(): string { return this.free() ? super.verb : en.verbs.try; }
+  /** Something in the hand could break the lock. */
+  canPry: () => boolean = () => false;
+  constructor(private readonly free: () => boolean, private readonly refusal: string, private readonly broken: () => void, ...rest: ConstructorParameters<typeof Hinge>) { super(...rest); }
+  override get verb(): string { return this.free() ? super.verb : this.canPry() ? en.verbs.pry : en.verbs.try; }
   override use(player: Walker): UseResult {
     if (this.free()) { this.unlocked(); return super.use(player); }
+    if (this.canPry()) { this.broken(); this.noise('pry'); super.use(player); return { say: en.pried }; }
     this.tried = true;
     this.noise('locked');
     return { say: this.refusal };

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { TORCH, TORCH_LIGHT } from '../torch';
 import { BOUNCED, Bounce, type BounceUniforms, type LitPlace } from '../bounce';
 import { CORNER, FRONT, WEST_HOUSE } from './layout';
 import { AIR, airUniforms, type AirUniforms } from '../air';
@@ -214,7 +215,7 @@ export function placeLit<T extends THREE.MeshStandardMaterial>(material: T, ligh
   // The far city is drawn without tone mapping, and the street has to match it.
   material.toneMapped = !outdoor;
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, TORCH);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vApartment;')
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -224,7 +225,7 @@ export function placeLit<T extends THREE.MeshStandardMaterial>(material: T, ligh
         #endif
         vApartment = (modelMatrix * inPlace).xyz;`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${INSIDE}\n${outdoor ? OUTDOOR : INDOOR}`)
+      .replace('#include <common>', `#include <common>\n${INSIDE}\n${outdoor ? OUTDOOR : INDOOR}\n${TORCH_LIGHT}`)
       .replace('#include <lights_fragment_begin>', `
         vec3 geometryPosition = -vViewPosition;
         vec3 geometryNormal = normal;
@@ -233,7 +234,7 @@ export function placeLit<T extends THREE.MeshStandardMaterial>(material: T, ligh
         // Three works this out in the part that is replaced here. Without it nothing mirrors anything.
         material.dfg = textureLod(dfgLUT, vec2(material.roughness, saturate(dot(geometryNormal, geometryViewDir))), 0.0).rg;
         vec3 iblIrradiance = vec3(0.0), clearcoatRadiance = vec3(0.0);
-        vec3 irradiance = placeLight(inverseTransformDirection(geometryNormal, viewMatrix));
+        vec3 irradiance = placeLight(inverseTransformDirection(geometryNormal, viewMatrix)) + torch(vApartment, inverseTransformDirection(geometryNormal, viewMatrix));
         vec3 radiance = placeReflection(inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix), material.roughness);`)
       .replace('#include <lights_fragment_maps>', '');
     // Fog between the player in the street and a lit shop.

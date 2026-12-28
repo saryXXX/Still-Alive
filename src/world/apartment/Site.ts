@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { LAYER, type Physics, type Vec3 } from '../../physics/Physics';
 import type { SoundName } from '../../audio/synth';
 import type { Passage, Place } from '../../audio/hearing';
-import { CARRY, type Climate } from '../../balance/items';
-import type { Belongings } from '../../inventory/Belongings';
+import { ITEMS, type Climate } from '../../balance/items';
+import { BODY, type Belongings } from '../../inventory/Belongings';
 import { Store } from '../../inventory/Store';
 import type { BodyState } from '../../save/RunState';
 import { ItemViews } from '../items/ItemViews';
@@ -85,12 +85,12 @@ export abstract class Site {
   }
 
   /** Places are in apartment coordinates. */
-  readonly bodies: { readonly thing: Body; readonly at: Vec3; readonly turn: number }[] = [];
+  readonly bodies: { readonly thing: Body; readonly store: Store; readonly at: Vec3; readonly turn: number }[] = [];
 
   /** A person under a blanket. Returns the store with their belongings. */
-  addBody({ id, at: where, turn, pack }: BodyState): Store {
+  addBody({ id, at: where, turn, rows }: BodyState): Store {
     const { b } = this, at = this.toHere(where);
-    const store = this.belongings.addStore(new Store(id, CARRY.pack[0], CARRY.pack[1] + CARRY.pockets[1]));
+    const store = this.belongings.addStore(new Store(id, BODY.width, rows));
     const set = (group: THREE.Group) => {
       group.position.set(...at);
       group.rotation.y = turn;
@@ -104,18 +104,19 @@ export abstract class Site {
       b.box('wool', '#44503f', [0.29, 0.03, -0.66], [0.57, 0.21, -0.48], { round: 0.06, touch: false });
       b.box('matte', '#6b4a30', [0.42, 0.2, -0.6], [0.445, 0.208, -0.28], { round: 0.003, touch: false });
     }));
-    bag.visible = pack;
-    const thing = this.add(new Body(id, pack, () => {
-      if (this.belongings.pack) return false;
-      this.belongings.wearPack();
-      bag.visible = false;
-      this.disturb(at);
-      return true;
+    // The bag lies there as long as nobody takes it.
+    const theirs = () => store.stacks.find(({ kind }) => ITEMS[kind].worn === 'back');
+    const show = () => { const seen = !!theirs(); if (seen !== bag.visible) { bag.visible = seen; this.disturb(at); } };
+    this.belongings.listen((place) => { if (!place || place === id) show(); });
+    show();
+    const thing = this.add(new Body(id, () => {
+      const found = theirs();
+      return !!found && !this.belongings.pack && typeof this.belongings.wear(found.uid) === 'number';
     }));
     thing.at = at;
     const c = Math.abs(Math.cos(turn)), s = Math.abs(Math.sin(turn)), w = 0.36 * c + 0.9 * s, d = 0.36 * s + 0.9 * c;
     b.owned({ thing }, () => b.touch([at[0] - w, at[1], at[2] - d], [at[0] + w, at[1] + 0.24, at[2] + d]));
-    this.bodies.push({ thing, at: where, turn });
+    this.bodies.push({ thing, store, at: where, turn });
     this.disturb(at);
     return store;
   }

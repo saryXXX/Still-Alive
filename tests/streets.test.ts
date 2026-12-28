@@ -63,11 +63,43 @@ describe('the way out', () => {
     }
   }, 120_000);
 
+  it('lets the player climb onto luggage and every car within the barriers, and nobody gets over the barriers from there', () => {
+    run.needs.renew();
+    /** Walks at a point from one side, jumping again and again, and says how high the feet got. */
+    const climb = (x: number, z: number, from: number, far: number, seconds: number) => {
+      run.player.stand([x + Math.sin(from) * far, 0.2, z + Math.cos(from) * far]);
+      let top = 0;
+      for (let i = 0; i < seconds * 60; i++) {
+        run.needs.stamina = 1; run.needs.winded = false;
+        const { x: X, z: Z } = run.player.position, away = Math.hypot(x - X, z - Z);
+        run.update(FIXED_STEP, { ...NO_INPUT, forward: away > 0.25 ? 1 : 0, jump: i % 40 < 6 }, Math.atan2(X - x, Z - z), 0);
+        if (!run.player.airborne && !run.player.climbing) top = Math.max(top, run.player.position.y);
+      }
+      return top;
+    };
+    for (const [name, x, z, high] of [
+      ['estate', -14.2, -5.9, 1.34], ['hatch', -6.9, -6.6, 1.4], ['saloon', -3.4, -16.6, 1.27], ['sport', 0.4, -19.3, 1.35], ['limousine', 15.6, -22.7, 1.39], ['coupe', 5.6, -27.8, 1.39], ['covered car', 17.4, -6, 1.38],
+      ['suitcase', 1.9, -13.2, 0.4], ['crate', -7.9, -0.9, 0.3],
+    ] as const) expect(Math.max(...[0.4, 2.2].map((a) => climb(x, z, a, 2.6, 5))), name).toBeGreaterThan(high - 0.06);
+    // A van is too high from the ground, but its bonnet leads up there.
+    expect(Math.max(...[0.2, 3.3, -1.3].map((a) => climb(4.1, -6.9, a, 1.9, 4)))).toBeGreaterThan(1.15);
+    // From the roofs next to the barriers, in all directions.
+    for (const [x, y, z] of [[17.4, 1.5, -6], [-16.6, 1.5, -22.9], [15.6, 1.5, -22.7], [5.6, 1.5, -27.8], [-14.2, 1.5, -5.9], [6.2, 2.1, -7.4]] as const) for (let i = 0; i < 6; i++) {
+      run.player.stand([x, y, z]);
+      for (let k = 0; k < 200; k++) {
+        run.needs.stamina = 1; run.needs.winded = false;
+        run.update(FIXED_STEP, { ...NO_INPUT, forward: 1, run: true, jump: k % 12 < 8 }, i * 1.05, 0);
+        const { x: X, y: Y, z: Z } = run.player.position;
+        expect(X > -20.6 && X < 22.6 && Z > -32 && Z < 0.2 && Y > -0.1 && Y < 3.3, `${X} ${Y} ${Z}`).toBe(true);
+      }
+    }
+  }, 90_000);
+
   it('never lets anyone fall or climb out of the stairwell', () => {
     toLanding();
     for (let i = 0; i < 40; i++) {
       const yaw = i * 1.9;
-      for (let k = 0; k < 90; k++) run.update(FIXED_STEP, { ...NO_INPUT, forward: 1, run: true }, yaw + k * 0.01, 0);
+      for (let k = 0; k < 90; k++) run.update(FIXED_STEP, { ...NO_INPUT, forward: 1, run: true, jump: i % 2 === 1 && k % 20 < 10 }, yaw + k * 0.01, 0);
       expect(['stairs', 'hall', 'living', 'kitchen'], run.at.join(' ')).toContain(run.here);
       expect(run.at[1]).toBeGreaterThan(-9 * STOREY - 0.1);
     }

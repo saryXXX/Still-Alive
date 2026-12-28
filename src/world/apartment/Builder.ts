@@ -109,10 +109,16 @@ export class Builder {
     if (min[1] < 0.5) this.footprints.push({ min, max });
   }
 
-  /** Something heavy standing at an angle, such as a car: `size` around the middle of its base. It can be touched and stops the player. */
-  block([x, y, z]: Vec3, [w, h, d]: Vec3, turn: number, owner?: unknown): void {
+  /**
+   * Something heavy standing at an angle, such as a car: `size` around the middle of its base. It can be touched and stops the player.
+   * `tops` cuts it across its length into pieces from, to and height, so that somebody can stand on what they see.
+   */
+  block([x, y, z]: Vec3, [w, h, d]: Vec3, turn: number, owner?: unknown, tops: readonly (readonly number[])[] = [[-d / 2, d / 2, h]]): void {
     const p = this.world([x, y, z]), q = { x: 0, y: Math.sin(turn / 2), z: 0, w: Math.cos(turn / 2) };
-    this.physics.addBox([p[0] - w / 2, p[1], p[2] - d / 2], [p[0] + w / 2, p[1] + h, p[2] + d / 2], LAYER.walk | LAYER.touch, owner, undefined, q);
+    for (const [from, to, high] of tops as [number, number, number][]) {
+      const middle = (from + to) / 2, X = p[0] + Math.sin(turn) * middle, Z = p[2] + Math.cos(turn) * middle, half = (to - from) / 2;
+      this.physics.addBox([X - w / 2, p[1], Z - half], [X + w / 2, p[1] + high, Z + half], LAYER.walk | LAYER.touch, owner, undefined, q);
+    }
     // The shadow below it, in short pieces along the longer side.
     const long = Math.max(w, d), wide = Math.min(w, d) * 0.92, along = d > w ? [Math.sin(turn), Math.cos(turn)] : [Math.cos(turn), -Math.sin(turn)], n = Math.max(1, Math.round((long / wide) * 2.5));
     for (let i = 0; i < n; i++) {

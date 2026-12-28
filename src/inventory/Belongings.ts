@@ -1,16 +1,23 @@
-import { AGEING, CARRY, ITEMS, STAYS_COLD, type Climate, type ItemKind } from '../balance/items';
+import { AGEING, CARRY, ITEMS, STAYS_COLD, WEAR_SLOTS, type Climate, type ItemKind, type WearSlot } from '../balance/items';
 import type { Vec3 } from '../physics/Physics';
 import { SaveError, type BelongingsState } from '../save/RunState';
-import { Store, freshness, infoOf, roomOnStack, weightOf, type Spot, type Stack } from './Store';
+import { Slots, Store, freshness, infoOf, roomOnStack, sizeOf, under, weightOf, type Spot, type Stack } from './Store';
 
 /** An item lying somewhere outside any container. */
 export interface Loose { readonly stack: Stack; readonly at: Vec3; readonly turn: number; }
-export type Refusal = 'noRoom' | 'tooHeavy';
+export type Refusal = 'noRoom' | 'tooHeavy' | 'wrongPlace' | 'notEmpty';
 export type MealRefusal = 'needsOpener' | 'spoiled' | 'empty' | 'notFood';
 /** Which place changed. `null` means values such as freshness changed everywhere. */
 type Listener = (place: string | null) => void;
 
 export const GROUND = 'ground';
+/** What is worn there: `wear-head`, `wear-back` and so on. */
+export const wearing = (slot: WearSlot): string => `wear-${slot}`;
+/** The room that a bag or a vest brings while it is worn there. */
+const BAGS: Partial<Record<WearSlot, string>> = { back: 'pack', shoulder: 'satchel', waist: 'pouch', vest: 'vest' };
+const slotOf = (place: string): WearSlot | null => (place.startsWith('wear-') ? (place.slice(5) as WearSlot) : null);
+/** Columns of what lies beside somebody who died. */
+export const BODY = { width: 9, rows: 60, least: 9 } as const;
 export interface Meal { kind: ItemKind; drink: boolean; kcal: number; ml: number; }
 
 /**
@@ -19,9 +26,14 @@ export interface Meal { kind: ItemKind; drink: boolean; kcal: number; ml: number
  */
 export class Belongings {
   readonly pockets = new Store('pockets', ...CARRY.pockets);
-  pack: Store | null = null;
+  /** One thing for each part of the body. */
+  readonly worn = Object.fromEntries(WEAR_SLOTS.map((slot) => [slot, new Slots(wearing(slot), 1, (kind) => ITEMS[kind].worn === slot)])) as Record<WearSlot, Slots>;
+  /** Tools within reach of the hand, one to a place. */
+  readonly belt = new Slots('belt', CARRY.belt, (kind) => !!ITEMS[kind].tool);
+  /** Place on the belt whose tool is in the hand. */
+  private held: number | null = null;
   readonly loose = new Map<number, Loose>();
-  private readonly stores = new Map<string, Store>([[this.pockets.id, this.pockets]]);
+  private readonly stores = new Map<string, Store>([this.pockets, this.belt, ...Object.values(this.worn)].map((store) => [store.id, store]));
   private readonly listeners = new Set<Listener>();
   private nextUid = 1;
   /** Hours since the power went out, or null while it is on. */
@@ -41,10 +53,73 @@ export class Belongings {
     return store;
   }
 
-  wearPack(): void {
-    if (this.pack) return;
-    this.pack = this.addStore(new Store('pack', ...CARRY.pack));
-    this.tell('pack');
+  get pack(): Store | null { return this.stores.get('pack') ?? null; }
+
+  /** The backpack from the hook in the hall. */
+  wearPack(): void { if (!this.pack) this.stock(wearing('back'), 'backpack'); }
+
+  /** What is worn there. */
+  wears(slot: WearSlot): Stack | null { return this.worn[slot].stacks[0] ?? null; }
+
+  /** Adds up what everything worn gives. */
+  private sum(of: 'warm' | 'eases'): number { return WEAR_SLOTS.reduce((sum, slot) => sum + (this.info(slot)?.[of] ?? 0), 0); }
+  /** What several layers let through together. */
+  private through(of: 'dry' | 'filters' | 'grip'): number { return WEAR_SLOTS.reduce((share, slot) => share * (1 - (this.info(slot)?.[of] ?? 0)), 1); }
+  private info(slot: WearSlot) { const stack = this.wears(slot); return stack && infoOf(stack); }
+  /** Degrees warmer. */
+  get warmth(): number { return this.sum('warm'); }
+  /** Share of the rain, of the bad air and of the effort of climbing that is left. */
+  get wetThrough(): number { return this.through('dry'); }
+  get airThrough(): number { return this.through('filters'); }
+  get climbing(): number { return this.through('grip'); }
+
+  // ---------------------------------------------------------------- the belt and the hand
+
+  /** The tool in the hand. */
+  get inHand(): Stack | null { return this.held === null ? null : this.belt.at(this.held, 0) ?? null; }
+  get heldPlace(): number | null { return this.inHand ? this.held : null; }
+
+  /** Takes the tool from this place on the belt, or puts it back when it is in the hand already. An empty place empties the hand. */
+  hold(place: number | null): Stack | null {
+    this.held = place === null || place === this.heldPlace || !this.belt.at(place, 0) ? null : place;
+    this.tell(this.belt.id);
+    return this.inHand;
+  }
+
+  /** The next tool along the belt, with empty hands between the last and the first. */
+  holdNext(step: 1 | -1): Stack | null {
+    const places: (number | null)[] = [null, ...this.belt.stacks.map(({ x }) => x).sort((a, b) => a - b)];
+    const now = places.indexOf(this.heldPlace), next = places[(now + step + places.length) % places.length]!;
+    if (next !== this.heldPlace) this.hold(next);
+    return this.inHand;
+  }
+
+  /** Minutes of light left in the torch in the hand. */
+  get light(): number { const stack = this.inHand; return stack && infoOf(stack).shines ? stack.left ?? 0 : 0; }
+
+  /** The torch burns. */
+  burn(minutes: number): void {
+    const stack = this.inHand;
+    if (!stack || !this.light) return;
+    stack.left = Math.max(0, stack.left! - minutes);
+    if (stack.left === 0 || stack.left % 5 === 0) this.tell(this.belt.id);
+  }
+
+  /** A torch among what is carried that these batteries would help, the one in the hand first. */
+  torchFor(uid: number): Stack | null {
+    if (this.find(uid)?.stack.kind !== 'batteries') return null;
+    const all = [this.inHand, ...this.carried.flatMap((store) => store.stacks)].filter((stack) => !!stack && !!infoOf(stack).shines) as Stack[];
+    return all.find((stack) => stack.left! < infoOf(stack).portions!) ?? null;
+  }
+
+  /** New batteries for the torch. */
+  reload(uid: number): boolean {
+    const torch = this.torchFor(uid), found = this.find(uid);
+    if (!torch || !found) return false;
+    torch.left = infoOf(torch).portions!;
+    this.reduce(found.stack, found.place, 1);
+    this.tell(null);
+    return true;
   }
 
   listen(listener: Listener): () => void {
@@ -52,13 +127,19 @@ export class Belongings {
     return () => this.listeners.delete(listener);
   }
 
-  get carried(): Store[] { return this.pack ? [this.pack, this.pockets] : [this.pockets]; }
+  /** Everything with room for things, the largest first. */
+  get bags(): Store[] { return [...['pack', 'satchel', 'vest', 'pouch'].flatMap((id) => this.stores.get(id) ?? []), this.pockets]; }
+  /** Everything the player has with them. */
+  get carried(): Store[] { return [...this.bags, this.belt, ...Object.values(this.worn)]; }
+  /** Kilograms that change nothing. */
+  get comfortable(): number { return CARRY.comfortable + this.sum('eases'); }
+  get most(): number { return CARRY.most + this.sum('eases'); }
   get weight(): number { return this.carried.reduce((sum, store) => sum + store.weight, 0); }
-  get overloaded(): boolean { return this.weight > CARRY.comfortable; }
+  get overloaded(): boolean { return this.weight > this.comfortable; }
 
   /** Share of normal walking speed at the current weight. */
   get pace(): number {
-    const over = (this.weight - CARRY.comfortable) / (CARRY.most - CARRY.comfortable);
+    const over = (this.weight - this.comfortable) / (this.most - this.comfortable);
     return 1 - (1 - CARRY.slowest) * Math.min(1, Math.max(0, over));
   }
 
@@ -91,6 +172,7 @@ export class Belongings {
     const free = spot && store.isFree(kind, spot) ? spot : store.findFree(kind);
     if (!free) return false;
     store.stacks.push(this.create(kind, count, age, free));
+    this.open(place);
     this.tell(place);
     return true;
   }
@@ -114,10 +196,85 @@ export class Belongings {
     const found = this.find(uid);
     if (!found || !this.stores.has(to)) return false;
     const { stack, place } = found;
+    if (place === to && slotOf(to)) return true;
     if (this.liftable(stack, place, to) < 1) return false;
     const store = this.store(to);
     const there = store.at(spot.x, spot.y);
-    return store.isFree(stack.kind, spot, stack) || (!!there && roomOnStack(stack, there) > 0);
+    if (there && roomOnStack(stack, there) > 0) return true;
+    if (store.isFree(stack.kind, spot, stack)) return !this.stuck(place, to);
+    return this.exchange(stack, place, store, spot, false) === true;
+  }
+
+  /** Why something worn cannot go there, or null. A bag comes off when it is empty, and never into itself. */
+  private stuck(from: string, to: string): Refusal | null {
+    const slot = slotOf(from);
+    if (!slot || to === from) return null;
+    if (slot === 'belt') return this.belt.stacks.some(({ x }) => x >= CARRY.belt) ? 'notEmpty' : null;
+    const bag = this.stores.get(BAGS[slot] ?? '');
+    return !bag ? null : bag.stacks.length ? 'notEmpty' : to === bag.id ? 'noRoom' : null;
+  }
+
+  /** The room of what is worn on this part of the body follows what is there now. */
+  private open(place: string): void {
+    const slot = slotOf(place);
+    if (!slot) return;
+    const info = this.info(slot);
+    if (slot === 'belt') { this.belt.width = info?.belt ?? CARRY.belt; return; }
+    const id = BAGS[slot];
+    if (!id) return;
+    const bag = this.stores.get(id);
+    if (!info?.holds) { this.stores.delete(id); return; }
+    const [width, height] = info.holds;
+    if (bag) Object.assign(bag, { width, height, shelfRows: height }); else this.addStore(new Store(id, width, height));
+  }
+
+  /** True when everything in the bag keeps its place in a bag of this size. */
+  private keeps(slot: WearSlot, kind: ItemKind): boolean {
+    if (slot === 'belt') return this.belt.stacks.every(({ x }) => x < (ITEMS[kind].belt ?? CARRY.belt));
+    const bag = this.stores.get(BAGS[slot] ?? ''), size = ITEMS[kind].holds;
+    if (!bag?.stacks.length) return true;
+    if (!size) return false;
+    const other = new Store('', ...size);
+    return bag.stacks.every((stack) => other.isFree(stack.kind, stack));
+  }
+
+  /**
+   * Two things change places. What lies there goes where the other came from, on its side if need be.
+   * Without `really` it only says whether it would work.
+   */
+  private exchange(stack: Stack, place: string, store: Store, spot: Spot, really = true): true | Refusal {
+    const [other, ...more] = under(store, stack.kind, spot);
+    if (place === GROUND) return 'noRoom';
+    const from = this.store(place);
+    if (store instanceof Slots && !store.accepts(stack.kind)) return 'wrongPlace';
+    if (!other || other === stack || more.length) return 'noRoom';
+    const mine = this.isCarried(store.id), was = this.isCarried(place);
+    const heavier = mine === was ? 0 : (weightOf(stack) - weightOf(other)) * (mine ? 1 : -1);
+    if (heavier > 0 && this.weight + heavier > this.most + 1e-9) return 'tooHeavy';
+    for (const [at, kind] of [[store.id, stack.kind], [place, other.kind]] as const) { const slot = slotOf(at); if (slot && at !== (at === place ? store.id : place) && !this.keeps(slot, kind)) return 'notEmpty'; }
+    // A smaller bag comes, and what lay in its place goes into it.
+    const slot = slotOf(store.id), size = slot && BAGS[slot] === place ? ITEMS[stack.kind].holds : undefined, room = size && new Store('', ...size);
+    const old = { x: stack.x, y: stack.y, turned: stack.turned }, there = { x: other.x, y: other.y, turned: other.turned };
+    const pull = (list: Stack[], one: Stack) => { list.splice(list.indexOf(one), 1); };
+    pull(from.stacks, stack); pull(store.stacks, other);
+    let works = store.isFree(stack.kind, spot);
+    if (works) {
+      Object.assign(stack, { x: spot.x, y: spot.y, turned: store instanceof Slots ? false : spot.turned });
+      store.stacks.push(stack);
+      const back = [old.turned, !old.turned].map((turned) => ({ x: old.x, y: old.y, turned })).find((one) => from.isFree(other.kind, from instanceof Slots ? { ...one, turned: false } : one) && (!room || room.isFree(other.kind, one)));
+      works = !!back;
+      if (back) { Object.assign(other, back, from instanceof Slots && { turned: false }); from.stacks.push(other); }
+      if (!back || !really) { pull(store.stacks, stack); if (back) pull(from.stacks, other); }
+    }
+    if (!works || !really) {
+      Object.assign(stack, old); Object.assign(other, there);
+      from.stacks.push(stack); store.stacks.push(other);
+      return works || 'noRoom';
+    }
+    this.open(place); this.open(store.id);
+    this.tell(place);
+    if (store.id !== place) this.tell(store.id);
+    return true;
   }
 
   /**
@@ -132,7 +289,10 @@ export class Belongings {
     const wanted = Math.min(Math.floor(count), stack.count);
     const amount = Math.min(wanted, this.liftable(stack, place, to));
     if (wanted < 1) return 'noRoom';
-    if (amount < 1) return 'tooHeavy';
+    // It is worn there already.
+    if (place === to && slotOf(to)) return stack.count;
+    if (store instanceof Slots && !store.accepts(stack.kind)) return 'wrongPlace';
+    if (amount < 1 && !under(store, stack.kind, spot).size) return 'tooHeavy';
     const there = store.at(spot.x, spot.y);
     const onto = there ? Math.min(amount, roomOnStack(stack, there)) : 0;
     if (there && onto > 0) {
@@ -143,12 +303,18 @@ export class Belongings {
     }
     const whole = amount === stack.count;
     // Part of a stack cannot overlap the part that stays behind.
-    if (!store.isFree(stack.kind, spot, whole ? stack : undefined)) return 'noRoom';
+    if (!store.isFree(stack.kind, spot, whole ? stack : undefined)) {
+      const swapped = wanted === stack.count ? this.exchange(stack, place, store, spot) : 'noRoom';
+      return swapped === true ? stack.count : swapped;
+    }
+    const back = this.stuck(place, to);
+    if (back) return back;
     const { x, y, turned } = spot;
     if (whole) {
       this.detach(stack, place);
       Object.assign(stack, { x, y, turned });
       store.stacks.push(stack);
+      this.open(to);
     } else {
       stack.count -= amount;
       store.stacks.push({ ...stack, uid: this.nextUid++, count: amount, x, y, turned });
@@ -183,8 +349,48 @@ export class Belongings {
     return moved || refusal;
   }
 
-  /** Picks something up into the backpack, or the pockets. */
-  take(uid: number): number | Refusal { return this.send(uid, this.carried); }
+  /** Picks something up into the backpack, another bag, or the pockets. */
+  take(uid: number): number | Refusal { return this.send(uid, this.bags); }
+
+  /** Takes everything out of a container that fits and can be carried. Heavy things last, so that they do not keep out the rest. */
+  takeAll(from: string): { taken: number; left: number; refusal: Refusal | null } {
+    let taken = 0, refusal: Refusal | null = null;
+    const all = [...this.store(from).stacks].sort((a, b) => weightOf(a) - weightOf(b));
+    for (const { uid, count } of all) {
+      const result = this.take(uid);
+      if (typeof result === 'number') { taken += result; if (result < count) refusal = 'tooHeavy'; } else refusal = result;
+    }
+    return { taken, left: this.store(from).stacks.length, refusal };
+  }
+
+  /** Puts something on, from wherever it is. What was worn there goes to where this came from, or into a bag. */
+  wear(uid: number): number | Refusal {
+    const found = this.find(uid), slot = found && infoOf(found.stack).worn;
+    if (!found || !slot) return 'wrongPlace';
+    const to = wearing(slot), spot = { x: 0, y: 0, turned: false };
+    const direct = this.place(uid, to, spot);
+    if (typeof direct === 'number' || !this.wears(slot) || direct === 'tooHeavy') return direct;
+    // It does not fit where the new one was: into any bag, then once more.
+    const old = this.wears(slot)!;
+    if (this.stuck(to, '')) return 'notEmpty';
+    const away = this.send(old.uid, this.bags.filter((bag) => bag.id !== BAGS[slot]));
+    return typeof away === 'number' ? this.place(uid, to, spot) : away;
+  }
+
+  /** Takes off what is worn, or a tool off the belt. */
+  takeOff(uid: number): number | Refusal {
+    const found = this.find(uid);
+    if (!found) return 'noRoom';
+    const slot = slotOf(found.place), back = this.stuck(found.place, '');
+    return back ?? this.send(uid, this.bags.filter((bag) => !slot || bag.id !== BAGS[slot]));
+  }
+
+  /** Hangs a tool on the first free place of the belt. */
+  sling(uid: number): number | Refusal {
+    const found = this.find(uid);
+    if (!found || !infoOf(found.stack).tool) return 'wrongPlace';
+    return found.place === this.belt.id ? 1 : this.send(uid, [this.belt]);
+  }
 
   /** Separates one item from its stack, in the same store. */
   split(uid: number): number | Refusal {
@@ -196,7 +402,7 @@ export class Belongings {
 
   drop(uid: number, at: Vec3, turn: number): boolean {
     const found = this.find(uid);
-    if (!found) return false;
+    if (!found || this.stuck(found.place, GROUND)) return false;
     this.detach(found.stack, found.place);
     Object.assign(found.stack, { x: 0, y: 0, turned: false });
     this.loose.set(uid, { stack: found.stack, at, turn });
@@ -208,7 +414,7 @@ export class Belongings {
   /** How many can be lifted before the player carries too much. Moving within what is carried is always possible. */
   private liftable(stack: Stack, from: string, to: string): number {
     if (!this.isCarried(to) || this.isCarried(from)) return stack.count;
-    return Math.min(stack.count, Math.floor((CARRY.most - this.weight + 1e-9) / weightOf(stack, 1)));
+    return Math.min(stack.count, Math.floor((this.most - this.weight + 1e-9) / weightOf(stack, 1)));
   }
 
   /** True while somebody else takes things, which the player does not hear. */
@@ -293,7 +499,7 @@ export class Belongings {
       const { drink, portions = 0, empty, weight } = infoOf(stack);
       if (!drink || empty === undefined) continue;
       const each = (weight - empty) / portions;
-      const add = Math.min(portions - stack.left!, Math.floor((CARRY.most - this.weight + 1e-9) / each));
+      const add = Math.min(portions - stack.left!, Math.floor((this.most - this.weight + 1e-9) / each));
       if (add < 1) continue;
       stack.left! += add;
       ml += add * drink.ml;
@@ -320,21 +526,21 @@ export class Belongings {
 
   save(): BelongingsState {
     return {
-      nextUid: this.nextUid, unpowered: this.unpowered, pack: this.pack !== null,
+      nextUid: this.nextUid, unpowered: this.unpowered, held: this.heldPlace,
       stores: Object.fromEntries([...this.stores.values()].filter((s) => s.stacks.length).map((s) => [s.id, s.stacks.map((one) => ({ ...one }))])),
       loose: [...this.loose.values()].map(({ stack, at, turn }) => ({ stack: { ...stack }, at, turn })),
     };
   }
 
   /** Fills an empty world from a save. Anything that does not fit the rules is refused as damaged. */
-  restore({ nextUid, unpowered, pack, stores, loose }: BelongingsState): void {
-    if (pack) this.wearPack();
+  restore({ nextUid, unpowered, held, stores, loose }: BelongingsState): void {
     const seen = new Set<number>();
     const claim = ({ uid, kind }: Stack) => {
       if (seen.has(uid) || uid >= nextUid) throw new SaveError('damaged', `Item ${uid} (${kind}) is there twice`);
       seen.add(uid);
     };
-    for (const [id, stacks] of Object.entries(stores)) {
+    // What is worn first: it brings the bags with it.
+    for (const [id, stacks] of Object.entries(stores).sort(([a], [b]) => Number(b.startsWith('wear-')) - Number(a.startsWith('wear-')))) {
       const store = this.stores.get(id);
       if (!store) throw new SaveError('damaged', `No place called ${id}`);
       for (const stack of stacks) {
@@ -342,20 +548,25 @@ export class Belongings {
         if (!store.isFree(stack.kind, stack)) throw new SaveError('damaged', `${stack.kind} does not fit in ${id}`);
         store.stacks.push({ ...stack });
       }
+      this.open(id);
     }
     for (const { stack, at, turn } of loose) { claim(stack); this.loose.set(stack.uid, { stack: { ...stack }, at, turn }); }
     this.nextUid = nextUid;
     this.unpowered = unpowered;
+    this.held = held;
     for (const id of [...this.stores.keys(), GROUND]) this.tell(id);
   }
 
-  /** Everything carried goes into this store: the backpack's grid first, the pockets below it. The backpack comes off. */
+  /** Everything carried and worn goes into this store, the large things first. Its height follows. */
   layDown(to: Store): void {
-    const { pack, pockets } = this;
-    const below = CARRY.pack[1];
-    for (const [from, down] of [[pack, 0], [pockets, below]] as const) for (const stack of from?.stacks.splice(0) ?? []) to.stacks.push(Object.assign(stack, { y: stack.y + down }));
-    if (pack) this.stores.delete(pack.id);
-    this.pack = null;
+    const all = this.carried.flatMap((store) => store.stacks.splice(0));
+    for (const slot of WEAR_SLOTS) this.open(wearing(slot));
+    this.held = null;
+    const cells = ({ kind }: Stack) => ITEMS[kind].size[0] * ITEMS[kind].size[1];
+    Object.assign(to, { width: BODY.width, height: BODY.rows, shelfRows: BODY.rows });
+    for (const stack of all.sort((a, b) => cells(b) - cells(a))) to.stacks.push(Object.assign(stack, to.findFree(stack.kind)!));
+    const used = Math.max(BODY.least, ...to.stacks.map((stack) => stack.y + sizeOf(stack.kind, stack.turned)[1]));
+    Object.assign(to, { height: used, shelfRows: used });
     this.tell(null);
   }
 
@@ -372,6 +583,7 @@ export class Belongings {
     else {
       const { stacks } = this.store(place);
       stacks.splice(stacks.indexOf(stack), 1);
+      this.open(place);
     }
   }
 

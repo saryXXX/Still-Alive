@@ -37,6 +37,12 @@ export const KINDS = {
     touch: { pads: [1, 1, 1, 1, 1], middles: [0.6, 0.6, 0.6, 0.6, 0.2], roots: [0.3, 0.3, 0.3, 0.3], palm: 0.4 },
     aims: [null, null, null, null, [-0.25 * r, 0.03, r, 0.012]], thumb: [0.35, 0.1, 0.1, 0.2, 0.3],
   })),
+  /** Handles of tools, closed in the whole hand. The thumb lies over the fingers. */
+  haft: kind([0.0095, 0.0135, 0.0165], (r) => ({
+    surface: (x, _y, z) => Math.hypot(x, z) - r, hand: around(r),
+    touch: { pads: [1, 1, 1, 1, 0.6], middles: [0.8, 0.8, 0.8, 0.8, 0.1], roots: [0.4, 0.4, 0.4, 0.4], palm: 0.5 },
+    aims: [null, null, null, null, [-0.6 * r, 0.026, r + 0.008, 0.02]], thumb: [0.4, 0.2, 0.2, 0.4, 0.5],
+  })),
   /** Cartons and packets, held by one side. */
   square: kind([0.024, 0.031, 0.037], (r) => ({
     surface: (x, y, z) => box(x, y, z, [-0.2, -0.2, -r], [r, 0.2, r], 0.004), hand: { fingers: [-0.45, 0.1, -0.88], palm: [-0.85, -0.05, 0.5], knuckle: [r + 0.016, 0.006, -r * 0.75] },

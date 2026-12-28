@@ -1,4 +1,5 @@
 import { PEOPLE as P } from '../balance/people';
+import { TRUST, type TrustReason } from '../balance/trust';
 import { en } from '../i18n/en';
 import type { ItemKind } from '../balance/items';
 import { seeded } from '../core/random';
@@ -46,6 +47,8 @@ export interface Surroundings {
   readonly ways: Ways;
   /** Feet of the player, or null while they are somewhere else. */
   readonly player: Vec3 | null;
+  /** They hold something that could hurt somebody. */
+  readonly armed: boolean;
   /** How far one can see now. */
   readonly sight: number;
   sees(from: Vec3, to: Vec3): boolean;
@@ -96,6 +99,30 @@ export class Person extends Interactable {
   /** What the player would give, if anything. */
   offer: ItemKind | null = null;
   give: (person: Person) => boolean = () => false;
+  /** What they think of the player, -100 to 100. Whoever knows everybody keeps it up to date. */
+  trust = 0;
+  /** The player did something that they mind. */
+  minds: (why: TrustReason) => void = () => {};
+  /** What they share with somebody they trust, and what it was. */
+  shares: () => ItemKind | null = () => null;
+  private readonly minded = new Map<TrustReason, number>();
+  private lived = 0;
+  /** Seconds since the player last gave them a reason to think differently. */
+  sinceChange = 99;
+
+  /** Told once somebody trusts the player. Until then they are a stranger. */
+  get known(): string | null { const { names } = en.people, all = names[this.traits.voice]; return this.trust >= TRUST.friendly ? all[this.traits.look % all.length]! : null; }
+  override get label(): string { return this.known ?? super.label; }
+
+  /** The same thing only counts once in a while. */
+  mind(why: TrustReason): void {
+    if (this.lived - (this.minded.get(why) ?? -99) < 40) return;
+    this.minded.set(why, this.lived);
+    this.minds(why);
+  }
+
+  /** How they behave now: whoever distrusts the player keeps away, and whoever likes them does not. */
+  get mood(): Mood { const { mood } = this.traits; return this.trust <= TRUST.avoids ? 'wary' : mood === 'wary' && this.trust >= TRUST.friendly ? 'lost' : mood; }
 
   constructor(seed: number, state: PersonState) {
     super(`person-${state.id}`, 'stranger');
@@ -107,7 +134,7 @@ export class Person extends Interactable {
 
   get waiting(): boolean { return this.life.doing === 'ask' && !this.life.given && this.speed < 0.1; }
   /** Still needs something. What the player did not have at first can be given later as well, whatever they are doing by then. */
-  get needy(): boolean { return this.traits.mood === 'asks' && !this.life.given; }
+  get needy(): boolean { return this.mood === 'asks' && !this.life.given; }
   override get touch(): Touch | null { return null; }
   get verb(): string { return this.needy && this.offer ? en.people.give[this.traits.wish] : en.verbs.talkTo; }
   use(): UseResult {
@@ -121,7 +148,9 @@ export class Person extends Interactable {
       return { say: en.people.nothing[traits.wish] };
     }
     if (this.saying) return null;
-    this.say(life.given ? 'thanks' : traits.mood === 'wary' ? 'back' : traits.weak > 0.5 ? 'fine' : life.id % 2 ? 'sister' : 'buses');
+    const present = this.trust >= TRUST.shares ? this.shares() : null;
+    if (present) { this.say(life.given ? 'thanks' : 'fine'); return { say: en.people.present(this.label, en.items[present].name) }; }
+    this.say(life.given ? 'thanks' : this.mood === 'wary' ? 'back' : traits.weak > 0.5 ? 'fine' : life.id % 2 ? 'sister' : 'buses');
     this.quiet = 25;
     return null;
   }
@@ -140,6 +169,8 @@ export class Person extends Interactable {
   live(seconds: number, world: Surroundings): void {
     const { life: s, traits } = this;
     this.sinceCough += seconds;
+    this.sinceChange += seconds;
+    this.lived += seconds;
     this.quiet -= seconds;
     s.asked -= seconds;
     this.talk(seconds, world);
@@ -170,7 +201,7 @@ export class Person extends Interactable {
   }
 
   private notice(world: Surroundings): void {
-    const { life: s, traits } = this, { player } = world;
+    const { life: s, traits, mood } = this, { player } = world;
     this.looking = false;
     if (!player || floorOf(flat(player)) !== this.on || Math.abs(player[1] - s.at[1]) > 1.5) return;
     const far = apart(flat(player), this.spot);
@@ -179,15 +210,23 @@ export class Person extends Interactable {
     const aside = Math.abs(Math.atan2(Math.sin(yawTo(s.at, player) - s.yaw), Math.cos(yawTo(s.at, player) - s.yaw)));
     if (aside > 1.4 && far > 3) return;
     if (!world.sees([s.at[0], s.at[1] + 1.5, s.at[2]], [player[0], player[1] + 1.4, player[2]])) return;
-    this.looking = far < (traits.mood === 'lost' ? 2.6 : P.wary);
+    this.looking = far < (mood === 'lost' ? 2.6 : P.wary);
+    if (world.armed && far < TRUST.near.armed) {
+      this.mind('armed');
+      if (this.quiet <= 0) { this.quiet = 16; this.say('back'); }
+      if (s.doing !== 'sit' && far < 3.4 && !this.way.length) { Object.assign(s, { doing: 'watch', left: 4 }); this.backOff(world, flat(player)); }
+      return;
+    }
     if (s.doing === 'ask' || s.doing === 'leave') return;
-    if (traits.mood === 'asks' && !s.given && s.asked <= 0) {
+    if (mood === 'asks' && !s.given && s.asked <= 0) {
       Object.assign(s, { doing: 'ask', left: P.waits + far / 0.8 });
       this.way = [];
       this.say(askFor(traits.wish));
-    } else if (traits.mood === 'wary' && far < P.wary && s.doing !== 'sit') {
+    } else if (mood === 'wary' && far < P.wary && s.doing !== 'sit') {
       if (far < P.tooClose) {
         if (this.quiet <= 0) { this.quiet = 22; this.say('back'); }
+        // They have said it, and somebody comes closer all the same.
+        else if (far < TRUST.near.crowded && this.quiet < 20) this.mind('crowded');
         if (!this.way.length || s.doing === 'watch') this.backOff(world, flat(player));
       } else if (s.doing !== 'watch' && this.quiet <= 0) { this.way = []; Object.assign(s, { doing: 'watch', left: 4 + world.random() * 4 }); this.quiet = 14; }
     }
@@ -207,6 +246,8 @@ export class Person extends Interactable {
   private plead(world: Surroundings): void {
     const { life: s } = this, { player } = world;
     if (s.given || s.left <= 0 || !player || floorOf(flat(player)) !== this.on) {
+      // They have seen that there was something to give.
+      if (!s.given && s.left <= 0 && this.offer && player && apart(flat(player), this.spot) < 4) this.mind('refused');
       if (!s.given && this.saying === null && player && apart(flat(player), this.spot) < 4) this.say('sorry');
       if (s.given && s.left > 0) return;
       if (this.saying && s.given) return;

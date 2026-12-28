@@ -1,0 +1,227 @@
+import { describe, expect, it } from 'vitest';
+import { CARRY, ITEMS, ITEM_KINDS, WEAR_SLOTS } from '../src/balance/items';
+import { choicesFor, createProfile, LEVELS } from '../src/balance/difficulty';
+import { Belongings, wearing } from '../src/inventory/Belongings';
+import { Store } from '../src/inventory/Store';
+import { readState, type RunState } from '../src/save/RunState';
+import { stockDistrict, stockGear, stockLuggage } from '../src/world/district/loot';
+import { supply } from '../src/world/apartment/supplies';
+import { Boot } from '../src/world/apartment/interactables';
+import { Run } from '../src/core/Run';
+import { createRoomLight, plainMaterials } from '../src/world/apartment/materials';
+import * as THREE from 'three';
+import { run, thing, wait } from './apartmentHelpers';
+
+const uidOf = (all: Belongings, kind: string) => [...all.all()].find((stack) => stack.kind === kind)!.uid;
+const kinds = (store: Store | null) => (store?.stacks ?? []).map(({ kind }) => kind).sort();
+function fresh(...inBox: (keyof typeof ITEMS)[]): Belongings {
+  const mine = new Belongings();
+  mine.addStore(new Store('box', 12, 12));
+  for (const kind of inBox) if (!mine.stock('box', kind)) throw new Error(kind);
+  return mine;
+}
+
+describe('wearing things', () => {
+  it('puts everything that can be worn in its own place, and only there', () => {
+    for (const kind of ITEM_KINDS) {
+      const { worn } = ITEMS[kind], mine = fresh(kind), uid = uidOf(mine, kind);
+      if (!worn) { expect(mine.wear(uid), kind).toBe('wrongPlace'); continue; }
+      const wrong = WEAR_SLOTS.find((slot) => slot !== worn)!;
+      expect(mine.place(uid, wearing(wrong), { x: 0, y: 0, turned: false }), kind).toBe('wrongPlace');
+      expect(mine.wear(uid), kind).toBe(1);
+      expect(mine.wears(worn)?.kind).toBe(kind);
+      expect(mine.takeOff(uid), kind).toBe(new Store('', ...CARRY.pockets).findFree(kind) ? 1 : 'noRoom');
+    }
+  });
+
+  it('changes one jacket for another in one go', () => {
+    const mine = fresh('raincoat', 'winterJacket');
+    mine.wear(uidOf(mine, 'raincoat'));
+    mine.wear(uidOf(mine, 'winterJacket'));
+    expect(mine.wears('body')!.kind).toBe('winterJacket');
+    expect(kinds(mine.store('box'))).toEqual(['raincoat']);
+  });
+
+  it('gives and takes room with a bag, which only comes off when it is empty', () => {
+    const mine = fresh('backpack', 'satchel', 'apple');
+    mine.wear(uidOf(mine, 'backpack')); mine.wear(uidOf(mine, 'satchel'));
+    expect(mine.bags.map(({ id, width, height }) => [id, width * height])).toEqual([['pack', 56], ['satchel', 15], ['pockets', 8]]);
+    const apple = uidOf(mine, 'apple'), pack = uidOf(mine, 'backpack');
+    mine.place(apple, 'pack', { x: 7, y: 6, turned: false });
+    expect(mine.takeOff(pack)).toBe('notEmpty');
+    expect(mine.place(pack, 'box', { x: 0, y: 0, turned: false })).toBe('notEmpty');
+    expect(mine.canPlace(pack, 'box', { x: 0, y: 0, turned: false })).toBe(false);
+    expect(mine.drop(pack, [0, 0, 0], 0)).toBe(false);
+    mine.place(apple, 'pockets', { x: 0, y: 0, turned: false });
+    // Never into itself.
+    expect(mine.place(pack, 'pack', { x: 0, y: 0, turned: false })).toBe('noRoom');
+    expect(mine.place(pack, 'box', { x: 0, y: 0, turned: false })).toBe(1);
+    expect(mine.pack).toBeNull();
+  });
+
+  it('keeps what is in the backpack when a larger one takes its place, and does not lose it to a smaller one', () => {
+    const mine = fresh('backpack', 'hikingPack', 'apple');
+    mine.wear(uidOf(mine, 'backpack'));
+    mine.place(uidOf(mine, 'apple'), 'pack', { x: 2, y: 3, turned: false });
+    expect(mine.wear(uidOf(mine, 'hikingPack'))).toBe(1);
+    expect([mine.pack!.width, mine.pack!.height, ...kinds(mine.pack)]).toEqual([9, 8, 'apple']);
+    expect(mine.comfortable).toBe(CARRY.comfortable + 4);
+    mine.place(uidOf(mine, 'apple'), 'pack', { x: 8, y: 7, turned: false });
+    expect(mine.wear(uidOf(mine, 'backpack'))).toBe('notEmpty');
+    expect(kinds(mine.pack)).toEqual(['apple']);
+    expect([...mine.all()].length).toBe(3);
+  });
+
+  it('warms, keeps the rain off and filters the air, but never all of it', () => {
+    const mine = fresh('winterJacket', 'respirator', 'goggles', 'woolHat', 'gloves');
+    expect([mine.warmth, mine.wetThrough, mine.airThrough, mine.climbing]).toEqual([0, 1, 1, 1]);
+    for (const { uid } of [...mine.store('box').stacks]) mine.wear(uid);
+    expect(mine.warmth).toBeCloseTo(8.5);
+    expect(mine.wetThrough).toBeCloseTo(0.65);
+    expect(mine.airThrough).toBeCloseTo(0.225);
+    expect(mine.climbing).toBeCloseTo(0.6);
+  });
+});
+
+describe('moving things', () => {
+  it('lets two things of the same size change places, also across containers and on their side', () => {
+    const mine = fresh('water', 'milk');
+    const water = uidOf(mine, 'water'), milk = uidOf(mine, 'milk');
+    mine.place(water, 'pockets', { x: 0, y: 0, turned: true });
+    const at = mine.find(milk)!.stack, spot = { x: at.x, y: at.y, turned: false };
+    expect(mine.canPlace(water, 'box', spot)).toBe(true);
+    // Asking changes nothing.
+    expect(mine.find(water)!.place).toBe('pockets');
+    expect(mine.place(water, 'box', spot)).toBe(1);
+    expect(mine.find(milk)).toMatchObject({ place: 'pockets', stack: { x: 0, y: 0, turned: true } });
+  });
+
+  it('refuses a change when the other thing would not fit, or would be too heavy, and leaves both alone', () => {
+    const mine = fresh('canister', 'apple');
+    const apple = uidOf(mine, 'apple'), canister = uidOf(mine, 'canister');
+    mine.place(apple, 'pockets', { x: 3, y: 1, turned: false });
+    const { x, y } = mine.find(canister)!.stack;
+    expect(mine.place(apple, 'box', { x, y, turned: false })).toBe('noRoom');
+    expect([mine.find(apple)!.place, mine.find(canister)!.place]).toEqual(['pockets', 'box']);
+  });
+
+  it('never loses or doubles anything, whatever is dragged wherever', () => {
+    const mine = fresh('backpack', 'hikingPack', 'satchel', 'utilityVest', 'toolBelt', 'torch', 'crowbar', 'knife', 'pan', 'apple', 'water', 'milk', 'mask', 'scarf', 'beans');
+    const ids = [...mine.all()].map(({ uid }) => uid).sort();
+    let dice = 7;
+    const roll = (n: number) => { dice = (dice * 48271) % 2147483647; return dice % n; };
+    for (let i = 0; i < 6000; i++) {
+      const before = JSON.stringify(mine.save().stores);
+      const uid = ids[roll(ids.length)]!, places = ['box', ...mine.carried.map(({ id }) => id)], to = places[roll(places.length)]!, act = roll(8);
+      const spot = { x: roll(9), y: roll(8), turned: roll(2) === 1 };
+      if (act === 0) mine.wear(uid); else if (act === 1) mine.takeOff(uid); else if (act === 2) mine.sling(uid); else if (act === 3) mine.take(uid);
+      else if (act === 4) mine.hold(roll(6)); else {
+        const can = mine.canPlace(uid, to, spot), did = mine.place(uid, to, spot);
+        expect(typeof did === 'number', `${mine.find(uid)!.stack.kind} to ${to} ${JSON.stringify(spot)} ${did}`).toBe(can);
+      }
+      expect([...mine.all()].map((stack) => stack.uid).sort(), `${act} ${uid} ${to} ${JSON.stringify(spot)} ${before}`).toEqual(ids);
+    }
+    // And all of it lies where a save would accept it.
+    const state = mine.save(), other = new Belongings();
+    other.addStore(new Store('box', 12, 12));
+    other.restore(structuredClone(state));
+    expect(other.save()).toEqual(state);
+  });
+
+  it('takes everything that fits at once, light things first, and says what stays', () => {
+    const mine = fresh('beans', 'apple', 'canister', 'winterJacket');
+    expect(mine.takeAll('box')).toEqual({ taken: 2, left: 2, refusal: 'noRoom' });
+    mine.wearPack();
+    expect(mine.takeAll('box')).toEqual({ taken: 2, left: 0, refusal: null });
+  });
+});
+
+describe('the belt', () => {
+  it('has three places for tools, and six with a tool belt', () => {
+    const mine = fresh('torch', 'crowbar', 'knife', 'pan', 'toolBelt', 'apple');
+    expect(mine.sling(uidOf(mine, 'apple'))).toBe('wrongPlace');
+    for (const kind of ['torch', 'crowbar', 'knife']) expect(mine.sling(uidOf(mine, kind))).toBe(1);
+    expect(mine.sling(uidOf(mine, 'pan'))).toBe('noRoom');
+    mine.wear(uidOf(mine, 'toolBelt'));
+    expect(mine.sling(uidOf(mine, 'pan'))).toBe(1);
+    expect(mine.takeOff(uidOf(mine, 'toolBelt'))).toBe('notEmpty');
+  });
+
+  it('brings a tool to hand and puts it back with the same key', () => {
+    const mine = fresh('torch', 'crowbar');
+    mine.sling(uidOf(mine, 'torch')); mine.sling(uidOf(mine, 'crowbar'));
+    expect(mine.hold(1)?.kind).toBe('crowbar');
+    expect(mine.hold(1)).toBeNull();
+    expect(mine.hold(2)).toBeNull();
+    expect([mine.holdNext(1)?.kind, mine.holdNext(1)?.kind, mine.holdNext(1)?.kind, mine.holdNext(-1)?.kind]).toEqual(['torch', 'crowbar', undefined, 'crowbar']);
+    mine.takeOff(uidOf(mine, 'crowbar'));
+    expect(mine.inHand).toBeNull();
+  });
+
+  it('burns the batteries of the torch only in the hand, until new ones are put in', () => {
+    const mine = fresh('torch', 'batteries');
+    const torch = uidOf(mine, 'torch');
+    mine.sling(torch);
+    mine.burn(10);
+    expect(mine.find(torch)!.stack.left).toBe(720);
+    expect(mine.torchFor(uidOf(mine, 'batteries'))).toBeNull();
+    mine.hold(0);
+    mine.burn(800);
+    expect(mine.light).toBe(0);
+    expect(mine.reload(uidOf(mine, 'batteries'))).toBe(true);
+    expect([mine.light, [...mine.all()].length]).toEqual([720, 1]);
+  });
+});
+
+describe('in the city', () => {
+  it('finds room for every piece of gear on every level', () => {
+    for (const level of LEVELS) {
+      const profile = createProfile(choicesFor(level)), mine = new Run(profile, plainMaterials(), createRoomLight(new THREE.Vector3()), 3);
+      const all = [...mine.belongings.all()].map(({ kind }) => kind);
+      for (const kind of ['torch', 'winterJacket', 'crowbar', 'mask', 'hikingPack', 'respirator', 'raincoat', 'pouch'] as const) expect(all, `${level} ${kind}`).toContain(kind);
+      mine.dispose();
+    }
+    void [supply, stockDistrict, stockLuggage, stockGear];
+  });
+
+  it('opens the locked boot and the door of 9B only with a crowbar in the hand', () => {
+    const boot = run.thing('boot-estate') as Boot, door = run.district.stairs.teoDoor, { belongings } = run;
+    boot.use();
+    expect([boot.state, boot.storage]).toEqual([0, null]);
+    belongings.stock('belt', 'crowbar');
+    boot.use();
+    expect(boot.state).toBe(0);
+    belongings.hold(0);
+    boot.use();
+    expect([boot.state, boot.storage]).toEqual([1, 'boot-estate']);
+    door.use(run.player);
+    expect(door.open).toBe(true);
+    const saved = readState(JSON.parse(JSON.stringify(run.save({ yaw: 0, pitch: 0, crouch: false }))));
+    expect([saved.things['letterbox-9a'], saved.things['boot-estate'], saved.belongings.held]).toEqual([3, 1, 0]);
+  });
+
+  it('keeps the body warmer and drier in a jacket, and lets in less through a mask', () => {
+    const { belongings } = run;
+    belongings.stock(wearing('body'), 'winterJacket'); belongings.stock(wearing('face'), 'mask');
+    wait(0.2);
+    expect(run.needs.dressed).toEqual({ warm: 6, wet: 0.65 });
+    expect(belongings.airThrough).toBeCloseTo(0.6);
+  });
+
+  it('brings a game from before there were clothes up to date', () => {
+    thing('backpack').use(run.player);
+    run.belongings.stock('pack', 'apple');
+    const now = JSON.parse(JSON.stringify(run.save({ yaw: 0, pitch: 0, crouch: false }))) as RunState & Record<string, any>;
+    const { 'wear-back': _, ...stores } = now.belongings.stores;
+    const { held, ...belongings } = now.belongings, { known, standing, ...people } = now.people as any, { gear, ...rest } = now;
+    for (const [id, stacks] of Object.entries(stores)) stores[id] = stacks.filter(({ kind }) => !(ITEMS[kind].worn || kind === 'torch' || kind === 'crowbar'));
+    stores['body-1'] = [{ uid: belongings.nextUid, kind: 'beans', count: 1, x: 5, y: 8, turned: false }];
+    const old = { ...rest, version: 8, people, belongings: { ...belongings, nextUid: belongings.nextUid + 1, stores, pack: true }, bodies: [{ id: 'body-1', at: [3, 0, 3], turn: 0, pack: true }] };
+    const again = Run.from(old, plainMaterials(), createRoomLight(new THREE.Vector3()));
+    expect(kinds(again.belongings.pack)).toContain('apple');
+    expect(again.belongings.wears('back')!.kind).toBe('backpack');
+    expect(kinds(again.belongings.store('body-1'))).toEqual(['backpack', 'beans']);
+    expect([...again.belongings.all()].some(({ kind }) => kind === 'crowbar')).toBe(true);
+    again.dispose();
+  });
+});

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { download, unzip } from '../../core/download';
 import { emptyShape, reader } from '../apartment/models';
 import data from './cars.json';
+import tops from './car-tops.json';
 import { placeLit, type PlaceLight } from './light';
 
 export type CarName = keyof typeof data.cars;
@@ -15,6 +16,9 @@ export const CARS = Object.fromEntries(Object.entries(INFO).map(([name, { min, m
   // Mirrors stick out, but nobody gets stuck on them.
   width: Math.min(max[0]! - min[0]!, 1.86), height: max[1]!, length: max[2]! - min[2]!, middle: (max[2]! + min[2]!) / 2,
 }])) as Record<CarName, { width: number; height: number; length: number; middle: number }>;
+
+/** Where feet stand on a car: pieces along its length from, to and height, measured from its shape. Bonnet, windscreen, roof and boot. */
+export const CAR_TOPS: Record<CarName | 'covered-car', readonly (readonly number[])[]> = tops;
 
 /** Shapes near and far. They stand empty until their file has arrived, and every run uses the same ones. */
 const shapes = Object.fromEntries(Object.entries(INFO).map(([name, { levels }]) => [name, levels.map(() => ({ paint: emptyShape(), trim: emptyShape(), glass: emptyShape(), lens: emptyShape() }))])) as Record<CarName, Record<Part, THREE.BufferGeometry>[]>;
@@ -92,7 +96,8 @@ export function makeCar(name: CarName, { colour, flat = [] }: CarOptions, materi
       mesh.userData.shared = true;
       shape.add(mesh);
     }
-    car.addLevel(shape, i * 15);
+    // Far enough for the change to go unseen, and never back and forth on the border.
+    car.addLevel(shape, i * 21, i * 0.1);
   });
   // A flat tyre lets its corner down, and the car leans over it.
   const down = 0.055, { wheels } = INFO[name], long = Math.abs(wheels[0]![2]! - wheels.at(-1)![2]!) || 2.6, wide = 1.5;

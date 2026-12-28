@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { TORCH, TORCH_LIGHT } from '../torch';
 import { fetchPeople, pictures } from '../../people/bodies';
 import { fetchCars } from '../district/cars';
 import { BOUNCED, Bounce, loadBounce, type BounceUniforms } from '../bounce';
@@ -139,14 +140,14 @@ export function lit<T extends THREE.MeshStandardMaterial>(material: T, light: An
   material.shadowSide = material.side === THREE.DoubleSide ? THREE.DoubleSide : THREE.FrontSide;
   material.onBeforeCompile = (shader) => {
     const { bounce: _, ...uniforms } = light;
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, TORCH);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vApartment;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvApartment = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${LIGHT_FUNCTIONS}`)
+      .replace('#include <common>', `#include <common>\n${LIGHT_FUNCTIONS}\n${TORCH_LIGHT}`)
       .replace('#include <lights_fragment_begin>', `${LIGHTS}
-        irradiance += roomLight(inverseTransformDirection(geometryNormal, viewMatrix));
+        irradiance += roomLight(inverseTransformDirection(geometryNormal, viewMatrix)) + torch(vApartment, inverseTransformDirection(geometryNormal, viewMatrix));
         radiance += roomReflection(inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix), material.roughness);`);
   };
   material.customProgramCacheKey = () => 'apartment';

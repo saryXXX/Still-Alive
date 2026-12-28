@@ -4,8 +4,9 @@ import { LAYER, type Vec3 } from '../../physics/Physics';
 import type { DayLight } from '../dayLight';
 import { CASTS } from '../sun';
 import type { Colour } from '../apartment/Builder';
-import { Reply, type Shelving } from '../apartment/interactables';
-import { CARS, carMaterials, makeCar, type CarName, type CarOptions } from './cars';
+import { Boot, Reply, type Interactable } from '../apartment/interactables';
+import { Store } from '../../inventory/Store';
+import { CARS, CAR_TOPS, carMaterials, makeCar, type CarName, type CarOptions } from './cars';
 import { CORNER, FRONT, GROCERY, HOME, KERB, PHARMACY, STAIRS, STREET, WEST_HOUSE } from './layout';
 import { createPlaceLight } from './light';
 import { FrontBuilder, type FrontLook } from './fronts';
@@ -20,6 +21,7 @@ const PLASTER = '#a79d8a', STONE = '#7f786b';
 /** The block below the windows: one street, the mouth of the avenue, and barriers all around. */
 export class Street extends DistrictPlace {
   private readonly lantern = this.shining('#ffd6a0', 6);
+  private readonly near: THREE.LOD[] = [];
 
   constructor(parts: PlaceParts) {
     super(parts, createPlaceLight([STREET.west - 9, KERB, STREET.north - 9], [STREET.east + 9, 40, FRONT], { outdoor: true }), [0, 0, 0]);
@@ -110,7 +112,7 @@ export class Street extends DistrictPlace {
     // Neighbours on both sides, closed.
     const row = (x0: number, x1: number, kinds: readonly Front['kind'][]): Front[] => kinds.map((kind, i) => ({ from: x0 + ((x1 - x0) * i) / kinds.length, to: x0 + ((x1 - x0) * (i + 1)) / kinds.length, kind }));
     this.shops(FRONT, -1, row(-31, -14.05, ['window', 'wall', 'door-painted', 'window', 'wall', 'window-painted', 'door']), '#947f78', 'brick');
-    this.shops(FRONT, -1, row(13.1, 32, ['wall', 'door', 'window', 'wall', 'window-painted', 'door-painted', 'wall']), '#b8b09c', 'concrete');
+    this.shops(FRONT, -1, row(13, 32, ['wall', 'door', 'window', 'wall', 'window-painted', 'door-painted', 'wall']), '#b8b09c', 'concrete');
     this.shops(CORNER.front, 1, [
       { from: CORNER.x[0], to: 13.2, kind: 'wall' }, { from: 13.2, to: 15.8, kind: 'open' }, { from: 15.8, to: p0, kind: 'wall' }, { from: p0, to: p1, kind: 'open' }, { from: p1, to: 18.2, kind: 'wall' }, { from: 18.2, to: 20.9, kind: 'open' }, { from: 20.9, to: 21.6, kind: 'wall' },
       { from: 21.6, to: 24.6, kind: 'window-painted' }, { from: 24.6, to: 26.6, kind: 'door' }, { from: 26.6, to: CORNER.x[1], kind: 'window' },
@@ -227,17 +229,25 @@ export class Street extends DistrictPlace {
     ] as const) { this.luggage(id, name, at, turn, scale); if (id !== 'luggage-4') b.solid(...b.boxOf(name, at, turn, scale)); }
   }
 
+  /** Chooses how finely each car is drawn, the same for every step of one picture. */
+  look(eyes: THREE.Camera): void { for (const car of this.near) car.update(eyes); }
+
   private cars(): void {
     const { b } = this, materials = carMaterials(this.light);
     const park = (name: CarName, at: Vec3, turn: number, options: CarOptions, id?: string) => {
       const { width, height, length } = CARS[name], group = makeCar(name, options, materials);
       group.position.set(...at); group.rotation.y = turn; b.root.add(group);
-      const owner: { thing?: Shelving } = {};
-      if (id) owner.thing = this.container(id, 'car', [at[0], 0.9, at[2]], 6, 3);
-      b.block(at, [width, height, length], turn, id ? owner : undefined);
+      group.traverse((one) => { if (one instanceof THREE.LOD) { one.autoUpdate = false; this.near.push(one); } });
+      const owner: { thing?: Interactable } = {};
+      if (id?.startsWith('boot-')) {
+        owner.thing = this.add(new Boot(id));
+        owner.thing.at = [at[0], 0.9, at[2]];
+        this.belongings.addStore(new Store(id, 7, 5));
+      } else if (id) owner.thing = this.container(id, 'car', [at[0], 0.9, at[2]], 6, 3);
+      b.block(at, [width, height, length], turn, id ? owner : undefined, CAR_TOPS[name]);
     };
     const S = Math.PI / 2;
-    park('estate', [-14.2, 0, -5.9], S + 0.03, { colour: '#6a2c22' });
+    park('estate', [-14.2, 0, -5.9], S + 0.03, { colour: '#6a2c22' }, 'boot-estate');
     park('hatch', [-6.9, 0, -6.6], S - 0.16, { colour: '#a3aaa4', flat: [1] }, 'car-hatch');
     park('van', [6.2, 0, -7.4], -S + 0.24, { colour: '#c9c6ba', flat: [0, 3] }, 'car-van');
     park('saloon', [-3.4, 0, -16.6], 2.35, { colour: '#2f4450' }, 'car-saloon');
@@ -245,7 +255,7 @@ export class Street extends DistrictPlace {
     park('limousine', [15.6, 0, -22.7], -S - 0.04, { colour: '#1f2223', flat: [2] });
     park('coupe', [5.6, 0, -27.8], 0.12, { colour: '#8d887a' });
     park('hatch', [-8.6, 0, -34.4], 3.3, { colour: '#41515b' }); park('van', [27, 0, -12], S + 0.4, { colour: '#59664f' }); park('coupe', [-25.6, 0, -10.4], S - 0.3, { colour: '#77675a' });
-    for (const [x, z, turn] of [[17.4, -6.0, S], [-16.6, -22.9, S + 0.05]] as const) { b.model('covered-car', [x, 0, z], turn, { touch: false }); b.block([x, 0, z], [1.78, 1.4, 4.36], turn); }
+    for (const [x, z, turn] of [[17.4, -6.0, S], [-16.6, -22.9, S + 0.05]] as const) { b.model('covered-car', [x, 0, z], turn, { touch: false }); b.block([x, 0, z], [1.78, 1.4, 4.36], turn, undefined, CAR_TOPS['covered-car']); }
   }
 
   /** Everything solid that stands in the street throws a shadow. */

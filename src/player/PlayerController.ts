@@ -11,6 +11,8 @@ export interface MoveInput {
   crouch: boolean;
   /** Held down. Every press is one jump. */
   jump?: boolean;
+  /** How strong the legs are now, 0 to 1. */
+  spring?: number;
 }
 
 export const NO_INPUT: MoveInput = { side: 0, forward: 0, run: false, crouch: false };
@@ -39,6 +41,12 @@ export class PlayerController {
   private bent = 0;
   /** Whether steps are climbed now. Not from a jump until there is a real floor below again: from an edge, nobody climbs or jumps on. */
   private steps = true;
+  /** Pulling themselves up onto something. The hands need to know how far that is, 0 to 1. */
+  climbing: { readonly from: Vec3; readonly to: Vec3; readonly seconds: number; time: number } | null = null;
+  /** Metres that were climbed when the feet are up there, only in that moment. */
+  climbed = 0;
+  /** Height of the last floor. A jump does not make the arms any longer. */
+  private ground = 0;
   private wantsJump = 0;
   private jumpHeld = false;
   /** Seconds since the feet were on the ground. */
@@ -71,6 +79,8 @@ export class PlayerController {
 
   /** `yaw` is the direction faced, in radians. 0 looks toward negative Z. `pace` slows a loaded player. */
   update(input: MoveInput, yaw: number, seconds: number, pace = 1): void {
+    this.climbed = 0;
+    if (this.climbing) return this.pull(seconds);
     this.setCrouch(input.crouch);
     const length = Math.max(1, Math.hypot(input.side, input.forward));
     const side = input.side / length;
@@ -83,7 +93,9 @@ export class PlayerController {
     own.side += (side * top - own.side) * blend;
     own.forward += (forward * top - own.forward) * blend;
     this.falling = Math.max(this.falling - 9.81 * seconds, -25);
-    this.leap(input.jump ?? false, seconds);
+    if (this.grounded) this.ground = this.position.y;
+    if (input.jump && !this.crouching && (this.airborne ? forward > 0.1 : !this.jumpHeld || this.wantsJump > 0) && this.reachUp(yaw, pace)) return;
+    this.leap(input.jump ?? false, seconds, input.spring ?? 1);
 
     const x = own.side * Math.cos(yaw) - own.forward * Math.sin(yaw), z = -own.side * Math.sin(yaw) - own.forward * Math.cos(yaw);
     // Someone who stands still stays where they are, also on a slope, down which the weight would push them bit by bit.
@@ -111,7 +123,57 @@ export class PlayerController {
     this.eyeHeight += (eye - this.eyeHeight) * (1 - Math.exp(-(this.rising ? 2.2 : 11) * seconds));
   }
 
-  private leap(pressed: boolean, seconds: number): void {
+  /** Looks for an edge in front with room to stand on it, and begins to climb. */
+  private reachUp(yaw: number, pace: number): boolean {
+    const { least, most, reach, depths, seconds } = M.climb, { physics, position: { x, y, z }, ground } = this;
+    const way = [-Math.sin(yaw), -Math.cos(yaw)] as const, top = Math.min(y, ground) + most;
+    // The nearest upright thing at any height between the knees and the chest.
+    let near = Infinity;
+    for (let high = least - 0.06; high < most; high += 0.2) near = Math.min(near, physics.wallAhead([x, y + high, z], [way[0], 0, way[1]], M.radius + reach) ?? Infinity);
+    if (near === Infinity) return false;
+    for (const depth of depths) {
+      const far = near + depth, X = x + way[0] * far, Z = z + way[1] * far, floor = physics.floorBelow([X, top + 0.02, Z], most - least);
+      if (floor === null || floor - y < least) continue;
+      const high = floor + SKIN, rise = high - y;
+      // Up first, then over the edge: nothing may be in the way of the body on either part.
+      const free = [[x, y + rise / 2, z], [x, high, z], [(x + X) / 2, high, (z + Z) / 2], [X, high, Z]].every((at) => this.fits(at as unknown as Vec3));
+      if (!free) continue;
+      this.climbing = { from: [x, y, z], to: [X, high, Z], seconds: (seconds.base + seconds.perMetre * rise) / Math.min(1, Math.max(0.55, pace)), time: 0 };
+      this.wantsJump = 0;
+      this.jumpHeld = true;
+      this.airborne = this.leapt = false;
+      this.landed = 0;
+      return true;
+    }
+    return false;
+  }
+
+  private pull(seconds: number): void {
+    const climb = this.climbing!, { from, to } = climb;
+    climb.time += seconds / climb.seconds;
+    const t = Math.min(1, climb.time), ease = (v: number) => { const c = Math.min(1, Math.max(0, v)); return c * c * (3 - 2 * c); };
+    const up = ease(t / 0.78), over = ease((t - 0.42) / 0.58), before = { ...this.position };
+    Object.assign(this.position, { x: from[0] + (to[0] - from[0]) * over, y: from[1] + (to[1] - from[1]) * up, z: from[2] + (to[2] - from[2]) * over });
+    this.place();
+    this.moving.x = (this.position.x - before.x) / seconds;
+    this.moving.z = (this.position.z - before.z) / seconds;
+    this.speed = 0;
+    this.running = this.leapt = false;
+    this.landed = 0;
+    // Knees first: the eyes stay low until the feet are under the body.
+    const eye = M.standHeight - M.eyeDrop - 0.42 * Math.sin(Math.PI * Math.min(1, t * 1.05)) ** 2;
+    this.eyeHeight += (eye - this.eyeHeight) * (1 - Math.exp(-14 * seconds));
+    if (t < 1) return;
+    this.climbing = null;
+    this.climbed = to[1] - from[1];
+    this.pace = { side: 0, forward: 0 };
+    this.falling = this.sinceFloor = this.settled = 0;
+    this.grounded = true;
+    this.ground = this.position.y;
+    this.useSteps(true);
+  }
+
+  private leap(pressed: boolean, seconds: number, spring: number): void {
     this.landed = 0;
     this.leapt = false;
     this.wantsJump = pressed && !this.jumpHeld ? M.jump.early : this.wantsJump - seconds;
@@ -121,7 +183,7 @@ export class PlayerController {
     this.airborne = this.leapt = true;
     this.grounded = false;
     this.settled = 0;
-    this.falling = Math.sqrt(2 * 9.81 * M.jump.height);
+    this.falling = Math.sqrt(2 * 9.81 * M.jump.height * spring);
     // In the air nobody climbs a step, and the ground does not pull the feet back.
     this.useSteps(false);
   }
@@ -159,6 +221,8 @@ export class PlayerController {
     this.grounded = false;
     this.settled = 0;
     this.airborne = this.leapt = false;
+    this.climbing = null;
+    this.ground = y;
     this.landed = this.bent = this.wantsJump = this.sinceFloor = 0;
     this.useSteps(true);
     this.crouching = crouch;
@@ -169,7 +233,7 @@ export class PlayerController {
   }
 
   /** Pushes the player sideways, for example by a swinging door. Walls still stop them. */
-  nudge(x: number, z: number): void { this.move(x, 0, z); }
+  nudge(x: number, z: number): void { if (!this.climbing) this.move(x, 0, z); }
 
   /** Goes up or down with the floor under the feet. The knees feel it stop. */
   carry(up: number): void { this.position.y += up; this.bent = 0.025; this.place(); }
@@ -236,8 +300,11 @@ export class PlayerController {
     return this.physics.floorBelow([x, y + 0.4, z], 0.4 + 2 * SKIN + M.radius * 0.3) !== null;
   }
 
-  private canStand(): boolean {
-    const centre = { x: this.position.x, y: this.position.y + M.standHeight / 2 + SKIN, z: this.position.z };
+  private canStand(): boolean { return this.fits([this.position.x, this.position.y, this.position.z]); }
+
+  /** Room for somebody standing with their feet there. */
+  private fits([x, y, z]: Vec3): boolean {
+    const centre = { x, y: y + M.standHeight / 2 + SKIN, z };
     const shape = new RAPIER.Capsule(this.halfHeight(M.standHeight), M.radius);
     return !this.physics.world.intersectionWithShape(centre, { x: 0, y: 0, z: 0, w: 1 }, shape, undefined, WALK_QUERY);
   }

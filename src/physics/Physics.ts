@@ -67,6 +67,12 @@ export class Physics {
     return hit && hit.timeOfImpact > 0.01 ? y - hit.timeOfImpact : null;
   }
 
+  /** Metres to the first upright thing that blocks walking, or null when the way is free or only a slope. */
+  wallAhead([x, y, z]: Vec3, [dx, dy, dz]: Vec3, far: number): number | null {
+    const hit = this.world.castRayAndGetNormal(new RAPIER.Ray({ x, y, z }, { x: dx, y: dy, z: dz }), far, true, undefined, WALK_QUERY);
+    return hit && Math.abs(hit.normal.y) < 0.5 ? hit.timeOfImpact : null;
+  }
+
   removeBox(collider: RAPIER.Collider): void {
     this.owners.delete(collider.handle);
     this.world.removeCollider(collider, false);

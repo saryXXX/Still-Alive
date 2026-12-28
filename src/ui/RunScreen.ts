@@ -1,9 +1,12 @@
 import type { Run } from '../core/Run';
+import { ITEMS, type ItemKind } from '../balance/items';
 import { en } from '../i18n/en';
 import type { NoteName } from '../world/apartment/interactables';
 import { isBuiltIn, LEVELS_OF_QUALITY, type QualityChoice, type QualityLevel } from '../core/quality';
 import { el, keycap, type Screen } from './dom';
 import { icon } from './icons';
+import { Person } from '../people/Person';
+import { trustLevel } from '../balance/trust';
 import { ConditionPanel } from './ConditionPanel';
 import { soundSliders } from './SoundPanel';
 import { moveKeys, storeSettings, type Settings } from './settings';
@@ -21,6 +24,12 @@ export class RunScreen implements Screen {
   private readonly hint = controls('hint');
   private readonly goal = el('p', { className: 'goal', role: 'status' });
   private readonly caption = el('p', { className: 'caption' });
+  /** What the person in view thinks of the player, or whoever has just changed their mind. */
+  private readonly trust = el('div', { className: 'trust', role: 'meter', ariaValueMin: '-100', ariaValueMax: '100', hidden: true }, el('span', {}), el('i', {}));
+  private shownTrust = '';
+  /** The tools on the belt, each with its key. */
+  private readonly belt = el('div', { className: 'belt-bar', hidden: true });
+  private shownBelt = '';
   private readonly breath = el('div', { className: 'breath', role: 'meter', ariaLabel: en.breath, ariaValueMin: '0', ariaValueMax: '100' });
   /** Sight fails from the edges inwards. */
   private readonly haze = el('div', { className: 'haze', ariaHidden: 'true' });
@@ -32,10 +41,10 @@ export class RunScreen implements Screen {
   private hintLeft = HINT_SECONDS;
   private shown = '';
 
-  constructor(private readonly run: Run, private readonly settings: Settings, onPause: () => void) {
+  constructor(private readonly run: Run, private readonly settings: Settings, onPause: () => void, private readonly picture: (kind: ItemKind) => string) {
     this.onEscape = onPause;
     this.condition = new ConditionPanel(run, () => this.toggleGauges());
-    this.element = el('main', { className: 'screen run-screen' }, this.haze, this.goal, this.dot, this.breath, this.prompt, this.message, this.caption,
+    this.element = el('main', { className: 'screen run-screen' }, this.haze, this.goal, this.dot, this.breath, this.prompt, this.trust, this.message, this.caption, this.belt,
       this.condition.element, this.hint);
   }
 
@@ -65,13 +74,15 @@ export class RunScreen implements Screen {
       this.haze.style.setProperty('--haze', String(haze));
     }
     this.refreshCondition();
+    this.refreshTrust();
+    this.refreshBelt();
     this.element.classList.toggle('free', !locked);
     const { call, story } = this.run, next = this.settings.goals ? story.goal : null, errand = this.settings.goals ? this.run.errand : null;
     const goal = call.phase === 'ringing' ? en.call.ringing : call.active ? en.call.talking : errand ? en.errands[errand] : next ? en.goals[next] : '';
     if (this.goal.textContent !== goal) this.goal.textContent = goal;
     const nadia = call.speaking;
     const someone = this.run.people.speaker;
-    const caption = nadia ? `${en.call.name}: ${nadia.text}` : call.active ? '' : someone ? `${en.people.names[someone.traits.voice]}: ${someone.speaking!.text}` : this.run.hearsTelevision ? this.run.apartment.tv.text ?? '' : '';
+    const caption = nadia ? `${en.call.name}: ${nadia.text}` : call.active ? '' : someone ? `${someone.known ?? en.people.voices[someone.traits.voice]}: ${someone.speaking!.text}` : this.run.hearsTelevision ? this.run.apartment.tv.text ?? '' : '';
     if (this.caption.textContent !== caption) this.caption.textContent = caption;
     const prompt = !locked ? en.clickToLook : focus ? `${focus.verb} ${focus.label}` : '';
     const more = !locked ? null : focus?.storage ? ['Tab', en.search] as const : this.run.canFill ? ['F', en.fill] as const : null;
@@ -85,6 +96,35 @@ export class RunScreen implements Screen {
       ...(prompt ? [el('span', {}, ...(locked ? [keycap('E')] : []), prompt)] : []),
       ...(more ? [el('span', {}, keycap(more[0]), more[1])] : []));
     this.dot.classList.toggle('active', locked && focus !== null);
+  }
+
+  private refreshBelt(): void {
+    const { belt, heldPlace, inHand } = this.run.belongings, charge = inHand && ITEMS[inHand.kind].shines ? Math.ceil(((inHand.left ?? 0) / ITEMS[inHand.kind].portions!) * 20) / 20 : null;
+    const key = `${belt.width} ${heldPlace} ${charge} ${belt.stacks.map(({ uid, x }) => `${uid}:${x}`).join()}`;
+    if (key === this.shownBelt) return;
+    this.shownBelt = key;
+    this.belt.hidden = !belt.stacks.length;
+    this.belt.replaceChildren(...Array.from({ length: belt.width }, (_, x) => {
+      const stack = belt.at(x, 0), place = el('div', { className: `belt-spot${heldPlace === x ? ' held' : ''}` }, keycap(String(x + 1)), stack ? el('img', { src: this.picture(stack.kind), alt: en.items[stack.kind].name }) : null);
+      if (heldPlace === x && charge !== null) { const bar = el('span', { className: 'portions' }); bar.style.setProperty('--left', String(charge)); place.append(bar); }
+      return place;
+    }));
+  }
+
+  private refreshTrust(): void {
+    const { focus, people } = this.run, person = focus instanceof Person ? focus : people.all.find((one) => one.sinceChange < 5) ?? null;
+    const value = person ? Math.round(person.trust) : 0, key = person ? `${person.life.id} ${value}` : '';
+    if (key === this.shownTrust) return;
+    const same = !!person && this.shownTrust.startsWith(`${person.life.id} `);
+    this.shownTrust = key;
+    this.trust.hidden = !person;
+    if (!person) return;
+    const level = trustLevel(value), name = en.people.levels[level];
+    Object.assign(this.trust, { ariaLabel: en.people.trust, ariaValueNow: String(value), ariaValueText: en.people.trustMeter(name, value) });
+    this.trust.dataset.level = level;
+    this.trust.firstChild!.textContent = `${person.known ? `${person.known}: ` : ''}${name}`;
+    this.trust.style.setProperty('--at', String(value / 100));
+    if (same) this.trust.animate([{ filter: 'brightness(1.8)' }, { filter: 'none' }], { duration: 700, easing: 'ease-out' });
   }
 
   private refreshCondition(): void {
@@ -109,8 +149,8 @@ export class RunScreen implements Screen {
 const keysOf = (text: string): (Node | string)[] => (text === en.mouse ? [text] : text.split(' ').map((part) => (/^[a-z]/.test(part) ? ` ${part}` : keycap(part))));
 
 function controls(className: string): HTMLElement {
-  const { move, look, use, run, crouch, jump, bag, phone, gauges, pause } = en.controlList;
-  const rows = [[moveKeys, move], [en.mouse, look], [`E ${en.orClick}`, use], ['Shift', run], ['C', crouch], [en.space, jump], ['Tab', bag], ['P', phone], ['H', gauges], ['Esc', pause]];
+  const { move, look, use, run, crouch, jump, bag, phone, gauges, belt, pause } = en.controlList;
+  const rows = [[moveKeys, move], [en.mouse, look], [`E ${en.orClick}`, use], ['Shift', run], ['C', crouch], [en.space, jump], ['Tab', bag], ['P', phone], ['H', gauges], ['1 2 3', belt], ['Esc', pause]];
   return el('dl', { className: `controls ${className}` }, ...rows.map(([key, text]) => el('div', {}, el('dt', {}, ...keysOf(key!)), el('dd', {}, text!))));
 }
 

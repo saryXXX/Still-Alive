@@ -2,7 +2,7 @@ import { TIME } from '../balance/time';
 import { createProfile, type DifficultyProfile } from '../balance/difficulty';
 import { MOVEMENT } from '../balance/movement';
 import { SLEEP, SUCCESSOR } from '../balance/needs';
-import { Belongings, type Meal, type MealRefusal } from '../inventory/Belongings';
+import { BODY, Belongings, type Meal, type MealRefusal } from '../inventory/Belongings';
 import { Physics, type Vec3 } from '../physics/Physics';
 import { Needs } from '../player/Needs';
 import { Illness, type Around } from '../player/Illness';
@@ -13,10 +13,11 @@ import { APARTMENT_ORIGIN, ARRIVAL, Apartment, START } from '../world/apartment/
 import { District } from '../world/district/District';
 import { districtAt } from '../world/district/layout';
 import { SHUT_IN_DOORS } from '../world/district/Stairwell';
-import { stockDistrict, stockLuggage, takenByOthers } from '../world/district/loot';
+import { stockDistrict, stockGear, stockLuggage, takenByOthers } from '../world/district/loot';
 import type { Passage, Place } from '../audio/hearing';
 import type { SoundName } from '../audio/synth';
-import { Bed, type Hinge, Openable, Tap, type Interactable, type UseResult } from '../world/apartment/interactables';
+import { ITEMS } from '../balance/items';
+import { Bed, Boot, type Hinge, Openable, Tap, type Interactable, type UseResult } from '../world/apartment/interactables';
 import type { Site } from '../world/apartment/Site';
 import type { Materials, RoomLight } from '../world/apartment/materials';
 import { supply } from '../world/apartment/supplies';
@@ -97,9 +98,12 @@ export class Run {
     this.apartment = new Apartment(this.physics, materials, light, this.belongings, (at) => (districtAt(at) ? null : at));
     this.district = new District(this.physics, materials, this.belongings);
     this.district.share(this.thing('front-door') as Hinge);
-    if (!saved) { supply(this.belongings, difficulty.values, seed); stockDistrict(this.belongings, difficulty.values, seed); stockLuggage(this.belongings, difficulty.values, seed); }
+    if (!saved) { supply(this.belongings, difficulty.values, seed); stockDistrict(this.belongings, difficulty.values, seed); stockLuggage(this.belongings, difficulty.values, seed); stockGear(this.belongings, difficulty.values, seed); }
     this.story = new Story(this.clock, this.bus, this.belongings);
     this.call = new Call(this.story, this.bus);
+    const pries = () => { const tool = this.belongings.inHand; return !!tool && !!ITEMS[tool.kind].pries; };
+    this.district.stairs.teoDoor.canPry = pries;
+    for (const site of this.district.sites) for (const thing of site.things) if (thing instanceof Boot) thing.canPry = pries;
     const noise = (name: SoundName, at: Vec3, seconds?: number) => this.bus.emit('sound', { name, at, ...(seconds ? { seconds } : {}) });
     this.apartment.onNoise = noise;
     this.apartment.barometer.report = () => forecast(this);
@@ -141,9 +145,9 @@ export class Run {
       needs: { health, food, water, rest, warmth, wet, stamina, winded }, sleeping: this.sleeping,
       player: { at: [x, y, z], yaw: look.yaw, pitch: look.pitch, crouch: look.crouch },
       city: { power: this.utilities.power, water: this.utilities.water },
-      belongings: this.belongings.save(), things: { ...this.apartment.save(), ...this.district.save() }, stocked: true, luggage: true,
+      belongings: this.belongings.save(), things: { ...this.apartment.save(), ...this.district.save() }, stocked: true, luggage: true, gear: true,
       story: this.story.state, weather: { ...this.noticed }, illness: this.illness.state, air: this.contagion.air, people: this.people.save(),
-      bodies: this.bodies.map(({ thing, at, turn }) => ({ id: thing.id, pack: thing.pack, at, turn })),
+      bodies: this.bodies.map(({ thing, store, at, turn }) => ({ id: thing.id, rows: store.height, at, turn })),
     } satisfies RunState);
   }
 
@@ -157,6 +161,7 @@ export class Run {
     this.district.restore(saved.things);
     if (!saved.stocked) this.fillDistrict();
     if (!saved.luggage) stockLuggage(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
+    if (!saved.gear) stockGear(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
     Object.assign(this.utilities, saved.city);
     if (!saved.city.power) { this.apartment.cutPower(); this.district.cutPower(); }
     if (!saved.city.water) { this.apartment.cutWater(); this.district.cutWater(); }
@@ -209,7 +214,7 @@ export class Run {
    */
   succeed(): void {
     const { clock, needs, belongings, player } = this, rest = this.restingPlace();
-    const store = this.siteAt(rest.at).addBody({ id: `body-${this.bodies.length + 1}`, pack: belongings.pack !== null, ...rest });
+    const store = this.siteAt(rest.at).addBody({ id: `body-${this.bodies.length + 1}`, rows: BODY.rows, ...rest });
     belongings.layDown(store);
     this.sleeping = null;
     this.survivor++;
@@ -217,6 +222,7 @@ export class Run {
     const morning = (Math.ceil((earliest - SUCCESSOR.atHour * 60) / MINUTES_PER_DAY) * 24 + SUCCESSOR.atHour) * 60;
     clock.advanceMinutes(morning - clock.totalMinutes);
     this.story.passOn();
+    this.people.forget();
     needs.renew();
     this.illness.renew();
     this.contagion.pass(24 * 60, this.around);
@@ -261,6 +267,7 @@ export class Run {
       this.apartment.barometer.point(pressure(this));
     }
     this.needs.air = this.air;
+    this.needs.dressed = { warm: this.belongings.warmth, wet: this.belongings.wetThrough };
   }
 
   private get around() { return { minutes: this.clock.totalMinutes, sky: this.sky, degrees: this.warmth, passages: this.passages, here: this.here }; }
@@ -271,12 +278,23 @@ export class Run {
     this.airing += minutes;
     // Air moves slowly: once in a while is enough.
     if (this.airing >= 0.5) this.moveAir();
-    this.breathing = contagion.breathed(here, this.at, now, sky, this.sources);
+    // A mask keeps out much of it, never all.
+    this.breathing = contagion.breathed(here, this.at, now, sky, this.sources) * this.belongings.airThrough;
     illness.pass(minutes / 60, {
       air: this.breathing, activity, care: needs.care, chilled: needs.wet > 0.5 || needs.warmth < 0.4,
       susceptible: susceptibility(now, values.infectionRisk, 1 - needs.condition),
     });
     needs.burden = illness;
+  }
+  /** Minutes that the torch has burned and that are not counted yet. */
+  private burned = 0;
+  private shine(minutes: number): void {
+    if (!this.belongings.light) return;
+    if ((this.burned += minutes) < 1) return;
+    const whole = Math.floor(this.burned);
+    this.burned -= whole;
+    this.belongings.burn(whole);
+    if (!this.belongings.light) this.bus.emit('torch:empty', {});
   }
   /** Minutes in which the air has not been moved yet. */
   private airing = 0;
@@ -355,14 +373,18 @@ export class Run {
     this.feelWeather();
     const passed = clock.totalMinutes - before, activity = running ? 'running' : player.speed > 0.5 ? 'walking' : 'awake';
     this.breathe(passed, activity);
+    this.shine(passed);
     needs.pass(passed, activity);
     needs.breathe(step, running);
     this.physics.step(step);
     this.apartment.update(step, player);
     this.district.update(step, player);
     const { overloaded, pace } = this.belongings;
-    player.update(overloaded || needs.winded || !this.illness.canRun ? { ...input, run: false, jump: false } : input, yaw, step, pace * needs.pace * this.going);
+    const weak = needs.winded || !this.illness.canRun;
+    // Somebody with too much on their back still gets over things, only not as high and more slowly.
+    player.update(overloaded || weak ? { ...input, run: false, jump: input.jump && !weak, spring: MOVEMENT.loadedJump } : input, yaw, step, pace * needs.pace * this.going);
     if (player.leapt) needs.strain(MOVEMENT.jump.breath);
+    if (player.climbed) needs.strain(player.climbed * MOVEMENT.climb.breath * (overloaded ? 1.6 : 1) * this.belongings.climbing);
     this.footsteps(step, yaw);
     this.people.update(step);
     this.watch(step);
@@ -377,11 +399,12 @@ export class Run {
     const landed = this.gait.update({
       speed: player.speed, side: vx * Math.cos(yaw) - vz * Math.sin(yaw), forward: -vx * Math.sin(yaw) - vz * Math.cos(yaw), yaw, crouching: player.crouching,
       strain: Math.max(needs.winded ? 1 : Math.max(0, 1 - needs.stamina / 0.6), this.belongings.overloaded ? 0.5 : 0),
-      airborne: player.airborne,
+      airborne: player.airborne || player.climbing !== null,
     }, step);
     const { at } = this, floor = () => (this.here === 'street' && this.sky.cover > 0.35 ? 'stepSoft' : this.district.floorAt(at) ?? this.apartment.floorAt(at[0], at[2]));
     // Pushing off, and both feet coming down.
     if (player.leapt) this.bus.emit('step', { floor: floor(), fall: { foot: 1, force: 0.45 } });
+    else if (player.climbed) for (const foot of [-1, 1] as const) this.bus.emit('step', { floor: floor(), fall: { foot, force: 0.4 } });
     else if (player.landed) for (const foot of [-1, 1] as const) this.bus.emit('step', { floor: floor(), fall: { foot, force: Math.min(1, 0.35 + player.landed * 0.2) } });
     else if (landed) this.bus.emit('step', { floor: floor(), fall: landed });
   }

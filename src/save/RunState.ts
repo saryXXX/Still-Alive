@@ -9,18 +9,19 @@ import type { Vec3 } from '../physics/Physics';
 import { GOAL_IDS, type StoryState } from '../story/Story';
 
 /** Raise this when the shape of `RunState` changes, and add the step from the old version to MIGRATIONS. */
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 export interface BelongingsState {
   nextUid: number;
   unpowered: number | null;
-  pack: boolean;
+  /** Place on the belt whose tool is in the hand. */
+  held: number | null;
   stores: Record<string, Stack[]>;
   loose: { stack: Stack; at: Vec3; turn: number }[];
 }
 
 /** Someone the player used to be. */
-export interface BodyState { id: string; at: Vec3; turn: number; pack: boolean; }
+export interface BodyState { id: string; at: Vec3; turn: number; /** Rows of what lies there. */ rows: number; }
 
 /** Everything that changes during a run, as plain data. Nothing here depends on how the game draws or simulates it. */
 export interface RunState {
@@ -45,6 +46,8 @@ export interface RunState {
   stocked: boolean;
   /** The same for suitcases and boxes, which nobody could open at first. */
   luggage: boolean;
+  /** The same for clothes, bags and tools. */
+  gear: boolean;
   story: StoryState;
   /** Spells of weather the player has noticed: the one around them, and the last one they saw coming. The weather itself follows from the seed. */
   weather: { seen: number; told: number };
@@ -75,6 +78,19 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
   6: (old) => ({ ...old, version: 7, people: { next: 0, dice: 1, until: 0, here: [] } }),
   // In version 7 nobody could open a suitcase.
   7: (old) => ({ ...old, version: 8, luggage: false }),
+  // Version 8 knew a backpack but nothing else to wear, and no belt. A backpack becomes a thing like any other.
+  8: (old) => {
+    const belongings = old.belongings as { nextUid: number; pack: boolean; stores: Record<string, unknown[]> }, { pack, ...kept } = belongings;
+    let next = belongings.nextUid;
+    const stores = { ...belongings.stores }, bag = (x: number) => ({ uid: next++, kind: 'backpack', count: 1, x, y: 0, turned: false });
+    if (pack) stores['wear-back'] = [bag(0)];
+    // Beside what somebody left there is room for the backpack that lay next to them.
+    const bodies = (old.bodies as { id: string; at: Vec3; turn: number; pack: boolean }[]).map(({ pack: theirs, ...body }) => {
+      if (theirs) stores[body.id] = [...(stores[body.id] ?? []), bag(6)];
+      return { ...body, rows: 9 };
+    });
+    return { ...old, version: 9, belongings: { ...kept, stores, nextUid: next, held: null }, bodies, gear: false, people: { ...(old.people as object), known: [], standing: 0 } };
+  },
 };
 
 type Check = (value: unknown, path: string) => void;
@@ -114,17 +130,18 @@ const state = shape({
   sleeping: maybe(shape({ hours: number(0), until: number(0), quality: share })),
   player: shape({ at: point, yaw: number(), pitch: number(-1.6, 1.6), crouch: flag }),
   city: shape({ power: flag, water: flag }),
-  belongings: shape({ nextUid: whole(1), unpowered: maybe(number(0)), pack: flag, stores: each(list(stack)), loose: list(shape({ stack, at: point, turn: number() })) }),
-  things: each(number()), stocked: flag, luggage: flag,
+  belongings: shape({ nextUid: whole(1), unpowered: maybe(number(0)), held: maybe(whole(0, 11)), stores: each(list(stack)), loose: list(shape({ stack, at: point, turn: number() })) }),
+  things: each(number()), stocked: flag, luggage: flag, gear: flag,
   story: shape({ read: whole(), plan: maybe(oneOf(['stay', 'leave'])), plannedAt: number(0), calledAt: maybe(number(0)), phone: flag, reached: list(oneOf(GOAL_IDS)), guided: flag }),
   weather: shape({ seen: whole(-1), told: whole(-1) }),
   illness: shape({ luck: number(), stage: maybe(number(0, 4)), waiting: number(0), speed: number(0.1, 5), turned: maybe(oneOf(['better', 'worse'])), care: share, careHours: number(0), recovered: whole(), bad: number(0), quiet: number(0), dice: whole() }),
   air: shape(Object.fromEntries(ROOMS.map((room) => [room, share]))),
   people: shape({
-    next: whole(), dice: whole(), until: number(0),
+    next: whole(), dice: whole(), until: number(0), standing: number(-100, 100),
+    known: list(shape({ id: whole(), trust: number(-100, 100), met: whole(), gift: whole(-1) })),
     here: list(shape({ id: whole(), at: point, yaw: number(), doing: oneOf(DOINGS), left: number(), goal: maybe(list(number(-1000, 1000))), errands: number(), given: flag, asked: number(), cough: number() })),
   }),
-  bodies: list(shape({ id: text, at: point, turn: number(), pack: flag })),
+  bodies: list(shape({ id: text, at: point, turn: number(), rows: whole(1, 60) })),
 });
 
 /** Checks saved data and brings it up to date. Throws a SaveError instead of letting broken data into the game. */

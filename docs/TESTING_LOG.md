@@ -1,4 +1,15 @@
 # Testing log
+## 2026-12-28, 0.21.0
+All 410 tests pass, in three parts. Played in Chrome on the RTX 4060 at 1902x984 with real keys and mouse (gear was handed out by script):
+- Climbed the roof of the estate car (1.7 m), a suitcase and a crate.
+- Inventory: swapped water and milk by dragging, menu of the right button, ate an apple inside the wardrobe without taking it, Take all with F, goggles put on by dropping them on the figure, belt places with number keys, a full backpack refuses to come off.
+- Torch at night in the street, belt with key 1 and the wheel. Boot of the estate car: locked, forced with the crowbar, searched.
+- A knife in the hand near somebody: they say so, trust falls to -7, others hear of it.
+- Page reloaded: belt, held tool, backpack and trust are back.
+- Street at night with the torch: 67 to 144 pictures a second.
+
+**Not tested:** Firefox, Safari, the Intel chip, a real save of 0.20.0 (only its conversion in tests), narrow windows, playing through a whole day with the new gear, whether trust changes at the right speed.
+
 ## 2026-12-28, 0.20.0
 All 380 tests pass; four ran into their time limit while the test browser was drawing at the same time, and passed alone. Played in Chrome on the RTX 4060 at 1902x984, Balanced: every shot of the news, closed door of 9C, door and tap of 9B, body, lift from 9 to 0, lobby, house door, both shops, facades, suitcase, a man asking for medicine. No errors. Time per picture beside 0.19.2 (which had chosen Beautiful): street 19.1 ms (before 19.3), lobby 14.9 (15.9), avenue 13.0 (16.6), flat 15.2 (17.6), in an invisible browser that runs slower than a visible one.
 

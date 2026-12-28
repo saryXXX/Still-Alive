@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { LAYERS } from '../world/layers';
 import { ITEMS, type ItemKind } from '../balance/items';
-import type { RoomLight } from '../world/apartment/materials';
+import { lit, type RoomLight } from '../world/apartment/materials';
+import { TORCH } from '../world/torch';
 import { LOOKS } from '../world/items/looks';
 
 const LAYER = LAYERS.icons;
@@ -25,7 +26,7 @@ export class ItemIcons {
   }
 
   private take(kind: ItemKind, scene: THREE.Scene, object: THREE.Group): string {
-    const { renderer, camera, light } = this;
+    const { camera, light } = this;
     const { size: [w, h, d], above } = LOOKS[kind];
     const [columns, rows] = ITEMS[kind].size;
     const width = columns * CELL, height = rows * CELL;
@@ -34,9 +35,6 @@ export class ItemIcons {
     const middle = light.uOrigin.value.clone().add(new THREE.Vector3(5.7, 1.4, 2));
     object.position.copy(middle).sub(new THREE.Vector3(0, h / 2, 0));
     object.rotation.y = Math.PI;
-    object.traverse((child) => child.layers.set(LAYER));
-    scene.add(object);
-
     const view = above ? new THREE.Vector3(0, 1, -0.0001) : new THREE.Vector3(-0.3, 0.32, -1);
     camera.up.set(0, above ? 0 : 1, above ? 1 : 0);
     camera.position.copy(middle).addScaledVector(view.normalize(), 2);
@@ -52,6 +50,18 @@ export class ItemIcons {
     Object.assign(camera, { left: (-half * width) / height, right: (half * width) / height, top: half, bottom: -half, near: 0.1, far: 4 });
     camera.updateProjectionMatrix();
 
+    return this.shoot(scene, object, camera, width, height).toDataURL('image/webp', 0.9);
+  }
+
+  /** Pixels of the largest picture that can be taken now. */
+  get most(): readonly [number, number] { const { width, height } = this.renderer.domElement; return [width, height]; }
+
+  /** Photographs one object as the camera sees it, cut out, in the even light of a studio. It is in the scene only for that moment. */
+  shoot(scene: THREE.Scene, object: THREE.Object3D, camera: THREE.Camera, width: number, height: number): HTMLCanvasElement {
+    const { renderer, light } = this;
+    camera.layers.set(LAYER);
+    object.traverse((child) => child.layers.set(LAYER));
+    scene.add(object);
     const lamps: { lamp: THREE.Light; intensity: number }[] = [];
     scene.traverse((child) => {
       if (!(child instanceof THREE.Light)) return;
@@ -60,6 +70,8 @@ export class ItemIcons {
       child.intensity = 0;
     });
     light.uAway.value.w = 0;
+    const torch = TORCH.uTorchAt.value.w;
+    TORCH.uTorchAt.value.w = 0;
     // The room light is worked out again before the next frame, so it needs no restoring.
     light.uRoom.value.forEach((v) => v.set(0.75, 0.735, 0.71));
     light.uWindow.value.forEach((v) => v.set(1.7, 1.75, 1.85));
@@ -99,6 +111,10 @@ export class ItemIcons {
     scene.background = background;
     lamps.forEach(({ lamp, intensity }) => { lamp.intensity = intensity; });
     scene.remove(object);
-    return canvas.toDataURL('image/webp', 0.9);
+    TORCH.uTorchAt.value.w = torch;
+    return canvas;
   }
+
+  /** Plain cloth in the light of the photographs. */
+  cloth(colour: string, light: RoomLight): THREE.Material { return lit(new THREE.MeshStandardMaterial({ color: colour, roughness: 0.85, side: THREE.DoubleSide }), light); }
 }

@@ -1,10 +1,15 @@
 import * as THREE from 'three';
+import { COVERED } from '../../people/Outfit';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { seeded } from '../../core/random';
 import { JOINTS, PARTS, has, heightOf, pictures, ready, restOf, shapes, type BodyName } from '../../people/bodies';
 import { dress } from '../../people/Crowd';
 import { applyPose, groundOf, makePose, poseOf, stand, undoOf, type Motion } from '../../people/pose';
 import { CARS, carShapes, makeCar, type CarName, type CarMaterials } from '../district/cars';
+
+/** Nothing over their own clothes. */
+const BARE = { value: COVERED.map(() => new THREE.Vector4()) };
+
 
 type V = readonly [number, number, number];
 /** Who can be seen in the news. Their pictures have to be there before it begins. */
@@ -317,7 +322,7 @@ export function sleeper(body: (typeof CAST)[number]): THREE.Group {
   const joints = { value: JOINTS.map(() => new THREE.Matrix4()) }, hidden = { value: JOINTS.map((name) => (['Neck', 'Head', 'MJaw'].includes(name) ? 0 : 1)) };
   for (const part of PARTS) {
     if (!has(body, part)) continue;
-    const mesh = new THREE.Mesh(shapes[body][0]![part], dress(body, part, '#c9d3d0', null, joints, hidden));
+    const mesh = new THREE.Mesh(shapes[body][0]![part], dress(body, part, '#c9d3d0', null, joints, { hidden, worn: BARE }));
     mesh.userData.shared = true; mesh.frustumCulled = false; mesh.position.y = -heightOf(body); object.add(mesh);
   }
   object.rotation.x = -Math.PI / 2;

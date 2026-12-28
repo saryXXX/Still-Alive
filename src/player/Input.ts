@@ -18,6 +18,11 @@ export class Input {
   onPhone: () => void = () => {};
   onFill: () => void = () => {};
   onGauges: () => void = () => {};
+  /** A number key: the tool on that place of the belt, counted from 0. */
+  onBelt: (place: number) => void = () => {};
+  /** The wheel: the next or the previous tool. */
+  onNextTool: (step: 1 | -1) => void = () => {};
+  private wheeled = 0;
   /** Called when the mouse is caught or released. */
   onLockChange: (locked: boolean) => void = () => {};
   private readonly down = new Set<string>();
@@ -40,6 +45,7 @@ export class Input {
       if (event.code === 'KeyP') this.onPhone();
       if (event.code === 'KeyF') this.onFill();
       if (event.code === 'KeyH') this.onGauges();
+      if (/^Digit[1-6]$/.test(event.code)) this.onBelt(Number(event.code[5]) - 1);
       if (event.code === 'Tab' || event.code === 'KeyI') this.onBag();
     });
     addEventListener('keyup', (event) => this.down.delete(event.code));
@@ -47,6 +53,12 @@ export class Input {
     addEventListener('mousemove', (event) => {
       if (this.active && this.locked) this.turn(event.movementX, event.movementY);
     });
+    // One step for each notch, however finely a touchpad counts.
+    addEventListener('wheel', (event) => {
+      if (!this.active || !this.locked || !event.deltaY || performance.now() < this.wheeled) return;
+      this.wheeled = performance.now() + 160;
+      this.onNextTool(event.deltaY > 0 ? 1 : -1);
+    }, { passive: true });
     addEventListener('mousedown', (event) => {
       if (!this.active || event.button !== 0) return;
       if (this.locked) this.onUse(); else this.lock();

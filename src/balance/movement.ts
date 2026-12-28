@@ -14,11 +14,18 @@ export const MOVEMENT = {
   stepHeight: 0.3,
   reach: 1.9,
   /**
-   * How high the feet get, in metres: enough for a bed or a low table, not for a counter or a railing.
+   * How high the feet get, in metres. Anything higher is climbed, see `climb`.
    * `steer` is how much of the control over the legs is left in the air. `early` and `late` are the moments in seconds in which
    * a jump still counts just before landing and just after a ledge. `breath` is what it costs, 0 to 1.
    */
-  jump: { height: 0.42, steer: 0.22, early: 0.14, late: 0.1, breath: 0.07 },
+  jump: { height: 0.5, steer: 0.3, early: 0.14, late: 0.1, breath: 0.07 },
+  /** Jumping with too much on the back: share of the height. */
+  loadedJump: 0.6,
+  /**
+   * Pulling oneself up onto something: lowest and highest edge above the floor, how far away it may be, and how deep it has to be to stand on.
+   * `seconds` is a fixed part and a part for every metre, and `breath` what a metre costs, 0 to 1.
+   */
+  climb: { least: 0.3, most: 1.5, reach: 0.5, depths: [0.3, 0.22, 0.13], seconds: { base: 0.3, perMetre: 0.42 }, breath: 0.11 },
   /** How deep the knees give when landing: metres for each metre per second, and at most. */
   landing: { give: 0.03, most: 0.16 },
 } as const;

@@ -50,7 +50,7 @@ describe('item data', () => {
       expect(info.weight).toBeGreaterThan(info.empty ?? 0);
       // Opened or ageing things differ from each other, so stacking them would mix their values.
       if (info.portions || info.keeps) expect(info.stack ?? 1, kind).toBe(1);
-      expect(new Store('pack', ...CARRY.pack).findFree(kind), kind).not.toBeNull();
+      expect(new Store('pack', ...ITEMS.backpack.holds!).findFree(kind), kind).not.toBeNull();
     }
   });
 });
@@ -130,9 +130,9 @@ describe('moving items', () => {
   it('lifts only the part of a stack that is light enough', () => {
     mine.wearPack();
     for (let i = 0; i < 5; i++) mine.stock('pack', 'canister');
-    mine.stock('pack', 'bleach'); mine.stock('pack', 'painkillers');
+    mine.stock('pack', 'painkillers');
     mine.stock('pack', 'soap', 2); mine.stock('pack', 'opener');
-    // 27.45 kg carried: one tin of 0.48 kg fits, two do not.
+    // 27.25 kg carried, the backpack included: one tin of 0.48 kg fits, two do not.
     const tins = put('shelf', 'beans', 2);
     expect(mine.take(tins.uid)).toBe(1);
     expect(tins.count).toBe(1);

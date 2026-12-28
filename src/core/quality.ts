@@ -6,15 +6,15 @@ export type QualityChoice = 'auto' | QualityLevel;
 export interface Quality {
   /** Pixels across the picture in which the sun looks for shadows. */ sunMap: number;
   /** Softer edges of these shadows. */ soft: boolean;
-  /** Real seconds between two looks of the sun. 0 is every picture, so that people cast shadows as well. */ sunEvery: number;
+  /** People cast shadows as well. Theirs are drawn in every picture. */ peopleShadows: boolean;
   /** Darker corners, and the mood of the hour and the weather. */ finish: boolean;
   /** Looks at each edge, or 0 to smooth it afterwards. */ samples: number;
   /** Most pixels drawn for one of the page. */ sharpest: number;
 }
 export const QUALITY: Record<QualityLevel, Quality> = {
-  low: { sunMap: 1024, soft: false, sunEvery: 3, finish: false, samples: 0, sharpest: 1 },
-  medium: { sunMap: 2048, soft: true, sunEvery: 1.5, finish: true, samples: 0, sharpest: 1.5 },
-  high: { sunMap: 4096, soft: true, sunEvery: 0, finish: true, samples: 4, sharpest: 2 },
+  low: { sunMap: 1024, soft: false, peopleShadows: false, finish: false, samples: 0, sharpest: 1 },
+  medium: { sunMap: 2048, soft: true, peopleShadows: false, finish: true, samples: 0, sharpest: 1.5 },
+  high: { sunMap: 4096, soft: true, peopleShadows: true, finish: true, samples: 4, sharpest: 2 },
 };
 
 /** Name of the graphics chip without the technical words around it. */

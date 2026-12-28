@@ -167,8 +167,8 @@ describe('PlayerController', () => {
       const from = one.player.position.y, { top, air } = leap(one, JUMP, 3);
       expect(top - from).toBeGreaterThan(MOVEMENT.jump.height * 0.9);
       expect(top - from).toBeLessThan(MOVEMENT.jump.height * 1.08);
-      expect(air).toBeGreaterThan(0.5);
-      expect(air).toBeLessThan(0.7);
+      expect(air).toBeGreaterThan(0.55);
+      expect(air).toBeLessThan(0.75);
       expect(one.player.airborne).toBe(false);
       one.walk(0.1, NO_INPUT);
       expect(leap(one, JUMP).air).toBeGreaterThan(0.5);
@@ -191,12 +191,43 @@ describe('PlayerController', () => {
       expect(one.player.position.y + one.player.eyeHeight).toBeCloseTo(from, 2);
     });
 
-    it('reaches a low table but never a counter, also with a run-up', () => {
-      const onto = (high: number) => { const one = room([[[-3, 0, -19.9], [3, high, -1.5]]]); one.walk(0.2, NO_INPUT); for (let i = 0; i < 12; i++) { one.walk(0.25, { ...FORWARD, run: true, jump: true }); one.walk(0.1, { ...FORWARD, run: true }); } one.walk(1, NO_INPUT); return one.player.position.y; };
-      for (const high of [0.36, 0.5]) expect(onto(high)).toBeGreaterThan(high - 0.02);
-      // Not hanging on their edges either.
-      for (const high of [0.7, 0.75, 0.8, 0.9]) expect(onto(high)).toBeLessThan(0.05);
-      for (let high = 0.4; high < 0.7; high += 0.02) { const at = onto(high); expect(Math.min(Math.abs(at - high), at), `${high} ${at}`).toBeLessThan(0.05); }
+    /** Tries for a while to get onto a wide block in front, then stands still. */
+    const onto = (high: number, deep = 18, extra: [Vec3, Vec3][] = []) => {
+      const one = room([[[-3, 0, -1.5 - deep], [3, high, -1.5]], ...extra]);
+      one.walk(0.2, NO_INPUT);
+      for (let i = 0; i < 6 && one.player.position.y < high - 0.03; i++) { one.walk(0.3, { ...FORWARD, jump: true }); one.walk(0.12, NO_INPUT); one.walk(0.9, NO_INPUT); }
+      return one;
+    };
+
+    it('climbs onto a suitcase, a counter and the roof of a car, but not onto a van or a wall', () => {
+      for (const high of [0.36, 0.5, 0.65, 0.75, 0.9, 1.15, 1.42]) expect(onto(high).player.position.y, String(high)).toBeCloseTo(high, 1);
+      for (const high of [1.62, 1.9, 2.4]) expect(onto(high).player.position.y, String(high)).toBeLessThan(0.05);
+    });
+
+    it('needs room to stand on top: no railing, and nothing under a low ceiling', () => {
+      expect(onto(1.05, 0.06).player.position.y).toBeLessThan(0.05);
+      expect(onto(0.7, 0.24).player.position.y).toBeCloseTo(0.7, 1);
+      expect(onto(0.9, 18, [[[-3, 2, -20], [3, 2.4, -1.5]]]).player.position.y).toBeLessThan(0.05);
+    });
+
+    it('takes a moment to climb, moves the eyes without a jolt, and a jump from a high place does not make the arms longer', () => {
+      const one = room([[[-3, 0, -20], [3, 1.4, -1.2]]]);
+      one.walk(0.6);
+      let last = one.player.position.y + one.player.eyeHeight, jolt = 0, busy = 0;
+      for (let i = 0; i < 120; i++) {
+        one.walk(FIXED_STEP, i < 4 ? { ...FORWARD, jump: true } : NO_INPUT);
+        const eyes = one.player.position.y + one.player.eyeHeight;
+        jolt = Math.max(jolt, Math.abs(eyes - last)); last = eyes;
+        if (one.player.climbing) busy += FIXED_STEP;
+      }
+      expect(one.player.position.y).toBeCloseTo(1.4, 1);
+      expect(busy).toBeGreaterThan(0.6);
+      expect(busy).toBeLessThan(1.4);
+      expect(jolt).toBeLessThan(0.09);
+      // Jumping first and grabbing in the air reaches no higher.
+      const high = room([[[-3, 0, -20], [3, 1.7, -1.2]]]);
+      for (let i = 0; i < 6; i++) { high.walk(0.5, { ...FORWARD, run: true, jump: true }); high.walk(0.5, NO_INPUT); }
+      expect(high.player.position.y).toBeLessThan(0.05);
     });
 
     it('stops at a ceiling, and not while crouching', () => {

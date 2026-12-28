@@ -1,6 +1,11 @@
 # Decisions
 | Date | Decision | Why | Alternatives |
 |---|---|---|---|
+| 2026-12-28 | The belt is a store of its own, and only things on it can be in the hand | The user wants tools apart from the bags; one rule for keys, wheel and menu | A free hand place for anything |
+| 2026-12-28 | Clothes colour and thicken the body model by part instead of being models of their own | No downloads, follows every movement, works for each combination | Clothing models |
+| 2026-12-28 | The torch beam is worked out by every surface and is no lamp of the scene | A new lamp would make every material be built again, which stops the picture | A spotlight |
+| 2026-12-28 | Armour only warms and says so nowhere else | Nobody attacks yet; no promise without an effect | Showing a protection value already |
+| 2026-12-28 | Trust belongs to each person, and a share of every change to the street | Leads to clans later without a second system | One value for all |
 | 2026-12-27 | Bounced light is worked out once for each window and lamp alone, and added up while playing | Real bounces, still right for every hour, door, curtain and lamp, for 0.37 MB | One fixed light map; bounces while playing (too slow for the Intel chip) |
 | 2026-12-26 | Four difficulty levels plus Custom, Survivor as default | Players choose what death means | One fixed death rule |
 | 2026-12-26 | Options are ordered easiest to hardest, saves store the option index | One rule decides whether a change is "easier"; numbers can be retuned without breaking saves | Storing raw numbers |

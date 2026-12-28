@@ -1,5 +1,5 @@
 # Current task: playtest C
-Status: 0.20.0 is online with every point of the second playtest (twelve pictures): news, police cars, doors, body, tap in 9B, stripes, lift, house door, shop fronts, houses, luggage, people who ask for medicine. The user has not judged it yet.
+Status: 0.21.0 is online with climbing, clothes, belt and tools, the new inventory, take all, right click, swapping, bags, trust and less flicker. The user has not judged it yet.
 Next: G3, which needs downloads: show the list and sizes first.
 
 To see a later day in the development build: open `/?day=60`. The run starts on that day at 07:00, with food aged as if the days had passed.
@@ -8,7 +8,10 @@ To see a later day in the development build: open `/?day=60`. The run starts on 
 - Which chip does the pause menu name, and is the picture smooth on each level?
 - Is the street beautiful at about 8:00, 17:00 and 19:00? Do shadows look right, also while time passes?
 - Are the corners of the rooms too dark on Balanced or Beautiful?
-- Does a jump feel right: high enough, heavy enough?
+- Does a jump feel right: high enough, heavy enough? Is climbing onto cars and luggage easy, and never by accident?
+- Is the new inventory clear? Are three places on the belt enough at first?
+- Does trust change too fast or too slowly?
+- Protective vest: it only warms so far. Nobody attacks yet, so protection has nothing to do.
 - Do the people look and behave like people? Are they unsettling without being monsters? Too many or too few?
 - Is asking for help touching or annoying? Do their voices sound real?
 - Is it clear enough that something is wrong with the body, without being told what?

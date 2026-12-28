@@ -58,8 +58,8 @@ export const SETTINGS = {
   stormWarning: setting('active', [24, 12, 5, 2]),
   /** Multiplier on how readily clans use threats and force. */
   clanAggression: setting('later', [0.6, 1, 1.4, 1.8]),
-  trustGain: setting('later', [1.3, 1, 0.9, 0.8]),
-  trustLoss: setting('later', [0.7, 1, 1.3, 1.5]),
+  trustGain: setting('active', [1.3, 1, 0.9, 0.8]),
+  trustLoss: setting('active', [0.7, 1, 1.3, 1.5]),
   /** First day on which the player can be raided. */
   earliestRaid: setting('later', [40, 25, 15, 10]),
 };

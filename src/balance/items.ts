@@ -21,7 +21,35 @@ export interface ItemInfo {
   /** Needs something that opens tins. */
   tin?: boolean;
   opensTins?: boolean;
+  /** Where on the body it is worn. */
+  worn?: WearSlot;
+  /** Room for other things while it is worn: columns and rows. */
+  holds?: readonly [width: number, height: number];
+  /** Kilograms more that can be carried without effort while it is worn. */
+  eases?: number;
+  /** Places on the belt while it is worn. */
+  belt?: number;
+  /** Degrees the body feels warmer. */
+  warm?: number;
+  /** Share of the rain that does not get through. */
+  dry?: number;
+  /** Share of the bad air that does not reach mouth and nose, or the eyes. Never all of it. */
+  filters?: number;
+  /** Share of the effort of climbing that it saves. */
+  grip?: number;
+  /** Fits on the belt and in the hand. */
+  tool?: true;
+  /** Strangers do not like to see it in a hand. */
+  weapon?: true;
+  /** Forces open what is only stuck or locked. */
+  pries?: true;
+  /** Gives light in the hand. `portions` are the minutes that its batteries last. */
+  shines?: true;
 }
+
+/** Places on the body, from head to foot. */
+export const WEAR_SLOTS = ['head', 'eyes', 'face', 'body', 'vest', 'hands', 'legs', 'feet', 'back', 'shoulder', 'waist', 'belt'] as const;
+export type WearSlot = (typeof WEAR_SLOTS)[number];
 
 const item = <const T extends ItemInfo>(info: T): ItemInfo => info;
 
@@ -48,9 +76,9 @@ export const ITEMS = {
   chocolate: item({ size: [1, 1], weight: 0.1, quality: 'uncommon', portions: 4, food: { kcal: 135 }, keeps: 8600 }),
   water: item({ size: [1, 2], weight: 1.04, quality: 'common', portions: 4, drink: { ml: 250 }, empty: 0.04 }),
   canister: item({ size: [2, 3], weight: 5.2, quality: 'common', portions: 20, drink: { ml: 250 }, empty: 0.2 }),
-  opener: item({ size: [1, 1], weight: 0.12, quality: 'common', opensTins: true }),
-  knife: item({ size: [1, 2], weight: 0.16, quality: 'common', opensTins: true }),
-  pan: item({ size: [2, 3], weight: 0.95, quality: 'uncommon' }),
+  opener: item({ size: [1, 1], weight: 0.12, quality: 'common', opensTins: true, tool: true }),
+  knife: item({ size: [1, 2], weight: 0.16, quality: 'common', opensTins: true, tool: true, weapon: true }),
+  pan: item({ size: [2, 3], weight: 0.95, quality: 'uncommon', tool: true, weapon: true }),
   painkillers: item({ size: [1, 1], weight: 0.03, quality: 'common' }),
   bandage: item({ size: [1, 1], weight: 0.04, quality: 'common', stack: 3 }),
   soap: item({ size: [1, 1], weight: 0.1, quality: 'common', stack: 2 }),
@@ -61,6 +89,25 @@ export const ITEMS = {
   batteries: item({ size: [1, 1], weight: 0.1, quality: 'common', stack: 4 }),
   candle: item({ size: [1, 1], weight: 0.12, quality: 'common', stack: 3 }),
   matches: item({ size: [1, 1], weight: 0.02, quality: 'common', stack: 3 }),
+  torch: item({ size: [1, 2], weight: 0.3, empty: 0.29, quality: 'uncommon', portions: 720, tool: true, shines: true }),
+  crowbar: item({ size: [1, 3], weight: 1.6, quality: 'uncommon', tool: true, weapon: true, pries: true }),
+  woolHat: item({ size: [1, 1], weight: 0.1, quality: 'common', worn: 'head', warm: 1.5 }),
+  goggles: item({ size: [2, 1], weight: 0.1, quality: 'uncommon', worn: 'eyes', filters: 0.1 }),
+  mask: item({ size: [1, 1], weight: 0.02, quality: 'common', worn: 'face', filters: 0.4 }),
+  respirator: item({ size: [2, 2], weight: 0.4, quality: 'legendary', worn: 'face', filters: 0.75 }),
+  scarf: item({ size: [2, 1], weight: 0.2, quality: 'common', worn: 'face', warm: 1.5, filters: 0.1 }),
+  raincoat: item({ size: [2, 2], weight: 0.5, quality: 'uncommon', worn: 'body', warm: 1, dry: 0.75 }),
+  winterJacket: item({ size: [3, 3], weight: 1.4, quality: 'uncommon', worn: 'body', warm: 6, dry: 0.35 }),
+  utilityVest: item({ size: [2, 2], weight: 0.5, quality: 'uncommon', worn: 'vest', holds: [4, 2], warm: 0.5 }),
+  guardVest: item({ size: [3, 3], weight: 2.6, quality: 'legendary', worn: 'vest', warm: 2, dry: 0.1 }),
+  gloves: item({ size: [1, 1], weight: 0.15, quality: 'common', worn: 'hands', warm: 1, grip: 0.4 }),
+  workTrousers: item({ size: [2, 2], weight: 0.7, quality: 'common', worn: 'legs', warm: 1.5, dry: 0.1 }),
+  boots: item({ size: [2, 2], weight: 1.3, quality: 'uncommon', worn: 'feet', warm: 1.5, dry: 0.1 }),
+  backpack: item({ size: [3, 4], weight: 0.9, quality: 'common', worn: 'back', holds: [8, 7] }),
+  hikingPack: item({ size: [4, 5], weight: 1.8, quality: 'legendary', worn: 'back', holds: [9, 8], eases: 4 }),
+  satchel: item({ size: [3, 2], weight: 0.5, quality: 'uncommon', worn: 'shoulder', holds: [5, 3] }),
+  pouch: item({ size: [2, 1], weight: 0.2, quality: 'common', worn: 'waist', holds: [4, 1] }),
+  toolBelt: item({ size: [3, 1], weight: 0.6, quality: 'uncommon', worn: 'belt', belt: 6 }),
 };
 
 export type ItemKind = keyof typeof ITEMS;
@@ -68,7 +115,8 @@ export const ITEM_KINDS = Object.keys(ITEMS) as ItemKind[];
 
 export const CARRY = {
   pockets: [4, 2],
-  pack: [6, 7],
+  /** Tools that fit in the belt of the trousers. A tool belt has room for more. */
+  belt: 3,
   /** Up to here, weight changes nothing. */
   comfortable: 14,
   /** Nothing more can be picked up. */

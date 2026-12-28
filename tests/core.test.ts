@@ -84,10 +84,20 @@ describe('AdaptiveResolution', () => {
     play(r, 60, 5);
     play(r, 1, 20);
     expect(r.scale).toBe(1);
-    play(r, 40, 1.5);
-    expect(r.scale).toBeLessThan(1);
-    play(r, 30, 10);
+    // A graphics chip with too many pixels to fill: fewer of them come quicker.
+    for (let i = 0; i < 10; i++) play(r, 22 / r.scale ** 1.5, 1.1);
     expect(r.scale).toBe(0.6);
+  });
+
+  it('keeps the picture sharp where fewer pixels do not make it any quicker', () => {
+    const r = new AdaptiveResolution(), seen: number[] = [];
+    for (let i = 0; i < 60; i++) { play(r, 45, 1.05); seen.push(r.scale); }
+    expect(seen.filter((scale) => scale < 1).length).toBeLessThan(3);
+    expect(r.scale).toBe(1);
+    // Only slow, not unplayable: the graphics level stays as well.
+    expect(r.struggling).toBe(0);
+    play(r, 30, 10);
+    expect(r.struggling).toBeGreaterThan(6);
   });
 
   it('gets sharper again after a while', () => {

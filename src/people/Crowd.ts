@@ -6,6 +6,7 @@ import type { PlaceLight } from '../world/district/light';
 import { BODIES, has, JOINTS, PARTS, pictures, ready, restOf, shapes, type BodyName } from './bodies';
 import type { Person } from './Person';
 import { OWN } from './OwnBody';
+import { COVERED, HEM, PART_OF } from './Outfit';
 import { applyPose, makePose, groundOf, poseOf, stand, undoOf, type Motion } from './pose';
 import { lit as lightBy, type AnyLight } from '../world/apartment/materials';
 import { CASTS_LIVING, OUTLINE } from '../world/sun';
@@ -18,11 +19,13 @@ const FAR = 13;
 const MASKS = ['#a9c3cf', '#a9c3cf', '#c9cbc6', '#c9cbc6', '#2b2d30', '#6d7a66', '#7d3f3a'] as const;
 
 type Joints = { value: THREE.Matrix4[] };
+/** What only the player's own body has: joints that are not drawn, and what is worn over each part. */
+export interface Own { hidden: { value: number[] }; worn: { value: THREE.Vector4[] }; }
 const BENDS = `attribute vec4 skinIndex, skinWeight;\nuniform mat4 uJoints[${JOINTS.length}];`;
 const JOINT = 'mat4 joint = uJoints[int(skinIndex.x)] * skinWeight.x + uJoints[int(skinIndex.y)] * skinWeight.y + uJoints[int(skinIndex.z)] * skinWeight.z + uJoints[int(skinIndex.w)] * skinWeight.w;';
 
 /** Lights a material by its place and bends it around a skeleton. The joints are sent with each drawing, as for the hands. */
-function bent(material: THREE.MeshStandardMaterial, light: AnyLight | null, joints: Joints, part: (typeof PARTS)[number], hidden?: { value: number[] }): THREE.MeshStandardMaterial {
+function bent(material: THREE.MeshStandardMaterial, light: AnyLight | null, joints: Joints, part: (typeof PARTS)[number], own?: Own): THREE.MeshStandardMaterial {
   // A film set has lamps of its own.
   if (light) lightBy(material, light);
   const lit = material.onBeforeCompile, key = light ? material.customProgramCacheKey() : 'film';
@@ -33,17 +36,33 @@ function bent(material: THREE.MeshStandardMaterial, light: AnyLight | null, join
       .replace('#include <common>', `#include <common>\n${BENDS}`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${JOINT}\nobjectNormal = mat3(joint) * objectNormal;`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = (joint * vec4(position, 1.0)).xyz;');
-    if (hidden) {
-      shader.uniforms.uHidden = hidden;
+    if (own) {
+      Object.assign(shader.uniforms, { uHidden: own.hidden, uWorn: own.worn });
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\nuniform float uHidden[${JOINTS.length}];\nvarying float vHidden;`)
+        .replace('#include <common>', `#include <common>\nuniform float uHidden[${JOINTS.length}];\nuniform vec4 uWorn[${COVERED.length}];\nconst int PART_OF[${JOINTS.length}] = int[](${PART_OF.join()});\nvarying float vHidden, vTall, vSide;\nvarying vec3 vParts;`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          // How much of this place belongs to the arms, the hands and the feet. The rest is told apart by height.
+          vParts = vec3(0.0); vTall = position.y; vSide = abs(position.x);
+          for (int i = 0; i < 4; i++) { int part = PART_OF[int(skinIndex[i])]; if (part == 1) vParts.x += skinWeight[i]; else if (part == 2) vParts.y += skinWeight[i]; else if (part == 4) vParts.z += skinWeight[i]; }
+          float rest = 1.0 - vParts.x - vParts.y - vParts.z, up = smoothstep(${(HEM - 0.03).toFixed(3)}, ${(HEM + 0.01).toFixed(3)}, position.y);
+          float thick = uWorn[1].w * vParts.x + uWorn[2].w * vParts.y + uWorn[4].w * vParts.z + rest * mix(uWorn[3].w, uWorn[0].w, up);
+          // The head is the right half of the picture. No jacket covers it.
+          if (uv.x > 0.5) thick = 0.0;
+          transformed += mat3(joint) * normal * thick;`)
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHidden = uHidden[int(skinIndex.x)] * skinWeight.x + uHidden[int(skinIndex.y)] * skinWeight.y + uHidden[int(skinIndex.z)] * skinWeight.z + uHidden[int(skinIndex.w)] * skinWeight.w;');
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHidden;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vHidden > 0.5) discard;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vHidden, vTall, vSide;\nvarying vec3 vParts;\nuniform vec4 uWorn[${COVERED.length}];`).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vHidden > 0.5) discard;');
+      // Folds and seams of the clothes below still show, in the colour of what is worn over them.
+      if (part === 'body') shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        if (vMapUv.x <= 0.5) {
+          vec4 cloth = vParts.y > 0.62 ? uWorn[2] : vSide > 0.18 + 0.26 * max(0.0, 1.3 - vTall) && vTall > 0.6 ? uWorn[1] : vTall < 0.135 ? uWorn[4] : vTall > ${HEM.toFixed(3)} ? uWorn[0] : uWorn[3];
+          float below = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), weave = 0.94 + 0.06 * sin(vMapUv.x * 2600.0) * sin(vMapUv.y * 2600.0);
+          if (cloth.w > 0.0) diffuseColor.rgb = cloth.rgb * weave * (0.72 + 0.5 * smoothstep(0.0, 0.25, below));
+        }`);
     }
     // The right half of the picture is the head: skin shines a little, clothes do not.
     if (part === 'body') shader.fragmentShader = shader.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor = vMapUv.x > 0.5 ? 0.56 : 0.86;');
   };
-  material.customProgramCacheKey = () => `person-${part}-${key}-${hidden ? 'own' : ''}`;
+  material.customProgramCacheKey = () => `person-${part}-${key}-${own ? 'own' : ''}`;
   return material;
 }
 
@@ -60,9 +79,9 @@ export function silhouette(joints: Joints): THREE.MeshBasicMaterial {
   return material;
 }
 
-export function dress(name: BodyName, part: (typeof PARTS)[number], cloth: string, light: AnyLight | null, joints: Joints, hidden?: { value: number[] }): THREE.MeshStandardMaterial {
+export function dress(name: BodyName, part: (typeof PARTS)[number], cloth: string, light: AnyLight | null, joints: Joints, own?: Own): THREE.MeshStandardMaterial {
   const { colour, folds, hair } = pictures()[name];
-  return bent(new THREE.MeshStandardMaterial(part === 'body' ? { map: colour, normalMap: folds } : part === 'hair' ? { map: hair, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.6 } : { color: cloth, side: THREE.DoubleSide, roughness: 0.92 }), light, joints, part, hidden);
+  return bent(new THREE.MeshStandardMaterial(part === 'body' ? { map: colour, normalMap: folds } : part === 'hair' ? { map: hair, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.6 } : { color: cloth, side: THREE.DoubleSide, roughness: 0.92 }), light, joints, part, own);
 }
 
 /** One person as seen: a body with clothes, in the light of the place where they are. */

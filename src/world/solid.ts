@@ -3,7 +3,8 @@ import { LAYERS } from './layers';
 
 /** Everything solid, once for things seen from one side and once for things seen from both. */
 const { oneSided: ONE_SIDED, twoSided: TWO_SIDED } = LAYERS;
-const plain = (side: THREE.Side) => new THREE.MeshBasicMaterial({ side, colorWrite: false });
+// A hair further away than the thing itself: two programs of the graphics card may round the same corner differently, and then a surface would hide itself here and there.
+const plain = (side: THREE.Side) => new THREE.MeshBasicMaterial({ side, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 0.5, polygonOffsetUnits: 4 });
 const PASSES = [[ONE_SIDED, plain(THREE.FrontSide)], [TWO_SIDED, plain(THREE.DoubleSide)]] as const;
 
 /** Marks what hides everything behind it. Things added later are still drawn, they only save no time. */

@@ -29,6 +29,8 @@ export class Needs {
   wet: number = NEEDS.start.wet;
   /** The air around the body. Whoever moves the player keeps it up to date. */
   air: Air = ROOM_AIR;
+  /** Degrees that the clothes add, and the share of the rain they let through. */
+  dressed: { warm: number; wet: number } = { warm: 0, wet: 1 };
   /** How far the heat wears the player down, 0 to 1. */
   heat = 0;
   /** Whoever knows about the illness keeps this up to date. */
@@ -77,10 +79,11 @@ export class Needs {
 
   /** Rain soaks the clothes, and the warmth of the body follows what the skin feels. */
   private weather(hours: number, activity: Activity): void {
-    const { air } = this, falling = air.sheltered ? 0 : air.rain * BODY.soak.rain + air.snow * BODY.soak.snow;
+    const { air, dressed } = this, falling = (air.sheltered ? 0 : air.rain * BODY.soak.rain + air.snow * BODY.soak.snow) * dressed.wet;
     const dry = air.sheltered ? BODY.dry.inside * Math.min(1.5, Math.max(0.3, air.degrees / 20)) : BODY.dry.outside * (1 + air.wind) * Math.min(2, Math.max(0.3, air.degrees / 12));
     this.wet = falling > 0.02 ? Math.min(1, this.wet + falling * hours) : Math.max(0, this.wet - dry * hours);
-    const skin = felt(air, this.wet, activity), goal = Math.min(1, Math.max(0, (skin - BODY.freezing) / (BODY.warm - BODY.freezing)));
+    // Wet clothes warm less.
+    const skin = felt(air, this.wet, activity) + dressed.warm * (1 - 0.6 * this.wet), goal = Math.min(1, Math.max(0, (skin - BODY.freezing) / (BODY.warm - BODY.freezing)));
     this.warmth = goal < this.warmth
       ? Math.max(goal, this.warmth - (BODY.cooling + BODY.chill * (1 - goal)) * hours)
       : Math.min(goal, this.warmth + BODY.warming * hours);

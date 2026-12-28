@@ -1,4 +1,16 @@
 # Changelog
+## 0.21.0 (2026-12-28)
+Asked for by the user after 0.20.0:
+- Climbing: jump towards a car, a suitcase, a crate or a wall up to 1.5 m and you pull yourself up. Cars have their real shape: bonnet, roof and boot can be stood on.
+- New inventory: the belt on the left, storage and bags in the middle, you on the right with everything you wear. Drag to turn yourself around.
+- Twelve places for clothes and gear: head, eyes, face, jacket, vest, hands, back, shoulder, waist, tool belt, legs, feet. Clothes warm, keep rain off or keep bad air out, and are seen on your body, your sleeves and your hands.
+- A bigger backpack (8 by 7), and four more things that hold more: hiking backpack, shoulder bag, waist bag, vest with pockets.
+- A belt for tools, apart from the bags: three places, six with a tool belt. Keys 1 to 6 or the mouse wheel take a tool in the hand: torch, crowbar, kitchen knife, frying pan, tin opener.
+- The torch lights the way and uses batteries. The crowbar forces letterboxes and the boot of the red estate car.
+- Take all, with F. Right click to eat, drink, put on, take in the hand, turn or drop, also inside an open cupboard. Dropping a thing on another of the same size swaps them.
+- Trust: everybody in the street has an opinion of you, shown when you look at them. Giving helps, medicine most. Saying no, coming too close, coughing at them or holding a weapon costs trust. People talk, some come back, friends tell their names and bring you things, others keep away.
+- Cars and streets flicker much less: markings, cracks, kerbs, glass and shadows.
+- Saves from before continue. New gear is put into places that were not searched yet.
 ## 0.20.0 (2026-12-28)
 From the user's second playtest, twelve pictures:
 - The news shows a real roadblock: army lorry, police cars and ambulances with light bars and markings, soldiers, a queue of cars, a sign bridge. The roof camera looks down on an avenue with traffic, later on a closed crossing. The hospital has patients and nurses.

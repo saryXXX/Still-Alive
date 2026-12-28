@@ -73,7 +73,7 @@ export class District {
   get passages(): Passage[] { return this.sites.flatMap((site) => site.passages); }
   get bodies(): Site['bodies'] { return this.sites.flatMap((site) => site.bodies); }
   /** Teo's key has been found, so his door no longer keeps anyone out. */
-  get teoOpened(): boolean { return this.stairs.letterbox.taken && (this.door('teo-door').open || this.door('teo-door').openness > 0); }
+  get teoOpened(): boolean { return (this.stairs.letterbox.taken || this.stairs.letterbox.forced) && (this.door('teo-door').open || this.door('teo-door').openness > 0); }
   private door(id: string): Hinge { return this.byId.get(id) as Hinge; }
 
   /** What the feet land on, or null inside the flat. */
@@ -107,6 +107,8 @@ export class District {
     return flat;
   }
 
+  /** Before a picture is drawn: how finely each car has to be shown. */
+  lookAt(eyes: THREE.Camera): void { (this.places.street as Street).look(eyes); }
   get streetSeen(): boolean { return this.places.street.visible; }
 
   /** How bright the outside is drawn, as for the city behind it. */

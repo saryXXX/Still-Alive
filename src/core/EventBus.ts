@@ -5,6 +5,8 @@ import type { Vec3 } from '../physics/Physics';
 import type { Meal } from '../inventory/Belongings';
 import type { Cause, Need, NeedState } from '../player/Needs';
 import type { Sign } from '../player/Illness';
+import type { Person } from '../people/Person';
+import type { TrustReason } from '../balance/trust';
 import type { Outlook, WeatherName } from './Weather';
 
 /** Every event in the game and its payload. Add new events here so listeners stay typed. */
@@ -38,6 +40,10 @@ export interface GameEvents {
   /** The phone received something. */
   'phone:message': { count: number };
   'phone:call': Record<string, never>;
+  /** The batteries of the torch in the hand are used up. */
+  'torch:empty': Record<string, never>;
+  /** Somebody thinks differently of the player now, and why. */
+  'person:trust': { person: Person; change: number; why: TrustReason };
 }
 
 type Listener<T> = (payload: T) => void;

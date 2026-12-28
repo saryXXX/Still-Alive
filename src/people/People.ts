@@ -1,6 +1,7 @@
 import type { Source } from '../core/Contagion';
 import { PEOPLE as P } from '../balance/people';
-import type { ItemKind } from '../balance/items';
+import { ITEMS, type ItemKind } from '../balance/items';
+import { TRUST, type TrustReason } from '../balance/trust';
 import type { Run } from '../core/Run';
 import { seeded } from '../core/random';
 import { LAYER, type Vec3 } from '../physics/Physics';
@@ -9,7 +10,12 @@ import { APARTMENT_ORIGIN as O } from '../world/apartment/Apartment';
 import { EXITS, Person, traitsOf, type LineName, type PersonState, type Surroundings, type Traits, type Wish } from './Person';
 import { Ways, floorOf, type Spot } from './Ways';
 
-export interface PeopleState { next: number; dice: number; until: number; here: PersonState[]; }
+/** Somebody the player has met: what they think of the player, when that last changed in clock minutes, and the day of their last present. */
+export interface Acquaintance { id: number; trust: number; met: number; gift: number; }
+export interface PeopleState { next: number; dice: number; until: number; here: PersonState[]; known: Acquaintance[]; /** What the street says about the player. */ standing: number; }
+
+/** What people share with somebody they trust. Little things that help. */
+const PRESENTS: readonly ItemKind[] = ['beans', 'bandage', 'water', 'batteries', 'apricots', 'candle', 'sardines', 'soap', 'jerky', 'mask'];
 
 /** Items that help with each wish, the most fitting first. */
 const HELPS: Record<Wish, readonly ItemKind[]> = {
@@ -31,7 +37,48 @@ export class People {
   private readonly bodies = new Map<Person, ReturnType<Run['physics']['addMovingBody']>>();
   private rest = 0;
 
-  constructor(private readonly run: Run) { this.dice = (run.seed ^ 0x6a09e667) >>> 0; }
+  private readonly known = new Map<number, Acquaintance>();
+  standing = 0;
+
+  constructor(private readonly run: Run) {
+    this.dice = (run.seed ^ 0x6a09e667) >>> 0;
+    run.bus.on('player:cough', () => {
+      const player = this.down;
+      if (!player || run.belongings.wears('face')) return;
+      for (const one of this.all) if (one.on === floorOf([player[0], player[2]]) && Math.hypot(one.life.at[0] - player[0], one.life.at[2] - player[2]) < TRUST.near.coughed) one.mind('coughed');
+    });
+  }
+
+  /** What somebody thinks of the player: from what happened between them, or else from what the street says. */
+  trustOf(id: number): number { return this.known.get(id)?.trust ?? this.standing; }
+
+  /** Something happened between them. Others hear about it. */
+  private judge(person: Person, why: TrustReason): void {
+    const { values } = this.run.difficulty, base = TRUST.changes[why], change = base * (base > 0 ? values.trustGain : values.trustLoss), { id } = person.life;
+    const before = this.trustOf(id), trust = Math.min(100, Math.max(-100, before + change)), met = Math.floor(this.run.clock.totalMinutes);
+    this.known.set(id, { gift: -1, ...this.known.get(id), id, trust, met });
+    // Whoever was met longest ago is forgotten first.
+    if (this.known.size > TRUST.remembers) this.known.delete([...this.known.values()].sort((a, b) => a.met - b.met)[0]!.id);
+    this.standing = Math.min(TRUST.mostTalk, Math.max(-TRUST.mostTalk, this.standing + change * TRUST.talk));
+    person.trust = trust; person.sinceChange = 0;
+    for (const one of this.all) one.trust = this.trustOf(one.life.id);
+    this.run.bus.emit('person:trust', { person, change: trust - before, why });
+  }
+
+  /** Something small out of their own bag, once in a while. */
+  private present(person: Person): ItemKind | null {
+    const { belongings, clock } = this.run, known = this.known.get(person.life.id);
+    if (!known || (known.gift >= 0 && clock.day - known.gift < TRUST.giftDays)) return null;
+    const kind = PRESENTS[Math.floor(this.random() * PRESENTS.length)]!;
+    if (belongings.weight + ITEMS[kind].weight > belongings.most) return null;
+    const bag = belongings.bags.find((store) => store.findFree(kind));
+    if (!bag || !belongings.stock(bag.id, kind)) return null;
+    known.gift = clock.day;
+    return kind;
+  }
+
+  /** Nobody knows whoever comes next. */
+  forget(): void { this.known.clear(); this.standing = 0; for (const one of this.all) one.trust = 0; }
 
   private readonly random = (): number => { this.dice = (this.dice + 0x6d2b79f5) >>> 0; return seeded(this.dice)(); };
 
@@ -47,9 +94,10 @@ export class People {
     return Math.min(P.most, Math.max(least, P.busiest * values.infectedPeople * (0.45 + 0.55 * contagion.level(clock.totalMinutes)) * day * weather));
   }
 
-  save(): PeopleState { return { next: this.next, dice: this.dice, until: this.until, here: this.all.map(({ life }) => ({ ...life })) }; }
+  save(): PeopleState { return { next: this.next, dice: this.dice, until: this.until, here: this.all.map(({ life }) => ({ ...life })), known: [...this.known.values()].map((one) => ({ ...one })), standing: this.standing }; }
   restore(saved: PeopleState): void {
-    Object.assign(this, { next: saved.next, dice: saved.dice, until: saved.until });
+    Object.assign(this, { next: saved.next, dice: saved.dice, until: saved.until, standing: saved.standing });
+    for (const one of saved.known) this.known.set(one.id, { ...one });
     for (const state of saved.here) this.add({ ...state });
     this.seen = this.run.clock.totalMinutes;
     if (this.all.length) { const world = this.surroundings(); for (const one of this.all) one.resume(world); }
@@ -58,6 +106,9 @@ export class People {
   private add(state: PersonState): Person {
     const { physics } = this.run, person = new Person(this.run.seed, state), body = physics.addMovingBody(state.at);
     person.give = (one) => this.hand(one);
+    person.trust = this.trustOf(state.id);
+    person.minds = (why) => this.judge(person, why);
+    person.shares = () => this.present(person);
     physics.addBox([-0.24, 0, -0.24], [0.24, 1.72, 0.24], LAYER.touch, { thing: person }, body);
     this.bodies.set(person, body);
     this.all.push(person);
@@ -77,6 +128,9 @@ export class People {
 
   /** Number of whoever comes next. Now and then the ones in between stay away, so that there is somebody who needs medicine. */
   private nextId(): number {
+    // Somebody the player knows comes by again.
+    const now = this.run.clock.totalMinutes, back = [...this.known.values()].filter(({ id, met }) => now - met > TRUST.needsAgain * 60 && !this.all.some(({ life }) => life.id === id));
+    if (back.length && this.random() < TRUST.returns) return back[Math.floor(this.random() * back.length)]!.id;
     const { seed } = this.run, sick = ({ mood, wish }: Traits) => mood === 'asks' && wish === 'medicine';
     if (!this.all.some((one) => one.needy && sick(one.traits)) && (this.next === 0 || this.random() < P.sick)) while (!sick(traitsOf(seed, this.next))) this.next++;
     return this.next++;
@@ -108,7 +162,7 @@ export class People {
     const { run } = this, { sky, clock } = run, dark = Math.min(1, Math.max(0, Math.abs(clock.hours - 13) - 6.5));
     const fog = sky.name === 'fog' ? 1 : 0;
     return {
-      ways: this.ways, player: this.down, random: this.random, sees: (from, to) => run.physics.isOpen(from, to),
+      ways: this.ways, player: this.down, armed: !!run.belongings.inHand && !!ITEMS[run.belongings.inHand.kind].weapon, random: this.random, sees: (from, to) => run.physics.isOpen(from, to),
       sight: (P.sees + (P.night - P.sees) * dark) * (1 - fog) + P.fog * fog,
       door: (id) => run.district.thing(id) as Openable,
       clear: ({ outside, inside }, who) => {
@@ -146,6 +200,7 @@ export class People {
     const uid = this.offerFor(person.traits.wish);
     if (uid === null) return false;
     this.run.belongings.handOver(uid);
+    this.judge(person, person.traits.wish === 'medicine' ? 'healed' : 'helped');
     return true;
   }
 
