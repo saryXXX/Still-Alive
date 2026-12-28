@@ -1,6 +1,7 @@
 # Testing log
 ## 0.27.0 (2026-12-28)
 - 493 automatic tests pass (six parts), types and build are clean. New `tests/crafting.test.ts`: for every recipe the whole world is counted before and after, work is put aside and continued through a save, parts disappear halfway, the body interrupts, tools wear out and are repaired, saves of version 14 get their materials once.
+- The first upload was stopped on GitHub: a test that builds four whole cities took 26 seconds there, and its limit was 20. Building the world takes as long as in 0.26.0 (about 0.45 s, measured with both). The general limit is 60 seconds now.
 - Found by these tests and fixed: the last minute of a piece of work could run over.
 - Real game (Chrome): at the workbench a box was begun, put aside at 52 percent and finished. A box on the floor was opened, and picked up with its contents. The nailed bat in both hands. All new things seen on the floor and on the bench.
 - Not tested: how long work feels to a player, the new sounds by ear, a real older save, reduced motion, Firefox, Safari.
