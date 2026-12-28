@@ -172,6 +172,7 @@ export abstract class Site {
     b.root.add(stream);
     const tap = this.add(new Tap(id, stream, (seconds) => this.onNoise('water', this.toFlat(spout), seconds)));
     tap.at = spout;
+    tap.origin = b.origin;
     b.owned({ thing: tap }, () => { b.touch(...reach); });
   }
 

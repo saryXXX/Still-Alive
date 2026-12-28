@@ -33,7 +33,8 @@ import { NewsScreen } from '../ui/NewsScreen';
 import { FOOTAGE_FILES, NewsFootage, fetchFootage } from '../world/news/NewsFootage';
 import { Soundscape } from '../audio/Soundscape';
 import { phoneScreen, type PhoneView } from '../ui/PhoneScreen';
-import { Boot, type Interactable } from '../world/apartment/interactables';
+import { Boot, type Interactable, Tap } from '../world/apartment/interactables';
+import { infoOf } from '../inventory/Store';
 import { ItemThing } from '../world/items/ItemViews';
 import { GAIT } from '../balance/movement';
 import { BEDSIDE, OPENING_SECONDS, eyelids, openingPose } from './Opening';
@@ -179,10 +180,7 @@ export class Game {
     this.input.onBelt = (place) => this.takeTool(() => this.run!.belongings.hold(place));
     this.input.onNextTool = (step) => this.takeTool(() => this.run!.belongings.holdNext(step));
     this.input.onFill = () => {
-      const { run, meal } = this;
-      if (run?.canFill && !this.reducedMotion.matches) meal?.reach('hold', run.focusDistance, () => null);
-      const ml = run?.fill();
-      if (ml) this.runView?.say(en.filled((ml / 1000).toFixed(2)));
+      this.fill();
     };
     this.input.onLockChange = (locked) => {
       // Releasing the mouse with Esc means the player wants out.
@@ -284,6 +282,7 @@ export class Game {
     this.run = null;
     this.runView = null;
     this.lostInSleep = null;
+    this.filling = null;
     this.clearOverlay();
     this.saveDue = false;
     this.paused = false;
@@ -796,12 +795,51 @@ export class Game {
       figure: (turn, width, height) => (this.figure ??= new Figure(this.icons, this.roomLight, run.belongings, (kind) => run.apartment.items.shape(kind))).draw(this.backdrop.scene, turn, width, height),
       drop: (uid) => { run.drop(uid, this.input.yaw, this.input.pitch); },
       onClose: () => this.closeOverlay(),
+      fill: (uid) => { this.closeOverlay(); this.fill(uid); },
     });
     this.showOver(this.bag, ['Tab', 'KeyI']);
   }
 
   private icon(kind: ItemKind): string {
     return this.icons.get(kind, this.backdrop.scene, () => this.run!.apartment.items.shape(kind));
+  }
+
+  /** Holds every bottle and jug under the tap in view, one after the other, or only one of them. */
+  private fill(only?: number): void {
+    const { run, meal } = this, tap = run?.focus;
+    if (!run?.canFill || !(tap instanceof Tap) || this.filling || meal?.busy) return;
+    if (!run.toFill(only).length) return this.runView?.say(en.refusals.tooHeavy);
+    if (!meal || this.reducedMotion.matches) return this.runView?.say(en.filled((run.fill(only) / 1000).toFixed(2)));
+    this.filling = { tap, only, ml: 0, away: 0 };
+    this.fillNext();
+  }
+  private filling: { tap: Tap; only: number | undefined; ml: number; /** Seconds in which the tap was out of sight. */ away: number } | null = null;
+
+  private fillNext(): void {
+    const { run, meal, filling } = this, stack = filling && run?.toFill(filling.only)[0];
+    if (!stack || !run) return this.endFill();
+    const portions = infoOf(stack).portions!, room = run.belongings.roomIn(stack);
+    // Goes on until it is full, or too heavy for whoever holds it.
+    const seconds = meal!.fill(stack.kind, stack.left! / portions, (stack.left! + room) / portions, room, () => { filling.ml += run.belongings.refill(stack.uid, 1); }, () => { if (this.filling === filling) this.fillNext(); });
+    if (!seconds) return this.endFill();
+    setTimeout(() => { if (this.filling === filling && this.run === run) filling.tap.run(seconds); }, 300);
+  }
+
+  private endFill(): void {
+    const { filling } = this;
+    this.filling = null;
+    if (filling?.ml) this.runView?.say(en.filled((filling.ml / 1000).toFixed(2)));
+  }
+
+  /** Whoever walks off or looks away takes the bottle with them, as full as it is. */
+  private watchFill(step: number, wants: boolean): void {
+    const { filling, run } = this;
+    if (!filling) return;
+    filling.away = run!.focus === filling.tap ? 0 : filling.away + step;
+    if (!wants && filling.away < 0.5 && !filling.tap.dry) return;
+    this.meal?.stop();
+    filling.tap.stop();
+    this.endFill();
   }
 
   /** Plays the movement, then uses up the portion. */
@@ -872,6 +910,9 @@ export class Game {
     run.update(step, input.active && !this.forcing ? input.move : NO_INPUT, input.yaw, input.pitch);
     // Both hands are busy, so nothing else is offered.
     if (this.forcing) run.focus = null;
+    const { forward, side } = input.move;
+    this.watchFill(step, input.active && (forward !== 0 || side !== 0));
+    if (this.filling) run.focus = null;
     if (run.needs.died) return this.die(run.needs.died);
     if (this.saveDue) void this.save('current');
     this.holdPhone();
@@ -952,6 +993,7 @@ export class Game {
     eyes.position.z += (-Math.sin(yaw) * head.side - Math.cos(yaw) * head.forward) * k;
     eyes.rotation.set(pitch + head.pitch * k + (this.meal?.headTilt ?? 0), yaw + head.yaw * k, head.roll * k);
     this.brace();
+    if (this.filling) { eyes.updateMatrixWorld(); const [x, y, z] = this.filling.tap.at, [a, b, c] = this.filling.tap.origin; this.meal?.under(eyes.worldToLocal(new THREE.Vector3(x + a, y + b, z + c))); }
     if (!this.paused) this.meal?.swing(head.steps, k * Math.max(0, effort - 1));
     // Running widens the view a little.
     const view = 70 + GAIT.runView * Math.max(0, effort - 1) * k;

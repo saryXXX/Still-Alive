@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { LAYERS } from '../layers';
 import { ITEMS, type ItemKind } from '../../balance/items';
 import type { Vec3 } from '../../physics/Physics';
-import type { Builder } from '../apartment/Builder';
+import { hollow, type Builder } from '../apartment/Builder';
 import type { Touch } from '../apartment/interactables';
 import { boundsOf, type ModelName } from '../apartment/models';
 import type { ItemViews } from '../items/ItemViews';
@@ -20,6 +20,8 @@ const LAYER = LAYERS.hands;
 const MOUTH: Vec3 = [0, -0.1, -0.062];
 /** Closer than the room needs, because a bottle comes right up to the face. */
 const NEAR = 0.008;
+/** Where the opening of a bottle is while it is filled, before it follows the tap. */
+const UNDER = new THREE.Vector3(0.01, -0.06, -0.5);
 const ELBOW: Vec3 = [0.3, -0.4, -0.06];
 
 type Key = readonly [seconds: number, at: Vec3, turn: Vec3];
@@ -34,6 +36,8 @@ interface Act {
   lean?: readonly [from: number, until: number, angle: number];
   /** Waits at this moment until it is released. */
   hold?: number;
+  /** Follows the tap in view, and says when each portion has run in. */
+  tap?: { portions: readonly number[]; poured: () => void };
   /** Something small, such as opening a drawer. Anything else may take its place. */
   brief?: boolean;
 }
@@ -280,6 +284,21 @@ export class MealView {
     return true;
   }
 
+  /**
+   * Holds a bottle under running water, from one level to another, 0 to 1. `poured` runs for every portion.
+   * Returns for how many seconds the water has to run, or 0 when the hands are busy.
+   */
+  fill(kind: ItemKind, from: number, to: number, portions: number, poured: () => void, done: () => void): number {
+    if ((this.busy && !this.act?.tap) || !(kind in TIPPED)) return 0;
+    const pours = Math.max(1.1, Math.min(4.4, 0.8 + 0.22 * portions)), start = 0.62, end = start + pours;
+    this.start(this.underTap(kind, from, to, start, end), done);
+    this.act = { ...this.act!, tap: { portions: Array.from({ length: portions }, (_, i) => start + (pours * (i + 1)) / portions), poured } };
+    return pours + 0.45;
+  }
+  /** Every picture while something is filled: where the water comes out, as the eyes see it. */
+  under(spout: THREE.Vector3): void { this.spout.copy(spout); }
+  private readonly spout = new THREE.Vector3(0, 0, -0.5);
+
   /** Takes the phone out to read, or to answer and hold to the ear. It stays until `putAway`. */
   takePhone(use: 'look' | 'call'): boolean {
     if (this.busy) return false;
@@ -409,8 +428,9 @@ export class MealView {
     const { hold } = this.act;
     if (hold !== undefined && !this.released) this.time = Math.min(this.time, hold);
     for (const at of this.act.nods) if (before < at + 0.1 && this.time >= at + 0.1) this.onMouthful(this.act.lean !== undefined);
+    if (this.act.tap) for (const at of this.act.tap.portions) if (before < at && this.time >= at) this.act.tap.poured();
     // Swallowed: what follows is only lowering the hands. A reaching hand has touched something.
-    if (this.finish && this.time >= (this.act.brief ? TOUCHED : this.act.seconds - 0.4)) {
+    if (this.finish && this.time >= (this.act.brief ? TOUCHED : this.act.seconds - (this.act.tap ? 0 : 0.4))) {
       const { finish } = this;
       this.finish = null;
       finish();
@@ -500,6 +520,12 @@ export class MealView {
       this.bend(rigged);
     }
     const t = this.time;
+    this.held.position.set(0, 0, 0);
+    if (this.act?.tap) {
+      // On the line from the eyes to the water, as far away as an arm reaches, so that it runs into the opening.
+      const { spout } = this, far = Math.min(0.56, spout.length() - 0.02), on = smooth(Math.max(0, Math.min(1, t / 0.5))) * (1 - smooth(Math.max(0, Math.min(1, (t - this.act.seconds + 0.45) / 0.45))));
+      if (spout.z < -0.1) this.held.position.copy(spout).setLength(far).sub(UNDER).multiplyScalar(on);
+    }
     for (const rigged of this.arms) {
       const { arm, group } = rigged;
       const { keys } = arm;
@@ -587,6 +613,33 @@ export class MealView {
     };
   }
 
+  /** The opening is at `UNDER`. Fuller is heavier: the hand sinks a little and the wrist gives. */
+  private underTap(kind: ItemKind, from: number, to: number, start: number, end: number): Act {
+    const { like, hand, radius, aside, top } = TIPPED[kind]!, clear = kind === 'water' || kind === 'jug', height = clear ? 0.24 : boundsOf(kind as ModelName).max[1]!;
+    const local: Vec3 = top ? [top[0] - aside, top[1] - hand, top[2]] : [-aside, height - hand, 0];
+    const props: Prop[] = [];
+    if (clear) {
+      const wall = this.items.special(`clear ${kind}`, (b) => clearBottle(b, kind)), water = this.items.special(`water in ${kind}`, (b) => waterIn(b, kind)), high = kind === 'water' ? 0.172 : 0.195;
+      wall.position.set(-aside, -hand, 0); water.position.set(-aside, 0.004 - hand, 0);
+      props.push({ object: water, from: from > 0 ? -1 : start, level: (t) => high * (from + (to - from) * Math.max(0, Math.min(1, (t - start) / (end - start)))) }, { object: wall });
+    } else { const object = this.items.special(`held ${kind}`, kind); object.position.set(-aside, -hand, 0); props.push({ object }); }
+    const heavy = (ITEMS[kind].weight * to) / 5, below: Vec3 = [UNDER.x, UNDER.y - 0.012, UNDER.z];
+    const at = (seconds: number, turn: Vec3, down = 0): Key => [seconds, bring(local, turn, [below[0], below[1] - down, below[2]]), turn];
+    return {
+      seconds: end + 0.62,
+      arms: [{
+        hold: grasp(like, radius), props,
+        keys: [[0, [0.17, -0.55, -0.3], [-0.3, 0, -0.1]], at(0.5, [0.1, 0, 0.09]), at(start, [0.09, 0, 0.08]), at(end, [0.05, 0, 0.03], 0.008 + 0.022 * heavy), at(end + 0.1, [0.03, 0, 0.02], 0.02 + 0.03 * heavy), [end + 0.62, [0.17, -0.55, -0.3], [-0.2, 0, -0.1]]],
+      }, {
+        // The other hand turns the tap on, and off again.
+        left: true, hold: grasp('reach'), props: [], holds: [[0.2, grasp('reach')], [0.34, grasp('hook')], [0.52, grasp('hook')], [0.66, grasp('reach')], [end - 0.2, grasp('reach')], [end - 0.06, grasp('hook')], [end + 0.1, grasp('hook')], [end + 0.26, grasp('reach')]],
+        keys: [[0, [-0.2, -0.5, -0.26], [-0.4, 0, 0.2]], [0.32, [UNDER.x - 0.035, UNDER.y + 0.045, UNDER.z + 0.01], [0.1, -0.2, 0.5]], [0.5, [UNDER.x - 0.03, UNDER.y + 0.05, UNDER.z + 0.01], [0.1, -0.2, 0]], [0.95, [-0.2, -0.5, -0.26], [-0.4, 0, 0.2]],
+          [Math.max(0.96, end - 0.42), [-0.2, -0.5, -0.26], [-0.4, 0, 0.2]], [end - 0.04, [UNDER.x - 0.03, UNDER.y + 0.05, UNDER.z + 0.01], [0.1, -0.2, 0]], [end + 0.12, [UNDER.x - 0.035, UNDER.y + 0.045, UNDER.z + 0.01], [0.1, -0.2, 0.5]], [end + 0.62, [-0.2, -0.5, -0.26], [-0.4, 0, 0.2]]],
+      }],
+      nods: [],
+    };
+  }
+
   private fromTap(): Act {
     const tumbler = this.items.special('glass', glass), water = this.items.special('glass water', (b) => b.tube('gloss', '#a9c6cc', [0, 0.05, 0], 0.1, 0.0312, 0.0268, { touch: false, segments: 32 }));
     tumbler.position.set(0, -0.055, 0);
@@ -671,6 +724,23 @@ export class MealView {
       ],
     };
   }
+}
+
+/** Bottle and jug without a cap, clear enough to see the water rise. */
+function clearBottle(b: Builder, kind: 'water' | 'jug'): void {
+  const jug = kind === 'jug', wall = 0.0012;
+  const outside = jug ? [[0.04, 0], [0.044, 0.006], [0.046, 0.05], [0.043, 0.13], [0.039, 0.19], [0.043, 0.24]] : [[0.034, 0], [0.037, 0.006], [0.037, 0.17], [0.03, 0.2], [0.014, 0.226], [0.013, 0.24]];
+  const line = [[0, 0], ...outside, ...outside.slice().reverse().map(([x, y]) => [x! - wall, Math.max(wall, y!)]), [0, wall]].map(([x, y]) => new THREE.Vector2(x, y));
+  b.shape('glass', jug ? '#a8cdbf' : '#cfe4ea', new THREE.LatheGeometry(line, 36), [0, 0, 0]);
+  b.shape('gloss', jug ? '#8fb3a6' : '#b9d3db', new THREE.TorusGeometry(jug ? 0.0425 : 0.0132, 0.0011, 8, 36), [0, 0.24, 0], [Math.PI / 2, 0, 0]);
+  if (!jug) { b.shape('matte', '#e6ecec', hollow(0.0376, 0.0376, 0.04, 32, 0.0004), [0, 0.108, 0]); return; }
+  const handle = new THREE.CatmullRomCurve3([[-0.036, 0.215, 0], [-0.075, 0.21, 0], [-0.084, 0.15, 0], [-0.07, 0.085, 0], [-0.04, 0.075, 0]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+  b.shape('gloss', '#8fb3a6', new THREE.TubeGeometry(handle, 28, 0.0065, 10), [0, 0, 0]);
+}
+/** One metre of water, as wide as the inside. It is scaled to its level. */
+function waterIn(b: Builder, kind: 'water' | 'jug'): void {
+  const [top, foot] = kind === 'jug' ? [0.0372, 0.0425] : [0.0355, 0.0355];
+  b.tube('glass', '#4f93a8', [0, 0.5, 0], 1, top!, foot!, { touch: false, segments: 36 }); b.tube('gloss', '#b9d2d8', [0, 1, 0], 0.002, top! * 0.99, top! * 0.99, { touch: false, segments: 36 });
 }
 
 function glass(b: Builder): void {

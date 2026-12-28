@@ -444,6 +444,8 @@ export class Bed extends Interactable {
 /** Running water, until the city's supply stops. */
 export class Tap extends Interactable {
   dry = false;
+  /** Where the place it belongs to begins in the world. `at` is measured from there. */
+  origin: Vec3 = [0, 0, 0];
   private left = 0;
   constructor(id: string, private readonly stream: THREE.Object3D, private readonly pour: (seconds: number) => void = () => {}) {
     super(id, 'tap');
@@ -460,6 +462,9 @@ export class Tap extends Interactable {
 
   /** Lets the water run for a moment. */
   run(seconds: number): void { this.pour(seconds); this.left = Math.max(this.left, seconds); this.stream.visible = true; }
+
+  /** Turned off early. */
+  stop(): void { this.left = Math.min(this.left, 0.15); }
 
   override update(seconds: number): boolean {
     if (this.left > 0 && (this.left -= seconds) <= 0) this.stream.visible = false;

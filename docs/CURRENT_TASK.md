@@ -1,5 +1,5 @@
 # Current task: playtest C
-Status: 0.22.0 is online with breaking into the car, packets in piles, backpacks that carry weight and closed bowls. Before it came 0.21.1 with the fixes of the third playtest (stacks, jugs, bath tap, pan, climbing hands, scarf, books, swap display), and climbing, clothes, belt and tools, the new inventory, take all, right click, swapping, bags, trust and less flicker. The user has not judged it yet.
+Status: 0.22.1 is online with animated filling at the tap, better goggles, and the drawers and the register of the pharmacy put right. Next: opening cars by force or through a window, more doors to break, then weapons, attacks, bags and clothes. 0.22.0 brought breaking into the car, packets in piles, backpacks that carry weight and closed bowls. Before it came 0.21.1 with the fixes of the third playtest (stacks, jugs, bath tap, pan, climbing hands, scarf, books, swap display), and climbing, clothes, belt and tools, the new inventory, take all, right click, swapping, bags, trust and less flicker. The user has not judged it yet.
 Next: G3, which needs downloads: show the list and sizes first.
 
 To see a later day in the development build: open `/?day=60`. The run starts on that day at 07:00, with food aged as if the days had passed.

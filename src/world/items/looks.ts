@@ -29,6 +29,29 @@ const word = (c: CanvasRenderingContext2D, text: string, x: number, y: number, s
 };
 const fill = (c: CanvasRenderingContext2D, colour: string, x = 0, y = 0, w = c.canvas.width, h = c.canvas.height) => { c.fillStyle = colour; c.fillRect(x, y, w, h); };
 
+/** A skin over rings that lie one behind the other, each with the same number of points. */
+function loft(rings: readonly (readonly Vec3[])[]): THREE.BufferGeometry {
+  const n = rings[0]!.length, geometry = new THREE.BufferGeometry(), index: number[] = [];
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(rings.flat(2), 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(rings.length * n * 2), 2));
+  for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < n; k++) { const a = i * n + k, b = i * n + ((k + 1) % n); index.push(a, b, a + n, b, b + n, a + n); }
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+/** The outline of goggles around both eyes, with a notch for the nose, bent around the face. `z` is how far in front of the skin it lies. */
+const eyeline = (scale: number, z: number): Vec3[] => Array.from({ length: 72 }, (_, i) => {
+  const a = (i * Math.PI) / 36, c = Math.cos(a), s = Math.sin(a), wide = 0.083 * Math.sign(c) * Math.abs(c) ** 0.62, high = 0.036 * Math.sign(s) * Math.abs(s) ** 0.62;
+  const x = wide * scale, y = (high + (s < 0 ? 0.019 * Math.exp(-((wide / 0.02) ** 2)) : 0)) * scale - (1 - scale) * 0.002;
+  return [x, y, z - (x * x) / 0.2];
+});
+/** Half a flat ring, as a strap lies when nobody wears it. */
+function band(wide: number, deep: number, high: number): THREE.BufferGeometry {
+  const row = (r: number, y: number): Vec3[] => Array.from({ length: 33 }, (_, i) => { const a = (i * Math.PI) / 32; return [Math.cos(a) * (wide + r), y, -Math.sin(a) * (deep + r)]; });
+  // There along the outside and back along the inside, so it has two faces.
+  return loft([high / 2, -high / 2].map((y) => [...row(0, y), ...row(-0.0014, y).reverse()]));
+}
+
 function carton(id: string, [w, h, d]: Vec3, colour: string, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void): Look {
   return {
     size: [w, h, d],
@@ -297,12 +320,19 @@ export const LOOKS: Record<ItemKind, Look> = {
     },
   },
   goggles: {
-    size: [0.19, 0.075, 0.12],
+    size: [0.19, 0.082, 0.14],
     build: (b) => {
-      b.box('matte', '#2b2e33', [-0.085, 0.008, 0.012], [0.085, 0.072, 0.048], { round: 0.026, touch: false });
-      b.box('gloss', '#8fb0b4', [-0.074, 0.017, 0.044], [0.074, 0.064, 0.053], { round: 0.02, touch: false });
-      ring(b, 'cloth', '#3b4148', [0, 0.04, 0.012], 0.084, 0.0065, [Math.PI / 2, 0, 0], Math.PI);
-      for (const x of [-0.05, 0.05]) roll(b, 'matte', '#17191c', [x, 0.071, 0.03], 0.004, 0.006);
+      const at: Vec3 = [0, 0.041, 0.012];
+      // Soft skirt against the face, a hard rim, and a clear lens that bulges forward.
+      b.shape('matte', '#98a4a8', loft([eyeline(0.97, -0.012), eyeline(1.03, -0.006), eyeline(0.97, 0.006), eyeline(0.95, 0.022), eyeline(0.88, 0.022), eyeline(0.9, 0.004), eyeline(0.93, -0.012), eyeline(0.97, -0.012)]), at);
+      b.shape('gloss', '#d9872b', loft([eyeline(0.99, 0.018), eyeline(1.045, 0.021), eyeline(1.05, 0.03), eyeline(1.02, 0.035), eyeline(0.93, 0.034), eyeline(0.91, 0.028), eyeline(0.93, 0.018), eyeline(0.99, 0.018)]), at);
+      b.shape('glass', '#ffe9b8', loft([1, 0.8, 0.6, 0.4, 0.2, 0.001].map((s) => eyeline(0.925 * s, 0.031 + 0.0075 * (1 - s * s)))), at);
+      // Air holes above and below, and the clips of the strap.
+      for (const x of [-0.052, -0.026, 0.026, 0.052]) for (const y of [0.0375, -0.0325]) b.tube('matte', '#5d686d', [x, at[1] + y, at[2] + 0.012 - (x * x) / 0.2], 0.007, 0.006, 0.0068, { touch: false, segments: 16 });
+      for (const s of [-1, 1]) { b.box('gloss', '#15181b', [s * 0.087 - 0.006, 0.026, -0.03], [s * 0.087 + 0.006, 0.056, 0.002], { round: 0.004, turn: [0, s * 0.35, 0], touch: false }); b.box('gloss', '#e8e4d8', [s * 0.0925 - 0.0015, 0.034, -0.022], [s * 0.0925 + 0.0015, 0.048, -0.008], { round: 0.001, turn: [0, s * 0.35, 0], touch: false }); }
+      // A woven strap as wide as a thumb, with a buckle to shorten it.
+      b.shape('cloth', '#4d5d68', band(0.0865, 0.052, 0.021), [0, 0.041, -0.026]); b.shape('cloth', '#e07a35', band(0.0868, 0.0523, 0.004), [0, 0.041, -0.026]);
+      b.box('matte', '#15181b', [-0.012, 0.027, -0.0815], [0.012, 0.055, -0.0765], { round: 0.002, touch: false });
     },
   },
   mask: {

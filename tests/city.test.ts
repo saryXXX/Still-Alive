@@ -6,6 +6,7 @@ import { EventBus } from '../src/core/EventBus';
 import { GameClock } from '../src/core/GameClock';
 import { Utilities } from '../src/core/Utilities';
 import { Belongings } from '../src/inventory/Belongings';
+import type { Stack } from '../src/inventory/Store';
 import { Store, freshness } from '../src/inventory/Store';
 import { Lamp, Tap } from '../src/world/apartment/interactables';
 import { dayLightAt } from '../src/world/dayLight';
@@ -119,4 +120,17 @@ it('fills bottles only as far as the player can carry', () => {
   expect(ml).toBeGreaterThan(0);
   expect(mine.weight).toBeLessThanOrEqual(mine.most + 1e-6);
   expect(canister.left, `carrying ${mine.weight} kg`).toBeLessThan(ITEMS.canister.portions!);
+});
+
+it('fills one portion at a time, and only what is asked for', () => {
+  const mine = new Belongings();
+  mine.wearPack();
+  mine.stock('pack', 'jug', 1); mine.stock('pack', 'water', 1);
+  const [jug, bottle] = mine.store('pack').stacks as [Stack, Stack];
+  jug.left = 0; bottle.left = 1;
+  expect([mine.roomIn(jug), mine.roomIn(bottle)]).toEqual([6, 3]);
+  expect(mine.refill(bottle.uid, 1)).toBe(250);
+  expect([jug.left, bottle.left, mine.roomIn(bottle)]).toEqual([0, 2, 2]);
+  for (let i = 0; i < 6; i++) mine.refill(jug.uid, 1);
+  expect([jug.left, mine.roomIn(jug), mine.refill(jug.uid, 1)]).toEqual([6, 0, 0]);
 });

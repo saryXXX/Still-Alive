@@ -20,7 +20,8 @@ export class Pharmacy extends Shop {
     b.solid([x0, 0, -32.15], [19.95, 1.02, -31.5]);
     const under = (y: number, clear: number): Shelf => ({ corner: [16.9, y, -31.64], across: [-2.0, 0], forward: [0, -0.42], clear, part: null });
     this.shelving('pharmacy-counter', 'counter', [15.9, 0.5, -32.0], 8, 2, [under(0.092, 0.38), under(0.522, 0.42)]);
-    b.model('register', [18.6, 1.02, -31.85], 0);
+    // Keys and drawer face the pharmacist behind the counter.
+    b.model('register', [18.6, 1.02, -31.85], Math.PI);
     // Broken plastic screen, held by tape.
     for (const [a, c] of [[13.05, 15.3], [16.7, 19.9]] as const) { b.box('glass', '#cfd8d6', [a, 1.03, -31.56], [c, 2.1, -31.555]); for (const x of [a, c]) b.box('metal', '#8f918f', [x - 0.015, 1.02, -31.575], [x + 0.015, 2.12, -31.54]); }
     // Tall drawers for medicine on the back wall.
@@ -29,11 +30,14 @@ export class Pharmacy extends Shop {
       const u = i * 0.72;
       f.carcass(white, [u, 0.05], [u + 0.7, 1.95], 0.5);
       f.solid([u, 0, 0], [u + 0.7, 1.95, 0.52]);
+      // Rails between the drawers, so nobody looks through the gaps into the cabinet.
+      for (let k = 0; k <= 7; k++) f.box(matte('#4d504b'), [u + 0.018, 0.052 + k * 0.268, 0.44], [u + 0.682, 0.086 + k * 0.268, 0.494], { touch: false });
       for (let k = 0; k < 7; k++) {
         const y = 0.07 + k * 0.268, id = k === 3 && i < 5 && i % 2 === 0 ? `pharmacy-drawer-${i / 2 + 1}` : null;
-        if (id) { const slide = f.drawer(id, white, matte('#e8e6dc'), [u + 0.01, y], [u + 0.69, y + 0.262], 0.5); this.storage(slide, 5, 2, [f.shelf([u + 0.05, y + 0.036, 0.08], [u + 0.65, 0.47], 0.18, slide.part)]); }
-        else { f.box(white, [u + 0.012, y + 0.003, 0.5], [u + 0.688, y + 0.259, 0.52], { round: 0.003 }); f.box({ material: 'metal', colour: '#8f918f' }, [u + 0.29, y + 0.15, 0.538], [u + 0.41, y + 0.162, 0.548], { touch: false }); }
-        f.box({ material: 'cloth', colour: '#e2dccb' }, [u + 0.05, y + 0.18, 0.5205], [u + 0.2, y + 0.22, 0.5215], { touch: false });
+        const label = () => f.box({ material: 'cloth', colour: '#e2dccb' }, [u + 0.05, y + 0.18, 0.5205], [u + 0.2, y + 0.22, 0.5215], { touch: false });
+        // The label is glued to the front, so it moves with it.
+        if (id) { const slide = f.drawer(id, white, matte('#e8e6dc'), [u + 0.01, y], [u + 0.69, y + 0.262], 0.5, { contents: label }); this.storage(slide, 5, 2, [f.shelf([u + 0.05, y + 0.036, 0.08], [u + 0.65, 0.47], 0.18, slide.part)]); }
+        else { label(); f.box(white, [u + 0.012, y + 0.003, 0.5], [u + 0.688, y + 0.259, 0.52], { round: 0.003 }); f.box({ material: 'metal', colour: '#8f918f' }, [u + 0.29, y + 0.15, 0.538], [u + 0.41, y + 0.162, 0.548], { touch: false }); }
       }
     }
     this.rack(18.7, z0 + SHELF_DEEP / 2 + 0.02, 'south', 'pharmacy-shelf-1');

@@ -3,6 +3,7 @@ import { createProfile, type DifficultyProfile } from '../balance/difficulty';
 import { MOVEMENT } from '../balance/movement';
 import { SLEEP, SUCCESSOR } from '../balance/needs';
 import { BODY, Belongings, type Meal, type MealRefusal } from '../inventory/Belongings';
+import type { Stack } from '../inventory/Store';
 import { Physics, type Vec3 } from '../physics/Physics';
 import { Needs } from '../player/Needs';
 import { Illness, type Around } from '../player/Illness';
@@ -499,6 +500,9 @@ export class Run {
     if (ml) (this.focus as Tap).run(1 + ml / 2500);
     return ml;
   }
+
+  /** Carried bottles and jugs that still take water, in the order in which they are held under the tap. */
+  toFill(only?: number): Stack[] { return this.belongings.carried.flatMap((store) => store.stacks).filter((stack) => (only === undefined || stack.uid === only) && this.belongings.roomIn(stack) > 0); }
 
   private swallow(meal: Meal): void {
     this.today.kcal += meal.kcal;

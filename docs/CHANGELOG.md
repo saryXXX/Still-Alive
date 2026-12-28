@@ -1,4 +1,10 @@
 # Changelog
+## 0.22.1 (2026-12-28)
+From the user's play test, three pictures:
+- Filling at a tap is animated: one hand holds the jug, bottle or canister under the water, the other turns the tap on and off, and the water rises inside. Several are filled one after the other. Walking or looking away stops it and keeps what has run in. With reduced motion everything is filled at once.
+- Pharmacy drawers: the paper label moves with its drawer instead of floating, and nothing shines through between the drawers.
+- The cash register in the pharmacy faces whoever stands behind the counter.
+- The safety goggles are goggles: a soft frame with air holes, an orange rim, a bulging clear lens, a woven strap with a buckle.
 ## 0.22.0 (2026-12-28)
 From the user's play test:
 - Breaking into the car: the tailgate is a piece of its own that really opens. Right behind the car the player leans down, knocks the crowbar into the gap, heaves three times with both hands while the lid bends, and it bursts open and stays open. New sounds for all of it. With reduced motion it opens at once.

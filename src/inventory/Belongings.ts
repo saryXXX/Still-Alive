@@ -501,19 +501,23 @@ export class Belongings {
   }
 
   /** Fills carried bottles, jugs and canisters, or only one of them, as far as the player can carry the weight. Returns millilitres. */
-  refill(only?: number): number {
+  refill(only?: number, most = Infinity): number {
     let ml = 0;
     for (const store of this.carried) for (const stack of store.stacks) {
-      const { drink, portions = 0, empty, weight } = infoOf(stack);
-      if (!drink || empty === undefined || (only !== undefined && stack.uid !== only)) continue;
-      const each = (weight - empty) / portions;
-      const add = Math.min(portions - stack.left!, Math.floor((this.most - this.weight + 1e-9) / each));
+      if (only !== undefined && stack.uid !== only) continue;
+      const add = Math.min(most, this.roomIn(stack));
       if (add < 1) continue;
       stack.left! += add;
-      ml += add * drink.ml;
+      ml += add * infoOf(stack).drink!.ml;
       this.tell(store.id);
     }
     return ml;
+  }
+
+  /** Portions of water that still go into it, as long as it can be carried. */
+  roomIn(stack: Stack): number {
+    const { drink, portions = 0, empty, weight } = infoOf(stack);
+    return drink && empty !== undefined ? Math.max(0, Math.min(portions - stack.left!, Math.floor(((this.most - this.weight + 1e-9) * portions) / (weight - empty)))) : 0;
   }
 
   get canRefill(): boolean {

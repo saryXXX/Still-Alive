@@ -1,4 +1,9 @@
 # Testing log
+## 0.22.1 (2026-12-28)
+- 423 automatic tests pass (three parts), types and build are clean. New: filling portion by portion, and only the thing that was asked for.
+- Real game (Chrome): jug, bottle and canister filled one after the other at the kitchen tap in nine pictures, a pharmacy drawer opened, the register from both sides, the goggles in the bag and on the figure.
+- Not tested: filling at the bath and basin with the new animation, interrupting it by walking, Firefox, Safari.
+
 ## 0.22.0 (2026-12-28)
 - All automatic tests pass, types and build are clean. New: packets in piles with one open, piles as old as their oldest, 6,000 random moves that keep every portion, backpacks that carry weight, the timing of the break-in, where it works from, the lid in a save. Four older tests now use the limit with a backpack on.
 - Real game (Chrome): kitchen table, shoe stand, breaking into the car at twelve moments, refusal from the side, no inventory and no walking meanwhile, search afterwards, save, reload and continue.

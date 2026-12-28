@@ -21,6 +21,8 @@ interface Options {
   /** The player from outside, as large as asked for, turned by so many radians. */
   figure: (turn: number, width: number, height: number) => HTMLCanvasElement | null;
   onClose: () => void;
+  /** Holds it under the tap in view. */
+  fill: (uid: number) => void;
 }
 export interface InventoryView extends Screen { readonly needs: NeedsPanel; dispose(): void; }
 
@@ -32,7 +34,7 @@ const LEFT: readonly WearSlot[] = ['head', 'eyes', 'face', 'body', 'vest', 'hand
 const SIGNS: Partial<Record<WearSlot, IconName>> = { back: 'packOutline', eyes: 'eye', vest: 'shield' };
 
 /** The belt on the left, bags and an open container in the middle, and the player with everything they wear on the right. Time keeps running. */
-export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume: eat, figure, onClose }: Options): InventoryView {
+export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume: eat, figure, onClose, fill }: Options): InventoryView {
   const { belongings } = run;
   let selected: number | null = null;
   let message = '';
@@ -279,7 +281,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
     const { stack, place } = found, info = infoOf(stack), { bag } = en, carried = belongings.isCarried(place), onBelt = place === belongings.belt.id, onBody = place.startsWith('wear-');
     const deeds: (Deed | string | null | boolean | undefined)[] = [
       (info.food || info.drink) && { label: info.drink ? bag.drink : bag.eat, act: () => { void consume(uid); } },
-      info.empty !== undefined && !!info.drink && carried && stack.left! < info.portions! && run.canFill && { label: bag.fill, act: () => { const ml = run.fill(uid); say(ml ? en.filled((ml / 1000).toFixed(2)) : en.refusals.tooHeavy); } },
+      info.empty !== undefined && !!info.drink && carried && stack.left! < info.portions! && run.canFill && { label: bag.fill, act: () => { if (belongings.roomIn(stack)) fill(uid); else say(en.refusals.tooHeavy); } },
       info.worn && !onBody && { label: bag.wear, act: () => settle(belongings.wear(uid)) },
       onBody && { label: bag.takeOff, act: () => settle(belongings.takeOff(uid)) },
       info.tool && (belongings.inHand?.uid === uid ? { label: bag.fromHand, act: () => { belongings.hold(null); say(''); } } : { label: bag.toHand, act: () => takeInHand(uid) }),
