@@ -1,4 +1,6 @@
 # Changelog
+## 0.25.1 (2026-12-28)
+- Whoever had played shortly before an update could be left without cars, because the browser still used the old file. Every file now carries a mark of its content, so new versions load at once and unchanged files are not loaded again.
 ## 0.25.0 (2026-12-28)
 From the user's play test:
 - Car interiors are new in all seven cars: cushioned seats in cloth or leather, head rests, belts, dashboards with dials, vents, radio, heater and glove box, sills, mats and small things people left behind. No more road seen through the floor.

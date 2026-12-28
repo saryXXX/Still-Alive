@@ -1,6 +1,9 @@
 /** Bytes of every file the game downloads by itself, counted when the game is built. See vite.config.ts. */
 declare const __FILES__: Record<string, number>;
 export const FILES: Readonly<Record<string, number>> = __FILES__;
+/** Changes whenever the content of the file does, so that a browser never answers with the file of an older version. */
+declare const __MARKS__: Record<string, string>;
+const MARKS: Readonly<Record<string, string>> = __MARKS__;
 
 const received = new Map<string, number>();
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -14,7 +17,7 @@ export function progressOf(files: readonly string[]): { done: number; total: num
 
 async function attempt(file: string): Promise<Uint8Array<ArrayBuffer>> {
   received.set(file, 0);
-  const answer = await fetch(`${import.meta.env.BASE_URL}${file}`);
+  const answer = await fetch(`${import.meta.env.BASE_URL}${file}?v=${MARKS[file] ?? 0}`);
   if (!answer.ok) throw new Error(`${file}: status ${answer.status}`);
   const size = FILES[file];
   if (size === undefined) throw new Error(`${file} is not part of the game`);

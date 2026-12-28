@@ -1,4 +1,6 @@
 # Testing log
+## 0.25.1 (2026-12-28)
+- Found on the live page: "1021101 of 1394059 bytes arrived" for the cars, minutes after the older version had been open. All automatic tests and the build were run again with the fix.
 ## 0.25.0 (2026-12-28)
 - 457 automatic tests pass (three parts; one still checked that nobody runs with too much weight, was changed to the new rule and run again), types and build are clean. New: running legs (feet stay where they land, knees bend forward, bones keep their length), bags within bags, 6,000 random moves with filled bags and a save at the end, running while overloaded.
 - Real game (Chrome): cabins, boots and lids of all seven cars from several sides, the van with its leaves open, a bag opened, filled by a click and by dragging, an overloaded run, walking and running straight ahead and looking down.

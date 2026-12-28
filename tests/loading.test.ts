@@ -20,6 +20,13 @@ it('accepts a complete file and counts what arrived', async () => {
   expect(progressOf([HAND])).toEqual({ done: size, total: size });
 });
 
+it('asks for the file of this very version, not for whatever the browser kept', async () => {
+  const fetch = answers(() => new Response(new Uint8Array(size)));
+  await download(HAND, 0);
+  const mark = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(readFileSync(`public/${HAND}`))))].map((byte) => byte.toString(16).padStart(2, '0')).join('').slice(0, 10);
+  expect((fetch.mock.calls as unknown as string[][])[0]![0]).toMatch(new RegExp(`${HAND}\\?v=${mark}$`));
+});
+
 it('counts a file while it is still arriving', async () => {
   let send!: ReadableStreamDefaultController<Uint8Array>;
   answers(() => new Response(new ReadableStream({ start: (controller) => { send = controller; } })));
