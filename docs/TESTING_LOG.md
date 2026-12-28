@@ -1,4 +1,10 @@
 # Testing log
+## 0.24.1 (2026-12-28)
+- Reproduced: E on the open door of every car threw "reading 'label'", and afterwards moves of items elsewhere threw it as well.
+- In the browser: seats and boots of all seven cars open in about 0.2 s with the right name and things. Pharmacy: frames at 7 ms, items move within 0.05 s.
+- Crouching: eye height 0.93 m before, during and after inventory and phone.
+- New `tests/cars.test.ts`: names of all places, floors of boots, lids from behind, both sides of doors. With the old car file three of the four fail.
+- Not tested: other browsers, a real older save.
 ## 0.24.0 (2026-12-28)
 - 441 automatic tests pass (three parts), types and build are clean. New: better things do more, every weapon has numbers and can be held, the path of both blows of each class, new things are in the world and reach older runs once.
 - Real game (Chrome): pictures of all 21 new things, all six new weapons in the hand, first and second blow, the caretaker's door opened with three blows of the axe, two full outfits on the figure, weapon details in the inventory.

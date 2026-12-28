@@ -1,4 +1,12 @@
 # Changelog
+## 0.24.1 (2026-12-28)
+From the user's play test:
+- Searching the seats of a car shows its inventory again. Since 0.23.0 the screen stopped with an error, because seats have two doors and no thing of their own.
+- That error also stayed behind and disturbed every later move of an item, so things came late or seemed stuck, for example in the pharmacy. Nothing stays behind any more.
+- Whoever crouches stays down while the inventory, the phone or a note is open.
+- The dark saloon, the hatchback and the green car have a real boot inside: floor, walls and seat backs in felt. Before, one looked through at the axle and the road.
+- The lids of the dark saloon and the green car can be seen from behind when they are open.
+- Front doors: the beige car keeps no door skin behind on its body, and three cars have a shaped panel with cloth, arm rest, handle and pocket on the inside.
 ## 0.24.0 (2026-12-28)
 From the user's play test:
 - Weapons have three classes: blades (quick stabs and cuts), blunt ones (quick swings) and heavy ones (slow, hard blows). The inventory shows class, damage, the breath a blow takes, and how many blows a car window or a locked door needs.

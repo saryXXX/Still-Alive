@@ -130,3 +130,4 @@
 | 2026-12-28 | Three cars are never locked, and the estate's boot always is | Something is reachable without a crowbar, and older runs keep their car | All by chance |
 | 2026-12-28 | New breakable doors lead into real rooms, not to an empty wall | No fake doors; force must be worth it | Doors that open onto nothing |
 | 2026-12-28 | Damage of weapons is real for glass and wood, and the inventory names blows, not promises about fights | Nobody can be fought yet, and nothing may pretend to work | Damage numbers for enemies that do not exist |
+| 2026-12-28 | Boot linings and door panels are made by tools/pack-cars.mjs from the metal of each car | They fit without hand work and cost nothing while playing | Separate meshes built in the game |

@@ -1,3 +1,4 @@
+import { en } from '../../i18n/en';
 import * as THREE from 'three';
 import type { Passage } from '../../audio/hearing';
 import type { SoundName } from '../../audio/synth';
@@ -67,6 +68,8 @@ export class District {
 
   /** Bodies come later, so they are looked for as well. */
   thing(id: string): Interactable | undefined { return this.byId.get(id) ?? this.bodies.find(({ thing }) => thing.id === id)?.thing; }
+  /** Seats belong to a car, not to one of its doors. */
+  nameOf(storage: string): string | null { return storage.startsWith('car-') ? en.things.car : null; }
   siteAt(at: Vec3): DistrictPlace | null { const place = districtAt(at); return place && this.places[place]; }
   /** The light of this place, for those who walk around in it. */
   lightOf(place: Outside): PlaceLight { return this.places[place].light; }

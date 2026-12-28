@@ -923,7 +923,8 @@ export class Game {
       return;
     }
     this.before.copy(this.now);
-    run.update(step, input.active && !this.forcing ? input.move : NO_INPUT, input.yaw, input.pitch);
+    // Whoever crouches stays down while a screen is open.
+    run.update(step, input.active && !this.forcing ? input.move : { ...NO_INPUT, crouch: input.crouching }, input.yaw, input.pitch);
     // Both hands are busy, so nothing else is offered.
     if (this.forcing) run.focus = null;
     const { forward, side } = input.move;

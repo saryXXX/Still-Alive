@@ -194,6 +194,8 @@ export class Run {
 
   /** Everything that can be used, inside and outside. */
   thing(id: string): Interactable | undefined { return this.apartment.things.find((t) => t.id === id) ?? this.district.thing(id); }
+  /** What a place with things in it is called. Both doors of a car lead to the same seats, which are no thing of their own. */
+  nameOf(storage: string): string { return this.thing(storage)?.label ?? this.district.nameOf(storage) ?? ''; }
   /** Which room or place this is, in apartment coordinates. */
   placeAt(at: Vec3): Place { return districtAt(at) ?? this.apartment.roomAt(at[0], at[2]); }
   /** Where the player is, in apartment coordinates. */

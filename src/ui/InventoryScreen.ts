@@ -76,7 +76,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
     }
     const own = belongings.bags;
     panels.replaceChildren(
-      ...(storage ? [el('div', { className: 'bag-other' }, panel(capital(run.thing(storage)!.label), belongings.store(storage), 'door', takeAllButton()))] : []),
+      ...(storage ? [el('div', { className: 'bag-other' }, panel(capital(run.nameOf(storage)), belongings.store(storage), 'door', takeAllButton()))] : []),
       el('div', { className: 'bag-own' },
         ...own.map((store) => panel(en.bag.bags[store.id as keyof typeof en.bag.bags], store, store.id === 'pockets' ? 'pocket' : 'backpack')),
         belongings.pack ? null : el('p', { className: 'bag-wish' }, el('span', {}, en.bag.noPack), sign('packOutline'))));
@@ -364,7 +364,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
     message = '';
     const result = belongings.send(uid, to, count);
     if (typeof result !== 'number') {
-      say(result === 'tooHeavy' ? en.refusals.tooHeavy : taking ? (belongings.pack ? en.refusals.noRoom : en.refusals.noRoomPockets) : en.bag.full(run.thing(storage)!.label));
+      say(result === 'tooHeavy' ? en.refusals.tooHeavy : taking ? (belongings.pack ? en.refusals.noRoom : en.refusals.noRoomPockets) : en.bag.full(run.nameOf(storage)));
       shake(uid);
       return;
     }
@@ -598,8 +598,9 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
   addEventListener('keydown', key);
   const resized = new ResizeObserver(() => { fit(); queuePicture(); });
   resized.observe(panels); resized.observe(you);
-  const unlisten = belongings.listen(() => { if (!drag) { closeMenu(); draw(); status.textContent = message; } });
+  // Only once it could be drawn: nothing may stay behind that cannot be drawn.
   draw();
+  const unlisten = belongings.listen(() => { if (!drag) { closeMenu(); draw(); status.textContent = message; } });
   return {
     element, needs, focus: panels.querySelector<HTMLElement>('.tile') ?? close, onEscape: () => { if (!menu) return onClose(); closeMenu(); if (selected !== null) tileOf(selected)?.focus({ preventScroll: true }); },
     dispose() { clearTimeout(hover); cancelAnimationFrame(queued); resized.disconnect(); closeMenu(); stopDrag(); removeEventListener('keydown', key); unlisten(); },
