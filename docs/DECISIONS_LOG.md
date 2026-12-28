@@ -141,3 +141,4 @@
 | 2026-12-28 | Parts are used up when a piece of work is finished, and the minutes spent on it are kept | Stopping halfway must lose nothing, whatever interrupts it | Taking parts at the start and giving them back |
 | 2026-12-28 | Tools wear out now, clothes and doors not yet | Repairing needs something that is worn. The rest belongs to phases 18 and 21 | Repairs without wear |
 | 2026-12-28 | The wooden box is a thing like a bag, opened where it stands | Uses the same rules and saves as bags, and gives wood and nails a purpose before the base | Waiting for shelves and boxes in phase 17 |
+| 2026-12-28 | A workbench can be built at home before the base phase | The user asked for it. The game chooses the exact place in front of the player and refuses bad ones | Placing it freely by hand, which belongs to phase 17 |

@@ -595,6 +595,7 @@ export class Belongings {
 
   /** How many can be lifted before the player carries too much. Moving within what is carried is always possible. */
   private liftable(stack: Stack, from: string, to: string): number {
+    if (infoOf(stack).stands) return 0;
     if (!this.isCarried(to) || this.isCarried(from)) return stack.count;
     const each = this.burdenOf(stack, to, 1);
     return each > 0 ? Math.min(stack.count, Math.floor((this.most - this.weight + 1e-9) / each)) : stack.count;
@@ -607,13 +608,19 @@ export class Belongings {
   private reachable(near: readonly string[]): Store[] { return [...this.along.filter(({ id }) => !slotOf(id)), ...near.map((id) => this.store(id))]; }
 
   /** How much of it could be used up. Bags and boxes count only when they are empty. */
-  amount(kind: ItemKind, near: readonly string[]): number { return this.within(near).reduce((sum, stack) => sum + (stack.kind === kind && !this.contents(stack.uid).length ? unitsIn(stack) : 0), 0); }
+  amount(kind: ItemKind, near: readonly string[]): number { return this.usable(kind, near).reduce((sum, { stack }) => sum + unitsIn(stack), 0); }
+  private usable(kind: ItemKind, near: readonly string[]): { stack: Stack; place: string }[] {
+    // Furniture is reached where it stands.
+    const all = ITEMS[kind].stands ? [...this.loose.values()].filter(({ stack }) => near.includes(inside(stack.uid))).map(({ stack }) => ({ stack, place: GROUND }))
+      : this.reachable(near).flatMap((store) => store.stacks.map((stack) => ({ stack, place: store.id })));
+    return all.filter(({ stack }) => stack.kind === kind && !this.contents(stack.uid).length);
+  }
 
   /** Uses up exactly this much: what has been begun first, and what is carried before what lies there. Nothing at all when there is too little. */
   spend(kind: ItemKind, amount: number, near: readonly string[]): boolean {
     if (this.amount(kind, near) < amount) return false;
     // Things that wear out are used up as they are, however worn.
-    const all = this.reachable(near).flatMap((store) => store.stacks.filter((stack) => stack.kind === kind && !this.contents(stack.uid).length).map((stack) => ({ stack, place: store.id })));
+    const all = this.usable(kind, near);
     all.sort((a, b) => (a.stack.left ?? 0) - (b.stack.left ?? 0));
     let left = amount;
     for (const { stack, place } of all) {
@@ -652,7 +659,7 @@ export class Belongings {
   /** What was just made goes onto a pile, into a bag, or to the ground where there is no room or it is too heavy. */
   receive(kind: ItemKind, count: number, beside: (i: number) => { at: Vec3; turn: number }): void {
     for (let i = 0, piles = 0; i < count; i++) {
-      const light = this.weight + ITEMS[kind].weight <= this.most + 1e-9;
+      const light = !ITEMS[kind].stands && this.weight + ITEMS[kind].weight <= this.most + 1e-9;
       const onto = light && this.bags.flatMap((store) => store.stacks.map((stack) => ({ stack, place: store.id }))).find(({ stack }) => stack.kind === kind && !isOpened(stack) && stack.count < (ITEMS[kind].stack ?? 1));
       if (onto) { onto.stack.count++; this.tell(onto.place); continue; }
       const store = light && this.bags.find((one) => one.findFree(kind));
@@ -661,6 +668,12 @@ export class Belongings {
       this.lay(kind, at, turn, Math.min(count - i, ITEMS[kind].stack ?? 1));
       i += Math.min(count - i, ITEMS[kind].stack ?? 1) - 1;
     }
+  }
+
+  /** What lay on a piece of furniture comes down to the floor when that is gone. */
+  settle(uids: readonly number[], floor: number): void {
+    for (const uid of uids) { const one = this.loose.get(uid); if (one) this.loose.set(uid, { ...one, at: [one.at[0], floor, one.at[2]] }); }
+    if (uids.length) this.tell(GROUND);
   }
 
   /** True while somebody else takes things, which the player does not hear. */

@@ -22,7 +22,7 @@ export class ItemThing extends Interactable {
 
   override get label(): string { return en.items[this.stack.kind].name + (this.stack.count > 1 ? ` (${this.stack.count})` : ''); }
   private get isBox(): boolean { const { holds, worn } = ITEMS[this.stack.kind]; return !!holds && !worn; }
-  get verb(): string { return this.isBox && this.storage === inside(this.stack.uid) ? en.verbs.open : en.verbs.take; }
+  get verb(): string { return ITEMS[this.stack.kind].stands ? en.verbs.search : this.isBox && this.storage === inside(this.stack.uid) ? en.verbs.open : en.verbs.take; }
   override get touch(): Touch { return 'pick'; }
   get kind(): ItemKind { return this.stack.kind; }
   get uid(): number { return this.stack.uid; }
@@ -39,7 +39,7 @@ export class ItemThing extends Interactable {
   }
 }
 
-interface View { key: string; group: THREE.Group; pile: THREE.Group; collider: RAPIER.Collider; at: Vec3; }
+interface View { key: string; group: THREE.Group; pile: THREE.Group; collider: RAPIER.Collider; at: Vec3; /** What stops people walking through furniture. */ solid?: RAPIER.Collider; }
 
 /** Shows every item lying around or standing in furniture, exactly as the inventory has it. */
 export class ItemViews {
@@ -130,6 +130,7 @@ export class ItemViews {
       if (stack && current.has(uid) && view.key === keyOf(stack.stack)) { current.delete(uid); continue; }
       view.group.removeFromParent();
       this.physics.removeBox(view.collider);
+      if (view.solid) this.clearAway(uid, view.solid);
       known.delete(uid);
       this.moved(view.at);
     }
@@ -141,6 +142,7 @@ export class ItemViews {
   }
 
   private lay(stack: Stack, at: Vec3, turn: number): View {
+    if (ITEMS[stack.kind].stands) return this.furnish(stack, at, turn);
     const [w, h, d] = LOOKS[stack.kind].size;
     // Nobody builds towers of soap: a few stand for all of them.
     const count = Math.min(stack.count, 3), group = this.pile(stack, count);
@@ -150,6 +152,28 @@ export class ItemViews {
     // A generous box, so small things are easy to point at.
     const c = Math.abs(Math.cos(turn)), s = Math.abs(Math.sin(turn));
     return this.view(stack, GROUND, group, group, at, [w * c + d * s, h * count, w * s + d * c], null);
+  }
+
+  /** Something that was built here. What is on it stands there to be seen, and what is under it can still be reached. */
+  private furnish(stack: Stack, at: Vec3, turn: number): View {
+    const [w, h, d] = LOOKS[stack.kind].size, group = this.pile(stack, 1), s = Math.sin(turn), c = Math.cos(turn), [ox, oy, oz] = this.b.origin;
+    group.position.set(...at);
+    group.rotation.y = turn;
+    this.b.root.add(group);
+    const wide = w * Math.abs(c) + d * Math.abs(s), deep = w * Math.abs(s) + d * Math.abs(c), under = h - 0.2;
+    const view = this.view(stack, GROUND, group, group, [at[0], at[1] + under, at[2]], [wide, h - under, deep], null);
+    const solid = this.physics.addBox([at[0] + ox - wide / 2, at[1] + oy, at[2] + oz - deep / 2], [at[0] + ox + wide / 2, at[1] + oy + h, at[2] + oz + deep / 2], LAYER.walk);
+    const across = w - 0.16, forward = d - 0.14, x = -across / 2, z = -forward / 2;
+    this.addShelves(inside(stack.uid), [{ corner: [at[0] + x * c + z * s, at[1] + h, at[2] - x * s + z * c], across: [across * c, -across * s], forward: [forward * s, forward * c], clear: 0.5, part: null }]);
+    return { ...view, at, solid };
+  }
+
+  private clearAway(uid: number, solid: RAPIER.Collider): void {
+    this.physics.removeBox(solid);
+    const place = inside(uid);
+    for (const { group, collider } of this.views.get(place)?.values() ?? []) { group.removeFromParent(); this.physics.removeBox(collider); }
+    this.views.delete(place);
+    this.shelves.delete(place);
   }
 
   private stand(stack: Stack, store: Store, shelves: Shelf[]): View {

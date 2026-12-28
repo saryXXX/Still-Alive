@@ -1,4 +1,10 @@
 # Changelog
+## 0.28.0 (2026-12-28)
+A workbench at home:
+- With 6 boards, 24 nails, a hammer and a saw you can build a workbench in your bedroom, living room or kitchen. It takes 1 hour 40 minutes.
+- It stands square to the walls and moves back against one when it is near. It is refused where a door, a cupboard, a drawer or the bed needs the room, and the screen says why.
+- Everything that needs a workbench works there. Tools and parts can lie on it, are seen there and count.
+- It cannot be carried. Taken apart it gives back 5 boards.
 ## 0.27.0 (2026-12-28)
 Milestone 2, phase 15, tools and crafting:
 - B opens "Make and repair", also from the inventory. It shows what each piece of work takes, what you have, and where to find a workbench.

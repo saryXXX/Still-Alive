@@ -1,4 +1,5 @@
 import { ItemThing } from '../world/items/ItemViews';
+import { LOOKS } from '../world/items/looks';
 import type { Way } from '../world/flames';
 import { TIME } from '../balance/time';
 import { createProfile, type DifficultyProfile } from '../balance/difficulty';
@@ -22,7 +23,7 @@ import type { Passage, Place } from '../audio/hearing';
 import type { SoundName } from '../audio/synth';
 import { FLAME, ITEMS } from '../balance/items';
 import { damageOf, WEAPONS } from '../balance/weapons';
-import { Bed, type Hinge, isForced, Openable, Tap, type Interactable, type UseResult } from '../world/apartment/interactables';
+import { Bed, Curtains, type Hinge, isForced, Openable, Tap, type Interactable, type UseResult } from '../world/apartment/interactables';
 import type { Site } from '../world/apartment/Site';
 import type { Materials, RoomLight } from '../world/apartment/materials';
 import { supply } from '../world/apartment/supplies';
@@ -31,7 +32,7 @@ import { forecast, pressure } from '../story/forecast';
 import { Story } from '../story/Story';
 import { HOUSE, LIGHTNING, TRAVEL } from '../balance/climate';
 import { AIR, ILLNESS } from '../balance/disease';
-import { WEAR, WORN_OUT } from '../balance/crafting';
+import { BENCH_SPOT, WEAR, WORN_OUT } from '../balance/crafting';
 import { Workshop, type WorkEnd } from './Workshop';
 import { People } from '../people/People';
 import { Contagion, airRoom, susceptibility, type Source } from './Contagion';
@@ -42,6 +43,9 @@ import { ROOM_AIR, Weather, spoiling, type Air, type Conditions, type Outlook } 
 
 /** Ends of a sleep. `woken` means the body would not let the player sleep on. */
 export type Waking = 'rested' | 'woken' | 'floor';
+
+/** Why a workbench cannot be built here. */
+export type NoSpot = 'notHere' | 'noRoom' | 'inTheWay';
 
 /** One playthrough: its rules and everything that changes while playing. */
 export class Run {
@@ -573,6 +577,28 @@ export class Run {
   /** Free places on the floor around the feet, for what does not fit in any bag. */
   spotBeside(i: number): { at: Vec3; turn: number } { const turn = i * 1.3; return { at: this.dropSpot(turn, 0), turn }; }
 
+  /**
+   * Where a workbench would stand: in front of the player, square to the walls, and back against one when it is near.
+   * Otherwise why it cannot.
+   */
+  spotForBench(yaw: number): { at: Vec3; turn: number } | NoSpot {
+    const { at: [px, py, pz], physics } = this, [ox, oy, oz] = APARTMENT_ORIGIN, [w, h, d] = LOOKS.workbench.size;
+    if (!['bedroom', 'living', 'kitchen'].includes(this.here) || Math.abs(py) > 0.3) return 'notHere';
+    const turn = Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2), s = Math.sin(turn), c = Math.cos(turn);
+    const middle = (far: number): Vec3 => [px - s * far + ox, oy, pz - c * far + oz];
+    const fits = (far: number) => { const [x, y, z] = middle(far); return physics.isClear([x, y + 0.06 + h / 2, z], [w + 0.02, h, d + 0.02], turn) && physics.isOpen([px + ox, y + 1, pz + oz], [x, y + 1, z]); };
+    let best = 0;
+    for (let far: number = BENCH_SPOT.near; far <= BENCH_SPOT.far; far += BENCH_SPOT.step) if (fits(far)) best = far; else if (best) break;
+    if (!best) return 'noRoom';
+    const [x, y, z] = middle(best), space = 2 * BENCH_SPOT.doors;
+    // It must not stand where a door, a drawer or the bed needs room.
+    for (const owner of physics.touching([x, y + 0.95, z], [w + space, 1.8, d + space], turn)) {
+      const { thing } = owner as { thing?: Interactable };
+      if ((thing instanceof Openable && !(thing instanceof Curtains)) || thing instanceof Bed) return 'inTheWay';
+    }
+    return { at: [x - ox, 0, z - oz], turn };
+  }
+
   /** Opens the container in view, if there is one, and returns its name. */
   search(): string | null {
     const { focus } = this;
@@ -636,7 +662,8 @@ export class Run {
         const start: Vec3 = [over[0] + dx, over[1], over[2] + dz];
         const below = physics.look(start, [0, -1, 0], 3);
         // Things that can be used are not a surface, and a drawer might close again.
-        if (!below || (below.owner && !((below.owner as { thing?: Interactable }).thing instanceof Bed))) continue;
+        const under = (below?.owner as { thing?: Interactable } | undefined)?.thing;
+        if (!below || (below.owner && !(under instanceof Bed) && !(under instanceof ItemThing && ITEMS[under.kind].stands))) continue;
         const spot: Vec3 = [start[0], start[1] - below.distance, start[2]];
         if (Math.hypot(spot[0] - eye[0], spot[1] - eye[1], spot[2] - eye[2]) > reach) continue;
         const at = inApartment(spot);

@@ -1,8 +1,11 @@
 import { BENCH, RECIPES, RECIPE_IDS, REPAIRS, REPAIR_FROM, TOOLS, WEAR, type RecipeId, type ToolWork, type Work } from '../balance/crafting';
 import { ITEMS, type ItemKind } from '../balance/items';
 import { en } from '../i18n/en';
+import { bagOf, inside } from '../inventory/Belongings';
 import type { Stack } from '../inventory/Store';
-import type { Run } from './Run';
+import type { Vec3 } from '../physics/Physics';
+import { LOOKS } from '../world/items/looks';
+import type { NoSpot, Run } from './Run';
 
 /** One piece of work: something new, or a tool that is repaired. */
 export type Job = { id: RecipeId } | { repair: number };
@@ -16,6 +19,8 @@ export interface Outlook {
   tools: { work: ToolWork; kind: ItemKind | null }[];
   /** Null where no bench is needed. */
   bench: boolean | null;
+  /** What keeps it from being built here, `free` when nothing does, or null when it needs no floor. */
+  floor: 'free' | NoSpot | null;
   minutes: number;
   /** Minutes that have been worked on it already. */
   spent: number;
@@ -31,13 +36,23 @@ export class Workshop {
 
   constructor(private readonly run: Run) {}
 
-  get atBench(): boolean {
-    const bench = this.run.thing(BENCH.store), { at } = this.run;
-    return !!bench && this.run.here === 'stairs' && Math.hypot(at[0] - this.bench[0], at[2] - this.bench[2]) < BENCH.reach && Math.abs(at[1] - this.bench[1]) < 1.2;
+  get atBench(): boolean { return this.near.length > 0; }
+  /** Workbenches within reach: the caretaker's, and those somebody built. Parts and tools may lie on them. */
+  private get near(): string[] {
+    const { run } = this, { at, here } = run, found: string[] = [];
+    const reached = ([x, y, z]: Vec3) => Math.hypot(at[0] - x, at[2] - z) < BENCH.reach && Math.abs(at[1] - y) < 1.2;
+    if (here === 'stairs' && run.thing(BENCH.store) && reached(run.district.stairs.benchAt)) found.push(BENCH.store);
+    for (const { stack, at: stands } of run.belongings.loose.values()) if (stack.kind === 'workbench' && reached(stands) && run.placeAt(stands) === here) found.push(inside(stack.uid));
+    return found;
   }
-  private get bench() { return this.run.district.stairs.benchAt; }
-  /** Places beside what is carried that parts and tools may come from. */
-  private get near(): string[] { return this.atBench ? [BENCH.store] : []; }
+  /** Whether this is the top of a workbench. */
+  isBench(storage: string | null | undefined): boolean {
+    const bag = storage ? bagOf(storage) : null;
+    return storage === BENCH.store || (bag !== null && this.run.belongings.find(bag)?.stack.kind === 'workbench');
+  }
+
+  /** Which way the player looked when the work was chosen. */
+  facing = 0;
 
   workOf(job: Job): Work | null {
     if ('id' in job) return RECIPES[job.id];
@@ -59,7 +74,8 @@ export class Workshop {
     const parts = Object.entries(work.parts).map(([kind, need]) => ({ kind: kind as ItemKind, need, have: belongings.amount(kind as ItemKind, near) }));
     const tools = work.tools.map((name) => ({ work: name, kind: (TOOLS[name] as readonly ItemKind[]).find((kind) => all.some((stack) => stack.kind === kind && stack.left !== 0)) ?? null }));
     const bench = work.bench ? this.atBench : null;
-    return { parts, tools, bench, minutes: work.minutes, spent: this.spent[keyOf(job)] ?? 0, ready: bench !== false && parts.every(({ need, have }) => have >= need) && tools.every(({ kind }) => kind) };
+    const spot = work.floor ? this.run.spotForBench(this.facing) : null, floor = spot && (typeof spot === 'string' ? spot : 'free');
+    return { parts, tools, bench, floor, minutes: work.minutes, spent: this.spent[keyOf(job)] ?? 0, ready: bench !== false && (floor ?? 'free') === 'free' && parts.every(({ need, have }) => have >= need) && tools.every(({ kind }) => kind) };
   }
 
   begin(job: Job): boolean {
@@ -88,11 +104,22 @@ export class Workshop {
 
   private finish(job: Job, { tools }: Outlook): void {
     const { belongings } = this.run, work = this.workOf(job)!, { near } = this;
+    const spot = work.floor ? this.run.spotForBench(this.facing) : null;
+    if ('id' in job && job.id === 'unbench') this.clearTop(near);
     // Tools first: the parts may be all that is left of a kind.
     for (const { kind } of tools) belongings.wearDown(kind!, WEAR.work, near, 'repair' in job ? job.repair : null);
     for (const [kind, need] of Object.entries(work.parts)) belongings.spend(kind as ItemKind, need, near);
     if ('repair' in job) belongings.mend(job.repair);
-    else { const { makes, count } = RECIPES[job.id]; belongings.receive(makes, count, (i) => this.run.spotBeside(i)); }
+    else { const { makes, count } = RECIPES[job.id]; belongings.receive(makes, count, (i) => (spot && typeof spot !== 'string' ? spot : this.run.spotBeside(i))); }
+  }
+
+  /** Things that were put down on a bench by hand must not hang in the air when it is gone. */
+  private clearTop(near: readonly string[]): void {
+    const { belongings } = this.run, [w, h, d] = LOOKS.workbench.size, all = [...belongings.loose.values()];
+    const bench = all.find(({ stack }) => stack.kind === 'workbench' && near.includes(inside(stack.uid)) && !belongings.contents(stack.uid).length);
+    if (!bench) return;
+    const reach = Math.hypot(w, d) / 2 + 0.05;
+    belongings.settle(all.filter(({ stack, at }) => stack !== bench.stack && Math.hypot(at[0] - bench.at[0], at[2] - bench.at[2]) < reach && Math.abs(at[1] - bench.at[1] - h) < 0.08).map(({ stack }) => stack.uid), bench.at[1]);
   }
 
   /** What it is called. */

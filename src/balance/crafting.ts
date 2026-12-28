@@ -10,6 +10,8 @@ export interface Work {
   tools: readonly ToolWork[];
   /** Only at a workbench: something has to be held in a vice. */
   bench?: true;
+  /** Built where it will stand: needs free floor at home. */
+  floor?: true;
   /** Minutes of the game. */
   minutes: number;
 }
@@ -27,6 +29,8 @@ export const RECIPES = {
   toolBelt: { makes: 'toolBelt', count: 1, parts: { cloth: 5, thread: 4, tape: 3 }, tools: ['blade'], minutes: 90 },
   crate: { makes: 'crate', count: 1, parts: { planks: 4, nails: 16 }, tools: ['hammer', 'saw'], bench: true, minutes: 45 },
   uncrate: { makes: 'planks', count: 3, parts: { crate: 1 }, tools: ['hammer'], minutes: 12 },
+  bench: { makes: 'workbench', count: 1, parts: { planks: 6, nails: 24 }, tools: ['hammer', 'saw'], floor: true, minutes: 100 },
+  unbench: { makes: 'planks', count: 5, parts: { workbench: 1 }, tools: ['hammer'], minutes: 25 },
   nailBat: { makes: 'nailBat', count: 1, parts: { bat: 1, nails: 8 }, tools: ['hammer'], bench: true, minutes: 15 },
 } as const satisfies Record<string, Recipe>;
 export type RecipeId = keyof typeof RECIPES;
@@ -49,5 +53,7 @@ export const REPAIR_FROM = 0.9;
 export const WORN_OUT = 0.3;
 /** Metres from a workbench at which it can be used. */
 export const BENCH = { store: 'lobby-store-1', reach: 1.9 } as const;
+/** Building one at home, in metres: from the player to its middle, how far it is pushed back toward a wall, and the free space that doors and drawers beside it keep. */
+export const BENCH_SPOT = { near: 0.75, far: 1.75, step: 0.05, doors: 0.6 } as const;
 /** Seconds on the screen for one piece of work: at least, at most, and minutes of the game for each second between. */
 export const WORK_SCREEN = { least: 2.5, most: 10, perSecond: 8 } as const;

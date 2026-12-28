@@ -25,6 +25,8 @@ export interface ItemInfo {
   worn?: WearSlot;
   /** Room for other things while it is worn: columns and rows. */
   holds?: readonly [width: number, height: number];
+  /** Furniture: it stays where it was built, nobody walks through it, and what is on it can be seen. */
+  stands?: true;
   /** Kilograms more that can be carried without effort while it is worn. */
   eases?: number;
   /** Places on the belt while it is worn. */
@@ -142,6 +144,7 @@ export const ITEMS = {
   thread: item({ size: [1, 1], weight: 0.04, empty: 0.03, quality: 'common', stack: 5, portions: 12 }),
   saw: item({ size: [1, 3], weight: 0.5, quality: 'uncommon' }),
   crate: item({ size: [4, 3], weight: 3.6, quality: 'common', holds: [7, 5] }),
+  workbench: item({ size: [5, 3], weight: 6.6, quality: 'common', holds: [7, 3], stands: true }),
   nailBat: item({ size: [1, 4], weight: 1.05, empty: 1.05, portions: 50, wears: true, quality: 'legendary', tool: true, weapon: true }),
 };
 

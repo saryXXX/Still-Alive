@@ -142,7 +142,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
   function takeAllButton(): HTMLElement {
     const button = el('button', { type: 'button', className: 'button take-all', onclick: takeAll, disabled: !belongings.store(storage!).stacks.length }, en.bag.takeAll, keycap('F'));
     const box = bagOf(storage!), found = box === null ? null : belongings.find(box);
-    if (!found) return button;
+    if (!found || ITEMS[found.stack.kind].stands) return button;
     // A box on the floor is picked up with everything in it.
     const lift = el('button', { type: 'button', className: 'button', onclick: () => {
       const result = belongings.take(box!);

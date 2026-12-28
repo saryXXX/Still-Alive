@@ -921,6 +921,7 @@ export class Game {
     const { run } = this, no = !run || this.forcing || this.meal?.busy ? en.craft.busy : run.call.active ? en.craft.onCall : null;
     if (!run) return;
     if (no) { this.runView?.say(no); if (this.screen !== this.runView) this.closeOverlay(); return; }
+    run.workshop.facing = this.input.yaw;
     this.craft = craftScreen({ run, icon: (kind) => this.icon(kind), onStart: () => { this.workHeard = 0; }, onClose: () => this.closeOverlay() });
     this.showOver(this.craft, ['KeyB', 'Tab']);
   }

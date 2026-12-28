@@ -53,6 +53,17 @@ export class Physics {
     return !this.world.intersectionWithShape({ x, y, z }, { x: 0, y: Math.sin(turn / 2), z: 0, w: Math.cos(turn / 2) }, shape, undefined, WALK_QUERY);
   }
 
+  /** Owners of everything that can be touched inside a box turned around the vertical axis. */
+  touching([x, y, z]: Vec3, [w, h, d]: Vec3, turn: number): unknown[] {
+    const found: unknown[] = [];
+    this.world.intersectionsWithShape({ x, y, z }, { x: 0, y: Math.sin(turn / 2), z: 0, w: Math.cos(turn / 2) }, new RAPIER.Cuboid(w / 2, h / 2, d / 2), (collider) => {
+      const owner = this.owners.get(collider.handle);
+      if (owner !== undefined) found.push(owner);
+      return true;
+    }, undefined, TOUCH_QUERY);
+    return found;
+  }
+
   /** True when someone could walk straight from one point to the other. */
   isOpen(from: Vec3, to: Vec3): boolean {
     const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]] as const;

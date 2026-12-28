@@ -76,7 +76,8 @@ export function craftScreen({ run, icon, onStart, onClose }: Options): CraftView
       el('ul', { className: 'craft-parts' },
         ...look.parts.map(({ kind: part, need, have }) => line(have >= need, part, capital(en.craft.parts[part] ?? en.items[part].name), en.craft.have(have, need))),
         ...look.tools.map(({ work, kind: tool }) => line(!!tool, tool, tool ? capital(en.items[tool].name) : en.craft.tools[work], tool ? en.craft.tool : en.craft.lacking)),
-        look.bench === null ? null : line(look.bench, null, en.craft.bench, look.bench ? en.craft.here : en.craft.benchWhere)),
+        look.bench === null ? null : line(look.bench, null, en.craft.bench, look.bench ? en.craft.here : en.craft.benchWhere),
+        look.floor === null ? null : line(look.floor === 'free', null, en.craft.floor, en.craft.floors[look.floor])),
       el('p', { className: 'craft-time' }, en.craft.time(look.minutes), look.spent ? `, ${en.craft.leftOver(Math.ceil(look.minutes - look.spent))}` : ''));
     act.disabled = !workshop.current && !look.ready;
     act.replaceChildren(sign(workshop.current ? 'back' : 'gears'), workshop.current ? en.craft.stop : look.spent ? en.craft.goOn : 'repair' in chosen ? en.craft.startRepair : en.craft.start);

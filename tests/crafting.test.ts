@@ -87,7 +87,8 @@ describe('making', () => {
     const { belongings, workshop } = run;
     belongings.wearPack(); belongings.stock('belt', 'knife'); belongings.stock('belt', 'hammer');
     give('saw');
-    for (const id of RECIPE_IDS) {
+    // The workbench is built where it stands, and is tested in workbench.test.ts.
+    for (const id of RECIPE_IDS.filter((one) => one !== 'bench' && one !== 'unbench')) {
       const work = RECIPES[id];
       for (const [kind, n] of Object.entries(work.parts) as [ItemKind, number][]) while (belongings.amount(kind, []) < n) give(kind);
       const before = census(belongings);

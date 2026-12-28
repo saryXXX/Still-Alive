@@ -1,4 +1,3 @@
-import { BENCH } from '../balance/crafting';
 import type { Run } from '../core/Run';
 import { ITEMS, type ItemKind } from '../balance/items';
 import { WEAPONS } from '../balance/weapons';
@@ -88,7 +87,7 @@ export class RunScreen implements Screen {
     if (this.caption.textContent !== caption) this.caption.textContent = caption;
     const prompt = !locked ? en.clickToLook : focus ? `${focus.verb} ${focus.label}` : '';
     const blow = focus?.strikes && this.run.belongings.inHand && WEAPONS[this.run.belongings.inHand.kind] ? focus.strikes : null;
-    const more = !locked ? null : blow ? [en.click, en.strike[blow]] as const : focus?.storage === BENCH.store ? ['B', en.craft.open] as const : focus?.storage ? ['Tab', en.search] as const : this.run.canFill ? ['F', en.fill] as const : this.offerCandle();
+    const more = !locked ? null : blow ? [en.click, en.strike[blow]] as const : this.run.workshop.isBench(focus?.storage) ? ['B', en.craft.open] as const : focus?.storage ? ['Tab', en.search] as const : this.run.canFill ? ['F', en.fill] as const : this.offerCandle();
     // A message that arrives behind the inventory waits until it can be read.
     if (this.messageLeft > 0 && this.element.isConnected && (this.messageLeft -= seconds) <= 0) this.message.textContent = '';
     if (this.hintLeft > 0 && locked && (this.hintLeft -= seconds) <= 0) this.hint.remove();
