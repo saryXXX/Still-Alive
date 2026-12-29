@@ -33,7 +33,7 @@
 | Reaching hand, running arms | `world/meals/MealView.ts` (`reach`, `swing`), `touch` in `interactables.ts` | Tested and verified in browser | use key |
 | City power and water | `core/Utilities.ts`, `balance/difficulty.ts`, `balance/time.ts` | Tested and verified in browser | lamps, taps, clock, fridge, city windows |
 | Eating and drinking movements | `world/meals/` | Tested and verified in browser | inventory, taps |
-| Hands | `world/meals/Hand.ts` (model, skin), `Fingers.ts` (their own movement), `skeleton.ts` (joints), `grasps.ts` and `poses.json` (grips), `tools/pack-hand.mjs`, `tools/solve-hands.mjs` | Tested and verified in browser | every held thing, phone, reaching, running |
+| Hands | `world/meals/Hand.ts` (model, skin), `Fingers.ts` (their own movement), `holding.ts` (how a working hand is turned), `skeleton.ts` (joints), `grasps.ts` and `poses.json` (grips), `tools/pack-hand.mjs`, `tools/solve-hands.mjs` | Tested and verified in browser | every held thing, phone, reaching, running |
 | News before a new run | `story/news.ts`, `world/news/`, `ui/NewsScreen.ts`, `audio/NewsSound.ts`, `balance/outbreak.ts` | Tested and verified in browser | game, city, voices |
 | Sound of the menu | `audio/MenuAmbience.ts`, `flash` in `world/MenuRoom.ts` | Tested, measured, not yet listened to | title, settings |
 | Volumes, hidden gauges | `ui/settings.ts`, `ui/SoundPanel.ts`, `ui/ConditionPanel.ts` | Tested and verified in browser | audio player, run screen, pause |

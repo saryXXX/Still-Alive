@@ -1,5 +1,13 @@
 # Testing log
 
+## 0.33.1 (2026-12-29)
+
+- Reported: the wrist was bent at a right angle while cutting, vegetables came floating, and the board flew to the pot. All true.
+- Filmed in Chrome: soup with carrot, onion and pepper, a tin, and again door, picking up, walking, running, hammer, knife, eating, drinking, spoon and phone.
+- New tests: how far both wrists bend at every moment of every dish, and that nothing in the kitchen moves without a hand at it.
+- 545 tests, type check and build pass.
+- Not tried: Firefox, Safari and Brave.
+
 ## 0.33.0 (2026-12-29)
 
 - Reported: the hands looked like two blobs and the fingers never moved. True: each hand was one fixed grip that was carried around, and only a cut-off piece of it was seen while walking.

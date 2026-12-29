@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.33.1 (2026-12-29)
+
+- Cooking by hand, for real: nothing moves unless a hand holds it. The left hand takes each vegetable, carries it to the board and holds it. The knife cuts, and pushes the pieces aside. Both hands carry the board to the pot, tip it and bring it back.
+- The knife lies on the worktop, is taken and put down. Tins, jugs, packets and the stock cube stand there from the start.
+- Natural wrists: the knife points ahead, in line with the forearm, and no hand bends further to the side than a wrist can. This holds for everything the character does.
+- Preparing a soup takes about 18 seconds, before about 12.
+
 ## 0.33.0 (2026-12-29)
 
 - Living hands. Every finger and thumb now moves by itself in everything the character does. A hand closes one finger after the other, trails behind when it moves, and shifts its grip on what it holds.

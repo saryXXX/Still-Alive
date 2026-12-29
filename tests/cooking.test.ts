@@ -202,7 +202,7 @@ describe('cooking', () => {
     for (const id of DISH_IDS) for (const used of id === 'soup' ? [['carrot', 'potato', 'onion', 'stock'], ['peas', 'peas', 'peas', 'stock']] : id === 'tin' ? [['beans', 'tomatoes']] : id === 'porridge' ? [['oats']] : [[]]) {
       const prep = new MealPrep(make, make, { fare: { id, of: used as ItemKind[], state: 'raw' }, used: used as ItemKind[], from: id === 'tin' ? null : 'tap', ml: 800 });
       expect(prep.seconds, id).toBeGreaterThan(3);
-      expect(prep.seconds, id).toBeLessThan(14);
+      expect(prep.seconds, id).toBeLessThan(21);
       let last: THREE.Vector3[] | null = null, eyes: THREE.Vector3 | null = null;
       for (let i = 0; i <= 600; i++) {
         const p = i / 600;

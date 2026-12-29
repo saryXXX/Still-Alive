@@ -39,9 +39,11 @@ export class HandShape {
   }
 }
 
-const WRIST = 0, FOREARM = 25;
-/** How far a wrist bends without pain, in radians. */
-const WRIST_BEND = 0.95;
+const HAND = 0, FOREARM = 25;
+/** How far a wrist bends without pain, in radians: towards the palm or the back of the hand, and to the side. */
+export const WRIST = { fold: 0.95, side: 0.5 } as const;
+/** How far the wrist would have to bend for a forearm that comes from the direction `to`, given as the resting hand sees it. */
+export const wristFor = (to: THREE.Vector3): { fold: number; side: number } => ({ fold: Math.atan2(to.x, to.y), side: Math.asin(Math.max(-1, Math.min(1, to.z / (to.length() || 1)))) });
 const BACK = new THREE.Vector3(0, 1, 0);
 
 /** One hand with its forearm. It bends at its joints and is placed beside whatever it holds. */
@@ -75,10 +77,10 @@ export class Hand {
     const joints = skeleton.joints(bend);
     joints.forEach((m, i) => moved[i]!.fromArray(m).multiply(undone[i]!));
     // The forearm turns towards the elbow around the wrist, as far as a wrist can.
-    const wrist = new THREE.Vector3().fromArray(joints[WRIST]!, 12);
+    const wrist = new THREE.Vector3().fromArray(joints[HAND]!, 12);
     const to = elbow.clone().sub(mesh.position).applyQuaternion(mesh.quaternion.clone().invert()).sub(wrist).normalize();
-    const angle = BACK.angleTo(to), swing = new THREE.Quaternion().setFromUnitVectors(BACK, to);
-    if (angle > WRIST_BEND) swing.slerp(new THREE.Quaternion(), 1 - WRIST_BEND / angle);
+    const { fold, side } = wristFor(to), soft = (v: number, most: number) => most * Math.tanh(v / most), f = soft(fold, WRIST.fold), s = soft(side, WRIST.side);
+    const swing = new THREE.Quaternion().setFromUnitVectors(BACK, new THREE.Vector3(Math.sin(f) * Math.cos(s), Math.cos(f) * Math.cos(s), Math.sin(s)));
     moved[FOREARM]!.makeRotationFromQuaternion(swing).setPosition(wrist).multiply(new THREE.Matrix4().makeTranslation(-wrist.x, -wrist.y, -wrist.z));
     mesh.updateMatrix();
     sleeve.position.copy(wrist).applyMatrix4(mesh.matrix);

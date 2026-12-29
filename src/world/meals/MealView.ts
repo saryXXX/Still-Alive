@@ -20,6 +20,7 @@ import { joltAt, strikeAt } from './strike';
 import type { Shapes } from './shapes';
 import { THUMB, mix, type Pose } from './skeleton';
 import { Fingers, type Play } from './Fingers';
+import { ELBOW, eased, holding } from './holding';
 
 /** Drawn after the room, so hands never sink into a wall or a worktop. */
 const LAYER = LAYERS.hands;
@@ -29,7 +30,6 @@ const MOUTH: Vec3 = [0, -0.1, -0.062];
 const NEAR = 0.008;
 /** Where the opening of a bottle is while it is filled, before it follows the tap. */
 const UNDER = new THREE.Vector3(0.01, -0.06, -0.5);
-const ELBOW: Vec3 = [0.3, -0.4, -0.06];
 /** As far as a hand gets from the eyes, in metres. */
 const REACH = 0.78;
 
@@ -65,8 +65,6 @@ const smooth = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 const SPOON_LENGTH = 0.118;
 /** The same hand before it closes. */
 const ready = (pose: Pose): Pose => ({ ...pose, bend: pose.bend.map((v, i) => (i < THUMB ? (i % 4 ? v * 0.42 : v) : v * 0.5)) });
-/** The same hand with its fingers more open: by about 25 degrees at every joint for 1. */
-const eased = (pose: Pose, much: number): Pose => (much <= 0 ? pose : { ...pose, bend: pose.bend.map((v, i) => (i < THUMB ? (i % 4 ? v - Math.min(v * 0.55, 0.45) * much : v) : i > THUMB + 2 ? v * (1 - 0.6 * much) : i === THUMB ? v * (1 - 0.3 * much) : v)) });
 /** Food that is held and tipped into the mouth: height of the hand, thickness there, and how far the hand is from the middle. */
 const TIPPED: Partial<Record<ItemKind, { like: 'round' | 'square'; hand: number; radius: number; aside: number; top?: Vec3 }>> = {
   water: { like: 'round', hand: 0.095, radius: 0.037, aside: 0 },
@@ -265,9 +263,10 @@ export class MealView {
       if (nailing) to.add(new THREE.Vector3(0.02, 0.035 + 0.15 * (1 - blow), 0.21 - 0.03 * (1 - blow)).applyQuaternion(turn));
       to.z = Math.min(to.z, -0.27);
       // Closed hands show more of the arm, which must not end in view.
-      const far = REACH - 0.2 * grip;
+      // What is really held is never let go.
+      const far = hands[left ? 0 : 1].hold || hands[left ? 0 : 1].mix ? 0.9 : REACH - 0.2 * grip;
       if (to.length() > far) to.setLength(far);
-      const held = this.holding(hands[left ? 0 : 1], left, to, turn), flat = held.turn;
+      const held = holding(hands[left ? 0 : 1], left, to, turn), flat = held.turn;
       if (nailing) flat.copy(turn).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.75 - 0.78 * blow, 0.1, 0.08)));
       group.position.set(side * 0.26, -0.56, -0.22).lerp(to, on);
       group.quaternion.setFromEuler(new THREE.Euler(-0.6, side * 0.1, 0)).slerp(flat, on);
@@ -275,29 +274,6 @@ export class MealView {
       worker.arm.play = nailing ? { slack: 0.8 * (1 - blow) } : held.play;
       this.bend(worker);
     }
-  }
-
-  /** How one hand is turned and closed for its work. */
-  private holding(hand: HandAt, left: boolean, to: THREE.Vector3, turn: THREE.Quaternion): { turn: THREE.Quaternion; hold: Pose; play: Play } {
-    if (hand.mix) {
-      const [from, until, share] = hand.mix, a = this.holding(from, left, to, turn), b = this.holding(until, left, to, turn);
-      // It lets go before it takes hold of the next thing.
-      return { turn: a.turn.slerp(b.turn, share), hold: eased(mix(a.hold, b.hold, share), Math.sin(Math.PI * share)), play: { loose: (a.play.loose ?? 0) * (1 - share) + (b.play.loose ?? 0) * share } };
-    }
-    const { grip, hold } = hand, side = left ? -1 : 1, flat = turn.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.14, side * 0.2, side * -0.06)));
-    /** Closed around something long, with the forearm coming from its own side of the body. */
-    const around = (long: THREE.Vector3): THREE.Quaternion => {
-      const along = long.clone().normalize().applyQuaternion(turn), back = new THREE.Vector3(side * ELBOW[0], ELBOW[1], ELBOW[2]).sub(to);
-      back.addScaledVector(along, -back.dot(along)).normalize();
-      return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(along.clone().cross(back), along, back));
-    };
-    if (hold) {
-      const { as, size, along, turn: exact } = hold;
-      return { turn: exact ? turn.clone().multiply(exact) : along ? around(along) : flat, hold: grasp(as, size), play: hold };
-    }
-    // Thumbs towards each other.
-    if (grip > 0) flat.slerp(around(new THREE.Vector3(-side, 0.35, 0)), grip);
-    return { turn: flat, hold: mix(grasp('reach'), grasp('haft', 0.0135), grip), play: { loose: Math.max(0, 1 - 1.6 * grip) } };
   }
 
   /** What should be in the hand. It is raised and lowered by itself, and stays down while the hands eat or hold the phone. */
