@@ -46,12 +46,27 @@ export function cookScreen({ run, icon, onCook, onWait, consume, onClose }: Opti
   function leave(): void { kitchen.stop(); onClose(); }
   function choose(id: DishId | 'stove'): void { chosen = id; picks = []; status.textContent = ''; draw(); }
 
+  /** Everything that is still missing, by name. */
+  function missing({ takes, water, tool, pot, power }: CookLook): string[] {
+    const { short } = en.cook;
+    return [
+      ...takes.filter(({ chosen: goes, need }) => goes.length < need).map(({ any }) => (any.length > 2 ? en.cook.vegetables : en.cook.any(any.map((kind) => en.items[kind].name)))),
+      water && water.have < water.need ? short.water : '', tool && !tool.kind ? short[tool.work] : '',
+      typeof pot === 'object' ? '' : short.potEmpty, power ? '' : short.heat,
+    ].filter(Boolean);
+  }
+  /** In the list there is room for one reason: the one that holds for every dish first. */
+  function reason(look: CookLook): string {
+    const { short } = en.cook, [first] = missing(look);
+    return look.ready || !first ? '' : !look.power ? short.power : typeof look.pot !== 'object' ? short[look.pot] : en.cook.lacksOne(first);
+  }
+
   function row(id: DishId | 'stove'): HTMLElement {
-    const ready = id !== 'stove' && kitchen.outlook({ id, amount: 1 }).ready, { dish } = kitchen;
+    const look = id === 'stove' ? null : kitchen.outlook({ id, amount: 1 }), ready = !!look?.ready, { dish } = kitchen;
     const button = el('button', { type: 'button', className: `craft-row${ready || id === 'stove' ? ' ready' : ''}`, data: { job: id }, ariaPressed: String(id === chosen), disabled: busy() && id !== chosen },
       el('img', { src: icon(id === 'stove' ? 'pot' : PICTURE[id]), alt: '', draggable: false }),
       el('span', {}, id !== 'stove' ? en.cook.dishes[id] : dish ? en.cook.dishes[dish.id] : en.cook.emptyPot),
-      el('small', {}, id !== 'stove' ? (ready ? en.craft.ready : '') : dish ? (dishState(dish) === 'raw' ? '' : en.cook.states[dishState(dish)].split(':')[0]!) : ''));
+      el('small', {}, look ? (ready ? en.craft.ready : reason(look)) : dish ? (dishState(dish) === 'raw' ? '' : en.cook.states[dishState(dish)].split(':')[0]!) : ''));
     button.addEventListener('click', () => choose(id));
     return button;
   }
@@ -104,7 +119,7 @@ export function cookScreen({ run, icon, onCook, onWait, consume, onClose }: Opti
   }
 
   function drawDish(id: DishId): void {
-    const recipe = recipeOf(id), look = kitchen.outlook(order()), { water, tool, pot, gives } = look;
+    const recipe = recipeOf(id), look = kitchen.outlook(order()), { water, tool, pot, gives } = look, lacking = missing(look);
     const line = (ok: boolean, what: ItemKind | null, text: string, note = '') => el('li', { className: ok ? 'has' : 'lacks' }, what ? el('img', { src: icon(what), alt: '', draggable: false }) : sign('bolt'), el('span', {}, text), el('small', {}, note));
     const litres = (glasses: number) => (glasses * GLASS) / 1000;
     detail.replaceChildren(
@@ -119,7 +134,8 @@ export function cookScreen({ run, icon, onCook, onWait, consume, onClose }: Opti
       ...look.takes.filter(({ any }) => any.length > 1).map((one) => chips(one)).filter((one) => one !== null),
       el('p', { className: 'craft-time' }, `${capital(en.cook.time(recipe.prepare, look.heat))}. ${capital(en.cook.gives(gives.portions, gives.kcal, gives.ml))}.`));
     setActs(kitchen.current ? button(en.craft.stop, () => { kitchen.stop(); status.textContent = en.cook.stopped; draw(); }, true)
-      : button(en.cook.start, () => { status.textContent = ''; if (onCook(order())) return; draw(); }, true, !look.ready));
+      : button(en.cook.start, () => { status.textContent = ''; if (onCook(order())) return; draw(); }, true, !look.ready),
+      kitchen.current ? null : el('p', { className: `cook-verdict ${look.ready ? 'has' : 'lacks'}` }, look.ready ? en.cook.everything : lacking.length ? en.cook.lacks(lacking) : ''));
   }
   function refocus(job: string): void { element.querySelector<HTMLElement>(`[data-job="${job}"]`)?.focus({ preventScroll: true }); }
 

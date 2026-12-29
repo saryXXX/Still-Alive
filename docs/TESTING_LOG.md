@@ -1,5 +1,12 @@
 # Testing log
 
+## 0.32.1 (2026-12-29)
+
+- Reported: the game seemed to ask for more ingredients although there were enough. Cooking itself was right: 184 of 184 random orders that were ready were cooked. The wording was misleading.
+- Seen in Chrome with everything there, without oats, without power and with a pot in use. Nothing scrolls from 800 x 500 to 1920 x 1080.
+- 539 tests, type check and build pass.
+- Not tried: Firefox, Safari and Brave.
+
 ## 0.32.0 (2026-12-29)
 
 - Played in Chrome: all four dishes prepared by hand and put on the stove; soup and porridge done, soup burnt and ruined; eating from the pot, drinking hot water, waiting beside it, walking away until the message comes, putting the work aside, emptying the pot. With reduced motion the cooking screen does the work.

@@ -581,5 +581,7 @@ kbd { display: inline-grid; place-items: center; min-width: 1.75em; min-height: 
 .cook-chip:disabled { opacity: 0.45; cursor: default; }
 @media (hover: hover) and (pointer: fine) { .cook-chip:not(:disabled, [aria-pressed='true']):hover { background: rgb(222 180 122 / 0.1); } }
 .cook-screen .craft-act { flex-wrap: wrap; }
+.cook-verdict { font-weight: 600; } .cook-verdict.has { color: #b9d6a4; } .cook-verdict.lacks { color: #ffab8f; }
+.cook-screen .craft-row:not(.ready) small { color: #d9a08c; }
 .cook-screen .craft-act .button { min-width: 0; }
 .cook-screen.eating { opacity: 0; pointer-events: none; }

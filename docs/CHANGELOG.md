@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.32.1 (2026-12-29)
+
+- The cooking screen says plainly whether everything is there: "You have everything for this", or what is missing by name. In the list, a dish that cannot be cooked says why.
+- Amounts read "enough: 3 of your 12" and "2 more needed" in place of "3 needed, you have 12", also when making and repairing. Vegetables say "uses 1 of 3" or "not used".
+
 ## 0.32.0 (2026-12-29)
 
 - Cooking, first part. There is a pot on the stove at home. E opens the cooking screen with four dishes: boiled water, hot tin, vegetable soup and porridge.
