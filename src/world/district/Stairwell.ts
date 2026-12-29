@@ -1,3 +1,4 @@
+import { HeavyBench, standingHeavy } from '../items/folding';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seeded } from '../../core/random';
@@ -492,19 +493,20 @@ export class Stairwell extends DistrictPlace {
     bench.at = at(x0 + 0.3, 0.9, 1.2);
     let shape!: THREE.Group;
     const boxes = b.physics.gather(() => {
-      shape = b.detached(() => {
-        b.box('wood', '#7d6143', at(x0 + 0.02, 0.84, 0.3), at(x0 + 0.62, 0.9, 2.1), { grain: 0, round: 0.006 });
-        for (const z of [0.36, 1.98]) for (const x of [x0 + 0.06, x0 + 0.52]) b.box('wood', '#6a5138', at(x, 0, z), at(x + 0.07, 0.84, z + 0.07), { grain: 1 });
-        b.box('wood', '#6f573c', at(x0 + 0.06, 0.2, 0.36), at(x0 + 0.58, 0.225, 2.04), { grain: 0 });
-        b.solid(at(x0 + 0.02, 0, 0.3), at(x0 + 0.62, 0.9, 2.1));
-        b.box('metal', '#3f5a63', at(x0 + 0.42, 0.9, 0.5), at(x0 + 0.62, 1.03, 0.62), { round: 0.01 }); b.box('metal', '#3f5a63', at(x0 + 0.66, 0.9, 0.5), at(x0 + 0.72, 1.03, 0.62), { round: 0.01 }); b.tube('metal', '#8f918f', at(x0 + 0.79, 0.955, 0.56), 0.16, 0.01, 0.01, { ...no, turn: [0, 0, Math.PI / 2], segments: 10 });
-      });
+      shape = b.detached(() => standingHeavy(b));
+      b.solid(at(x0 + 0.02, 0, 0.3), at(x0 + 0.62, 0.9, 2.1));
       this.storage(bench, 7, 3, [
         { corner: [x0 + 0.1, y + 0.9, 1.95], across: [0, -1.15], forward: [0.4, 0], clear: 0.5, part: null }, { corner: [x0 + 0.1, y + 0.226, 1.95], across: [0, -1.5], forward: [0.42, 0], clear: 0.5, part: null }]);
     });
     // No shadow is painted on the floor, because it would stay there.
     b.footprints.length = marks;
     b.root.add(shape);
+    // Its front is towards the door, and its length along the wall.
+    bench.stands = { at: at(x0 + 0.32, 0, 1.2), turn: Math.PI / 2 };
+    shape.position.set(...bench.stands.at);
+    shape.rotation.y = bench.stands.turn;
+    bench.show = (visible) => { shape.visible = visible && !bench.gone; this.disturb(bench.at); };
+    bench.folding = () => { const pieces = new HeavyBench((build) => b.detached(() => build(b))); b.root.add(pieces.root); return pieces; };
     bench.clear = () => { shape.visible = false; for (const box of boxes) b.physics.removeBox(box); this.disturb(bench.at); };
     b.box('wood', '#7d6143', at(x0 + 0.01, 1.52, 0.3), at(x0 + 0.27, 1.55, 2.1), { grain: 0 });
     for (const [z, h, r, colour] of [[0.45, 0.16, 0.06, '#8a3b2a'], [0.62, 0.13, 0.05, '#4d6b58'], [0.95, 0.19, 0.055, '#b0a58c'], [1.55, 0.14, 0.065, '#37556b'], [1.82, 0.17, 0.05, '#8f8a7c']] as const) b.tube('gloss', colour, at(x0 + 0.13, 1.55 + h / 2, z), h, r, r, { ...no, segments: 20 });

@@ -1,3 +1,4 @@
+import { ItemThing } from '../world/items/ItemViews';
 import type { Run } from '../core/Run';
 import { ITEMS, type ItemKind } from '../balance/items';
 import { WEAPONS } from '../balance/weapons';
@@ -90,17 +91,19 @@ export class RunScreen implements Screen {
     const prompt = !locked ? en.clickToLook : focus ? `${focus.verb} ${focus.label}` : '';
     const blow = focus?.strikes && this.run.belongings.inHand && WEAPONS[this.run.belongings.inHand.kind] ? focus.strikes : null;
     const more = !locked ? null : blow ? [en.click, en.strike[blow]] as const : this.run.workshop.isBench(focus?.storage) ? ['B', en.craft.open] as const : focus?.storage ? ['Tab', en.search] as const : this.run.canFill ? ['F', en.fill] as const : this.offerCandle();
+    const pack = !locked || blow ? null : this.run.workshop.isBench(focus?.storage) ? en.bag.packUp : focus instanceof ItemThing && focus.kind === 'benchKit' && this.run.benchRoom ? en.bag.setUp : null;
     // A message that arrives behind the inventory waits until it can be read.
     if (this.messageLeft > 0 && this.element.isConnected && (this.messageLeft -= seconds) <= 0) this.message.textContent = '';
     if (this.hintLeft > 0 && locked && (this.hintLeft -= seconds) <= 0) this.hint.remove();
     const guide = locked ? this.guide : null;
-    const key = guide ? guide.map(([, text]) => text).join() : `${locked} ${prompt} ${more?.[1]}`;
+    const key = guide ? guide.map(([, text]) => text).join() : `${locked} ${prompt} ${more?.[1]} ${pack}`;
     if (this.shown === key) return;
     this.shown = key;
     if (guide) return this.prompt.replaceChildren(...guide.map(([name, text]) => el('span', {}, ...(name ? [keycap(name)] : []), text)));
     this.prompt.replaceChildren(
       ...(prompt ? [el('span', {}, ...(locked ? [keycap('E')] : []), prompt)] : []),
-      ...(more ? [el('span', {}, keycap(more[0]), more[1])] : []));
+      ...(more ? [el('span', {}, keycap(more[0]), more[1])] : []),
+      ...(pack ? [el('span', {}, keycap('X'), pack)] : []));
     this.dot.classList.toggle('active', locked && focus !== null);
   }
 
@@ -163,8 +166,8 @@ export class RunScreen implements Screen {
 const keysOf = (text: string): (Node | string)[] => (text === en.mouse ? [text] : text.split(' ').map((part) => (/^[a-z]/.test(part) ? ` ${part}` : keycap(part))));
 
 function controls(className: string): HTMLElement {
-  const { move, look, use, run, crouch, jump, bag, flame, setDown, craft, phone, gauges, belt, pause } = en.controlList;
-  const rows = [[moveKeys, move], [en.mouse, look], [`E ${en.orClick}`, use], ['Shift', run], ['C', crouch], [en.space, jump], ['Tab', bag], ['F', flame], ['G', setDown], ['B', craft], ['P', phone], ['H', gauges], ['1 2 3', belt], ['Esc', pause]];
+  const { move, look, use, run, crouch, jump, bag, flame, setDown, craft, pack, phone, gauges, belt, pause } = en.controlList;
+  const rows = [[moveKeys, move], [en.mouse, look], [`E ${en.orClick}`, use], ['Shift', run], ['C', crouch], [en.space, jump], ['Tab', bag], ['F', flame], ['G', setDown], ['B', craft], ['X', pack], ['P', phone], ['H', gauges], ['1 2 3', belt], ['Esc', pause]];
   return el('dl', { className: `controls ${className}` }, ...rows.map(([key, text]) => el('div', {}, el('dt', {}, ...keysOf(key!)), el('dd', {}, text!))));
 }
 

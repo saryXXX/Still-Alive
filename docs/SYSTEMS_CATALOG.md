@@ -3,7 +3,7 @@
 |---|---|---|---|
 | Clothes, bags, belt, thing in the hand | `inventory/Belongings.ts`, `inventory/Store.ts`, `balance/items.ts` | Tested | run, needs, disease, inventory, saves |
 | Clothes on the body, figure | `people/Outfit.ts`, `ui/Figure.ts` | Verified in browser | own body, inventory |
-| Workbenches: building, packing up, setting up | `core/Run.ts` (`aimBench`, `benchFits`), `world/items/ItemViews.ts` (`furnish`), `world/items/Ghost.ts` | Tested, verified in browser | crafting, physics |
+| Workbenches: building, packing up, setting up | `core/Run.ts` (`aimBench`, `benchFits`), `world/items/ItemViews.ts` (`furnish`), `world/items/Ghost.ts`, `world/items/folding.ts` | Tested, verified in browser | crafting, physics, hands |
 | Making, repairing, wear of tools | `balance/crafting.ts`, `core/Workshop.ts`, `ui/CraftScreen.ts` | Tested, verified in browser | run, belongings |
 | Candles, matches, candlelight | `inventory/Belongings.ts`, `world/flames.ts`, `world/torch.ts` | Tested, verified in browser | run, every material |
 | Tools in the hand, torch beam | `world/meals/MealView.ts`, `world/torch.ts` | Verified in browser | game, every material |

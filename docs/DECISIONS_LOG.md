@@ -144,3 +144,4 @@
 | 2026-12-28 | A workbench can be built at home before the base phase | The user asked for it. The game chooses the exact place in front of the player and refuses bad ones | Placing it freely by hand, which belongs to phase 17 |
 | 2026-12-29 | The workbench is placed with a see-through outline that the player moves and turns | The user asked for it. Shelves and boxes of phase 17 can use the same | The game choosing the place (0.28.0) |
 | 2026-12-29 | Everything that is built to work at can be packed up and set up again | The user asked for it. The workbench is the only one so far. Later stations get the same pair of jobs, `packUp` and `setUp` | Only taking it apart into boards |
+| 2026-12-29 | Each kind of workbench folds in its own way, from the same pieces that it stands there with (`folding.ts`) | Nothing jumps when the real bench takes the place of the pieces, and later stations get a sequence of their own | One animation for all of them |

@@ -12,6 +12,8 @@ interface Options {
   /** Begins the chosen work. Time runs faster until it is finished or put aside. */
   onStart: () => void;
   /** The player wants to choose where the new workbench stands. */
+/** Work that is done before the player's eyes. True when it has taken over, and this screen is closed. */
+  onPerform: (id: RecipeId) => boolean;
   onPlace: (id: RecipeId) => void;
   /** Work that begins at once, because its place has just been chosen. */
   first?: Job;
@@ -22,7 +24,7 @@ export interface CraftView extends Screen { /** Every picture while the hands ar
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** What can be made and repaired on the left, and what it takes on the right. */
-export function craftScreen({ run, icon, onStart, onPlace, first, onClose }: Options): CraftView {
+export function craftScreen({ run, icon, onStart, onPlace, onPerform, first, onClose }: Options): CraftView {
   const { workshop, belongings } = run;
   const jobs = (): Job[] => [...RECIPE_IDS.map((id) => ({ id })), ...workshop.worn.map(({ uid }) => ({ repair: uid }))];
   const kindOf = (job: Job): ItemKind => ('id' in job ? RECIPES[job.id].makes : belongings.find(job.repair)!.stack.kind);
@@ -45,6 +47,7 @@ export function craftScreen({ run, icon, onStart, onPlace, first, onClose }: Opt
   function toggle(): void {
     if (workshop.current) { workshop.stop(); status.textContent = en.craft.stopped; draw(); return; }
     if ('id' in chosen && workshop.outlook(chosen)?.placeable) return onPlace(chosen.id);
+    if ('id' in chosen && workshop.outlook(chosen)?.ready && onPerform(chosen.id)) return;
     if (!workshop.begin(chosen)) return draw();
     status.textContent = '';
     onStart();

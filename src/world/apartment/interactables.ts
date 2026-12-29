@@ -1,3 +1,4 @@
+import type { Folding } from '../items/folding';
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { SoundName } from '../../audio/synth';
@@ -363,6 +364,11 @@ export class Shelving extends Interactable {
 export class Workbench extends Shelving {
   /** Takes away what can be seen and touched. */
   clear: () => void = () => {};
+  /** Shows it, or hides it while it is packed up piece by piece. */
+  show: (visible: boolean) => void = () => {};
+  /** The same bench in pieces, on its place. */
+  folding: (() => Folding) | null = null;
+  stands: { at: Vec3; turn: number } = { at: [0, 0, 0], turn: 0 };
   gone = false;
   takeAway(): void { if (!this.gone) { this.gone = true; this.clear(); } }
   override get state(): number { return Number(this.gone); }

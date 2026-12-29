@@ -1,3 +1,4 @@
+import { packed, standing } from './folding';
 import * as THREE from 'three';
 import type { ItemKind } from '../../balance/items';
 import type { Vec3 } from '../../physics/Physics';
@@ -636,38 +637,9 @@ export const LOOKS: Record<ItemKind, Look> = {
       }
     }
   } },
-  workbench: { size: [1.3, 0.86, 0.6], build: (b) => {
-    // The same boards as everywhere: a top of five, four legs, rails, and a brace at the back against wobbling.
-    const w = 0.65, d = 0.3, top = 0.86, tone = (i: number) => ['#b48c5a', '#a88152', '#bb9562', '#ae8757', '#b89060'][i % 5]!, no = { touch: false } as const;
-    for (let i = 0; i < 5; i++) {
-      const z = -d + i * 0.12, off = Math.sin(i * 2.3) * 0.006;
-      b.box('wood', tone(i), [-w + 0.006 + off, top - 0.03, z + 0.0012], [w - 0.006 + off, top, z + 0.1188], { ...no, grain: 0, round: 0.003 });
-      for (const x of [-1, 1]) for (const s of [0.032, 0.088]) b.ball('metal', '#6e6f6c', [x * (w - 0.1) + off, top + 0.0002, z + s], [0.0042, 0.0012, 0.0042]);
-    }
-    for (const x of [-1, 1]) {
-      for (const z of [-1, 1]) b.box('wood', tone(x + z + 2), [x * (w - 0.1) - 0.034, 0, z * (d - 0.06) - 0.03], [x * (w - 0.1) + 0.034, top - 0.03, z * (d - 0.06) + 0.03], { ...no, grain: 1, round: 0.003 });
-      for (const y of [0.12, top - 0.13]) b.box('wood', tone(x + 3), [x * (w - 0.1) - x * 0.034 - 0.011, y, -d + 0.09], [x * (w - 0.1) - x * 0.034 + 0.011, y + 0.095, d - 0.09], { ...no, grain: 2, round: 0.002 });
-    }
-    for (const s of [-1, 1]) b.box('wood', tone(s + 1), [-w + 0.07, top - 0.13, s * (d - 0.02) - 0.011], [w - 0.07, top - 0.03, s * (d - 0.02) + 0.011], { ...no, grain: 0, round: 0.002 });
-    b.box('wood', tone(2), [-0.58, 0.355, -d + 0.008], [0.58, 0.435, -d + 0.03], { ...no, grain: 0, round: 0.002, turn: [0, 0, 0.42] });
-    // A vice of two thick boards and a wooden screw, at the front left.
-    b.box('wood', '#8f6c43', [-0.53, top - 0.2, d - 0.008], [-0.29, top - 0.001, d + 0.024], { ...no, grain: 0, round: 0.004 });
-    b.box('wood', '#8f6c43', [-0.53, top - 0.2, d + 0.052], [-0.29, top - 0.001, d + 0.084], { ...no, grain: 0, round: 0.004 });
-    b.tube('wood', '#caa06a', [-0.41, top - 0.115, d + 0.055], 0.19, 0.014, 0.014, { ...no, turn: [Math.PI / 2, 0, 0] });
-    b.tube('wood', '#7a5a38', [-0.41, top - 0.115, d + 0.135], 0.17, 0.008, 0.008, { ...no, turn: [0, 0, 0.5] });
-  } },
-  benchKit: { size: [0.66, 0.2, 0.6], build: (b) => {
-    // The top folded over itself, with the legs between the halves and two ropes around it.
-    const tone = (i: number) => ['#b48c5a', '#a88152', '#bb9562', '#ae8757', '#b89060'][i % 5]!, no = { touch: false } as const;
-    for (const [y, k] of [[0, 0], [0.166, 2]] as const) for (let i = 0; i < 5; i++) b.box('wood', tone(i + k), [-0.324, y, -0.3 + i * 0.12 + 0.0012], [0.324, y + 0.03, -0.3 + i * 0.12 + 0.1188], { ...no, grain: 0, round: 0.003 });
-    for (let i = 0; i < 4; i++) b.box('wood', tone(i + 1), [-0.31 + (i % 2) * 0.012, 0.032, -0.25 + i * 0.13], [0.3 + (i % 2) * 0.012, 0.092, -0.25 + i * 0.13 + 0.066], { ...no, grain: 0, round: 0.003 });
-    for (let i = 0; i < 3; i++) b.box('wood', tone(i + 3), [-0.29, 0.094, -0.23 + i * 0.17], [0.29, 0.164, -0.23 + i * 0.17 + 0.09], { ...no, grain: 0, round: 0.003 });
-    for (const x of [-0.17, 0.17]) for (const o of [-0.007, 0.007]) {
-      for (const y of [-0.0005, 0.1975]) b.box('cloth', '#c8b083', [x + o - 0.005, y - 0.002, -0.303], [x + o + 0.005, y + 0.004, 0.303], { ...no, round: 0.002 });
-      for (const z of [-0.302, 0.302]) b.box('cloth', '#c8b083', [x + o - 0.005, 0, z - 0.004], [x + o + 0.005, 0.2, z + 0.004], { ...no, round: 0.002 });
-    }
-    for (const x of [-0.17, 0.17]) b.ball('cloth', '#bba274', [x, 0.203, 0.06], [0.014, 0.009, 0.011]);
-  } },
+  // Both are shown piece by piece while they are packed up, see folding.ts.
+  workbench: { size: [1.3, 0.86, 0.6], build: standing },
+  benchKit: { size: [0.66, 0.2, 0.6], build: packed },
   nailBat: { size: [0.13, 0.13, 0.82], above: true, build: (b, label, open) => {
     LOOKS.bat.build(b, label, open);
     for (let i = 0; i < 12; i++) {

@@ -5,7 +5,8 @@ import type { ItemKind } from '../src/balance/items';
 import { Run } from '../src/core/Run';
 import { inside } from '../src/inventory/Belongings';
 import { APARTMENT_ORIGIN as O } from '../src/world/apartment/Apartment';
-import { Openable } from '../src/world/apartment/interactables';
+import { Openable, type Workbench } from '../src/world/apartment/interactables';
+import type { Folding } from '../src/world/items/folding';
 import { createRoomLight, plainMaterials } from '../src/world/apartment/materials';
 import { ItemThing } from '../src/world/items/ItemViews';
 import { LOOKS } from '../src/world/items/looks';
@@ -196,6 +197,65 @@ describe('a workbench at home', () => {
     delete old.things['lobby-store-1'];
     const before = Run.from(old, plainMaterials(), createRoomLight(new THREE.Vector3(...O))); made.push(before);
     expect(blocked(before)).toBe(true);
+  });
+
+  it('packs up the bench that is meant, leaves the bundle there, and sets it up from the floor', () => {
+    const { belongings, workshop } = run, { at, stack, turn } = build(), other: [number, number, number] = [at[0] + 0.2, 0, at[2]];
+    belongings.lay('workbench', other, 0);
+    const second = [...belongings.loose.values()].find((one) => one.stack.kind === 'workbench' && one.stack.uid !== stack.uid)!;
+    workshop.meant = inside(stack.uid);
+    expect(workshop.benchFor('packUp')).toEqual({ uid: stack.uid, at, turn });
+    // Nothing is carried, so it stays on the floor.
+    for (const bag of belongings.bags) while (bag.findFree('benchKit')) belongings.stock(bag.id, 'planks');
+    workshop.begin({ id: 'packUp' });
+    expect(run.workOn(11)).toBe('done');
+    expect([belongings.find(stack.uid), belongings.find(second.stack.uid)?.stack.kind]).toEqual([null, 'workbench']);
+    const kit = [...belongings.loose.values()].find((one) => one.stack.kind === 'benchKit')!;
+    expect([kit.at, kit.turn]).toEqual([at, turn]);
+    belongings.lose(second.stack.uid);
+    run.physics.step(1 / 60);
+    workshop.plan = { at, turn };
+    expect(workshop.begin({ id: 'setUp' })).toBe(true);
+    expect(run.workOn(11)).toBe('done');
+    expect([...belongings.loose.values()].filter((one) => /^bench|^workbench/.test(one.stack.kind)).map((one) => one.stack.kind)).toEqual(['workbench']);
+  });
+
+  describe('in pieces', () => {
+    const boundsOf = (root: THREE.Object3D) => {
+      const box = new THREE.Box3();
+      root.updateMatrixWorld(true);
+      root.traverseVisible((child) => { if (child instanceof THREE.Mesh) { child.geometry.computeBoundingBox(); box.union(child.geometry.boundingBox!.clone().applyMatrix4(child.matrixWorld)); } });
+      return [...box.min.toArray(), ...box.max.toArray()];
+    };
+    const close = (a: number[], b: number[], far: number) => a.forEach((v, i) => expect(Math.abs(v - b[i]!), `${i}: ${v} ${b[i]}`).toBeLessThan(far));
+    const free = (bench: Folding) => { bench.root.removeFromParent(); return bench; };
+    const all = () => ({ fold: free(run.apartment.items.folding('fold')), build: free(run.apartment.items.folding('build')), heavy: (() => { const heavy = free((run.thing('lobby-store-1') as Workbench).folding!()); return heavy; })() });
+
+    it('begins and ends as what stands or lies there', () => {
+      const { fold, build: made, heavy } = all(), stands = boundsOf(run.apartment.items.shape('workbench')), lies = boundsOf(run.apartment.items.shape('benchKit'));
+      fold.pose(0); close(boundsOf(fold.root), stands, 0.003);
+      made.pose(1); close(boundsOf(made.root), stands, 0.003);
+      for (const one of [fold, heavy]) { one.pose(1); close(boundsOf(one.root), lies, 0.04); }
+    });
+
+    it('never sinks into the floor or jumps, and the hands stay at it', () => {
+      for (const [name, bench] of Object.entries(all())) for (const back of name === 'heavy' ? [false] : [false, true]) {
+        let last: THREE.Vector3[] | null = null, box: number[] | null = null;
+        for (let i = 0; i <= 600; i++) {
+          const p = i / 600;
+          bench.pose(p);
+          const now = boundsOf(bench.root), hands = bench.hands(p, back), { eye } = bench.stance(p, back), at = new THREE.Vector3(eye[0], eye[1], back ? -eye[2] : eye[2]);
+          expect(now[1]!, `${name} ${p}`).toBeGreaterThan(-0.03);
+          for (const [h, hand] of hands.entries()) {
+            expect(hand.at.distanceTo(at), `${name} ${p} ${h}`).toBeLessThan(1.4);
+            if (last) expect(hand.at.distanceTo(last[h]!), `${name} ${p} ${h}`).toBeLessThan(0.06);
+          }
+          // Pieces come into sight or go out of it only where nobody sees them.
+          if (box) expect(Math.abs(now[4]! - box[4]!), `${name} ${p}`).toBeLessThan(0.1);
+          last = hands.map((hand) => hand.at.clone()); box = now;
+        }
+      }
+    });
   });
 
   it('works from everywhere it can be built, also between two rooms', () => {

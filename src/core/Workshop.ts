@@ -8,6 +8,9 @@ import type { Vec3 } from '../physics/Physics';
 import { LOOKS } from '../world/items/looks';
 import type { NoSpot, Run } from './Run';
 
+/** From how far, in metres, a packed workbench on the floor can be set up. */
+const KIT_REACH = 2.2;
+
 /** One piece of work: something new, or a tool that is repaired. */
 export type Job = { id: RecipeId } | { repair: number };
 export const keyOf = (job: Job): string => ('id' in job ? job.id : `repair-${job.repair}`);
@@ -58,6 +61,25 @@ export class Workshop {
     return storage === BENCH.store || (bag !== null && this.run.belongings.find(bag)?.stack.kind === 'workbench');
   }
 
+  /** The workbench that the player means, when several are near. */
+  meant: string | null = null;
+  /** Which bench this work takes away: the one that is meant, or else one that can be. Null when there is none. */
+  benchFor(id: RecipeId): { uid: number | null; at: Vec3; turn: number } | null {
+    if (id !== 'packUp' && id !== 'unbench') return null;
+    const { belongings } = this.run, { near } = this, keepers = id === 'packUp' && this.keepersFree(near) ? { uid: null, ...this.keepers.stands } : null;
+    const own = [...belongings.loose.values()].filter(({ stack }) => stack.kind === 'workbench' && near.includes(inside(stack.uid)) && !belongings.contents(stack.uid).length);
+    const one = own.find(({ stack }) => inside(stack.uid) === this.meant);
+    if (keepers && !one && (this.meant === BENCH.store || !own.length)) return keepers;
+    const found = one ?? own[0];
+    return found ? { uid: found.stack.uid, at: found.at, turn: found.turn } : null;
+  }
+  /** A packed workbench on the floor here can be set up without carrying it first. */
+  get kitHere(): { uid: number; at: Vec3 } | null {
+    const { run } = this, { at } = run;
+    for (const { stack, at: lies } of run.belongings.loose.values()) if (stack.kind === 'benchKit' && Math.hypot(at[0] - lies[0], at[2] - lies[2]) < KIT_REACH && Math.abs(at[1] - lies[1]) < 1.2 && run.inTheOpen(lies)) return { uid: stack.uid, at: lies };
+    return null;
+  }
+
   /** Where the player wants the new workbench. */
   plan: { at: Vec3; turn: number } | null = null;
 
@@ -78,7 +100,7 @@ export class Workshop {
     if (!work) return null;
     // A tool cannot be used on itself, and not when it is worn out.
     const all = belongings.within(near).filter((stack) => !('repair' in job && stack.uid === job.repair));
-    const parts = Object.entries(work.parts).map(([kind, need]) => ({ kind: kind as ItemKind, need, have: belongings.amount(kind as ItemKind, near) + Number('id' in job && job.id === 'packUp' && this.keepersFree(near)) }));
+    const parts = Object.entries(work.parts).map(([kind, need]) => ({ kind: kind as ItemKind, need, have: belongings.amount(kind as ItemKind, near) + Number('id' in job && ((job.id === 'packUp' && this.keepersFree(near)) || (job.id === 'setUp' && this.kitHere !== null))) }));
     const tools = work.tools.map((name) => ({ work: name, kind: (TOOLS[name] as readonly ItemKind[]).find((kind) => all.some((stack) => stack.kind === kind && stack.left !== 0)) ?? null }));
     const bench = work.bench ? this.atBench : null;
     const floor = !work.floor ? null : !this.run.benchRoom ? 'notHere' : !this.plan ? 'choose' : this.run.benchFits(this.plan.at, this.plan.turn) ?? 'free';
@@ -113,19 +135,22 @@ export class Workshop {
   private finish(job: Job, { tools }: Outlook): void {
     const { belongings } = this.run, work = this.workOf(job)!, { near } = this;
     const spot = work.floor ? this.plan : null;
-    if ('id' in job && (job.id === 'unbench' || job.id === 'packUp')) this.clearTop(near);
-    if ('id' in job && job.id === 'packUp' && !belongings.amount('workbench', near)) this.keepers.takeAway();
+    const bench = 'id' in job ? this.benchFor(job.id) : null, kit = 'id' in job && job.id === 'setUp' && !belongings.amount('benchKit', near) ? this.kitHere : null;
+    if (bench?.uid) this.clearTop(bench.uid);
     // Tools first: the parts may be all that is left of a kind.
     for (const { kind } of tools) belongings.wearDown(kind!, WEAR.work, near, 'repair' in job ? job.repair : null);
-    for (const [kind, need] of Object.entries(work.parts)) belongings.spend(kind as ItemKind, need, near);
+    if (bench) { if (bench.uid === null) this.keepers.takeAway(); else belongings.lose(bench.uid); }
+    else if (kit) belongings.lose(kit.uid);
+    else for (const [kind, need] of Object.entries(work.parts)) belongings.spend(kind as ItemKind, need, near);
+    this.meant = null;
     if ('repair' in job) belongings.mend(job.repair);
-    else { const { makes, count } = RECIPES[job.id]; belongings.receive(makes, count, (i) => (spot ?? this.run.spotBeside(i))); }
+    else { const { makes, count } = RECIPES[job.id]; belongings.receive(makes, count, (i) => (spot ?? (bench && job.id === 'packUp' ? { at: bench.at, turn: bench.turn } : this.run.spotBeside(i)))); }
   }
 
   /** Things that were put down on a bench by hand must not hang in the air when it is gone. */
-  private clearTop(near: readonly string[]): void {
+  private clearTop(uid: number): void {
     const { belongings } = this.run, [w, h, d] = LOOKS.workbench.size, all = [...belongings.loose.values()];
-    const bench = all.find(({ stack }) => stack.kind === 'workbench' && near.includes(inside(stack.uid)) && !belongings.contents(stack.uid).length);
+    const bench = all.find(({ stack }) => stack.uid === uid);
     if (!bench) return;
     const reach = Math.hypot(w, d) / 2 + 0.05;
     belongings.settle(all.filter(({ stack, at }) => stack !== bench.stack && Math.hypot(at[0] - bench.at[0], at[2] - bench.at[2]) < reach && Math.abs(at[1] - bench.at[1] - h) < 0.08).map(({ stack }) => stack.uid), bench.at[1]);

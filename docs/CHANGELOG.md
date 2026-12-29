@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.31.0 (2026-12-29)
+
+- X packs up the workbench in view. The same key sets a packed one up at home, whether it is carried or lies on the floor, and works in the inventory too. Pressed again, it puts the work aside, and nothing is lost.
+- Packing up, setting up, building and taking apart are done by hand before the player's eyes, each bench in its own way. The bench of boards: the vice comes off, the legs slide together and fold, the top shuts like a book and is tied. The heavy bench of the caretaker: the iron vice is unscrewed, the shelf comes up, both leaves swing under the middle. A new bench is put together from its boards with a hammer.
+- A packed workbench stays where the bench stood when it cannot be carried.
+- With several benches near, the one that is looked at is packed up.
+- With reduced motion the work is done on the crafting screen, as before.
+
 ## 0.30.2 (2026-12-29)
 
 - Fixed: the inventory twitched in a window that is not full screen. Two things caused it. A scrollbar and the size of the squares kept changing each other, and the picture of the character was taken on the visible screen, so a pale copy flashed in the bottom left corner.

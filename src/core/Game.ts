@@ -17,8 +17,9 @@ import type { MealRefusal, Refusal } from '../inventory/Belongings';
 import { SLEEP } from '../balance/needs';
 import { MINUTES_PER_DAY } from './GameClock';
 import { ITEMS, ITEM_KINDS, type ItemKind } from '../balance/items';
-import { BENCH_SPOT, WORK_SCREEN, type RecipeId } from '../balance/crafting';
+import { BENCH, BENCH_SPOT, WORK_SCREEN, type RecipeId } from '../balance/crafting';
 import type { Ghost } from '../world/items/Ghost';
+import { isPerformed, type Folding, type HandAt, type Performed } from '../world/items/folding';
 import { craftScreen, type CraftView } from '../ui/CraftScreen';
 import { inventoryScreen, type InventoryView } from '../ui/InventoryScreen';
 import { MealView } from '../world/meals/MealView';
@@ -39,7 +40,7 @@ import { FOOTAGE_FILES, NewsFootage, fetchFootage } from '../world/news/NewsFoot
 import { Soundscape } from '../audio/Soundscape';
 import { phoneScreen, type PhoneView } from '../ui/PhoneScreen';
 import { WEAPONS } from '../balance/weapons';
-import { type Forced, type Grip, type Interactable, isForced, Tap, type UseResult } from '../world/apartment/interactables';
+import { type Forced, type Grip, type Interactable, isForced, Tap, type UseResult, type Workbench } from '../world/apartment/interactables';
 import { infoOf } from '../inventory/Store';
 import { ItemThing } from '../world/items/ItemViews';
 import { GAIT } from '../balance/movement';
@@ -70,7 +71,7 @@ import { drawWorld, markSolid } from '../world/solid';
 import { beamsIn, blurFor, Finish, gradeFor } from '../world/finish';
 import { GameLoop } from './GameLoop';
 import { Run, type NoSpot, type Waking } from './Run';
-import type { Job } from './Workshop';
+import type { Job, WorkEnd } from './Workshop';
 import type { Vec3 } from '../physics/Physics';
 import type { Cause } from '../player/Needs';
 
@@ -185,8 +186,8 @@ export class Game {
     this.icons = new ItemIcons(this.renderer, this.roomLight);
     this.input.onUse = () => { if (this.placing) this.buildHere(); else this.use(); };
     this.input.onClick = () => { if (this.placing) this.buildHere(); else this.click(); };
-    this.input.onBag = () => { this.stopPlacing(); this.openBag(); };
-    this.input.onPhone = () => { this.stopPlacing(); this.usePhone(); };
+    this.input.onBag = () => { if (this.labour) return; this.stopPlacing(); this.openBag(); };
+    this.input.onPhone = () => { if (this.labour) return; this.stopPlacing(); this.usePhone(); };
     this.input.onGauges = () => this.runView?.toggleGauges();
     this.input.onBelt = (place) => { if (!this.placing) this.takeTool(() => this.run!.belongings.hold(place)); };
     this.input.onNextTool = (step) => { if (this.placing) this.turnPlaced(step); else this.takeTool(() => this.run!.belongings.holdNext(step)); };
@@ -196,7 +197,8 @@ export class Game {
       if (this.run?.canFill) this.fill(); else this.useCandle();
     };
     this.input.onSetDown = () => { if (!this.placing) this.setDown(); };
-    this.input.onCraft = () => { this.stopPlacing(); this.openCraft(); };
+    this.input.onPack = () => { if (this.labour) this.run?.workshop.stop(); else if (!this.placing) this.packHere(); };
+    this.input.onCraft = () => { if (this.labour) return; this.stopPlacing(); this.openCraft(); };
     this.input.onLockChange = (locked) => {
       // Releasing the mouse with Esc means the player wants out.
       if (!locked && this.run && !this.paused && this.input.active) this.pause();
@@ -266,6 +268,8 @@ export class Game {
   /** Takes the current run off the stage. Its saves stay. */
   private leaveRun(): void {
     this.stopPlacing();
+    this.endLabour();
+    this.labour = null;
     this.closeNews();
     this.sounds?.dispose();
     this.sounds = null;
@@ -687,7 +691,7 @@ export class Game {
   /** Lights the candle in view or in the hand, or blows it out. */
   private useCandle(): void {
     const { run } = this, candle = run?.candle;
-    if (!run || !candle || run.sleeping || this.forcing) return;
+    if (!run || !candle || run.sleeping || this.tied) return;
     if (!candle.lit) return this.kindle(candle.uid);
     run.belongings.snuff(candle.uid);
     run.bus.emit('sound', { name: 'puff', at: null });
@@ -763,7 +767,7 @@ export class Game {
   private use(): void {
     const { run, meal } = this;
     const focus = run?.focus;
-    if (!run || !focus || this.forcing) return;
+    if (!run || !focus || this.tied) return;
     const { touch } = focus;
     if (focus.verb === en.verbs.pry) { if (isForced(focus)) return this.force(focus); if (meal && !meal.busy) { meal.heave(); return this.act(focus); } }
     if (!touch || !meal || meal.busy || this.reducedMotion.matches) return this.act(focus);
@@ -781,7 +785,7 @@ export class Game {
   /** Somebody with a weapon in the hand hits what a blow can break, or the air. Everything else is used, as with E. */
   private click(): void {
     const { run, meal } = this, focus = run?.focus ?? null, tool = run?.belongings.inHand, weapon = tool && WEAPONS[tool.kind];
-    if (!run || this.forcing || this.filling) return;
+    if (!run || this.tied || this.filling) return;
     if (!weapon || (focus && !focus.strikes)) return this.use();
     if (run.needs.winded || run.player.climbing) return;
     const lands = () => { if (this.run !== run || this.overlay) return false; const result = run.hit(focus); if (result) this.answer(result); return !!result; };
@@ -873,6 +877,8 @@ export class Game {
 
   private die(cause: Cause): void {
     this.stopPlacing();
+    this.endLabour();
+    this.labour = null;
     this.input.active = false;
     this.paused = true;
     this.sounds?.pause();
@@ -909,9 +915,10 @@ export class Game {
   private readonly photos = new Set<() => void>();
   private openBag(): void {
     const { run } = this;
-    if (!run || this.forcing) return;
+    if (!run || this.tied) return;
+    const storage = run.search();
     this.bag = inventoryScreen({
-      run, storage: run.search(),
+      run, storage,
       icon: (kind) => this.icon(kind),
       onTransfer: () => run.bus.emit('sound', { name: 'transfer', at: null, gain: 0.55 }),
       consume: (uid) => this.eat(uid),
@@ -922,7 +929,7 @@ export class Game {
       fill: (uid) => { this.closeOverlay(); this.fill(uid); },
       kindle: (uid) => { this.closeOverlay(); this.kindle(uid); },
       craft: () => { this.clearOverlay(); this.openCraft(); },
-      packUp: () => { this.clearOverlay(); this.openCraft({ id: 'packUp' }); },
+      packUp: () => { run.workshop.meant = storage; if (!this.perform('packUp')) { this.clearOverlay(); this.openCraft({ id: 'packUp' }); } },
       setUp: () => this.startPlacing('setUp'),
     });
     this.showOver(this.bag, ['Tab', 'KeyI']);
@@ -930,11 +937,11 @@ export class Game {
 
   /** What can be made and repaired here, with what is at hand. */
   private openCraft(first?: Job): void {
-    const { run } = this, no = !run || this.forcing || this.meal?.busy ? en.craft.busy : run.call.active ? en.craft.onCall : null;
+    const { run } = this, no = !run || this.tied || this.meal?.busy ? en.craft.busy : run.call.active ? en.craft.onCall : null;
     if (!run) return;
     if (no) { this.runView?.say(no); if (this.screen !== this.runView) this.closeOverlay(); return; }
     this.craft = craftScreen({
-      run, first, onPlace: (id) => this.startPlacing(id), icon: (kind) => this.icon(kind), onStart: () => { this.workHeard = 0; }, onClose: () => this.closeOverlay(),
+      run, first, onPlace: (id) => this.startPlacing(id), onPerform: (id) => this.perform(id), icon: (kind) => this.icon(kind), onStart: () => { this.workHeard = 0; }, onClose: () => this.closeOverlay(),
     });
     this.showOver(this.craft, ['KeyB', 'Tab']);
   }
@@ -971,7 +978,114 @@ export class Game {
     if (!run || !placing || placing.no) return;
     run.workshop.plan = { at: placing.at, turn: placing.turn };
     this.stopPlacing();
-    this.openCraft({ id: placing.id });
+    if (!this.perform(placing.id)) this.openCraft({ id: placing.id });
+  }
+
+  /** X: packs up the bench in view, or sets up the packed one that lies there. */
+  private packHere(): void {
+    const { run } = this, focus = run?.focus;
+    if (!run || this.tied || this.meal?.busy || run.sleeping) return;
+    if (!focus || !run.workshop.isBench(focus.storage)) {
+      if (!(focus instanceof ItemThing && focus.kind === 'benchKit') && !run.belongings.amount('benchKit', [])) return;
+      return run.benchRoom ? this.startPlacing('setUp') : this.runView?.say(en.craft.trouble.notHere);
+    }
+    if (run.call.active) return this.runView?.say(en.craft.onCall);
+    if (run.belongings.store(focus.storage!).stacks.length) return this.runView?.say(en.bag.packFull);
+    run.workshop.meant = focus.storage;
+    if (!this.perform('packUp')) this.openCraft({ id: 'packUp' });
+  }
+
+  /** A bench that is packed up, set up, built or taken apart before the player's eyes, each kind in its own way. */
+  private labour: { id: Performed; bench: Folding; back: boolean; clear: boolean; done: number; heard: number; lean: number; over: boolean; show: () => void; stir: () => void } | null = null;
+  /** The hands are at something that cannot be left for something else. */
+  private get tied(): boolean { return this.forcing !== null || this.labour !== null; }
+
+  /** False when this work is not shown: then it is done on the screen for making things. */
+  private perform(id: RecipeId): boolean {
+    const { run, meal } = this;
+    if (!run || !meal || meal.busy || this.labour || run.call.active || this.reducedMotion.matches || !isPerformed(id)) return false;
+    const { workshop, apartment } = run, { plan } = workshop;
+    if (this.screen !== this.runView) this.closeOverlay();
+    workshop.plan = plan;
+    const old = workshop.benchFor(id), where = old ?? plan;
+    if (!where || !workshop.begin({ id })) return false;
+    const keepers = old?.uid === null ? run.thing(BENCH.store) as Workbench : null, kit = id === 'setUp' && !run.belongings.amount('benchKit', []) ? workshop.kitHere : null;
+    const bench = keepers?.folding?.() ?? apartment.items.folding(id === 'packUp' || id === 'setUp' ? 'fold' : 'build');
+    bench.root.position.set(...where.at);
+    bench.root.rotation.y = where.turn;
+    keepers?.show(false);
+    const hidden = old?.uid ?? kit?.uid, unveil = hidden ? apartment.items.veil(hidden) : () => {};
+    const [px, py, pz] = run.at, c = Math.cos(where.turn), s = Math.sin(where.turn), back = !keepers && (px - where.at[0]) * s + (pz - where.at[2]) * c < 0;
+    this.labour = {
+      id, bench, back, clear: true, done: 0, heard: -1, lean: 0, over: false,
+      show: () => { bench.root.removeFromParent(); keepers?.show(true); unveil(); },
+      stir: () => { if (keepers) keepers.show(false); else apartment.items.stir(where.at); },
+    };
+    const { x, z } = this.stanceAt(bench.stance(this.folded(this.labour), back).eye), [a, b, d] = APARTMENT_ORIGIN;
+    this.labour.clear = run.physics.isOpen([px + a, py + b + 1.3, pz + d], [x, py + b + 1.3, z]);
+    run.focus = null;
+    this.before.copy(this.now);
+    if (this.runView) this.runView.guide = [['X', en.craft.stop]];
+    return true;
+  }
+  /** How far the bench is folded, or built, at this moment. */
+  private folded({ id, done }: { id: Performed; done: number }): number { return id === 'setUp' || id === 'unbench' ? 1 - done : done; }
+
+  /** A point of the bench where it stands in the world, on the side of the player. */
+  private stanceAt([x, y, z]: Vec3): THREE.Vector3 {
+    const { bench: { root }, back } = this.labour!, [a, b, d] = APARTMENT_ORIGIN;
+    return new THREE.Vector3(x, y, back ? -z : z).applyEuler(root.rotation).add(root.position).add(new THREE.Vector3(a, b, d));
+  }
+
+  /** The work goes on: what is heard at this moment, and what happens when it is finished or left. */
+  private advanceLabour(how: WorkEnd | null): void {
+    const { run, labour } = this;
+    if (!run || !labour) return;
+    const { current } = run.workshop, look = current && run.workshop.outlook(current);
+    if (look) {
+      labour.done = Math.min(1, look.spent / look.minutes);
+      const p = this.folded(labour);
+      if (labour.heard >= 0) for (const [at, name, gain] of labour.bench.heard) if (Math.min(labour.heard, p) < at && Math.max(labour.heard, p) >= at) run.bus.emit('sound', { name, at: null, gain });
+      labour.heard = p;
+      return;
+    }
+    this.endLabour();
+    const carried = labour.id === 'packUp' && run.belongings.amount('benchKit', []) > 0 && !run.workshop.kitHere;
+    this.runView?.say(how === 'done' ? en.craft.performed[carried ? 'carried' : labour.id] : how === 'missing' ? en.craft.missing : how ? en.craft.body : en.craft.stopped);
+  }
+  /** What is in the room again is the real thing. The player straightens up meanwhile. */
+  private endLabour(): void {
+    const { labour, run } = this;
+    if (!labour || labour.over) return;
+    labour.over = true;
+    labour.show();
+    if (run) { run.workshop.stop(); run.workshop.plan = null; }
+    if (this.runView) this.runView.guide = null;
+  }
+
+  /** Every picture: the pieces where they are now, and the player bent over them. */
+  private bendOver(seconds: number): void {
+    const { labour, eyes } = this;
+    if (!labour) return;
+    labour.lean = Math.max(0, Math.min(1, labour.lean + (labour.over ? -seconds / 0.8 : seconds / 0.75)));
+    if (labour.over && !labour.lean) { this.labour = null; return; }
+    const p = this.folded(labour), { bench, back } = labour;
+    if (!labour.over) { bench.pose(p); if (seconds) labour.stir(); }
+    const { eye, look } = bench.stance(p, back), k = THREE.MathUtils.smootherstep(labour.lean, 0, 1), spot = this.stanceAt(eye), at = this.stanceAt(look);
+    if (!labour.clear) { spot.x = eyes.position.x; spot.z = eyes.position.z; }
+    eyes.position.lerp(spot, k);
+    const to = at.sub(eyes.position), wanted = new THREE.Euler(Math.max(-1.25, Math.atan2(to.y, Math.hypot(to.x, to.z))), Math.atan2(-to.x, -to.z), 0, 'YXZ');
+    eyes.quaternion.slerp(new THREE.Quaternion().setFromEuler(wanted), k);
+  }
+  /** Tells the hands where to be, after the eyes are where they are. */
+  private handle(seconds: number): void {
+    const { labour, eyes, meal } = this;
+    if (!labour || labour.over) return meal?.work(null, false, seconds);
+    const { bench, back } = labour, p = this.folded(labour), { root } = bench, [a, b, d] = APARTMENT_ORIGIN;
+    eyes.updateMatrixWorld();
+    const see = ({ at, ...hand }: HandAt): HandAt => ({ ...hand, at: eyes.worldToLocal(at.clone().applyEuler(root.rotation).add(root.position).add(new THREE.Vector3(a, b, d))) });
+    const [left, right] = bench.hands(p, back), facing = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), root.rotation.y + (back ? Math.PI : 0));
+    meal?.work({ hands: [see(left), see(right)], turn: eyes.quaternion.clone().invert().multiply(facing) }, bench.hammer, seconds);
   }
   /** Seconds until the work is heard again. */
   private workHeard = 0;
@@ -979,14 +1093,15 @@ export class Game {
   /** Time runs faster while the hands are busy. */
   private work(step: number): void {
     const { run, craft } = this, { workshop } = run!, job = workshop.current!, { minutes } = workshop.workOf(job) ?? { minutes: 1 };
-    const { least, most, perSecond } = WORK_SCREEN, seconds = Math.min(most, Math.max(least, minutes / perSecond));
-    if ((this.workHeard -= step) <= 0) {
+    const { least, most, perSecond } = WORK_SCREEN, seconds = this.labour ? this.labour.bench.seconds : Math.min(most, Math.max(least, minutes / perSecond));
+    if (!this.labour && (this.workHeard -= step) <= 0) {
       const { tools = [] } = workshop.workOf(job) ?? {}, tool = tools[Math.floor(Math.random() * tools.length)], name = tool === 'hammer' ? 'hammering' : tool === 'saw' ? 'sawing' : tool === 'blade' ? 'snip' : 'cloth';
       run!.bus.emit('sound', { name, at: null, gain: 0.7 });
       this.workHeard = tool === 'saw' ? 1.15 : 0.75 + Math.random() * 0.5;
     }
     const how = run!.workOn((step * minutes) / seconds);
     if (run!.needs.died) return this.die(run!.needs.died);
+    if (this.labour) { this.meal?.update(step); this.before.copy(this.now); this.advanceLabour(how); }
     if (!how) return;
     craft?.ended(how);
     void this.save('current');
@@ -1095,6 +1210,8 @@ export class Game {
       return;
     }
     if (run.workshop.current) return this.work(step);
+    // Put aside with the key.
+    if (this.labour && !this.labour.over) this.advanceLabour(null);
     // A meal in the hands is finished first.
     if (run.exhausted && !this.meal?.busy) {
       run.collapse();
@@ -1195,6 +1312,7 @@ export class Game {
     const jolt = this.meal?.jolt ?? 0;
     eyes.rotation.set(pitch + head.pitch * k + (this.meal?.headTilt ?? 0) - 0.022 * jolt, yaw + head.yaw * k, head.roll * k + 0.012 * jolt);
     this.brace();
+    this.bendOver(passed);
     if (this.filling) { eyes.updateMatrixWorld(); const [x, y, z] = this.filling.tap.at, [a, b, c] = this.filling.tap.origin; this.meal?.under(eyes.worldToLocal(new THREE.Vector3(x + a, y + b, z + c))); }
     if (!this.paused) this.meal?.swing(head.steps, k * Math.max(0, effort - 1), k * Math.min(1, effort) * THREE.MathUtils.smoothstep(pitch, -0.5, -0.24));
     // Running widens the view a little.
@@ -1204,6 +1322,7 @@ export class Game {
     this.carry(run);
     this.burn(run);
     if (!this.paused) this.grab(run, passed);
+    if (!this.paused) this.handle(passed);
     if (this.opening) this.lookFromBed();
     this.audio.listen(eyes.position.toArray(), eyes.rotation.y, eyes.rotation.x);
     backdrop.follow(eyes, seconds);

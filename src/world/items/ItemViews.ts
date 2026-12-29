@@ -10,6 +10,7 @@ import type { Shelf } from '../apartment/Frame';
 import { Interactable, type Touch, type UseResult } from '../apartment/interactables';
 import { lit, type AnyLight } from '../apartment/materials';
 import { candleScale } from './candle';
+import { BoardBench, BoardBuild, type Folding } from './folding';
 import { Ghost } from './Ghost';
 import { LOOKS, buildItem } from './looks';
 
@@ -76,6 +77,23 @@ export class ItemViews {
 
   /** What is about to be built, shown where furniture stands. */
   ghost(kind: ItemKind): Ghost { return new Ghost(this.shape(kind), this.b.root); }
+
+  /** A bench in pieces, for packing it up, setting it up or building it from boards. */
+  folding(how: 'fold' | 'build'): Folding {
+    const make = (build: (b: Builder) => void) => this.b.detached(() => build(this.b)), bench = how === 'build' ? new BoardBuild(make) : new BoardBench(make).tie();
+    this.b.root.add(bench.root);
+    return bench;
+  }
+  /** Hides something that stands or lies in the room while it is in pieces. Returns the way to put it back. */
+  veil(uid: number): () => void {
+    const view = [...this.views.values()].map((known) => known.get(uid)).find((one) => one);
+    if (!view) return () => {};
+    view.group.visible = false;
+    this.moved(view.at);
+    return () => { view.group.visible = true; this.moved(view.at); };
+  }
+  /** Something moves there, so its shadow is drawn again. */
+  stir(at: Vec3): void { this.moved(at); }
 
   private readonly specials = new Map<string, THREE.Group>();
 

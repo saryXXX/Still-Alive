@@ -1,5 +1,14 @@
 # Testing log
 
+## 0.31.0 (2026-12-29)
+
+- Played in Chrome: building, packing up, putting aside halfway and going on, pausing, setting up, and taking apart, in real time. Seen step by step from the front and from behind, at home and in the caretaker's room.
+- Other keys do nothing while the hands are busy. Paused, the work stands still. With reduced motion the crafting screen does the same work.
+- New tests: the pieces begin and end as what stands or lies there, never sink into the floor, and the hands never jump; the right one of two benches is packed up; a packed one is set up from the floor.
+- The pause menu still fits with the new line, from 800 x 500 to 1920 x 940.
+- 519 tests, type check and build pass.
+- Not tried: Firefox, Safari and Brave.
+
 ## 0.30.2 (2026-12-29)
 
 - Played in Chrome, at the caretaker's open workbench in full gear, at 45 combinations of window size and screen scaling: the layout never changes from one picture to the next, and there is no scrollbar.

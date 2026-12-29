@@ -8,6 +8,7 @@ import { hollow, type Builder } from '../apartment/Builder';
 import type { Touch } from '../apartment/interactables';
 import { boundsOf, type ModelName } from '../apartment/models';
 import type { ItemViews } from '../items/ItemViews';
+import type { HandAt } from '../items/folding';
 import { MORSELS, type HandFood } from './bites';
 import { Hand, grasp, type HandShape } from './Hand';
 import { PhoneModel, type Card, type PhoneFace } from './phone';
@@ -27,6 +28,8 @@ const NEAR = 0.008;
 /** Where the opening of a bottle is while it is filled, before it follows the tap. */
 const UNDER = new THREE.Vector3(0.01, -0.06, -0.5);
 const ELBOW: Vec3 = [0.3, -0.4, -0.06];
+/** As far as a hand gets from the eyes, in metres. */
+const REACH = 0.78;
 
 type Key = readonly [seconds: number, at: Vec3, turn: Vec3];
 interface Prop { object: THREE.Object3D; from?: number; until?: number; level?: (seconds: number) => number; }
@@ -147,6 +150,13 @@ export class MealView {
   private prying: { time: number; heard: (what: 'wedge' | 'strain') => void; burst: (() => void) | null; done: () => void } | null = null;
   /** The gap as the eyes see it, and which way the car faces. */
   private gap: { at: THREE.Vector3; turn: THREE.Quaternion; roll: number } | null = null;
+  /** Both hands on something that is folded, tied or nailed together. */
+  private readonly bench = new THREE.Group();
+  private workers: Rigged[] = [];
+  private readonly mallet = new THREE.Group();
+  private task: { hands: readonly [HandAt, HandAt]; turn: THREE.Quaternion } | null = null;
+  private atWork = 0;
+  private working = false;
   /** The tool in the hand while it does nothing else. */
   private readonly tool = new THREE.Group();
   private carried: { kind: ItemKind; rigged: Rigged; other: Rigged | null } | null = null;
@@ -177,8 +187,8 @@ export class MealView {
   ) {
     this.rig.visible = false;
     this.rig.matrixAutoUpdate = false;
-    this.rig.add(this.held, this.fists, this.tool, this.ledge, this.lever);
-    this.fists.visible = this.tool.visible = this.ledge.visible = this.lever.visible = false;
+    this.rig.add(this.held, this.fists, this.tool, this.ledge, this.lever, this.bench);
+    this.fists.visible = this.tool.visible = this.ledge.visible = this.lever.visible = this.bench.visible = false;
     scene.add(this.rig);
   }
 
@@ -186,11 +196,11 @@ export class MealView {
   onMouthful: (drink: boolean) => void = () => {};
 
   /** Anything at all to draw. */
-  private get shown(): boolean { return this.fists.visible || this.tool.visible || this.ledge.visible || this.lever.visible || this.act !== null; }
+  private get shown(): boolean { return this.fists.visible || this.tool.visible || this.ledge.visible || this.lever.visible || this.bench.visible || this.act !== null; }
 
   /** Which hands are in front of the eyes. */
   get handsSeen(): { left: boolean; right: boolean } {
-    const arms = this.act?.arms ?? [], fists = this.fists.visible || this.ledge.visible || this.lever.visible;
+    const arms = this.act?.arms ?? [], fists = this.fists.visible || this.ledge.visible || this.lever.visible || this.bench.visible;
     return { left: fists || arms.some(({ left }) => left) || (this.tool.visible && !!this.carried?.other && this.second > 0.05), right: fists || this.tool.visible || arms.some(({ left }) => !left) };
   }
   /** The tool is up and pointing ahead. */
@@ -214,6 +224,54 @@ export class MealView {
     if (this.ledge.visible) this.fists.visible = false;
     this.rig.visible = this.shown;
   }
+  /**
+   * Every picture: where both hands work as the eyes see it, and which way the player faces there, or null when they are done.
+   * With `hammer` the right one holds it, and its point is the nail.
+   */
+  work(task: { hands: readonly [HandAt, HandAt]; turn: THREE.Quaternion } | null, hammer: boolean, seconds: number): void {
+    this.working = task !== null;
+    if (task) this.task = task;
+    this.atWork = Math.max(0, Math.min(1, this.atWork + (task ? seconds / 0.35 : -seconds / 0.25)));
+    if (task && !this.workers.length) {
+      const { grip } = CARRIED.hammer!, object = this.items.special('held hammer', 'hammer'), lies = new THREE.Group();
+      object.position.set(-grip[0], -grip[1], -grip[2]);
+      lies.rotation.x = Math.PI / 2;
+      lies.add(object);
+      this.mallet.rotation.y = CARRIED.hammer!.roll!;
+      this.mallet.add(lies);
+      this.workers = [false, true].map((left) => this.build({ left, hold: grasp('reach'), props: left ? [] : [{ object: this.mallet }], keys: [] }, this.bench));
+      this.bench.traverse((child) => child.layers.set(LAYER));
+    }
+    if (task) this.mallet.visible = hammer;
+    this.bench.visible = this.atWork > 0 && this.task !== null;
+    if (this.bench.visible) this.fists.visible = false;
+    this.rig.visible = this.shown;
+  }
+  private poseWork({ hands, turn }: { hands: readonly [HandAt, HandAt]; turn: THREE.Quaternion }): void {
+    const on = smooth(this.atWork), hammer = this.mallet.visible;
+    for (const worker of this.workers) {
+      const left = !!worker.arm.left, side = left ? -1 : 1, { at, grip, blow } = hands[left ? 0 : 1], to = at.clone(), nailing = hammer && !left && blow !== undefined, { group } = worker;
+      // The head of the hammer is ahead of the hand, and comes down on the nail.
+      if (nailing) to.add(new THREE.Vector3(0.02, 0.035 + 0.15 * (1 - blow), 0.21 - 0.03 * (1 - blow)).applyQuaternion(turn));
+      to.z = Math.min(to.z, -0.27);
+      // Closed hands show more of the arm, which must not end in view.
+      const far = REACH - 0.2 * grip;
+      if (to.length() > far) to.setLength(far);
+      const flat = turn.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.14, side * 0.2, side * -0.06)));
+      if (nailing) flat.copy(turn).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.75 - 0.78 * blow, 0.1, 0.08)));
+      else if (grip > 0) {
+        // Closed around something, thumbs towards each other, with the forearm coming from its own side of the body.
+        const along = new THREE.Vector3(-side, 0.35, 0).normalize().applyQuaternion(turn), back = new THREE.Vector3(side * ELBOW[0], ELBOW[1], ELBOW[2]).sub(to);
+        back.addScaledVector(along, -back.dot(along)).normalize();
+        flat.slerp(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(along.clone().cross(back), along, back)), grip);
+      }
+      group.position.set(side * 0.26, -0.56, -0.22).lerp(to, on);
+      group.quaternion.setFromEuler(new THREE.Euler(-0.6, side * 0.1, 0)).slerp(flat, on);
+      worker.arm.hold = nailing ? grasp('haft', 0.0165) : mix(grasp('reach'), grasp('haft', 0.0135), grip);
+      this.bend(worker);
+    }
+  }
+
   /** What should be in the hand. It is raised and lowered by itself, and stays down while the hands eat or hold the phone. */
   carry(kind: ItemKind | null): void { this.wanted = kind && canCarry(kind) ? kind : null; }
   private readonly flame = new Flame(CANDLE.flame);
@@ -350,7 +408,7 @@ export class MealView {
     this.carried = { kind, rigged: this.build({ hold: grasp('haft', radius), props: [{ object: held }], keys: [] }, this.tool), other: left ? this.build({ left: true, hold: grasp('haft', radius), props: [], keys: [] }, this.tool) : null };
     this.tool.traverse((child) => child.layers.set(LAYER));
   }
-  get busy(): boolean { return (this.act !== null && !this.act.brief) || this.prying !== null; }
+  get busy(): boolean { return (this.act !== null && !this.act.brief) || this.prying !== null || this.working; }
 
   /** Sends every shape to the graphics card ahead of time, so the first bite never causes a stutter. */
   prepare(renderer: THREE.WebGLRenderer, eyes: THREE.PerspectiveCamera): void {
@@ -620,6 +678,7 @@ export class MealView {
       puller.group.quaternion.setFromEuler(new THREE.Euler(-0.6, side * 0.1, 0)).slerp(turn.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1 + 0.22 * press, side * 0.16, side * -0.06))), on);
       this.bend(puller);
     }
+    if (this.bench.visible && this.task) this.poseWork(this.task);
     if (this.lever.visible && this.gap && this.prying) this.poseLever(this.gap, pryAt(this.prying.time));
     if (this.carried && this.tool.visible) {
       const { kind, rigged } = this.carried, { at, turn } = CARRIED[kind]!, down = 1 - smooth(this.raised), sway = Math.sin(steps * Math.PI) * (0.006 + 0.02 * amount);
