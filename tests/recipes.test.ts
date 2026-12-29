@@ -31,21 +31,18 @@ const pass = (run: Run, minutes: number) => { for (let i = 0; i < minutes; i++) 
 const mine = (run: Run, kind: ItemKind) => run.belongings.pack!.stacks.filter((stack) => stack.kind === kind);
 
 describe('dishes', () => {
-  it('give what the plan says', () => {
-    const wants: [DishId, ItemKind[], number, number, number][] = [
-      ['tomatoSoup', ['tomatoes', 'onion'], 2, 67.5, 325], ['beanStew', ['beans', 'tomatoes', 'onion'], 2, 257.5, 260], ['riceBeans', ['rice', 'beans'], 3, 360, 620 / 3],
-      ['lentilStew', ['lentils', 'carrot', 'onion'], 2, 385, 475], ['pasta', ['pasta', 'tomatoes'], 2, 395, 150], ['fried', ['potato', 'potato', 'potato', 'onion'], 2, 195, 0],
-    ];
-    for (const [id, kinds, portions, kcal, ml] of wants) {
-      const run = atStove(...kinds);
-      run.cookbook.learn(id, 'card');
-      const { gives, ready } = run.kitchen.outlook({ id, amount: 1 });
-      expect(ready, id).toBe(true);
-      expect([gives.portions, gives.kcal, gives.ml], id).toEqual([portions, expect.closeTo(kcal, 5), expect.closeTo(ml, 5)]);
-      const dish = cook(run, id);
-      expect([dish.left, dish.kcal], id).toEqual([portions, gives.kcal]);
-      expect(mine(run, kinds[0]!).reduce((sum, { left }) => sum + (left ?? 0), 0), id).toBe(['rice', 'lentils', 'pasta'].includes(kinds[0]!) ? 3 : 0);
-    }
+  it.each<[DishId, ItemKind[], number, number, number]>([
+    ['tomatoSoup', ['tomatoes', 'onion'], 2, 67.5, 325], ['beanStew', ['beans', 'tomatoes', 'onion'], 2, 257.5, 260], ['riceBeans', ['rice', 'beans'], 3, 360, 620 / 3],
+    ['lentilStew', ['lentils', 'carrot', 'onion'], 2, 385, 475], ['pasta', ['pasta', 'tomatoes'], 2, 395, 150], ['fried', ['potato', 'potato', 'potato', 'onion'], 2, 195, 0],
+  ])('%s gives what the plan says', (id, kinds, portions, kcal, ml) => {
+    const run = atStove(...kinds);
+    run.cookbook.learn(id, 'card');
+    const { gives, ready } = run.kitchen.outlook({ id, amount: 1 });
+    expect(ready, id).toBe(true);
+    expect([gives.portions, gives.kcal, gives.ml], id).toEqual([portions, expect.closeTo(kcal, 5), expect.closeTo(ml, 5)]);
+    const dish = cook(run, id);
+    expect([dish.left, dish.kcal], id).toEqual([portions, gives.kcal]);
+    expect(mine(run, kinds[0]!).reduce((sum, { left }) => sum + (left ?? 0), 0), id).toBe(['rice', 'lentils', 'pasta'].includes(kinds[0]!) ? 3 : 0);
   });
 
   it('nobody cooks what they do not know', () => {

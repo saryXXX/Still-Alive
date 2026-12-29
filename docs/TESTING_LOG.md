@@ -5,7 +5,7 @@
 - Played in Chrome: fried potatoes on the stove, the camping stove and a fire; bean stew, pasta and a leftover stew by hand; all finished dishes; choosing what goes in; reading a card; the recipe book; boxing a meal and eating it from the box.
 - Fixed while playing: the pan did not fit on the stove, red sauce in the pot before the tin was opened, a hand that was too fast for packets behind the board, the knee in the view on the ground.
 - New tests: energy and water of every dish, each dish learned and cooked on every difficulty, food in the city against 0.34.0, cards that nobody takes, discovery, saves and old saves, food boxes, the pan.
-- 574 tests, type check and build pass.
+- 589 tests, type check and build pass. The first attempt to publish failed, because one test cooked all dishes and ran out of time on the slower computer. It is one test for each dish now.
 - Not tried: Firefox, Safari and Brave. A recipe as a present from a neighbour was not played by hand. Dishes were cooked with ingredients put into the backpack, not found over a whole game.
 
 ## 0.34.0 (2026-12-29)

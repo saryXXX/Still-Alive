@@ -49,16 +49,15 @@ const USED: Record<DishId, ItemKind[][]> = {
 };
 
 describe('cooking', () => {
-  it('every dish gives exactly what went into it, and uses the time it says', () => {
-    for (const id of DISH_IDS) {
-      const run = atStove(), before = energy(run), from = run.clock.totalMinutes, look = run.kitchen.outlook({ id, amount: 1 });
-      expect(look.ready, id).toBe(true);
-      const dish = cook(run, id);
-      expect(run.clock.totalMinutes - from, id).toBeCloseTo(recipeOf(id).prepare, 4);
-      expect(energy(run), id).toBeCloseTo(before, 5);
-      expect([dish.left, dish.kcal, dish.ml], id).toEqual([look.gives.portions, look.gives.kcal, look.gives.ml]);
-      expect(run.kitchen.hob.on).toBe(true);
-    }
+  // One test for each, as a new city takes a slow computer several seconds.
+  it.each(DISH_IDS)('%s gives exactly what went into it, and uses the time it says', (id) => {
+    const run = atStove(), before = energy(run), from = run.clock.totalMinutes, look = run.kitchen.outlook({ id, amount: 1 });
+    expect(look.ready, id).toBe(true);
+    const dish = cook(run, id);
+    expect(run.clock.totalMinutes - from, id).toBeCloseTo(recipeOf(id).prepare, 4);
+    expect(energy(run), id).toBeCloseTo(before, 5);
+    expect([dish.left, dish.kcal, dish.ml], id).toEqual([look.gives.portions, look.gives.kcal, look.gives.ml]);
+    expect(run.kitchen.hob.on).toBe(true);
   });
 
   it('nothing is used up when it is left before it is in the pot', () => {
