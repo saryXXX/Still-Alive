@@ -67,6 +67,18 @@ const PERHAPS_KITCHEN: readonly Supply[] = [
   { kind: 'oats', in: 'wall-cupboard-2' }, { kind: 'oats', in: shelf(8) }, { kind: 'stock', count: 2, in: shelf(4) }, { kind: 'stock', in: 'teo-cupboard-1' },
   { kind: 'potato', in: 'kitchen-cupboard-2' }, { kind: 'onion', in: 'kitchen-cupboard-2' }, { kind: 'potato', in: 'grocery-crate-1' }, { kind: 'potato', in: 'grocery-crate-1' }, { kind: 'onion', in: 'grocery-crate-2' }, { kind: 'pot', in: 'teo-cupboard-2' },
 ];
+/** To cook with when the power is gone. The stove itself is always there, with gas for the first meals. */
+const CAMPING: readonly Supply[] = [{ kind: 'campStove', in: 'boot-hatch' }, { kind: 'gas', in: 'boot-hatch' }];
+const PERHAPS_CAMPING: readonly Supply[] = [
+  { kind: 'gas', in: 'boot-estate' }, { kind: 'gas', in: 'boot-van' }, { kind: 'gas', in: 'lobby-store-1' }, { kind: 'gas', in: 'grocery-counter' }, { kind: 'gas', in: shelf(8) }, { kind: 'gas', count: 2, in: 'grocery-store-2' }, { kind: 'gas', in: 'teo-box' }, { kind: 'gas', in: 'luggage-3' },
+];
+export function stockCamping(belongings: Belongings, values: Found, seed: number, older = 0): void {
+  share(belongings, values, (seed ^ 0x9b05688c) >>> 0, CAMPING, PERHAPS_CAMPING, older, true);
+  // Where that boot is full by now, it is in another one.
+  const there = () => [...belongings.all()].some(({ kind }) => kind === 'campStove');
+  for (const place of ['boot-estate', 'boot-van', 'lobby-store-1', 'grocery-store-2']) if (!there()) belongings.stock(place, 'campStove');
+}
+
 export function stockKitchen(belongings: Belongings, values: Found, seed: number, older = 0): void {
   share(belongings, values, (seed ^ 0x2545f491) >>> 0, KITCHEN, PERHAPS_KITCHEN, older, true);
 }

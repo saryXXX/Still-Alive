@@ -33,6 +33,8 @@ interface Options {
   /** Closes the inventory and packs up the workbench, or shows where a packed one could stand. */
   packUp: () => void;
   setUp: () => void;
+  /** Puts a small stove down where the player looks. */
+  stand: (uid: number) => void;
 }
 export interface InventoryView extends Screen { readonly needs: NeedsPanel; dispose(): void; }
 
@@ -46,7 +48,7 @@ const LEFT: readonly WearSlot[] = ['head', 'eyes', 'face', 'body', 'vest', 'hand
 const SIGNS: Partial<Record<WearSlot, IconName>> = { back: 'packOutline', eyes: 'eye', vest: 'shield' };
 
 /** The belt on the left, bags and an open container in the middle, and the player with everything they wear on the right. Time keeps running. */
-export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume: eat, figure, beforePicture, onClose, fill, kindle, craft, packUp, setUp }: Options): InventoryView {
+export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume: eat, figure, beforePicture, onClose, fill, kindle, craft, packUp, setUp, stand }: Options): InventoryView {
   const { belongings } = run;
   let selected: number | null = null;
   /** A bag that nobody wears, looked into. */
@@ -156,7 +158,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
     const button = el('button', { type: 'button', className: 'button take-all', onclick: takeAll, disabled: !belongings.store(storage!).stacks.length }, en.bag.takeAll, keycap('F'));
     if (run.workshop.isBench(storage)) return el('span', { className: 'take-both' }, button, el('button', { type: 'button', className: 'button', onclick: packBench }, en.bag.packUp, keycap('X')));
     const box = bagOf(storage!), found = box === null ? null : belongings.find(box);
-    if (!found) return button;
+    if (!found || ITEMS[found.stack.kind].stands) return button;
     // A box on the floor is picked up with everything in it.
     const lift = el('button', { type: 'button', className: 'button', onclick: () => {
       const result = belongings.take(box!);
@@ -299,7 +301,8 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
       stack.count > 1 ? `${kg(belongings.heft(stack))} (${kg(belongings.heft(stack, 1))} ${en.bag.each})` : kg(belongings.heft(stack)),
       found.place.startsWith('wear-') ? en.bag.light : null,
       belongings.contents(stack.uid).length ? capital(en.bag.within(belongings.contents(stack.uid).length)) : null,
-      info.wears ? en.bag.lasts(stack.left!, info.portions!) : info.shines ? en.bag.charge(stack.left ?? 0, info.portions!) : info.burns ? en.bag.burns(stack.left!) : stack.kind === 'matches' ? en.bag.matches(portionsIn(stack)) : dish ? `${capital(en.cook.potOf(dish.id, dishState(dish)))}, ${isHot(dish) ? en.cook.hot : en.cook.cold}` : info.portions ? (stack.left ? en.bag.left(stack.left, info.portions) : en.bag.emptied) : null,
+      info.wears ? en.bag.lasts(stack.left!, info.portions!) : info.shines ? en.bag.charge(stack.left ?? 0, info.portions!) : info.burns ? en.bag.burns(stack.left!) : info.heats ? (stack.left ? en.cook.lasts[info.heats](stack.left) : en.bag.emptied) : stack.kind === 'matches' ? en.bag.matches(portionsIn(stack)) : dish ? `${capital(en.cook.potOf(dish.id, dishState(dish)))}, ${isHot(dish) ? en.cook.hot : en.cook.cold}` : info.portions ? (stack.left ? en.bag.left(stack.left, info.portions) : en.bag.emptied) : null,
+      stack.cloudy ? en.cloudy.fact : null,
       dish ? en.cook.left(dish.left) : null,
       gives ? [gives.kcal ? `${Math.round(gives.kcal)} ${en.bag.gives.kcal}` : '', gives.ml ? `${Math.round(gives.ml)} ${en.bag.gives.ml}` : ''].filter(Boolean).join(', ') + (info.portions || dish ? ` ${en.bag.gives.per}` : '') : null,
       ...worthOf(stack.kind),
@@ -339,6 +342,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
       info.empty !== undefined && !!info.drink && carried && stack.left! < info.portions! && run.canFill && { label: bag.fill, act: () => { if (belongings.roomIn(stack)) fill(uid); else say(en.refusals.tooHeavy); } },
       info.burns && (stack.lit ? { label: bag.putOut, act: () => { belongings.snuff(uid); say(''); } } : { label: bag.kindle, act: () => { if (belongings.matches) kindle(uid); else say(en.candle.noMatches); } }),
       stack.kind === 'benchKit' && carried && { label: bag.setUp, act: () => { if (run.benchRoom) setUp(); else say(en.craft.trouble.notHere); } },
+      info.heats === 'camp' && carried && { label: en.hearth.stand, act: () => stand(uid) },
       !!stack.dish && { label: bag.pourAway, act: () => { belongings.pourAway(uid); say(en.cook.poured); } },
       info.worn && !onBody && { label: bag.wear, act: () => settle(belongings.wear(uid)) },
       onBody && { label: bag.takeOff, act: () => settle(belongings.takeOff(uid)) },

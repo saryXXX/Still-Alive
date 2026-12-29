@@ -51,6 +51,8 @@ export class Illness {
     this.state = this.healthy(0, dice);
   }
 
+  /** Dice for other things that a body may or may not get over. */
+  readonly roll = (): number => this.random();
   private readonly random = (): number => {
     this.state.dice = (this.state.dice + 0x6d2b79f5) >>> 0;
     return seeded(this.state.dice)();

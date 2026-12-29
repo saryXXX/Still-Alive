@@ -1,6 +1,6 @@
 # Phase 16: cooking
 
-Written 2026-12-29. Status: approved on 2026-12-29. Step 16a is done (0.32.0). 16b and 16c are not begun. Based on game.md section 32. All numbers are starting values for playtests.
+Written 2026-12-29. Status: approved on 2026-12-29. Steps 16a (0.32.0) and 16b (0.34.0) are done. 16c is not begun. Based on game.md section 32. All numbers are starting values for playtests.
 
 One minute in the game is 2.5 real seconds, so 25 minutes on the stove are about one real minute.
 

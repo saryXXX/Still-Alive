@@ -90,8 +90,8 @@ export class RunScreen implements Screen {
     if (this.caption.textContent !== caption) this.caption.textContent = caption;
     const prompt = !locked ? en.clickToLook : focus ? `${focus.verb} ${focus.label}` : '';
     const blow = focus?.strikes && this.run.belongings.inHand && WEAPONS[this.run.belongings.inHand.kind] ? focus.strikes : null;
-    const more = !locked ? null : blow ? [en.click, en.strike[blow]] as const : this.run.workshop.isBench(focus?.storage) ? ['B', en.craft.open] as const : focus?.storage ? ['Tab', en.search] as const : this.run.canFill ? ['F', en.fill] as const : this.offerCandle();
-    const pack = !locked || blow ? null : this.run.workshop.isBench(focus?.storage) ? en.bag.packUp : focus instanceof ItemThing && focus.kind === 'benchKit' && this.run.benchRoom ? en.bag.setUp : null;
+    const more = !locked ? null : blow ? [en.click, en.strike[blow]] as const : this.run.workshop.isBench(focus?.storage) ? ['B', en.craft.open] as const : this.run.hearth ? this.offerFire() : focus?.storage ? ['Tab', en.search] as const : this.run.canFill ? ['F', en.fill] as const : this.offerCandle();
+    const pack = !locked || blow ? null : this.run.hearth ? this.packsFire() : this.run.workshop.isBench(focus?.storage) ? en.bag.packUp : focus instanceof ItemThing && focus.kind === 'benchKit' && this.run.benchRoom ? en.bag.setUp : null;
     // A message that arrives behind the inventory waits until it can be read.
     if (this.messageLeft > 0 && this.element.isConnected && (this.messageLeft -= seconds) <= 0) this.message.textContent = '';
     if (this.hintLeft > 0 && locked && (this.hintLeft -= seconds) <= 0) this.hint.remove();
@@ -105,6 +105,22 @@ export class RunScreen implements Screen {
       ...(more ? [el('span', {}, keycap(more[0]), more[1])] : []),
       ...(pack ? [el('span', {}, keycap('X'), pack)] : []));
     this.dot.classList.toggle('active', locked && focus !== null);
+  }
+
+  /** What can be done with a small stove or a fire. */
+  private offerFire(): readonly [string, string] | null {
+    const { hearth, belongings, focus } = this.run;
+    if (!hearth) return null;
+    if (ITEMS[hearth.kind].heats === 'fire') {
+      if (!hearth.lit && hearth.left && belongings.matches) return ['F', en.hearth.light];
+      if (belongings.canFeed(hearth.uid)) return ['F', en.hearth.feed];
+    }
+    return focus instanceof ItemThing && focus.uid !== hearth.uid ? ['Tab', en.search] : null;
+  }
+  private packsFire(): string | null {
+    const { hearth, belongings } = this.run;
+    if (!hearth || belongings.contents(hearth.uid).length) return null;
+    return ITEMS[hearth.kind].heats === 'camp' ? en.hearth.packUp : hearth.lit ? null : en.hearth.clear;
   }
 
   /** What can be done with a candle now. */

@@ -53,6 +53,8 @@ export interface ItemInfo {
   shines?: true;
   /** Burns with an open flame once a match has lit it. `portions` are the minutes until nothing is left. */
   burns?: true;
+  /** Meals can be cooked on it where it stands: a stove with gas, or a fire of boards. `portions` are the minutes that it burns. */
+  heats?: 'camp' | 'fire';
   /** Wears out. `portions` are the blows it takes until it has to be repaired. It never disappears. */
   wears?: true;
 }
@@ -152,6 +154,10 @@ export const ITEMS = {
   benchKit: item({ size: [5, 3], weight: 6.6, quality: 'uncommon' }),
   // For the stove.
   pot: item({ size: [3, 2], weight: 1.1, quality: 'common', cooks: true }),
+  campStove: item({ size: [2, 2], weight: 0.75, empty: 0.4, quality: 'uncommon', portions: 90, heats: 'camp' }),
+  gas: item({ size: [1, 1], weight: 0.35, quality: 'uncommon', stack: 5 }),
+  // Built outside, and never carried.
+  campfire: item({ size: [3, 3], weight: 2.2, quality: 'trashy', portions: 120, heats: 'fire', stands: true }),
   oats: item({ size: [1, 2], weight: 0.5, quality: 'common', stack: 10, portions: 5, food: { kcal: 370 }, raw: true }),
   potato: item({ size: [1, 1], weight: 0.15, quality: 'common', food: { kcal: 115, ml: 100 }, raw: true, keeps: 900 }),
   onion: item({ size: [1, 1], weight: 0.12, quality: 'common', food: { kcal: 45, ml: 100 }, raw: true, keeps: 1100 }),
@@ -178,6 +184,9 @@ export const CARRY = {
 
 /** What puts out an open flame: wind, rain or snow of this strength under the sky, or this many seconds of running with it. */
 export const FLAME = { wind: 0.3, rain: 0.08, snow: 0.15, running: 0.7 } as const;
+
+/** The same for a fire of boards, which takes more. */
+export const DOUSE = { wind: 0.6, rain: 0.2, snow: 0.35 } as const;
 
 /** How fast food ages, compared with room temperature. */
 export const AGEING = { room: 1, fridge: 0.2, freezer: 0 } as const;

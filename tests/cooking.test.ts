@@ -181,7 +181,7 @@ describe('cooking', () => {
     for (const kind of ['pot', 'oats', 'potato', 'onion', 'stock'] as ItemKind[]) for (const side of LOOKS[kind].size) expect(side, kind).toBeGreaterThan(0.005);
     expect(VEGETABLES.every((kind) => ITEMS[kind].food)).toBe(true);
     // On the stove the pot is for cooking. Everywhere else it is picked up.
-    expect(new ItemThing(run.kitchen.pot!, HOB, belongings).use()).toEqual({ cook: true });
+    expect(new ItemThing(run.kitchen.pot!, HOB, belongings).use()).toEqual({ cook: HOB });
   });
 
   it('an old save gets the kitchen once, and every level can cook from the first day', () => {

@@ -168,13 +168,12 @@ export abstract class Site {
   /** Water comes out at `spout` and falls `drop` metres. `reach` is the part hands can touch. */
   protected tap(id: string, spout: Vec3, drop: number, reach: [Vec3, Vec3]): void {
     const { b } = this;
-    const stream = b.detached(() => {
-      b.tube('gloss', '#b7d0d4', [spout[0], spout[1] - drop / 2, spout[2]], drop, 0.0052, 0.0036, { touch: false, segments: 12 });
-      b.tube('gloss', '#c3d8db', [spout[0], spout[1] - drop + 0.001, spout[2]], 0.002, 0.018, 0.026, { touch: false, segments: 20 });
-    });
-    stream.traverse((child) => { child.castShadow = false; });
-    b.root.add(stream);
-    const tap = this.add(new Tap(id, stream, (seconds) => this.onNoise('water', this.toFlat(spout), seconds)));
+    const [stream, murky] = [['#b7d0d4', '#c3d8db'], ['#b0a583', '#bdb497']].map(([falls, lands]) => b.detached(() => {
+      b.tube('gloss', falls!, [spout[0], spout[1] - drop / 2, spout[2]], drop, 0.0052, 0.0036, { touch: false, segments: 12 });
+      b.tube('gloss', lands!, [spout[0], spout[1] - drop + 0.001, spout[2]], 0.002, 0.018, 0.026, { touch: false, segments: 20 });
+    })) as [THREE.Group, THREE.Group];
+    for (const one of [stream, murky]) { one.traverse((child) => { child.castShadow = false; }); b.root.add(one); }
+    const tap = this.add(new Tap(id, stream, (seconds) => this.onNoise('water', this.toFlat(spout), seconds), murky));
     tap.at = spout;
     tap.origin = b.origin;
     b.owned({ thing: tap }, () => { b.touch(...reach); });

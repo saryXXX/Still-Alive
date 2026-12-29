@@ -41,6 +41,7 @@ export function cookScreen({ run, icon, onCook, onWait, consume, onClose }: Opti
     el('header', { className: 'bag-head' }, el('h1', {}, sign('meal'), en.cook.title), status, close),
     el('div', { className: 'bag craft' }, list, el('div', { className: 'craft-side' }, detail, el('div', { className: 'craft-work' }, bar, acts))));
 
+  const kind = () => kitchen.heat?.kind ?? 'stove';
   const busy = () => kitchen.waiting || !!kitchen.current;
   const order = (): Order => ({ id: chosen as DishId, amount, picks });
   function leave(): void { kitchen.stop(); onClose(); }
@@ -52,13 +53,13 @@ export function cookScreen({ run, icon, onCook, onWait, consume, onClose }: Opti
     return [
       ...takes.filter(({ chosen: goes, need }) => goes.length < need).map(({ any }) => (any.length > 2 ? en.cook.vegetables : en.cook.any(any.map((kind) => en.items[kind].name)))),
       water && water.have < water.need ? short.water : '', tool && !tool.kind ? short[tool.work] : '',
-      typeof pot === 'object' ? '' : short.potEmpty, power ? '' : short.heat,
+      typeof pot === 'object' ? '' : short.potEmpty, power ? '' : short.heat[kind()],
     ].filter(Boolean);
   }
   /** In the list there is room for one reason: the one that holds for every dish first. */
   function reason(look: CookLook): string {
     const { short } = en.cook, [first] = missing(look);
-    return look.ready || !first ? '' : !look.power ? short.power : typeof look.pot !== 'object' ? short[look.pot] : en.cook.lacksOne(first);
+    return look.ready || !first ? '' : !look.power ? short.off[kind()] : typeof look.pot !== 'object' ? short[look.pot] : en.cook.lacksOne(first);
   }
 
   function row(id: DishId | 'stove'): HTMLElement {
@@ -74,7 +75,7 @@ export function cookScreen({ run, icon, onCook, onWait, consume, onClose }: Opti
   function draw(): void {
     if (chosen === 'stove' && !kitchen.dish) chosen = DISH_IDS[0]!;
     const focused = (document.activeElement as HTMLElement | null)?.dataset.job;
-    list.replaceChildren(...(kitchen.dish ? [el('h2', {}, en.cook.onStove), row('stove')] : []), el('h2', {}, en.cook.dishesTitle), ...DISH_IDS.map(row));
+    list.replaceChildren(...(kitchen.dish ? [el('h2', {}, en.cook.onStove[kind()]), row('stove')] : []), el('h2', {}, en.cook.dishesTitle), ...DISH_IDS.map(row));
     if (focused) list.querySelector<HTMLElement>(`[data-job="${focused}"]`)?.focus({ preventScroll: true });
     if (chosen === 'stove') drawPot(); else drawDish(chosen);
     refresh();
@@ -89,7 +90,7 @@ export function cookScreen({ run, icon, onCook, onWait, consume, onClose }: Opti
 
   /** What is in the pot now, and what can be done with it. */
   function drawPot(): void {
-    const { dish, pot, hob } = kitchen, state = dishState(dish!), gives = portionOf(dish!), age = freshness(pot!);
+    const { dish, pot, heat, works } = kitchen, on = !!heat && kitchen.burns(heat), fire = heat?.kind === 'fire', state = dishState(dish!), gives = portionOf(dish!), age = freshness(pot!);
     detail.replaceChildren(
       el('header', {}, el('img', { className: 'bag-picture', src: icon('pot'), alt: '', draggable: false }), el('div', {}, el('h2', {}, capital(en.cook.dishes[dish!.id])), el('p', { className: 'cook-state' }))),
       el('ul', { className: 'facts' }, el('li', {}, en.cook.left(dish!.left)),
@@ -101,11 +102,17 @@ export function cookScreen({ run, icon, onCook, onWait, consume, onClose }: Opti
     setActs(
       state !== 'raw' ? button(dish!.id === 'water' ? en.cook.drink : en.cook.eat, () => { void eat(); }, true, eating || refusal !== null) : null,
       state === 'raw' && kitchen.heating ? button(en.cook.wait, () => { kitchen.waiting = true; status.textContent = ''; onWait(); draw(); }, true) : null,
-      hob.on ? button(en.cook.off, () => turn(false)) : run.utilities.power ? button(en.cook.on, () => turn(true), state === 'raw') : null,
-      state === 'raw' ? null : button(en.cook.empty, () => { belongings.pourAway(pot!.uid); hob.on = false; status.textContent = en.cook.poured; draw(); }),
+      fire ? (heat.stack && belongings.canFeed(heat.stack.uid) ? button(en.cook.feed, () => { belongings.feed(heat.stack!.uid); run.bus.emit('sound', { name: 'putDown', at: null, gain: 0.6 }); draw(); }) : null) : on ? button(en.cook.off, () => turn(false)) : works ? button(en.cook.on, () => turn(true), state === 'raw') : null,
+      state !== 'raw' && dish!.id === 'water' ? button(en.cook.bottle, () => {
+        const ml = belongings.bottle(pot!.uid);
+        if (ml) { run.bus.emit('sound', { name: 'pour', at: null, gain: 0.6 }); if (!kitchen.dish) kitchen.turn(false); }
+        status.textContent = ml ? en.cook.bottled((ml / 1000).toFixed(2)) : en.cook.noBottle;
+        draw();
+      }) : null,
+      state === 'raw' ? null : button(en.cook.empty, () => { belongings.pourAway(pot!.uid); kitchen.turn(false); status.textContent = en.cook.poured; draw(); }),
     );
   }
-  function turn(on: boolean): void { kitchen.hob.on = on; run.bus.emit('sound', { name: 'click', at: null, gain: 0.8 }); draw(); }
+  function turn(on: boolean): void { kitchen.turn(on); run.bus.emit('sound', { name: 'click', at: null, gain: 0.8 }); draw(); }
   async function eat(): Promise<void> {
     if (eating) return;
     eating = true;
@@ -127,10 +134,10 @@ export function cookScreen({ run, icon, onCook, onWait, consume, onClose }: Opti
       el('div', { className: 'cook-needs' }, el('h3', {}, en.cook.needs), el('div', { className: 'cook-amount', role: 'group', ariaLabel: en.cook.amount }, ...([1, 2] as const).map((n) => el('button', { type: 'button', className: 'cook-chip', ariaPressed: String(n === amount), disabled: busy(), data: { job: `amount-${n}` }, onclick: () => { amount = n; picks = []; draw(); refocus(`amount-${n}`); } }, en.cook.amounts[n - 1]!)))),
       el('ul', { className: 'craft-parts' },
         ...look.takes.map(({ any, need, chosen: goes, units }) => line(goes.length === need, goes[0]?.kind ?? any[0]!, capital(any.length > 2 ? en.cook.vegetables : en.cook.any(any.map((kind) => en.items[kind].name))), en.craft.have(units.length, need))),
-        water && line(water.have >= water.need, water.from === 'milk' ? 'milk' : water.from === 'tap' ? 'jug' : 'water', en.cook.water[water.from], en.cook.litres(litres(water.need), water.from === 'tap' ? null : litres(water.have))),
+        water && line(water.have >= water.need, water.from === 'milk' ? 'milk' : water.from === 'tap' ? 'jug' : 'water', run.utilities.cloudy && water.from === 'tap' ? en.cloudy.tap : water.from === 'bottles' && [...belongings.along].some(({ stacks }) => stacks.some(({ cloudy }) => cloudy)) ? en.cloudy.bottles : en.cook.water[water.from], en.cook.litres(litres(water.need), water.from === 'tap' ? null : litres(water.have))),
         tool && line(!!tool.kind, tool.kind ?? 'knife', tool.kind ? capital(en.items[tool.kind].name) : en.cook.tools[tool.work], tool.kind ? en.cook.pots.ready : en.craft.lacking),
         line(typeof pot === 'object', 'pot', en.cook.pot, en.cook.pots[typeof pot === 'object' ? 'ready' : pot]),
-        look.power ? null : line(false, null, en.cook.power, en.cook.powers.off)),
+        look.power ? (look.fuel === null || kind() === 'stove' ? null : line(look.fuel >= look.heat, null, en.cook.power[kind()], en.cook.fuel[kind() as 'camp' | 'fire'](look.fuel, look.heat))) : line(false, null, en.cook.power[kind()], en.cook.powers[kind()])),
       ...look.takes.filter(({ any }) => any.length > 1).map((one) => chips(one)).filter((one) => one !== null),
       el('p', { className: 'craft-time' }, `${capital(en.cook.time(recipe.prepare, look.heat))}. ${capital(en.cook.gives(gives.portions, gives.kcal, gives.ml))}.`));
     setActs(kitchen.current ? button(en.craft.stop, () => { kitchen.stop(); status.textContent = en.cook.stopped; draw(); }, true)
@@ -171,7 +178,7 @@ export function cookScreen({ run, icon, onCook, onWait, consume, onClose }: Opti
 
   let shown = '';
   function refresh(): void {
-    const { dish, current, heating, hob } = kitchen, state = dish && dishState(dish);
+    const { dish, current, heating, heat, works } = kitchen, words = en.cook.heat[kind()], state = dish && dishState(dish);
     const share = current ? Math.min(1, kitchen.spent / recipeOf(current.id).prepare) : chosen === 'stove' && dish ? Math.min(1, dish.heated / dish.needs) : 0;
     bar.style.setProperty('--done', String(share));
     bar.ariaValueNow = String(Math.round(share * 100));
@@ -181,11 +188,12 @@ export function cookScreen({ run, icon, onCook, onWait, consume, onClose }: Opti
     const line = detail.querySelector('.cook-state');
     if (line && dish) line.textContent = [
       `${dish.id === 'water' && state === 'raw' ? en.cook.notBoiling : dish.id === 'water' && state === 'burnt' ? en.cook.boiledAway : en.cook.states[state!]}${state === 'done' || state === 'burnt' ? `, ${isHot(dish) ? en.cook.hot : en.cook.cold}` : ''}.`,
-      state === 'raw' && heating ? `${capital(en.cook.toGo(Math.ceil(dish.needs - dish.heated)))}.` : state === 'done' && heating && dish.id !== 'water' ? `${en.cook.burnsIn(Math.max(1, Math.ceil(dish.needs + COOKING.burns - dish.heated)))}.` : '',
-      `${!run.utilities.power ? en.cook.heat.dead : hob.on ? en.cook.heat.on : en.cook.heat.off}.`,
+      state === 'raw' && heating ? `${capital(en.cook.toGo(Math.max(1, Math.ceil(kitchen.untilDone ?? 1))))}.` : state === 'done' && heating && dish.id !== 'water' ? `${en.cook.burnsIn(Math.max(1, Math.ceil(dish.needs + COOKING.burns - dish.heated)))}.` : '',
+      `${heating ? words.on : works ? words.off : words.dead}.`,
+      heat?.stack && heat.kind !== 'stove' && heat.stack.left ? `${en.cook.lasts[heat.kind](heat.stack.left)}.` : '',
     ].filter(Boolean).join(' ');
     // Done or burnt while the player looks on: other things can be done with it now.
-    const key = `${state}${heating}`;
+    const key = `${state}${heating}${works}`;
     if (shown && shown !== key && chosen === 'stove') { shown = key; draw(); }
     shown = key;
   }
@@ -206,7 +214,7 @@ export function cookScreen({ run, icon, onCook, onWait, consume, onClose }: Opti
     ended(how) {
       if (kitchen.dish) chosen = 'stove';
       const { dish } = kitchen;
-      status.textContent = how === 'missing' ? en.cook.missing : how === 'needs' ? en.cook.body : dish && dishState(dish) === 'raw' ? (run.utilities.power ? en.cook.began : en.cook.noPower) : '';
+      status.textContent = how === 'missing' ? en.cook.missing : how === 'needs' ? en.cook.body : dish && dishState(dish) === 'raw' ? (kitchen.heating ? en.cook.began : en.cook.noPower) : '';
       draw();
       acts.querySelector<HTMLElement>('.button:not(:disabled)')?.focus({ preventScroll: true });
     },

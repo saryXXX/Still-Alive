@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { HOB } from '../../balance/cooking';
+import { HOB, ONE_POT } from '../../balance/cooking';
 import { ITEMS, ITEM_KINDS, type ItemKind } from '../../balance/items';
 import { en } from '../../i18n/en';
-import { GROUND, inside, type Belongings } from '../../inventory/Belongings';
+import { GROUND, bagOf, inside, type Belongings } from '../../inventory/Belongings';
 import { dishState, sizeOf, type Stack, type Store } from '../../inventory/Store';
 import { LAYER, type Physics, type Vec3 } from '../../physics/Physics';
 import type { Builder } from '../apartment/Builder';
@@ -14,6 +14,7 @@ import { candleScale } from './candle';
 import { BoardBench, BoardBuild, type Folding } from './folding';
 import { Ghost } from './Ghost';
 import { LOOKS, buildItem } from './looks';
+import { FireLay, firewood } from './campfire';
 import { MealPrep, type Prep } from './cooking';
 import { POT, fareKey, fareOf, levelOf, surface } from './pot';
 
@@ -22,21 +23,24 @@ export class ItemThing extends Interactable {
   constructor(private readonly stack: Stack, place: string, private readonly belongings: Belongings) {
     super(`item-${stack.uid}`, 'item');
     // A box that stands somewhere is opened there.
-    this.storage = place === GROUND ? (this.isBox ? inside(stack.uid) : null) : place;
+    this.storage = place === GROUND ? (this.isBox || ITEMS[stack.kind].heats ? inside(stack.uid) : null) : place;
   }
 
   override get label(): string { if (this.stack.dish) return en.cook.potOf(this.stack.dish.id, dishState(this.stack.dish)); return en.items[this.stack.kind].name + (this.stack.count > 1 ? ` (${this.stack.count})` : ''); }
   private get isBox(): boolean { const { holds, worn } = ITEMS[this.stack.kind]; return !!holds && !worn; }
   /** On the stove it is for cooking. Tab still takes it away. */
-  private get cooks(): boolean { return this.storage === HOB; }
-  get verb(): string { return this.cooks ? (this.stack.dish ? en.verbs.lookAt : en.verbs.cookIn) : ITEMS[this.stack.kind].stands ? en.verbs.search : this.isBox && this.storage === inside(this.stack.uid) ? en.verbs.open : en.verbs.take; }
+  private get cooks(): boolean {
+    const { storage, belongings } = this, bag = storage ? bagOf(storage) : null;
+    return storage === HOB || (bag !== null && !!ITEMS[belongings.find(bag)?.stack.kind ?? 'pot'].heats);
+  }
+  get verb(): string { return this.cooks ? (ITEMS[this.stack.kind].heats ? en.verbs.cookAt : this.stack.dish ? en.verbs.lookAt : en.verbs.cookIn) : ITEMS[this.stack.kind].stands ? en.verbs.search : this.isBox && this.storage === inside(this.stack.uid) ? en.verbs.open : en.verbs.take; }
   override get touch(): Touch | null { return this.cooks ? null : 'pick'; }
   get kind(): ItemKind { return this.stack.kind; }
   get uid(): number { return this.stack.uid; }
 
   use(): UseResult {
     const { belongings, stack } = this;
-    if (this.cooks) return { cook: true };
+    if (this.cooks) return { cook: this.storage! };
     if (this.isBox && this.storage === inside(stack.uid)) return { search: true };
     const { name } = en.items[stack.kind];
     // What burns goes into the hand, or it would go out.
@@ -47,7 +51,7 @@ export class ItemThing extends Interactable {
   }
 }
 
-interface View { key: string; group: THREE.Group; pile: THREE.Group; collider: RAPIER.Collider; at: Vec3; /** What stops people walking through furniture. */ solid?: RAPIER.Collider; }
+interface View { key: string; group: THREE.Group; pile: THREE.Group; collider: RAPIER.Collider; at: Vec3; /** What stops people walking through furniture. */ solid?: RAPIER.Collider; /** A pot can stand on it. */ carries?: true; }
 
 /** Shows every item lying around or standing in furniture, exactly as the inventory has it. */
 export class ItemViews {
@@ -85,8 +89,8 @@ export class ItemViews {
   ghost(kind: ItemKind): Ghost { return new Ghost(this.shape(kind), this.b.root); }
 
   /** A bench in pieces, for packing it up, setting it up or building it from boards. */
-  folding(how: 'fold' | 'build'): Folding {
-    const make = (build: (b: Builder) => void) => this.b.detached(() => build(this.b)), bench = how === 'build' ? new BoardBuild(make) : new BoardBench(make).tie();
+  folding(how: 'fold' | 'build' | 'fire'): Folding {
+    const make = (build: (b: Builder) => void) => this.b.detached(() => build(this.b)), bench = how === 'fire' ? new FireLay(make) : how === 'build' ? new BoardBuild(make) : new BoardBench(make).tie();
     this.b.root.add(bench.root);
     return bench;
   }
@@ -164,7 +168,7 @@ export class ItemViews {
       if (stack && current.has(uid) && view.key === keyOf(stack.stack)) { current.delete(uid); continue; }
       view.group.removeFromParent();
       this.physics.removeBox(view.collider);
-      if (view.solid) this.clearAway(uid, view.solid);
+      if (view.solid || view.carries) this.clearAway(uid, view.solid);
       known.delete(uid);
       this.moved(view.at);
     }
@@ -176,6 +180,7 @@ export class ItemViews {
   }
 
   private lay(stack: Stack, at: Vec3, turn: number): View {
+    if (ITEMS[stack.kind].heats) return this.stove(stack, at, turn);
     if (ITEMS[stack.kind].stands) return this.furnish(stack, at, turn);
     const [w, h, d] = LOOKS[stack.kind].size;
     // Nobody builds towers of soap: a few stand for all of them.
@@ -186,6 +191,17 @@ export class ItemViews {
     // A generous box, so small things are easy to point at.
     const c = Math.abs(Math.cos(turn)), s = Math.abs(Math.sin(turn));
     return this.view(stack, GROUND, group, group, at, [w * c + d * s, h * count, w * s + d * c], null);
+  }
+
+  /** A small stove or a fire, with the pot on top. */
+  private stove(stack: Stack, at: Vec3, turn: number): View {
+    const [w, h, d] = LOOKS[stack.kind].size, group = this.pile(stack, 1), s = Math.sin(turn), c = Math.cos(turn), [across, forward] = ONE_POT.map((n) => n * 0.09) as [number, number];
+    group.position.set(...at);
+    group.rotation.y = turn;
+    this.b.root.add(group);
+    const view = this.view(stack, GROUND, group, group, at, [w, h, d], null, turn), x = -across / 2, z = -forward / 2;
+    this.addShelves(inside(stack.uid), [{ corner: [at[0] + x * c + z * s, at[1] + h, at[2] - x * s + z * c], across: [across * c, -across * s], forward: [forward * s, forward * c], clear: 0.5, part: null }]);
+    return { ...view, carries: true };
   }
 
   /** Something that was built here. What is on it stands there to be seen, and what is under it can still be reached. */
@@ -201,8 +217,8 @@ export class ItemViews {
     return { ...view, at, solid };
   }
 
-  private clearAway(uid: number, solid: RAPIER.Collider): void {
-    this.physics.removeBox(solid);
+  private clearAway(uid: number, solid?: RAPIER.Collider): void {
+    if (solid) this.physics.removeBox(solid);
     const place = inside(uid);
     for (const { group, collider } of this.views.get(place)?.values() ?? []) { group.removeFromParent(); this.physics.removeBox(collider); }
     this.views.delete(place);
@@ -253,6 +269,8 @@ export class ItemViews {
 
   private pile({ kind, left, dish }: Stack, count: number): THREE.Group {
     const group = new THREE.Group();
+    // Nothing is left in it that could burn.
+    if (kind === 'campfire' && !left) { group.add(this.special('burnt fire', (b) => firewood(b, true))); return group; }
     for (let i = 0; i < count; i++) {
       const one = this.shape(kind).clone();
       one.position.y = i * LOOKS[kind].size[1];
@@ -278,4 +296,4 @@ export class ItemViews {
 }
 
 const turned = (turn: number) => ({ x: 0, y: Math.sin(turn / 2), z: 0, w: Math.cos(turn / 2) });
-const keyOf = ({ kind, left, x, y, turned, count, dish }: Stack) => `${x},${y},${turned},${count}${dish ? `,${fareKey(fareOf(dish))},${dish.left}` : ''}${kind === 'candle' ? `,${Math.floor(left! / 24)}` : ''}`;
+const keyOf = ({ kind, left, x, y, turned, count, dish }: Stack) => `${x},${y},${turned},${count}${dish ? `,${fareKey(fareOf(dish))},${dish.left}` : ''}${kind === 'candle' ? `,${Math.floor(left! / 24)}` : kind === 'campfire' ? `,${left ? 'wood' : 'burnt'}` : ''}`;

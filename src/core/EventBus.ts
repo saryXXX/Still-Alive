@@ -47,8 +47,14 @@ export interface GameEvents {
   'torch:empty': Record<string, never>;
   /** A flame went out: burned down, by the weather, or by running with it. */
   'flame:out': { why: 'burned' | 'weather' | 'running' };
+  /** A small stove or a fire went out. */
+  'heat:out': { kind: 'camp' | 'fire'; why: 'burned' | 'weather'; at: Vec3 };
+  /** What comes out of the tap is not safe any more. */
+  'water:cloudy': Record<string, never>;
+  /** Cloudy water upsets the stomach. */
+  'player:upset': Record<string, never>;
   /** Something in a pot is done, burns, or is lost. */
-  'dish': { id: DishId; state: 'done' | 'burnt' | 'ruined' };
+  'dish': { id: DishId; state: 'done' | 'burnt' | 'ruined'; /** The heat it is on. */ on: string };
   /** The tool in the hand is worn out now. */
   'tool:worn': { kind: ItemKind };
   /** The player broke something open, in world coordinates. */

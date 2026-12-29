@@ -1,7 +1,9 @@
 import { TOOLS, WEAR } from '../balance/crafting';
-import { COOKING, DISHES, GLASS, HOB, PANTRY, recipeOf, type DishId, type Recipe } from '../balance/cooking';
+import { COOKING, DISHES, GLASS, HEAT, HOB, PANTRY, recipeOf, type DishId, type HeatKind, type Recipe } from '../balance/cooking';
 import { ITEMS, ITEM_KINDS, type ItemKind } from '../balance/items';
 import { dishState, portionsIn, type Dish, type Stack } from '../inventory/Store';
+import { bagOf, inside } from '../inventory/Belongings';
+import type { Vec3 } from '../physics/Physics';
 import type { Hob } from '../world/apartment/Hob';
 import type { Run } from './Run';
 
@@ -9,6 +11,9 @@ import type { Run } from './Run';
 export interface Order { id: DishId; amount: 1 | 2; /** Portions of vegetables and the like, by stack. Empty when the oldest should go in. */ picks?: readonly number[]; }
 /** `done` when the pot is on the heat, otherwise why it stopped. */
 export type CookEnd = 'done' | 'missing';
+
+/** Something to cook on. `id` is the place of the pot on it. `stack` is null for the stove at home. */
+export interface Heat { id: string; kind: HeatKind; at: Vec3; turn: number; stack: Stack | null; }
 
 /** One portion of something that could go in. */
 export interface Unit { uid: number; kind: ItemKind; }
@@ -18,7 +23,10 @@ export interface CookLook {
   tool: { work: NonNullable<Recipe['tool']>; kind: ItemKind | null } | null;
   /** The pot that is used, or why there is none. */
   pot: Stack | 'none' | 'full';
+  /** Power, gas or a burning fire. */
   power: boolean;
+  /** Minutes that the gas or the fire lasts, with every full cartridge within reach. Null for the stove at home. */
+  fuel: number | null;
   gives: { portions: number; kcal: number; ml: number };
   heat: number;
   ready: boolean;
@@ -27,7 +35,7 @@ export interface CookLook {
 const WATER = ITEM_KINDS.filter((kind) => { const { drink, empty } = ITEMS[kind]; return drink && !drink.kcal && empty !== undefined; });
 const OPENERS = ITEM_KINDS.filter((kind) => ITEMS[kind].opensTins);
 
-/** The stove, and everything that is cooked on it. What goes into the pot is used up only at the moment it goes in. */
+/** Every stove and fire, and everything that is cooked on it. What goes into the pot is used up only at the moment it goes in. */
 export class Kitchen {
   /** What the hands are busy with, and the minutes that they have been. */
   current: Order | null = null;
@@ -40,17 +48,56 @@ export class Kitchen {
   constructor(private readonly run: Run) {}
 
   get hob(): Hob { return this.run.thing(HOB) as Hob; }
-  /** Close enough to work at it. */
+  /** Which stove or fire the player is at. */
+  place: string = HOB;
+  /** Everything to cook on. */
+  get heats(): Heat[] {
+    const all: Heat[] = [{ id: HOB, kind: 'stove', at: this.hob.at, turn: 0, stack: null }];
+    for (const { stack, at, turn } of this.run.belongings.loose.values()) { const kind = ITEMS[stack.kind].heats; if (kind) all.push({ id: inside(stack.uid), kind, at, turn, stack }); }
+    return all;
+  }
+  heatOf(id: string | null | undefined): Heat | null {
+    const bag = id ? bagOf(id) : null;
+    if (id === HOB) return { id, kind: 'stove', at: this.hob.at, turn: 0, stack: null };
+    const loose = bag === null ? undefined : this.run.belongings.loose.get(bag), kind = loose && ITEMS[loose.stack.kind].heats;
+    return loose && kind ? { id: id!, kind, at: loose.at, turn: loose.turn, stack: loose.stack } : null;
+  }
+  get heat(): Heat | null { return this.heatOf(this.place); }
+  /** Close enough to the stove at home. */
   get atHob(): boolean {
     const { at, here } = this.run, [x, , z] = this.hob.at;
     return (here === 'kitchen' || here === 'living') && Math.hypot(at[0] - x, at[2] - z) < COOKING.reach;
   }
-  private get near(): readonly string[] { return this.atHob ? PANTRY : []; }
-  /** The pot on the stove. */
-  get pot(): Stack | null { return this.run.belongings.store(HOB).stacks[0] ?? null; }
+  /** Close enough to work at what the player has chosen. */
+  get atHeat(): boolean {
+    const { heat, run: { at } } = this;
+    return !!heat && (heat.kind === 'stove' ? this.atHob : Math.hypot(at[0] - heat.at[0], at[2] - heat.at[2]) < COOKING.reach && Math.abs(at[1] - heat.at[1]) < 1.6);
+  }
+  private get near(): readonly string[] { return [...(this.atHob ? PANTRY : []), ...(this.place !== HOB && this.heat ? [this.place] : [])]; }
+  /** The pot on it. */
+  get pot(): Stack | null { return this.heat ? this.run.belongings.store(this.place).stacks[0] ?? null : null; }
   get dish(): Dish | null { return this.pot?.dish ?? null; }
   /** The pot is getting hotter now. */
-  get heating(): boolean { return this.hob.on && this.run.utilities.power; }
+  get heating(): boolean { return !!this.heat && this.burns(this.heat); }
+  burns({ stack }: Heat): boolean { return stack ? !!stack.lit : this.hob.on && this.run.utilities.power; }
+  get rate(): number { return HEAT[this.heat?.kind ?? 'stove']; }
+  /** It gives heat, or would as soon as it is turned on. A fire has to burn already. */
+  get works(): boolean {
+    const { heat } = this;
+    return !!heat && (!heat.stack ? this.run.utilities.power : heat.kind === 'fire' ? !!heat.stack.lit : !!heat.stack.left || this.run.belongings.amount('gas', this.near) > 0);
+  }
+  /** Minutes that its gas or its boards last, with the cartridges within reach. Null for the stove at home. */
+  get fuel(): number | null {
+    const { heat } = this;
+    return heat?.stack ? heat.stack.left! + (heat.kind === 'camp' ? this.run.belongings.amount('gas', this.near) * ITEMS.campStove.portions! : 0) : null;
+  }
+  /** Turns the stove on or off. A fire is lit with a match, and goes on burning. */
+  turn(on: boolean): boolean {
+    const { heat, run: { belongings } } = this;
+    if (!heat || heat.kind === 'fire') return false;
+    if (!heat.stack) { this.hob.on = on; return true; }
+    return on ? belongings.ignite(heat.stack.uid, this.near) : belongings.snuff(heat.stack.uid);
+  }
 
   /** What it takes, and what of that is there. */
   outlook({ id, amount, picks = [] }: Order): CookLook {
@@ -64,7 +111,7 @@ export class Kitchen {
     });
     const glasses = recipe.water * amount, count = (kinds: readonly ItemKind[]) => belongings.ingredients(kinds, near).reduce((sum, stack) => sum + Math.max(0, portionsIn(stack)), 0);
     const milk = recipe.milk ? count(['milk']) : 0, bottles = count(WATER);
-    const from = milk >= glasses && recipe.milk ? 'milk' : utilities.water ? 'tap' : 'bottles';
+    const from = milk >= glasses && recipe.milk ? 'milk' : utilities.water && this.atHob ? 'tap' : 'bottles';
     const water = glasses ? { need: glasses, from, have: from === 'milk' ? milk : from === 'tap' ? glasses : bottles } as const : null;
     const kinds: readonly ItemKind[] = recipe.tool === 'blade' ? TOOLS.blade : OPENERS;
     const tool = recipe.tool ? { work: recipe.tool, kind: kinds.find((kind) => belongings.within(near).some((stack) => stack.kind === kind && stack.left !== 0)) ?? null } : null;
@@ -76,8 +123,8 @@ export class Kitchen {
     if (water) { ml += glasses * GLASS; if (from === 'milk') kcal += glasses * ITEMS.milk.drink!.kcal!; }
     const portions = recipe.portions * amount;
     return {
-      takes, water, tool, pot, power: utilities.power, heat: recipe.heat[amount - 1]!, gives: { portions, kcal: kcal / portions, ml: ml / portions },
-      ready: this.atHob && utilities.power && typeof pot === 'object' && takes.every(({ chosen, need }) => chosen.length === need) && (!water || water.have >= water.need) && (!tool || tool.kind !== null),
+      takes, water, tool, pot, power: this.works, fuel: this.fuel, heat: Math.round(recipe.heat[amount - 1]! / this.rate), gives: { portions, kcal: kcal / portions, ml: ml / portions },
+      ready: this.atHeat && this.works && typeof pot === 'object' && takes.every(({ chosen, need }) => chosen.length === need) && (!water || water.have >= water.need) && (!tool || tool.kind !== null),
     };
   }
 
@@ -85,7 +132,7 @@ export class Kitchen {
   begin(order: Order): boolean {
     const look = this.outlook(order);
     if (!look.ready || typeof look.pot !== 'object') return false;
-    if (look.pot !== this.pot && typeof this.run.belongings.place(look.pot.uid, HOB, { x: 0, y: 0, turned: false }) !== 'number') return false;
+    if (look.pot !== this.pot && typeof this.run.belongings.place(look.pot.uid, this.place, { x: 0, y: 0, turned: false }) !== 'number') return false;
     // From now on it is exactly this that goes in.
     this.current = { ...order, picks: look.takes.flatMap(({ chosen }) => chosen.map(({ uid }) => uid)) };
     this.spent = 0;
@@ -108,7 +155,7 @@ export class Kitchen {
 
   /** Everything goes into the pot, and the heat is turned on. */
   private fill(order: Order): void {
-    const { belongings } = this.run, { near } = this, { takes, water, tool, pot, gives, heat } = this.outlook(order), used = takes.flatMap(({ chosen }) => chosen);
+    const { belongings } = this.run, { near } = this, { takes, water, tool, pot, gives } = this.outlook(order), used = takes.flatMap(({ chosen }) => chosen);
     // The knife first: afterwards the last tin may be gone, and it with nothing.
     if (tool?.work === 'blade') belongings.wearDown(tool.kind!, WEAR.work, near);
     let grams = used.reduce((sum, { kind }) => sum + ITEMS[kind].weight / (ITEMS[kind].portions ?? 1), 0);
@@ -119,9 +166,9 @@ export class Kitchen {
     }
     belongings.serve((pot as Stack).uid, {
       id: order.id, of: [...new Set([...used.map(({ kind }) => kind), ...(water?.from === 'milk' ? ['milk' as const] : [])])],
-      left: gives.portions, kcal: gives.kcal, ml: gives.ml, kg: grams / gives.portions, needs: heat, heated: 0, cool: COOKING.cold,
+      left: gives.portions, kcal: gives.kcal, ml: gives.ml, kg: grams / gives.portions, needs: recipeOf(order.id).heat[order.amount - 1]!, heated: 0, cool: COOKING.cold,
     });
-    this.hob.on = true;
+    this.turn(true);
   }
   private pour(kinds: readonly ItemKind[], glasses: number): void {
     const { belongings } = this.run;
@@ -135,29 +182,36 @@ export class Kitchen {
   /** Minutes until something changes for what is on the heat, or null when nothing is cooking. */
   get untilDone(): number | null {
     const { dish } = this;
-    return dish && this.heating && dishState(dish) === 'raw' ? dish.needs - dish.heated : null;
+    return dish && this.heating && dishState(dish) === 'raw' ? (dish.needs - dish.heated) / this.rate : null;
   }
 
   /** Time passes for every pot: what is on the heat cooks, and everything else gets cold. */
   pass(minutes: number): void {
     if ((this.unseen += minutes) < 0.2) return;
-    const passed = this.unseen, { belongings, bus } = this.run, on = this.heating ? this.pot : null;
+    const passed = this.unseen, { belongings, bus } = this.run, on = new Map<Stack, Heat>();
     this.unseen = 0;
     // Whoever takes the pot away, or empties it, turns the stove off.
-    if (!this.dish) this.hob.on = false;
+    for (const heat of this.heats) {
+      const pot = belongings.store(heat.id).stacks[0];
+      if (pot?.dish) { if (this.burns(heat)) on.set(pot, heat); }
+      else if (!heat.stack) this.hob.on = false;
+      else if (heat.kind === 'camp' && heat.stack.lit) belongings.snuff(heat.stack.uid);
+    }
     for (const { stack, place } of belongings.dishes) {
-      const { dish } = stack;
-      if (stack !== on) { dish.cool = Math.min(COOKING.cold, dish.cool + passed); continue; }
+      const { dish } = stack, heat = on.get(stack);
+      if (!heat) { dish.cool = Math.min(COOKING.cold, dish.cool + passed); continue; }
       const before = dishState(dish);
       // A meal that had become cold can be warmed again without burning at once.
       if (dish.cool >= COOKING.cold && before === 'done') dish.heated = dish.needs;
       dish.cool = Math.max(0, dish.cool - passed * COOKING.reheats);
-      dish.heated += passed;
+      // How fast it gets done depends on the heat. How long it may stay on does not.
+      const rate = HEAT[heat.kind], raw = Math.max(0, dish.needs - dish.heated) / rate;
+      dish.heated += passed <= raw ? passed * rate : raw * rate + passed - raw;
       const now = dishState(dish);
       if (now === before || now === 'raw') continue;
       // Nothing is left of water that boils for an hour.
       if (now === 'ruined' && dish.id === 'water') belongings.pourAway(stack.uid); else belongings.touch(place);
-      bus.emit('dish', { id: dish.id, state: now });
+      bus.emit('dish', { id: dish.id, state: now, on: heat.id });
     }
   }
 }

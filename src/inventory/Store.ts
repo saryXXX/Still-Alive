@@ -40,6 +40,8 @@ export interface Stack {
   age?: number;
   /** What is in this pot. */
   dish?: Dish;
+  /** The water in it is not safe before it has boiled. */
+  cloudy?: true;
   /** It burns: the open one of the pile. Only in the hand, or where it was put down. */
   lit?: true;
   x: number;

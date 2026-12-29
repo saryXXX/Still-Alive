@@ -10,8 +10,8 @@ export interface Work {
   tools: readonly ToolWork[];
   /** Only at a workbench: something has to be held in a vice. */
   bench?: true;
-  /** Built where it will stand: needs free floor at home. */
-  floor?: true;
+  /** Built where it will stand: needs free floor at home, or free ground outside. */
+  floor?: true | 'outside';
   /** Minutes of the game. */
   minutes: number;
 }
@@ -34,6 +34,8 @@ export const RECIPES = {
   packUp: { makes: 'benchKit', count: 1, parts: { workbench: 1 }, tools: [], minutes: 10 },
   setUp: { makes: 'workbench', count: 1, parts: { benchKit: 1 }, tools: [], floor: true, minutes: 10 },
   unbench: { makes: 'planks', count: 5, parts: { workbench: 1 }, tools: ['hammer'], minutes: 25 },
+  // The match is struck when the boards are laid.
+  fire: { makes: 'campfire', count: 1, parts: { planks: 2, matches: 1 }, tools: [], floor: 'outside', minutes: 4 },
   nailBat: { makes: 'nailBat', count: 1, parts: { bat: 1, nails: 8 }, tools: ['hammer'], bench: true, minutes: 15 },
 } as const satisfies Record<string, Recipe>;
 export type RecipeId = keyof typeof RECIPES;

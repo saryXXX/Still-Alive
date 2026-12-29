@@ -1,4 +1,5 @@
 import { packed, standing } from './folding';
+import { CAMP, FIREWOOD, campStoveShape, cartridge, firewood } from './campfire';
 import { POT, potShape } from './pot';
 import * as THREE from 'three';
 import type { ItemKind } from '../../balance/items';
@@ -210,6 +211,9 @@ export const LOOKS: Record<ItemKind, Look> = {
       b.box('matte', '#b5533c', [-0.069, 0, -0.044], [-0.064, 0.05, 0.044], { round: 0.002, touch: false });
     },
   },
+  campStove: { size: CAMP.size, build: campStoveShape },
+  gas: { size: [0.11, 0.076, 0.11], build: cartridge },
+  campfire: { size: FIREWOOD, build: (b) => firewood(b) },
   pot: { size: [0.265, POT.height + 0.003, POT.radius * 2], build: potShape },
   oats: carton('oats', [0.115, 0.185, 0.062], '#c9a978', (c, w, h) => {
     fill(c, '#d2b283'); fill(c, '#6b3f2a', 0, h * 0.14, w, h * 0.3); word(c, 'ROLLED', w / 2, h * 0.26, h * 0.1, '#f3e3c1', w * 0.8); word(c, 'OATS', w / 2, h * 0.41, h * 0.15, '#f3e3c1', w * 0.84);

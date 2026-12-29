@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.34.0 (2026-12-29)
+
+- Camping stove: cooks on the floor or on a table, with or without power. A litre boils in 6 minutes. One cartridge burns for 90 minutes, and an empty stove takes the next one by itself. X sets it down and packs it up.
+- Small fire: two boards and a match, outside only. The wood is laid by hand and lit with a match. A litre boils in 10 minutes, each board burns for 20, and more can be added. Rain, snow and strong wind put it out.
+- Cooking there is done by hand as at home. Where there is no room for the board, a progress bar shows the work.
+- The tap runs cloudy in the last 3 days before the water stops. Drunk like that it upsets the stomach 1 time in 4: a day of more thirst, nothing worse. Boiled it is safe, and bottles can be filled from the pot.
+- Every game has one camping stove. Harder levels have fewer cartridges. Older saves get them once.
+
 ## 0.33.1 (2026-12-29)
 
 - Cooking by hand, for real: nothing moves unless a hand holds it. The left hand takes each vegetable, carries it to the board and holds it. The knife cuts, and pushes the pieces aside. Both hands carry the board to the pot, tip it and bring it back.

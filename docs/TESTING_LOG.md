@@ -1,5 +1,13 @@
 # Testing log
 
+## 0.34.0 (2026-12-29)
+
+- Played in Chrome: soup on the camping stove on the floor, the stove on a full table (progress bar), a fire laid, lit, cooked on and burned down, bottles filled from the pot, a jug and a glass of cloudy water, packing up.
+- Fixed while playing: the fire was far too bright, flames seemed to drip from the pot, the gas flame could not be seen.
+- New tests: boiling times, fuel, cartridges, weather, saves, old saves, cloudy water, what is found, and hands and wrists at both new places.
+- 560 tests, type check and build pass.
+- Not tried: Firefox, Safari and Brave. A whole game up to the day when the water turns cloudy was not played; that day was set by hand.
+
 ## 0.33.1 (2026-12-29)
 
 - Reported: the wrist was bent at a right angle while cutting, vegetables came floating, and the board flew to the pot. All true.

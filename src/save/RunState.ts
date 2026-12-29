@@ -2,7 +2,7 @@ import { cutAt } from '../core/Utilities';
 import { SETTINGS, SETTING_KEYS, createProfile, type Choices } from '../balance/difficulty';
 import { ITEMS } from '../balance/items';
 import { keepsOf, type Dish, type Stack } from '../inventory/Store';
-import { COOKING, DISH_IDS } from '../balance/cooking';
+import { CLOUDY, COOKING, DISH_IDS } from '../balance/cooking';
 import { ROOMS, type AirState } from '../core/Contagion';
 import type { PeopleState } from '../people/People';
 import { DOINGS } from '../people/Person';
@@ -11,7 +11,7 @@ import type { Vec3 } from '../physics/Physics';
 import { GOAL_IDS, type StoryState } from '../story/Story';
 
 /** Raise this when the shape of `RunState` changes, and add the step from the old version to MIGRATIONS. */
-export const SAVE_VERSION = 16;
+export const SAVE_VERSION = 17;
 
 export interface BelongingsState {
   nextUid: number;
@@ -35,7 +35,7 @@ export interface RunState {
   startedAt: number;
   survivor: number;
   today: { kcal: number; ml: number };
-  needs: { health: number; food: number; water: number; rest: number; warmth: number; wet: number; stamina: number; winded: boolean };
+  needs: { health: number; food: number; water: number; rest: number; warmth: number; wet: number; stamina: number; winded: boolean; upset: number };
   sleeping: { hours: number; until: number; quality: number } | null;
   /** Feet in world coordinates, and where the player looks. */
   player: { at: Vec3; yaw: number; pitch: number; crouch: boolean };
@@ -61,6 +61,8 @@ export interface RunState {
   crafts: boolean;
   /** The same for a pot and what can be cooked in it. */
   kitchen: boolean;
+  /** The same for a small stove and gas. */
+  camping: boolean;
   /** Minutes of work in what has been begun and not finished. */
   work: Record<string, number>;
   story: StoryState;
@@ -133,6 +135,8 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
   },
   // In version 15 nobody could cook.
   15: (old) => ({ ...old, version: 16, kitchen: false }),
+  // In version 16 there was only the stove at home, and all water was clean.
+  16: (old) => ({ ...old, version: 17, camping: false, needs: { ...(old.needs as object), upset: 0 } }),
 };
 
 type Check = (value: unknown, path: string) => void;
@@ -161,10 +165,11 @@ const stack: Check = (v, path) => {
   shape({ uid: whole(1), kind: text, count: whole(1), x: whole(), y: whole(), turned: flag })(v, path);
   const one = v as Stack;
   if (!Object.hasOwn(ITEMS, one.kind)) bad(`${path}.kind`);
-  const { portions, stack: most = 1, burns, cooks } = ITEMS[one.kind];
+  const { portions, stack: most = 1, burns, cooks, heats, drink, empty } = ITEMS[one.kind];
   if (one.dish !== undefined) { if (!cooks) bad(`${path}.dish`); dish(one.dish, `${path}.dish`); }
   const keeps = keepsOf(one);
-  if (one.lit !== undefined && !(burns && one.lit === true)) bad(`${path}.lit`);
+  if (one.lit !== undefined && !((burns || heats) && one.lit === true)) bad(`${path}.lit`);
+  if (one.cloudy !== undefined && !(drink && empty !== undefined && one.left && one.cloudy === true)) bad(`${path}.cloudy`);
   if (one.count > most) bad(`${path}.count`);
   if (portions) whole(0, portions)(one.left, `${path}.left`); else if (one.left !== undefined) bad(`${path}.left`);
   if (keeps) number(0)(one.age, `${path}.age`); else if (one.age !== undefined) bad(`${path}.age`);
@@ -175,12 +180,12 @@ const state = shape({
   choices: shape(Object.fromEntries(SETTING_KEYS.map((key) => [key, whole()]))),
   seed: whole(), minutes: number(0), startedAt: number(0), survivor: whole(1),
   today: shape({ kcal: number(0), ml: number(0) }),
-  needs: shape({ health: number(Number.MIN_VALUE, 1), food: share, water: share, rest: share, warmth: share, wet: share, stamina: share, winded: flag }),
+  needs: shape({ health: number(Number.MIN_VALUE, 1), food: share, water: share, rest: share, warmth: share, wet: share, stamina: share, winded: flag, upset: number(0, CLOUDY.lasts + CLOUDY.after) }),
   sleeping: maybe(shape({ hours: number(0), until: number(0), quality: share })),
   player: shape({ at: point, yaw: number(), pitch: number(-1.6, 1.6), crouch: flag }),
   city: shape({ power: flag, water: flag, since: maybe(number(0)) }),
   belongings: shape({ nextUid: whole(1), unpowered: maybe(number(0)), held: maybe(whole(0, 11)), stores: each(list(stack)), loose: list(shape({ stack, at: point, turn: number() })) }),
-  things: each(number()), stocked: flag, luggage: flag, gear: flag, jugs: flag, cars: flag, arms: flag, crafts: flag, kitchen: flag, work: each(number(0)),
+  things: each(number()), stocked: flag, luggage: flag, gear: flag, jugs: flag, cars: flag, arms: flag, crafts: flag, kitchen: flag, camping: flag, work: each(number(0)),
   story: shape({ read: whole(), plan: maybe(oneOf(['stay', 'leave'])), plannedAt: number(0), calledAt: maybe(number(0)), phone: flag, reached: list(oneOf(GOAL_IDS)), guided: flag }),
   weather: shape({ seen: whole(-1), told: whole(-1) }),
   illness: shape({ luck: number(), stage: maybe(number(0, 4)), waiting: number(0), speed: number(0.1, 5), turned: maybe(oneOf(['better', 'worse'])), care: share, careHours: number(0), recovered: whole(), bad: number(0), quiet: number(0), dice: whole() }),

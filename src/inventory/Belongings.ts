@@ -1,3 +1,4 @@
+import { FIRE, GLASS, ONE_POT } from '../balance/cooking';
 import { AGEING, CARRY, ITEMS, STAYS_COLD, WEAR_SLOTS, type Climate, type ItemKind, type WearSlot } from '../balance/items';
 import type { Vec3 } from '../physics/Physics';
 import { SaveError, type BelongingsState } from '../save/RunState';
@@ -24,7 +25,7 @@ export const inside = (bag: number): string => `in-${bag}`;
 export const bagOf = (place: string): number | null => (place.startsWith('in-') ? Number(place.slice(3)) : null);
 /** Columns of what lies beside somebody who died. */
 export const BODY = { width: 9, rows: 60, least: 9 } as const;
-export interface Meal { kind: ItemKind; drink: boolean; kcal: number; ml: number; /** Straight from the heat. */ hot?: boolean; }
+export interface Meal { kind: ItemKind; drink: boolean; kcal: number; ml: number; /** Water that was not safe. */ cloudy?: boolean; /** Straight from the heat. */ hot?: boolean; }
 
 /**
  * Every item in the world and where it is. Each stack is in exactly one place:
@@ -63,8 +64,10 @@ export class Belongings {
 
   /** The room in a bag that nobody wears, made when it is first needed. */
   private unpack(bag: number, stack = this.find(bag)?.stack): Store | null {
-    const known = this.stores.get(inside(bag)), size = stack && infoOf(stack).holds;
-    return known ?? (size ? this.addStore(new Store(inside(bag), ...size)) : null);
+    const known = this.stores.get(inside(bag)), { holds, heats } = stack ? infoOf(stack) : {};
+    // On a small stove or a fire stands a pot, and nothing else.
+    if (heats) return known ?? this.addStore(new Store(inside(bag), ...ONE_POT, { accepts: (kind) => !!ITEMS[kind].cooks }));
+    return known ?? (holds ? this.addStore(new Store(inside(bag), ...holds)) : null);
   }
 
   /** What is in a bag that nobody wears. */
@@ -157,7 +160,7 @@ export class Belongings {
    */
   kindle(uid: number, holds = true): Stack | FlameRefusal {
     const found = this.find(uid);
-    if (!found || !infoOf(found.stack).burns) return 'wrongPlace';
+    if (!found || !(infoOf(found.stack).burns || (infoOf(found.stack).heats === 'fire' && found.stack.left))) return 'wrongPlace';
     if (found.stack.lit) return found.stack;
     if (!this.matches) return 'noMatches';
     let { stack } = found;
@@ -185,6 +188,47 @@ export class Belongings {
     else { this.reduce(stack, place, 1); stack.left = infoOf(stack).portions!; }
   }
 
+  // ---------------------------------------------------------------- small stoves and fires
+
+  /** Lights a small stove where it stands. An empty cartridge is changed for a full one within reach. */
+  ignite(uid: number, near: readonly string[] = []): boolean {
+    const stack = this.loose.get(uid)?.stack;
+    if (!stack || infoOf(stack).heats !== 'camp') return false;
+    if (!stack.left) { if (!this.spend('gas', 1, near)) return false; stack.left = infoOf(stack).portions!; }
+    stack.lit = true;
+    this.flames.add(stack);
+    this.tell(GROUND);
+    return true;
+  }
+  /** A fire that has been laid and not lit yet. */
+  layFire(at: Vec3, turn: number): number {
+    this.lay('campfire', at, turn);
+    const uid = this.nextUid - 1;
+    this.loose.get(uid)!.stack.left = FIRE.boards * FIRE.perBoard;
+    return uid;
+  }
+  /** One more board, as long as there is room for it. */
+  feed(uid: number): boolean {
+    const stack = this.loose.get(uid)?.stack;
+    if (!stack || !this.canFeed(uid) || !this.spend('planks', 1, [])) return false;
+    stack.left! += FIRE.perBoard;
+    this.tell(GROUND);
+    return true;
+  }
+  canFeed(uid: number): boolean {
+    const stack = this.loose.get(uid)?.stack;
+    return !!stack && infoOf(stack).heats === 'fire' && stack.left! + FIRE.perBoard <= infoOf(stack).portions! && this.amount('planks', []) > 0;
+  }
+  /** Takes a fire apart that is out. Boards that have not burned are left over. */
+  clearFire(uid: number): boolean {
+    const loose = this.loose.get(uid);
+    if (!loose || infoOf(loose.stack).heats !== 'fire' || loose.stack.lit || this.contents(uid).length) return false;
+    const boards = Math.floor(loose.stack.left! / FIRE.perBoard);
+    this.reduce(loose.stack, GROUND, 1);
+    if (boards) this.receive('planks', boards, () => ({ at: loose.at, turn: loose.turn }));
+    return true;
+  }
+
   snuff(uid: number): boolean {
     const stack = this.find(uid)?.stack;
     if (!stack?.lit) return false;
@@ -203,11 +247,12 @@ export class Belongings {
       if (before > minutes) {
         stack.left = before - minutes;
         // Seen, and shown on the belt, in steps.
-        if (Math.floor(before / 24) !== Math.floor(stack.left / 24)) this.tell(place);
+        if (infoOf(stack).heats ? Math.ceil(before / FIRE.perBoard) !== Math.ceil(stack.left / FIRE.perBoard) : Math.floor(before / 24) !== Math.floor(stack.left / 24)) this.tell(place);
         continue;
       }
       over.push(stack);
       this.putOut(stack);
+      if (infoOf(stack).heats) { stack.left = 0; this.tell(place); continue; }
       stack.left = portions;
       this.reduce(stack, place, 1);
     }
@@ -447,6 +492,8 @@ export class Belongings {
     const found = this.find(uid);
     if (!found) return 'noRoom';
     const { stack, place } = found;
+    // A stove is not lifted with a pot on it.
+    if (infoOf(stack).heats && this.contents(uid).length) return 'notEmpty';
     const store = this.store(to);
     const wanted = Math.min(Math.floor(count), stack.count);
     const amount = Math.min(wanted, this.liftable(stack, place, to));
@@ -729,9 +776,14 @@ export class Belongings {
       // The next one of the pile is full.
       if (info.portions && stack.count > 0) stack.left = info.portions;
     }
+    const { cloudy } = stack;
+    this.rinse(stack);
     this.tell(place);
-    return { kind: stack.kind, drink: !!info.drink, kcal, ml };
+    return { kind: stack.kind, drink: !!info.drink, kcal, ml, ...(cloudy && { cloudy }) };
   }
+
+  /** Nothing is left of the cloudy water in an empty bottle. */
+  private rinse(stack: Stack): void { if (stack.left === 0) delete stack.cloudy; }
 
   // ---------------------------------------------------------------- cooking
 
@@ -762,10 +814,10 @@ export class Belongings {
   /** Something about it looks different now, without having moved. */
   touch(place: string): void { this.tell(place); }
 
-  /** Food of these kinds that is still good, what goes bad first at the front. */
+  /** Food of these kinds that is still good, what goes bad first at the front, and cloudy water before clean. */
   ingredients(kinds: readonly ItemKind[], near: readonly string[]): Stack[] {
     const old = (stack: Stack) => (stack.age ?? 0) / (keepsOf(stack) ?? Infinity);
-    return this.within(near).filter((stack) => kinds.includes(stack.kind) && freshness(stack) !== 'spoiled').sort((a, b) => old(b) - old(a) || (a.left ?? 0) - (b.left ?? 0));
+    return this.within(near).filter((stack) => kinds.includes(stack.kind) && freshness(stack) !== 'spoiled').sort((a, b) => Number(!!b.cloudy) - Number(!!a.cloudy) || old(b) - old(a) || (a.left ?? 0) - (b.left ?? 0));
   }
   /** Takes portions out of one stack: the open one first. Bottles stay when they are empty. */
   useUp(uid: number, portions: number): void {
@@ -776,7 +828,28 @@ export class Belongings {
       this.reduce(stack, place, 1);
       if (info.portions && stack.count > 0) stack.left = info.portions;
     }
+    this.rinse(stack);
     this.tell(place);
+  }
+  /** Fills bottles that are carried with the boiled water in this pot. Returns millilitres. */
+  bottle(uid: number): number {
+    const pot = this.find(uid)?.stack, dish = pot?.dish;
+    if (!pot || dish?.id !== 'water' || dishState(dish) === 'raw') return 0;
+    const each = portionOf(dish).ml, glasses = Math.floor((dish.left * each) / GLASS + 1e-6);
+    let given = 0;
+    // Clean water is not poured onto cloudy water.
+    for (const store of this.along) for (const stack of store.stacks) {
+      const add = stack.cloudy ? 0 : Math.min(glasses - given, this.roomIn(stack));
+      if (add < 1) continue;
+      stack.left! += add;
+      given += add;
+      this.tell(store.id);
+    }
+    if (!given) return 0;
+    dish.left = Math.floor(((glasses - given) * GLASS) / each + 1e-6);
+    if (dish.left < 1) this.emptyPot(pot);
+    this.tell(null);
+    return given * GLASS;
   }
 
   /** Somebody else could eat or drink this now. */
@@ -787,6 +860,7 @@ export class Belongings {
     const { stack, place } = this.find(uid)!;
     if (infoOf(stack).empty !== undefined && stack.left) stack.left--;
     else this.reduce(stack, place, 1);
+    this.rinse(stack);
     this.tell(place);
   }
 
@@ -813,14 +887,15 @@ export class Belongings {
     return left <= cold * rate ? left / rate : cold + (left - cold * rate) / spoiling;
   }
 
-  /** Fills carried bottles, jugs and canisters, or only one of them, as far as the player can carry the weight. Returns millilitres. */
-  refill(only?: number, most = Infinity): number {
+  /** Fills carried bottles, jugs and canisters, or only one of them, as far as the player can carry the weight. Returns millilitres. A little cloudy water makes all of it cloudy. */
+  refill(only?: number, most = Infinity, cloudy = false): number {
     let ml = 0;
     for (const store of this.along) for (const stack of store.stacks) {
       if (only !== undefined && stack.uid !== only) continue;
       const add = Math.min(most, this.roomIn(stack));
       if (add < 1) continue;
       stack.left! += add;
+      if (cloudy) stack.cloudy = true;
       ml += add * infoOf(stack).drink!.ml;
       this.tell(store.id);
     }
@@ -834,7 +909,7 @@ export class Belongings {
   }
 
   get canRefill(): boolean {
-    return this.along.some((store) => store.stacks.some((stack) => infoOf(stack).empty !== undefined && stack.left! < infoOf(stack).portions!));
+    return this.along.some((store) => store.stacks.some((stack) => !!infoOf(stack).drink && infoOf(stack).empty !== undefined && stack.left! < infoOf(stack).portions!));
   }
 
   /** Food ages everywhere, more slowly in the cold. */

@@ -1,8 +1,8 @@
 import { COOKING, recipeOf } from '../balance/cooking';
 import { fareOf } from '../world/items/pot';
-import { MEAL_SPOT } from '../world/items/cooking';
+import { CAMP, FIREWOOD } from '../world/items/campfire';
 import { cookScreen, type CookView } from '../ui/CookScreen';
-import type { Order } from './Kitchen';
+import type { Heat, Order } from './Kitchen';
 import { Flames, flicker } from '../world/flames';
 import { candleHeight } from '../world/items/candle';
 import { Warmer } from '../world/warm';
@@ -22,7 +22,7 @@ import type { MealRefusal, Refusal } from '../inventory/Belongings';
 import { SLEEP } from '../balance/needs';
 import { MINUTES_PER_DAY } from './GameClock';
 import { ITEMS, ITEM_KINDS, type ItemKind } from '../balance/items';
-import { BENCH, BENCH_SPOT, WORK_SCREEN, type RecipeId } from '../balance/crafting';
+import { BENCH, BENCH_SPOT, RECIPES, WORK_SCREEN, type RecipeId } from '../balance/crafting';
 import type { Ghost } from '../world/items/Ghost';
 import { isPerformed, type Folding, type HandAt, type Performed } from '../world/items/folding';
 import { craftScreen, type CraftView } from '../ui/CraftScreen';
@@ -46,7 +46,7 @@ import { Soundscape } from '../audio/Soundscape';
 import { phoneScreen, type PhoneView } from '../ui/PhoneScreen';
 import { WEAPONS } from '../balance/weapons';
 import { type Forced, type Grip, type Interactable, isForced, Tap, type UseResult, type Workbench } from '../world/apartment/interactables';
-import { infoOf } from '../inventory/Store';
+import { infoOf, type Stack } from '../inventory/Store';
 import { ItemThing } from '../world/items/ItemViews';
 import { GAIT } from '../balance/movement';
 import { BEDSIDE, OPENING_SECONDS, eyelids, openingPose } from './Opening';
@@ -75,7 +75,8 @@ import { beamAt, SunShadows } from '../world/sun';
 import { drawWorld, markSolid } from '../world/solid';
 import { beamsIn, blurFor, Finish, gradeFor } from '../world/finish';
 import { GameLoop } from './GameLoop';
-import { Run, type NoSpot, type Waking } from './Run';
+import { Run, type NoFire, type NoSpot, type Waking } from './Run';
+import type { Site } from '../world/apartment/Site';
 import type { Job, WorkEnd } from './Workshop';
 import type { Vec3 } from '../physics/Physics';
 import type { Cause } from '../player/Needs';
@@ -444,8 +445,16 @@ export class Game {
     run.bus.on('weather:signs', ({ name }) => { if (!run.sleeping && name in en.weather.signs) runView.say(en.weather.signs[name as keyof typeof en.weather.signs]); });
     run.bus.on('torch:empty', () => runView.say(en.torchEmpty));
     run.bus.on('tool:worn', ({ kind }) => runView.say(en.toolWorn(en.items[kind].name)));
-    run.bus.on('dish', ({ id, state }) => { const [x, y, z] = run.at, [a, , c] = run.kitchen.hob.at; if (!run.sleeping && !this.cook && Math.abs(y) < 1.5 && Math.hypot(x - a, z - c) < 13) runView.say(en.cook.told[state](en.cook.dishes[id])); });
+    run.bus.on('dish', ({ id, state, on }) => { const [x, y, z] = run.at, [a, b, c] = run.kitchen.heatOf(on)?.at ?? run.kitchen.hob.at; if (!run.sleeping && !this.cook && Math.abs(y - b) < 2 && Math.hypot(x - a, z - c) < 13) runView.say(en.cook.told[state](en.cook.dishes[id])); });
     run.bus.on('flame:out', ({ why }) => { if (run.sleeping) return; runView.say(en.candle.out[why]); if (why !== 'burned') run.bus.emit('sound', { name: 'puff', at: null }); });
+    run.bus.on('heat:out', ({ kind, why, at }) => {
+      const [x, y, z] = run.at;
+      if (run.sleeping || Math.abs(y - at[1]) > 2 || Math.hypot(x - at[0], z - at[2]) > 13) return;
+      runView.say(en.hearth.out[kind][why]);
+      if (why === 'weather') run.bus.emit('sound', { name: 'puff', at });
+    });
+    run.bus.on('water:cloudy', () => { if (!run.sleeping) runView.say(en.cloudy.began); });
+    run.bus.on('player:upset', () => { if (!run.sleeping) runView.say(en.cloudy.upset); });
     run.bus.on('person:trust', ({ why }) => { if (!run.sleeping) runView.say(en.people.why[why]); });
     run.bus.on('phone:message', () => { if (!run.sleeping) runView.say(en.newMessage); });
     this.heardCough = run.clock.totalMinutes > run.startedAt + 240;
@@ -696,11 +705,21 @@ export class Game {
 
   /** Lights the candle in view or in the hand, or blows it out. */
   private useCandle(): void {
-    const { run } = this, candle = run?.candle;
+    const { run } = this, hearth = run?.hearth, candle = run?.candle;
+    if (run && hearth) return this.tendFire(hearth);
     if (!run || !candle || run.sleeping || this.tied) return;
     if (!candle.lit) return this.kindle(candle.uid);
     run.belongings.snuff(candle.uid);
     run.bus.emit('sound', { name: 'puff', at: null });
+  }
+
+  /** Lights the fire in view, or puts a board on it. */
+  private tendFire(stack: Stack): void {
+    const { run } = this;
+    if (!run || run.sleeping || this.tied || this.meal?.busy || ITEMS[stack.kind].heats !== 'fire') return;
+    if (!stack.lit && stack.left) return this.kindle(stack.uid);
+    if (run.belongings.feed(stack.uid)) { run.bus.emit('sound', { name: 'putDown', at: null, gain: 0.6 }); return this.runView?.say(en.hearth.fed(stack.left!)); }
+    this.runView?.say(run.belongings.amount('planks', []) ? en.hearth.full : en.hearth.noBoards);
   }
 
   /** A candle in the hand that is lit as soon as the hand is up. */
@@ -712,7 +731,7 @@ export class Game {
     if (loose) {
       this.eyes.updateMatrixWorld();
       const [x, y, z] = loose.at, [a, b, c] = APARTMENT_ORIGIN;
-      this.strikeMatch(uid, this.eyes.worldToLocal(new THREE.Vector3(x + a, y + b + candleHeight(loose.stack), z + c)));
+      this.strikeMatch(uid, this.eyes.worldToLocal(new THREE.Vector3(x + a, y + b + (ITEMS[loose.stack.kind].heats ? 0.12 : candleHeight(loose.stack)), z + c)));
       return;
     }
     if (belongings.inHand?.uid !== uid) {
@@ -730,8 +749,9 @@ export class Game {
   private catchFire(uid: number): void {
     const result = this.run!.kindle(uid);
     if (typeof result !== 'string') return;
+    const fire = !!ITEMS[this.run!.belongings.find(uid)?.stack.kind ?? 'candle'].heats;
     if (result === 'blownOut') this.run!.bus.emit('sound', { name: 'puff', at: null });
-    this.runView?.say(result === 'noMatches' || result === 'blownOut' ? en.candle[result] : en.refusals[result]);
+    this.runView?.say(result === 'blownOut' && fire ? en.hearth.tooWet : result === 'noMatches' || result === 'blownOut' ? en.candle[result] : en.refusals[result]);
   }
 
   /** The candle in the hand, the match, and the light of every flame. */
@@ -838,9 +858,10 @@ export class Game {
     if ('say' in result) return this.runView?.say(result.say);
     if ('sleep' in result) return this.askSleep();
     if ('search' in result) return this.openBag();
-    if ('cook' in result) return this.openCook();
+    if ('cook' in result) return this.openCook(result.cook);
     if ('sip' in result) {
       const { run, meal } = this;
+      if (meal) meal.murky = run!.utilities.cloudy;
       if (meal?.play('tap', () => run!.sip())) result.sip.run(1.3);
       return;
     }
@@ -938,6 +959,7 @@ export class Game {
       craft: () => { this.clearOverlay(); this.openCraft(); },
       packUp: () => { run.workshop.meant = storage; if (!this.perform('packUp')) { this.clearOverlay(); this.openCraft({ id: 'packUp' }); } },
       setUp: () => this.startPlacing('setUp'),
+      stand: (uid) => { this.closeOverlay(); this.standStove(uid); },
     });
     this.showOver(this.bag, ['Tab', 'KeyI']);
   }
@@ -955,15 +977,18 @@ export class Game {
   private craft: CraftView | null = null;
 
   /** The workbench that is about to be built, moved by looking around. `no` is why it cannot stand there. */
-  private placing: { id: RecipeId; ghost: Ghost; turn: number; at: Vec3; no: NoSpot | null } | null = null;
+  private placing: { id: RecipeId; ghost: Ghost; turn: number; at: Vec3; no: NoSpot | NoFire | null } | null = null;
   private startPlacing(id: RecipeId): void {
     const { run } = this, quarter = Math.PI / 2;
     this.closeOverlay();
     if (!run) return;
     // Square to the room at first, with its front to the player.
-    this.placing = { id, ghost: run.apartment.items.ghost('workbench'), turn: Math.round(this.input.yaw / quarter) * quarter, at: [0, 0, 0], no: 'noRoom' };
+    const outside = RECIPES[id].makes === 'campfire';
+    this.placing = { id, ghost: outside ? run.siteAt(run.at).items.ghost('campfire') : run.apartment.items.ghost('workbench'), turn: Math.round(this.input.yaw / quarter) * quarter, at: [0, 0, 0], no: 'noRoom' };
     this.movePlaced();
   }
+  /** The same place in the coordinates of that part of the world. */
+  private within(site: Site, [x, y, z]: Vec3): Vec3 { const [a, b, c] = APARTMENT_ORIGIN, [u, v, w] = site.origin; return [x + a - u, y + b - v, z + c - w]; }
   private stopPlacing(): void {
     this.placing?.ghost.dispose();
     this.placing = null;
@@ -974,11 +999,14 @@ export class Game {
     const { run, placing, input } = this;
     if (!run || !placing) return;
     if (run.call.active || run.needs.died) return this.stopPlacing();
-    Object.assign(placing, run.aimBench(input.yaw, input.pitch, placing.turn));
-    placing.ghost.show(placing.at, placing.turn, !placing.no);
+    const fire = placing.id === 'fire';
+    // A fire always has its front to whoever lays it.
+    if (fire) placing.turn = input.yaw;
+    Object.assign(placing, fire ? run.aimFire(input.yaw, input.pitch) : run.aimBench(input.yaw, input.pitch, placing.turn));
+    placing.ghost.show(fire ? this.within(run.siteAt(run.at), placing.at) : placing.at, placing.turn, !placing.no);
     // Nothing else is offered meanwhile.
     run.focus = null;
-    if (this.runView) this.runView.guide = [placing.no ? [null, en.craft.trouble[placing.no]] : ['E', en.craft.build], ['R', en.craft.turn], ['B', en.craft.back]];
+    if (this.runView) this.runView.guide = [placing.no ? [null, en.craft.trouble[placing.no]] : ['E', en.craft.build], ...(fire ? [] : [['R', en.craft.turn] as [string, string]]), ['B', en.craft.back]];
   }
   private buildHere(): void {
     const { run, placing } = this;
@@ -992,7 +1020,11 @@ export class Game {
   private packHere(): void {
     const { run } = this, focus = run?.focus;
     if (!run || this.tied || this.meal?.busy || run.sleeping) return;
+    const { hearth, belongings } = run;
+    if (hearth) return this.packHearth(hearth);
     if (!focus || !run.workshop.isBench(focus.storage)) {
+      const stove = [...belongings.bags].flatMap(({ stacks }) => stacks).find(({ kind }) => kind === 'campStove');
+      if (stove && !(focus instanceof ItemThing && focus.kind === 'benchKit') && !(run.benchRoom && belongings.amount('benchKit', []))) return this.standStove(stove.uid);
       if (!(focus instanceof ItemThing && focus.kind === 'benchKit') && !run.belongings.amount('benchKit', [])) return;
       return run.benchRoom ? this.startPlacing('setUp') : this.runView?.say(en.craft.trouble.notHere);
     }
@@ -1002,8 +1034,26 @@ export class Game {
     if (!this.perform('packUp')) this.openCraft({ id: 'packUp' });
   }
 
+  /** Takes a small stove along, or a fire apart that is out. */
+  private packHearth({ uid, kind, lit }: Stack): void {
+    const { run } = this, { belongings } = run!, camp = ITEMS[kind].heats === 'camp';
+    if (belongings.contents(uid).length) return this.runView?.say(en.hearth.potFirst);
+    if (!camp && lit) return this.runView?.say(en.hearth.stillBurns);
+    if (!camp) { if (belongings.clearFire(uid)) { run!.bus.emit('sound', { name: 'cloth', at: null, gain: 0.6 }); this.runView?.say(en.hearth.cleared); } return; }
+    const result = belongings.take(uid);
+    if (typeof result === 'number') run!.bus.emit('sound', { name: 'transfer', at: null, gain: 0.6 });
+    this.runView?.say(typeof result === 'number' ? en.hearth.packed : result === 'noRoom' && !belongings.pack ? en.refusals.noRoomPockets : en.refusals[result]);
+  }
+  /** Puts the small stove down where the player looks. */
+  private standStove(uid: number): void {
+    const { run, input } = this;
+    if (!run || !run.drop(uid, input.yaw, Math.min(input.pitch, -0.35))) return;
+    run.bus.emit('sound', { name: 'putDown', at: null, gain: 0.7 });
+    this.runView?.say(en.hearth.stands);
+  }
+
   /** A bench that is packed up, set up, built or taken apart before the player's eyes, each kind in its own way. */
-  private labour: { id: Performed | 'cook'; bench: Folding; back: boolean; clear: boolean; done: number; heard: number; lean: number; over: boolean; show: () => void; stir: () => void } | null = null;
+  private labour: { id: Performed | 'cook'; bench: Folding; back: boolean; clear: boolean; done: number; heard: number; lean: number; over: boolean; /** Where the part of the world begins in which it stands. */ origin: Vec3; show: () => void; stir: () => void } | null = null;
   /** The hands are at something that cannot be left for something else. */
   private get tied(): boolean { return this.forcing !== null || this.labour !== null; }
 
@@ -1016,17 +1066,18 @@ export class Game {
     workshop.plan = plan;
     const old = workshop.benchFor(id), where = old ?? plan;
     if (!where || !workshop.begin({ id })) return false;
+    const site = id === 'fire' ? run.siteAt(where.at) : apartment;
     const keepers = old?.uid === null ? run.thing(BENCH.store) as Workbench : null, kit = id === 'setUp' && !run.belongings.amount('benchKit', []) ? workshop.kitHere : null;
-    const bench = keepers?.folding?.() ?? apartment.items.folding(id === 'packUp' || id === 'setUp' ? 'fold' : 'build');
-    bench.root.position.set(...where.at);
+    const bench = keepers?.folding?.() ?? site.items.folding(id === 'fire' ? 'fire' : id === 'packUp' || id === 'setUp' ? 'fold' : 'build'), stands = this.within(site, where.at);
+    bench.root.position.set(...stands);
     bench.root.rotation.y = where.turn;
     keepers?.show(false);
     const hidden = old?.uid ?? kit?.uid, unveil = hidden ? apartment.items.veil(hidden) : () => {};
     const [px, py, pz] = run.at, c = Math.cos(where.turn), s = Math.sin(where.turn), back = !keepers && (px - where.at[0]) * s + (pz - where.at[2]) * c < 0;
     this.labour = {
-      id, bench, back, clear: true, done: 0, heard: -1, lean: 0, over: false,
+      id, bench, back, origin: site.origin, clear: true, done: 0, heard: -1, lean: 0, over: false,
       show: () => { bench.root.removeFromParent(); keepers?.show(true); unveil(); },
-      stir: () => { if (keepers) keepers.show(false); else apartment.items.stir(where.at); },
+      stir: () => { if (keepers) keepers.show(false); else site.items.stir(stands); },
     };
     const { x, z } = this.stanceAt(bench.stance(this.folded(this.labour), back).eye), [a, b, d] = APARTMENT_ORIGIN;
     this.labour.clear = run.physics.isOpen([px + a, py + b + 1.3, pz + d], [x, py + b + 1.3, z]);
@@ -1040,7 +1091,7 @@ export class Game {
 
   /** A point of the bench where it stands in the world, on the side of the player. */
   private stanceAt([x, y, z]: Vec3): THREE.Vector3 {
-    const { bench: { root }, back } = this.labour!, [a, b, d] = APARTMENT_ORIGIN;
+    const { bench: { root }, back, origin: [a, b, d] } = this.labour!;
     return new THREE.Vector3(x, y, back ? -z : z).applyEuler(root.rotation).add(root.position).add(new THREE.Vector3(a, b, d));
   }
 
@@ -1059,6 +1110,7 @@ export class Game {
     this.endLabour();
     if (labour.id === 'cook') return this.runView?.say(how === 'done' ? en.cook.began : how === 'missing' ? en.cook.missing : how ? en.cook.body : en.cook.stopped);
     const carried = labour.id === 'packUp' && run.belongings.amount('benchKit', []) > 0 && !run.workshop.kitHere;
+    if (labour.id === 'fire' && how === 'done') return;
     this.runView?.say(how === 'done' ? en.craft.performed[carried ? 'carried' : labour.id] : how === 'missing' ? en.craft.missing : how ? en.craft.body : en.craft.stopped);
   }
   /** What is in the room again is the real thing. The player straightens up meanwhile. */
@@ -1076,7 +1128,7 @@ export class Game {
     const { labour, eyes } = this;
     if (!labour) return;
     labour.lean = Math.max(0, Math.min(1, labour.lean + (labour.over ? -seconds / 0.8 : seconds / 0.75)));
-    if (labour.over && !labour.lean) { this.labour = null; return; }
+    if (labour.over && !labour.lean) { this.labour = null; return this.lightLaid(); }
     const p = this.folded(labour), { bench, back } = labour;
     if (!labour.over) { bench.pose(p); if (seconds) labour.stir(); }
     const { eye, look } = bench.stance(p, back), k = THREE.MathUtils.smootherstep(labour.lean, 0, 1), spot = this.stanceAt(eye), at = this.stanceAt(look);
@@ -1085,11 +1137,18 @@ export class Game {
     const to = at.sub(eyes.position), wanted = new THREE.Euler(Math.max(-1.25, Math.atan2(to.y, Math.hypot(to.x, to.z))), Math.atan2(-to.x, -to.z), 0, 'YXZ');
     eyes.quaternion.slerp(new THREE.Quaternion().setFromEuler(wanted), k);
   }
+  /** The boards are laid: now the match. */
+  private lightLaid(): void {
+    const { run } = this, uid = run?.workshop.laid ?? null;
+    if (!run || uid === null) return;
+    run.workshop.laid = null;
+    if (run.belongings.loose.has(uid) && !run.needs.died) this.kindle(uid);
+  }
   /** Tells the hands where to be, after the eyes are where they are. */
   private handle(seconds: number): void {
     const { labour, eyes, meal } = this;
     if (!labour || labour.over) return meal?.work(null, false, seconds);
-    const { bench, back } = labour, p = this.folded(labour), { root } = bench, [a, b, d] = APARTMENT_ORIGIN;
+    const { bench, back, origin: [a, b, d] } = labour, p = this.folded(labour), { root } = bench;
     eyes.updateMatrixWorld();
     const see = ({ at, ...hand }: HandAt): HandAt => ({ ...hand, at: eyes.worldToLocal(at.clone().applyEuler(root.rotation).add(root.position).add(new THREE.Vector3(a, b, d))) });
     const [left, right] = bench.hands(p, back), facing = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), root.rotation.y + (back ? Math.PI : 0));
@@ -1112,6 +1171,7 @@ export class Game {
     if (this.labour) { this.meal?.update(step); this.before.copy(this.now); this.advanceLabour(how); }
     if (!how) return;
     craft?.ended(how);
+    if (!this.labour && run!.workshop.laid !== null) { this.closeOverlay(); this.lightLaid(); }
     void this.save('current');
   }
 
@@ -1120,14 +1180,16 @@ export class Game {
   private cook: CookView | null = null;
   /** Minutes that the player has decided to wait beside the pot. */
   private waits = 1;
-  private openCook(): void {
-    const { run } = this, no = !run || this.tied || this.meal?.busy ? en.cook.busy : run.call.active ? en.cook.onCall : !run.kitchen.atHob ? en.cook.tooFar : null;
+  private openCook(place: string): void {
+    const { run } = this;
+    if (run) run.kitchen.place = place;
+    const no = !run || this.tied || this.meal?.busy ? en.cook.busy : run.call.active ? en.cook.onCall : !run.kitchen.atHeat ? en.cook.tooFar : null;
     if (!run) return;
     if (no) return this.runView?.say(no);
     this.cook = cookScreen({
       run, icon: (kind) => this.icon(kind), onClose: () => this.closeOverlay(), consume: (uid) => this.eat(uid),
       onCook: (order) => { if (this.cookIt(order)) return true; this.workHeard = 0; run.kitchen.begin(order); return false; },
-      onWait: () => { this.waits = run.kitchen.untilDone ?? 1; },
+      onWait: () => { this.waits = Math.max(1, run.kitchen.untilDone ?? 1); },
     });
     this.showOver(this.cook, ['Tab', 'KeyE']);
   }
@@ -1136,19 +1198,27 @@ export class Game {
   private cookIt(order: Order): boolean {
     const { run, meal } = this;
     if (!run || !meal || meal.busy || this.labour || this.reducedMotion.matches) return false;
-    const { kitchen, apartment } = run, look = kitchen.outlook(order);
-    if (!look.ready) return false;
+    const { kitchen } = run, look = kitchen.outlook(order), { heat, pot } = kitchen, where = heat && look.ready ? run.mealSpot(heat) : null;
+    if (!heat || !where) return false;
     this.closeOverlay();
     if (!kitchen.begin(order)) return false;
     const used = look.takes.flatMap(({ chosen }) => chosen.map(({ kind }) => kind)), { gives, water } = look;
-    const bench = apartment.items.cooking({ fare: { id: order.id, of: [...new Set(used)], state: 'raw' }, used, from: water?.from ?? null, ml: gives.portions * (gives.ml || 200) }), where = MEAL_SPOT;
-    bench.root.position.set(...where.at);
+    const site = run.siteAt(heat.at), stands = this.within(site, where.at), brings = look.pot !== pot, unveil = brings ? site.items.veil((look.pot as Stack).uid) : () => {};
+    const on = heat.kind === 'stove' ? undefined : { rise: (heat.kind === 'camp' ? CAMP.size[1] : FIREWOOD[1]), knob: heat.kind === 'camp' ? this.knobOf(heat, where.turn) : null, low: Math.abs(heat.at[1] - run.at[1]) < 0.3 };
+    const bench = site.items.cooking({ on, brings, fare: { id: order.id, of: [...new Set(used)], state: 'raw' }, used, from: water?.from ?? null, ml: gives.portions * (gives.ml || 200) });
+    bench.root.position.set(...stands);
     bench.root.rotation.y = where.turn;
-    this.labour = { id: 'cook', bench, back: false, clear: true, done: 0, heard: -1, lean: 0, over: false, show: () => bench.root.removeFromParent(), stir: () => apartment.items.stir(where.at) };
+    this.labour = { id: 'cook', bench, back: false, origin: site.origin, clear: true, done: 0, heard: -1, lean: 0, over: false, show: () => { bench.root.removeFromParent(); unveil(); }, stir: () => site.items.stir(stands) };
     run.focus = null;
     this.before.copy(this.now);
     if (this.runView) this.runView.guide = [['X', en.craft.stop]];
     return true;
+  }
+
+  /** Where the knob of a small stove is from the foot of the pot, for the hands. */
+  private knobOf({ turn }: Heat, to: number): Vec3 {
+    const [x, y, z] = CAMP.knob, c = Math.cos(turn - to), s = Math.sin(turn - to);
+    return [x * c + z * s, y - CAMP.size[1], z * c - x * s];
   }
 
   /** Time runs faster while a meal is prepared, or while the player waits for it. */
@@ -1188,7 +1258,8 @@ export class Game {
     if (!stack || !run) return this.endFill();
     const portions = infoOf(stack).portions!, room = run.belongings.roomIn(stack);
     // Goes on until it is full, or too heavy for whoever holds it.
-    const seconds = meal!.fill(stack.kind, stack.left! / portions, (stack.left! + room) / portions, room, () => { filling.ml += run.belongings.refill(stack.uid, 1); }, () => { if (this.filling === filling) this.fillNext(); });
+    meal!.murky = run.utilities.cloudy || !!stack.cloudy;
+    const seconds = meal!.fill(stack.kind, stack.left! / portions, (stack.left! + room) / portions, room, () => { filling.ml += run.belongings.refill(stack.uid, 1, run.utilities.cloudy); }, () => { if (this.filling === filling) this.fillNext(); });
     if (!seconds) return this.endFill();
     setTimeout(() => { if (this.filling === filling && this.run === run) filling.tap.run(seconds); }, 300);
   }

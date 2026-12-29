@@ -90,7 +90,7 @@ describe('making', () => {
     // Only what is with the player: while the hours pass, others search the shops.
     const own = () => census({ all: () => belongings.within([]) } as unknown as Belongings);
     // Workbenches stand somewhere, and are tested in workbench.test.ts.
-    for (const id of RECIPE_IDS.filter((one) => !['bench', 'unbench', 'packUp', 'setUp'].includes(one))) {
+    for (const id of RECIPE_IDS.filter((one) => one !== 'fire').filter((one) => !['bench', 'unbench', 'packUp', 'setUp'].includes(one))) {
       const work = RECIPES[id];
       for (const [kind, n] of Object.entries(work.parts) as [ItemKind, number][]) while (belongings.amount(kind, []) < n) give(kind);
       const before = own();

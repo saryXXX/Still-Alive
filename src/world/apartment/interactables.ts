@@ -21,7 +21,7 @@ export interface Walker {
 }
 
 /** What using something asks the interface to do. */
-export type UseResult = { note: NoteName } | { say: string } | { sip: Tap } | { sleep: true } | { search: true } | { cook: true } | null;
+export type UseResult = { note: NoteName } | { say: string } | { sip: Tap } | { sleep: true } | { search: true } | { /** The place of the pot. */ cook: string } | null;
 
 export type Touch = 'hold' | 'press' | 'pick';
 
@@ -566,13 +566,16 @@ export class Bed extends Interactable {
 /** Running water, until the city's supply stops. */
 export class Tap extends Interactable {
   dry = false;
+  /** What comes out of it is not safe any more. */
+  cloudy: () => boolean = () => false;
   /** Where the place it belongs to begins in the world. `at` is measured from there. */
   origin: Vec3 = [0, 0, 0];
   private left = 0;
-  constructor(id: string, private readonly stream: THREE.Object3D, private readonly pour: (seconds: number) => void = () => {}) {
+  constructor(id: string, private readonly stream: THREE.Object3D, private readonly pour: (seconds: number) => void = () => {}, /** The same when it runs cloudy. */ private readonly murky: THREE.Object3D = stream) {
     super(id, 'tap');
-    stream.visible = false;
+    stream.visible = murky.visible = false;
   }
+  override get label(): string { return !this.dry && this.cloudy() ? en.cloudyTap : super.label; }
   get verb(): string { return en.verbs.drinkFrom; }
   /** Drinking has a movement of its own. */
   override get touch(): Touch | null { return this.dry ? 'hold' : null; }
@@ -583,13 +586,13 @@ export class Tap extends Interactable {
   }
 
   /** Lets the water run for a moment. */
-  run(seconds: number): void { this.pour(seconds); this.left = Math.max(this.left, seconds); this.stream.visible = true; }
+  run(seconds: number): void { this.pour(seconds); this.left = Math.max(this.left, seconds); (this.cloudy() ? this.murky : this.stream).visible = true; }
 
   /** Turned off early. */
   stop(): void { this.left = Math.min(this.left, 0.15); }
 
   override update(seconds: number): boolean {
-    if (this.left > 0 && (this.left -= seconds) <= 0) this.stream.visible = false;
+    if (this.left > 0 && (this.left -= seconds) <= 0) this.stream.visible = this.murky.visible = false;
     return false;
   }
 }

@@ -22,6 +22,7 @@ export function bodyState({ needs, belongings, illness }: Pick<Run, 'needs' | 'b
   if (needs.winded) return 'winded';
   if (stateOf(needs.rest) === 'critical') return 'exhausted';
   if (illness.felt >= 1.5) return 'sick';
+  if (needs.queasy) return 'queasy';
   if (needs.wet >= BODY.soaked) return 'soaked';
   if (belongings.overloaded) return 'overloaded';
   if (stateOf(needs.warmth) !== 'fine') return 'chilly';

@@ -11,7 +11,7 @@ import type { SoundName } from '../../audio/synth';
  */
 type Shape = (b: Builder) => void;
 /** Work that is seen. Everything else is done on the screen for making things. */
-const PERFORMED = ['packUp', 'setUp', 'bench', 'unbench'] as const;
+const PERFORMED = ['packUp', 'setUp', 'bench', 'unbench', 'fire'] as const;
 export type Performed = (typeof PERFORMED)[number];
 export const isPerformed = (id: string): id is Performed => (PERFORMED as readonly string[]).includes(id);
 const no = { touch: false } as const;

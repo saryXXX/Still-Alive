@@ -1,5 +1,5 @@
 import { BODY } from '../balance/climate';
-import { COOKING } from '../balance/cooking';
+import { CLOUDY, COOKING } from '../balance/cooking';
 import { NEEDS, SLEEP, STAMINA } from '../balance/needs';
 import type { EventBus } from '../core/EventBus';
 import { ROOM_AIR, felt, type Air } from '../core/Weather';
@@ -36,6 +36,8 @@ export class Needs {
   heat = 0;
   /** Whoever knows about the illness keeps this up to date. */
   burden: Burden = NO_BURDEN;
+  /** Hours until an upset stomach is over. More than it lasts while nothing is felt yet. */
+  upset = 0;
   stamina = 1;
   /** Ran until out of breath, and has not recovered yet. */
   winded = false;
@@ -56,9 +58,12 @@ export class Needs {
     const sleeping = activity === 'asleep';
     const effort = days * this.rate * (activity === 'running' ? running : 1);
     this.weather(days * 24, activity);
+    const felt = this.queasy;
+    this.upset = Math.max(0, this.upset - days * 24);
+    if (this.queasy && !felt) this.bus?.emit('player:upset', {});
     const shiver = 1 + BODY.shiver * Math.max(0, 1 - this.warmth / 0.6);
     this.food = Math.max(0, this.food - effort * shiver * (perDay.food / NEEDS.reserve.food) * (sleeping ? asleep.food : 1));
-    this.water = Math.max(0, this.water - effort * this.burden.thirst * (1 + BODY.thirst * this.heat) * (perDay.water / NEEDS.reserve.water) * (sleeping ? asleep.water : 1));
+    this.water = Math.max(0, this.water - effort * this.burden.thirst * (this.queasy ? CLOUDY.thirst : 1) * (1 + BODY.thirst * this.heat) * (perDay.water / NEEDS.reserve.water) * (sleeping ? asleep.water : 1));
     this.rest = sleeping
       ? Math.min(1, this.rest + days * 24 * SLEEP.perHour * quality)
       : Math.max(0, this.rest - effort * this.burden.fatigue * (1 + BODY.fatigue * this.heat) * perDay.rest);
@@ -92,7 +97,7 @@ export class Needs {
   }
 
   /** A new person, as strong as on the first morning. */
-  renew(): void { Object.assign(this, NEEDS.start, { stamina: 1, winded: false, died: null, heat: 0, burden: NO_BURDEN }); }
+  renew(): void { Object.assign(this, NEEDS.start, { stamina: 1, winded: false, died: null, heat: 0, upset: 0, burden: NO_BURDEN }); }
 
   /** `hot` food warms from the inside. */
   take({ kcal, ml, hot }: { kcal: number; ml: number; hot?: boolean }): void {
@@ -100,6 +105,11 @@ export class Needs {
     this.food = Math.min(1, this.food + kcal / NEEDS.reserve.food);
     this.water = Math.min(1, this.water + ml / NEEDS.reserve.water);
   }
+
+  /** The stomach is upset now. */
+  get queasy(): boolean { return this.upset > 0 && this.upset <= CLOUDY.lasts; }
+  /** Something was not good. It is felt some hours later. */
+  sicken(): void { this.upset = this.queasy ? CLOUDY.lasts : Math.max(this.upset, CLOUDY.lasts + CLOUDY.after); }
 
   /** Breath, in real seconds: this follows the legs, not the calendar. */
   breathe(seconds: number, running: boolean, load = 1): void {

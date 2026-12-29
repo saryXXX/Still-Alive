@@ -2,10 +2,17 @@ import * as THREE from 'three';
 import { HOME, TEO, districtAt } from './district/layout';
 import type { Vec3 } from '../physics/Physics';
 import type { Run } from '../core/Run';
+import { ITEMS } from '../balance/items';
+import type { Dish, Stack } from '../inventory/Store';
+import { CAMP, FIREWOOD } from './items/campfire';
+import { POT } from './items/pot';
+import { Steam } from './steam';
 import { CANDLE, candleHeight } from './items/candle';
 import { FLAMES, TORCH, WAYS } from './torch';
 
-const SHOWN = 14;
+const SHOWN = 34;
+/** Pots away from the kitchen that are seen steaming at once. */
+const POTS = 3;
 
 const NOISE = /* glsl */ `
   float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -17,7 +24,7 @@ const NOISE = /* glsl */ `
 /** Always turned towards the eye, and upright. */
 const CARD = 'varying vec2 vUv; void main() { vUv = uv; vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); vec2 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xy + vec2(0.0, 0.0001)); c.xy += (position.x * vec2(up.y, -up.x) + position.y * up) * length(modelMatrix[0].xyz); gl_Position = projectionMatrix * c; }';
 const FLAME = /* glsl */ `
-  uniform float uTime, uGlow;
+  uniform float uTime, uGlow, uBlue, uFoot;
   varying vec2 vUv;
   ${NOISE}
   void main() {
@@ -28,17 +35,21 @@ const FLAME = /* glsl */ `
     float body = smoothstep(width, width * 0.3, abs(p.x)) * step(0.0, 1.0 - y);
     float core = smoothstep(width * 0.8, 0.0, abs(p.x)) * smoothstep(1.0, 0.2, y);
     vec3 color = mix(vec3(1.0, 0.36, 0.06), vec3(1.0, 0.84, 0.5), core) * (0.9 + 0.9 * core);
-    color = mix(color, vec3(0.16, 0.26, 0.8), smoothstep(0.16, 0.0, y) * 0.7);
-    gl_FragColor = vec4(color * body * uGlow, body * uGlow);
+    color = mix(color, vec3(0.16, 0.26, 0.8), smoothstep(0.16, 0.0, y) * 0.7 * uFoot);
+    // Between boards a flame has no clear beginning.
+    body *= mix(smoothstep(0.0, 0.4, y), 1.0, uFoot);
+    // Gas burns blue, and lets through what is behind it.
+    color = mix(color, mix(vec3(0.05, 0.2, 0.95), vec3(0.45, 0.7, 1.0), core * 0.6), uBlue);
+    gl_FragColor = vec4(color * body * uGlow, body * uGlow * (1.0 - 0.7 * uBlue));
     #include <colorspace_fragment>
   }
 `;
 const HALO = /* glsl */ `
-  uniform float uGlow;
+  uniform float uGlow, uBlue;
   varying vec2 vUv;
   void main() {
     float d = length(vUv - 0.5) * 2.0, edge = 1.0 - smoothstep(0.5, 1.0, d);
-    gl_FragColor = vec4(vec3(1.0, 0.47, 0.15) * uGlow * edge * (0.16 * exp(-d * d * 26.0) + 0.05 * exp(-d * 4.5)), 0.0);
+    gl_FragColor = vec4(mix(vec3(1.0, 0.47, 0.15), vec3(0.08, 0.16, 0.5), uBlue) * uGlow * edge * (0.16 * exp(-d * d * 26.0) + 0.05 * exp(-d * 4.5)), 0.0);
     #include <colorspace_fragment>
   }
 `;
@@ -46,7 +57,7 @@ const HALO = /* glsl */ `
 /** A flame with the glow around it. Its foot is where it is placed. */
 export class Flame {
   readonly root = new THREE.Group();
-  private readonly uniforms = { uTime: { value: 0 }, uGlow: { value: 1 } };
+  private readonly uniforms = { uTime: { value: 0 }, uGlow: { value: 1 }, uBlue: { value: 0 }, uFoot: { value: 1 } };
   constructor(tall = 0.046, private readonly seed = Math.random() * 90) {
     const card = (size: number, y: number, fragmentShader: string, over: THREE.BlendingDstFactor, order: number) => {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
@@ -64,7 +75,12 @@ export class Flame {
     this.root.visible = false;
   }
   /** How bright, 0 to 1, at this moment. `still` for whoever wants less movement. */
-  show(glow: number, time: number, still = false): void {
+  show(glow: number, time: number, still = false, size = 1, blue = false, halo = true): void {
+    // Many tongues burn as one: a single glow is around all of them.
+    this.root.children[1]!.visible = halo;
+    this.root.scale.setScalar(size);
+    this.uniforms.uBlue.value = Number(blue);
+    this.uniforms.uFoot.value = size > 1.5 ? 0 : 1;
     this.root.visible = glow > 0;
     this.uniforms.uGlow.value = glow;
     this.uniforms.uTime.value = still ? this.seed : this.seed + time;
@@ -108,14 +124,40 @@ export function waysOut(box: Box, ways: readonly Way[]): Way[] {
   }).slice(0, WAYS);
 }
 
-const strength = { hand: 1, stood: 1.15, match: 0.5 };
+const strength = { hand: 1, stood: 1.15, match: 0.5, camp: 0.3, fire: 1.5 };
 const FAR = 1e4;
+
+/** One tongue of flame, from the middle of what it burns on. Sizes are in candle flames. */
+interface Tongue { x: number; y: number; z: number; size: number; blue: boolean }
+/** Under a pot the flames of a fire come out at its sides. */
+function tonguesOf(stack: Stack, pot: boolean): Tongue[] {
+  const { heats } = ITEMS[stack.kind], round = (n: number, r: number, y: number, size: (i: number) => number, blue: boolean) => Array.from({ length: n }, (_, i): Tongue => { const a = ((i + 0.3) * 2 * Math.PI) / n; return { x: r * Math.cos(a), y, z: r * Math.sin(a), size: size(i), blue }; });
+  if (heats === 'camp') return round(pot ? 12 : 9, pot ? 0.078 : 0.027, CAMP.burner - (pot ? 0.001 : 0.004), () => (pot ? 0.8 : 0.55), true);
+  if (heats === 'fire') return [...round(7, pot ? POT.radius + 0.028 : 0.075, pot ? 0.085 : 0.05, (i) => 3 + ((i * 37) % 11) / 9, false), ...(pot ? round(4, 0.06, 0.02, () => 2.4, false) : [...round(3, 0.03, 0.08, (i) => 4.4 + i * 0.5, false)])];
+  return [{ x: 0, y: (Math.min(stack.count, 3) - 1) * CANDLE.size + candleHeight(stack), z: 0, size: 1, blue: false }];
+}
 
 /** Every candle that burns: how it is seen, and the light it gives. */
 export class Flames {
   readonly root = new THREE.Group();
   private readonly pool = Array.from({ length: SHOWN }, (_, i) => new Flame(CANDLE.flame, i * 7.3));
-  constructor() { for (const flame of this.pool) this.root.add(flame.root); }
+  private readonly steam = Array.from({ length: POTS }, () => new Steam());
+  private last = 0;
+  constructor() { for (const flame of this.pool) this.root.add(flame.root); for (const { mesh } of this.steam) this.root.add(mesh); }
+
+  /** What rises from pots on small stoves and fires. */
+  private boil(run: Run, eyes: THREE.Vector3, time: number): void {
+    const seconds = Math.min(0.1, Math.max(0, time - this.last)), pots: { dish: Dish; hot: boolean; at: THREE.Vector3; far: number }[] = [];
+    this.last = time;
+    for (const { stack, at } of run.belongings.loose.values()) {
+      const dish = ITEMS[stack.kind].heats && run.belongings.contents(stack.uid)[0]?.dish;
+      if (!dish) continue;
+      const over = new THREE.Vector3(at[0] + HOME[0], at[1] + HOME[1] + (ITEMS[stack.kind].heats === 'camp' ? CAMP.size[1] : FIREWOOD[1]) + POT.height, at[2] + HOME[2]);
+      pots.push({ dish, hot: !!stack.lit, at: over, far: eyes.distanceTo(over) });
+    }
+    pots.sort((a, b) => a.far - b.far);
+    this.steam.forEach((steam, i) => { const pot = pots[i]; if (pot) steam.mesh.position.copy(pot.at); steam.update(seconds, pot?.dish ?? null, !!pot?.hot); });
+  }
 
   /** `held` is where the flame in the hand is, in the world, with how bright it is. */
   update(run: Run, eyes: THREE.Vector3, time: number, still: boolean, held: { at: THREE.Vector3; glow: number } | null): void {
@@ -131,17 +173,21 @@ export class Flames {
       const loose = run.belongings.loose.get(stack.uid);
       if (!loose) return [];
       const at: Vec3 = [loose.at[0] + HOME[0], loose.at[1] + HOME[1], loose.at[2] + HOME[2]];
-      return [{ stack, near: loose.at, at, wick: at[1] + (Math.min(stack.count, 3) - 1) * CANDLE.size + candleHeight(stack), far: eyes.distanceTo(new THREE.Vector3(...at)) }];
+      return [{ stack, near: loose.at, at, heats: ITEMS[stack.kind].heats, far: eyes.distanceTo(new THREE.Vector3(...at)) }];
     }).sort((a, b) => a.far - b.far);
     const ways = standing.length ? run.ways : [];
-    this.pool.forEach((flame, i) => {
-      const one = standing[i];
-      if (!one) return flame.show(0, 0);
-      const glow = flicker(one.stack.uid, time, one.stack.left!, still);
-      flame.root.position.set(one.at[0], one.wick, one.at[2]);
-      flame.show(glow, time, still);
-      if (slot >= FLAMES) return;
-      uFlameAt.value[slot]!.set(one.at[0], one.wick + CANDLE.flame * 0.5, one.at[2], glow * strength.stood);
+    let shown = 0;
+    for (const one of standing) {
+      const { stack, at, heats } = one, tongues = tonguesOf(stack, !!heats && run.belongings.contents(stack.uid).length > 0), glow = flicker(stack.uid, time, stack.left!, still);
+      if (shown + tongues.length <= this.pool.length) for (const { x, y, z, size, blue } of tongues) {
+        const flame = this.pool[shown]!;
+        flame.root.position.set(at[0] + x, at[1] + y, at[2] + z);
+        flame.show(heats ? 0.8 : glow, time * (heats === 'fire' ? 1.5 : heats ? 2.6 : 1), still, size, blue, !heats || x === tongues[0]!.x);
+        shown++;
+      }
+      const wick = at[1] + (heats ? (heats === 'fire' ? 0.5 : 0.15) : tongues[0]!.y);
+      if (slot >= FLAMES) continue;
+      uFlameAt.value[slot]!.set(one.at[0], wick + CANDLE.flame * 0.5, one.at[2], glow * (heats ? strength[heats] : strength.stood));
       uFlameBase.value[slot] = one.at[1];
       const box = roomAround(run, one.near);
       if (box) { uFlameMin.value[slot]!.set(...box.min); uFlameMax.value[slot]!.set(...box.max); } else { uFlameMin.value[slot]!.setScalar(-FAR); uFlameMax.value[slot]!.setScalar(FAR); }
@@ -152,11 +198,13 @@ export class Flames {
         if (way) value.set(way.wall, way.from, way.to, way.open + (way.across === 'x' ? 2 : 0)); else value.w = 0;
       }
       slot++;
-    });
+    }
+    for (; shown < this.pool.length; shown++) this.pool[shown]!.show(0, 0);
+    this.boil(run, eyes, time);
     for (; slot < FLAMES; slot++) uFlameAt.value[slot]!.w = 0;
   }
 
   /** So that the first candle does not make the picture wait. */
   warm(on: boolean): void { this.pool[0]!.show(on ? 1 : 0, 0); }
-  dispose(): void { for (const flame of this.pool) flame.dispose(); for (const at of TORCH.uFlameAt.value) at.w = 0; }
+  dispose(): void { for (const flame of this.pool) flame.dispose(); for (const steam of this.steam) steam.dispose(); for (const at of TORCH.uFlameAt.value) at.w = 0; }
 }

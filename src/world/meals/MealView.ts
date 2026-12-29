@@ -301,6 +301,8 @@ export class MealView {
     const group = this.arms[0]?.group;
     return group && this.moments.length && this.time >= MATCH.struck && this.time < MATCH.out ? this.spark.root.position.clone().applyQuaternion(group.quaternion).add(group.position) : null;
   }
+  /** The water that is poured or drunk next is cloudy. */
+  murky = false;
   private moments: { at: number; run: () => void }[] = [];
   /**
    * Strikes a match and holds it to a wick, `at` where the eyes see it. `lit` runs when the flames meet.
@@ -838,7 +840,7 @@ export class MealView {
     const local: Vec3 = top ? [top[0] - aside, top[1] - hand, top[2]] : [-aside, height - hand, 0];
     const props: Prop[] = [];
     if (clear) {
-      const wall = this.items.special(`clear ${kind}`, (b) => clearBottle(b, kind)), water = this.items.special(`water in ${kind}`, (b) => waterIn(b, kind)), high = kind === 'water' ? 0.172 : 0.195;
+      const wall = this.items.special(`clear ${kind}`, (b) => clearBottle(b, kind)), water = this.items.special(`${this.murky ? 'cloudy ' : ''}water in ${kind}`, (b) => waterIn(b, kind, this.murky)), high = kind === 'water' ? 0.172 : 0.195;
       wall.position.set(-aside, -hand, 0); water.position.set(-aside, 0.004 - hand, 0);
       props.push({ object: water, from: from > 0 ? -1 : start, level: (t) => high * (from + (to - from) * Math.max(0, Math.min(1, (t - start) / (end - start)))) }, { object: wall });
     } else { const object = this.items.special(`held ${kind}`, kind); object.position.set(-aside, -hand, 0); props.push({ object }); }
@@ -860,7 +862,7 @@ export class MealView {
   }
 
   private fromTap(): Act {
-    const tumbler = this.items.special('glass', glass), water = this.items.special('glass water', (b) => b.tube('gloss', '#a9c6cc', [0, 0.05, 0], 0.1, 0.0312, 0.0268, { touch: false, segments: 32 }));
+    const tumbler = this.items.special('glass', glass), water = this.items.special(`glass ${this.murky ? 'cloudy ' : ''}water`, (b) => b.tube('gloss', this.murky ? '#b3ac94' : '#a9c6cc', [0, 0.05, 0], 0.1, 0.0312, 0.0268, { touch: false, segments: 32 }));
     tumbler.position.set(0, -0.055, 0);
     water.position.set(0, -0.047, 0);
     // Fills under the tap, then goes down with every gulp.
@@ -958,9 +960,9 @@ function clearBottle(b: Builder, kind: 'water' | 'jug'): void {
   b.shape('gloss', '#8fb3a6', new THREE.TubeGeometry(handle, 28, 0.0065, 10), [0, 0, 0]);
 }
 /** One metre of water, as wide as the inside. It is scaled to its level. */
-function waterIn(b: Builder, kind: 'water' | 'jug'): void {
+function waterIn(b: Builder, kind: 'water' | 'jug', murky: boolean): void {
   const [top, foot] = kind === 'jug' ? [0.0372, 0.0425] : [0.0355, 0.0355];
-  b.tube('glass', '#4f93a8', [0, 0.5, 0], 1, top!, foot!, { touch: false, segments: 36 }); b.tube('gloss', '#b9d2d8', [0, 1, 0], 0.002, top! * 0.99, top! * 0.99, { touch: false, segments: 36 });
+  b.tube('glass', murky ? '#97895f' : '#4f93a8', [0, 0.5, 0], 1, top!, foot!, { touch: false, segments: 36 }); b.tube('gloss', murky ? '#b8ad8e' : '#b9d2d8', [0, 1, 0], 0.002, top! * 0.99, top! * 0.99, { touch: false, segments: 36 });
 }
 
 function glass(b: Builder): void {

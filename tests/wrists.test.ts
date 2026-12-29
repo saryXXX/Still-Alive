@@ -22,7 +22,9 @@ function wrists(work: MealPrep, p: number): { fold: number; side: number; far: n
   });
 }
 const dish = (id: 'soup' | 'tin' | 'porridge' | 'water', used: ItemKind[]) => { const make = () => new THREE.Group(); return new MealPrep(make, make, { fare: { id, of: used, state: 'raw' }, used, from: id === 'tin' ? null : 'tap', ml: 800 } as never); };
-const DISHES = () => [dish('soup', ['carrot', 'onion', 'pepper', 'stock']), dish('soup', ['potato', 'peas', 'tomato', 'stock']), dish('tin', ['beans', 'tomatoes']), dish('porridge', ['oats']), dish('water', [])];
+/** The same work at a small stove, and at a fire on the ground. */
+const away = (used: ItemKind[], knob: [number, number, number] | null) => { const make = () => new THREE.Group(); return new MealPrep(make, make, { fare: { id: used.length ? 'soup' : 'water', of: used, state: 'raw' }, used, from: 'bottles', ml: 800, brings: true, on: { rise: knob ? 0.14 : 0.16, knob, low: true } } as never); };
+const DISHES = () => [away([], [0, -0.041, 0.062]), away(['carrot', 'onion', 'potato', 'stock'], [0, -0.041, 0.062]), away([], null), away(['carrot', 'onion', 'potato', 'stock'], null), dish('soup', ['carrot', 'onion', 'pepper', 'stock']), dish('soup', ['potato', 'peas', 'tomato', 'stock']), dish('tin', ['beans', 'tomatoes']), dish('porridge', ['oats']), dish('water', [])];
 
 it('no wrist is bent further than a wrist can, whatever is done in the kitchen', () => {
   for (const work of DISHES()) {

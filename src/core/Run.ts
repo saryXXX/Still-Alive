@@ -16,12 +16,14 @@ import { PlayerController, type MoveInput } from '../player/PlayerController';
 import { SAVE_VERSION, SaveError, readState, type RunState } from '../save/RunState';
 import { APARTMENT_ORIGIN, ARRIVAL, Apartment, START } from '../world/apartment/Apartment';
 import { District } from '../world/district/District';
+import { MEAL_POT, MEAL_ROOM, MEAL_SPOT } from '../world/items/cooking';
+import type { Heat } from './Kitchen';
 import { districtAt } from '../world/district/layout';
 import { SHUT_IN_DOORS } from '../world/district/Stairwell';
-import { stockArms, stockCars, stockCrafts, stockDistrict, stockGear, stockJugs, stockKitchen, stockLuggage, takenByOthers } from '../world/district/loot';
+import { stockArms, stockCamping, stockCars, stockCrafts, stockDistrict, stockGear, stockJugs, stockKitchen, stockLuggage, takenByOthers } from '../world/district/loot';
 import type { Passage, Place } from '../audio/hearing';
 import type { SoundName } from '../audio/synth';
-import { FLAME, ITEMS } from '../balance/items';
+import { DOUSE, FLAME, ITEMS } from '../balance/items';
 import { damageOf, WEAPONS } from '../balance/weapons';
 import { Bed, Curtains, type Hinge, isForced, Openable, Tap, type Interactable, type UseResult } from '../world/apartment/interactables';
 import type { Site } from '../world/apartment/Site';
@@ -32,6 +34,7 @@ import { forecast, pressure } from '../story/forecast';
 import { Story } from '../story/Story';
 import { HOUSE, LIGHTNING, TRAVEL } from '../balance/climate';
 import { AIR, ILLNESS } from '../balance/disease';
+import { CLOUDY, FIRE } from '../balance/cooking';
 import { BENCH_SPOT, WEAR, WORN_OUT } from '../balance/crafting';
 import { Kitchen, type CookEnd } from './Kitchen';
 import { Workshop, type WorkEnd } from './Workshop';
@@ -47,6 +50,8 @@ export type Waking = 'rested' | 'woken' | 'floor';
 
 /** Why a workbench cannot be built here. */
 export type NoSpot = 'notHere' | 'noRoom' | 'inTheWay';
+/** Why a fire cannot be made here. */
+export type NoFire = 'notOutside' | 'weather' | 'noRoom';
 const BENCH_ROOMS: ReadonlySet<Place> = new Set<Place>(['bedroom', 'living', 'kitchen']);
 
 /** One playthrough: its rules and everything that changes while playing. */
@@ -114,7 +119,7 @@ export class Run {
     this.apartment = new Apartment(this.physics, materials, light, this.belongings, (at) => (districtAt(at) ? null : at));
     this.district = new District(this.physics, materials, this.belongings);
     this.district.share(this.thing('front-door') as Hinge);
-    if (!saved) { supply(this.belongings, difficulty.values, seed); stockDistrict(this.belongings, difficulty.values, seed); stockLuggage(this.belongings, difficulty.values, seed); stockGear(this.belongings, difficulty.values, seed); stockArms(this.belongings, difficulty.values, seed); stockCrafts(this.belongings, difficulty.values, seed); stockKitchen(this.belongings, difficulty.values, seed); stockCars(this.belongings, difficulty.values, seed); stockJugs(this.belongings); }
+    if (!saved) { supply(this.belongings, difficulty.values, seed); stockDistrict(this.belongings, difficulty.values, seed); stockLuggage(this.belongings, difficulty.values, seed); stockGear(this.belongings, difficulty.values, seed); stockArms(this.belongings, difficulty.values, seed); stockCrafts(this.belongings, difficulty.values, seed); stockKitchen(this.belongings, difficulty.values, seed); stockCamping(this.belongings, difficulty.values, seed); stockCars(this.belongings, difficulty.values, seed); stockJugs(this.belongings); }
     this.story = new Story(this.clock, this.bus, this.belongings);
     this.call = new Call(this.story, this.bus);
     const pries = () => { const tool = this.belongings.inHand; return !!tool && !!ITEMS[tool.kind].pries && tool.left !== 0; };
@@ -141,6 +146,7 @@ export class Run {
     });
     this.bus.on('clock:hour', () => { this.belongings.spoiling = spoiling(this.indoors); this.belongings.pass(1); takenByOthers(this.belongings, difficulty.values.lootTaken, seed, Math.floor(this.clock.totalMinutes / 60), this.here, this.district.teoOpened); });
     this.bus.on('clock:day', () => { this.today = { kcal: 0, ml: 0 }; });
+    for (const thing of [this.apartment, ...this.district.sites].flatMap(({ things }) => things)) if (thing instanceof Tap) thing.cloudy = () => this.utilities.cloudy;
     this.people = new People(this);
     this.workshop = new Workshop(this);
     this.kitchen = new Kitchen(this);
@@ -161,16 +167,16 @@ export class Run {
 
   /** Everything needed to continue from exactly here. */
   save(look: { yaw: number; pitch: number; crouch: boolean }): RunState {
-    const { health, food, water, rest, warmth, wet, stamina, winded } = this.needs;
+    const { health, food, water, rest, warmth, wet, stamina, winded, upset } = this.needs;
     const { x, y, z } = this.player.position;
     this.moveAir();
     return structuredClone({
       version: SAVE_VERSION, run: this.id, choices: this.difficulty.choices, seed: this.seed,
       minutes: this.clock.totalMinutes, startedAt: this.startedAt, survivor: this.survivor, today: this.today,
-      needs: { health, food, water, rest, warmth, wet, stamina, winded }, sleeping: this.sleeping,
+      needs: { health, food, water, rest, warmth, wet, stamina, winded, upset }, sleeping: this.sleeping,
       player: { at: [x, y, z], yaw: look.yaw, pitch: look.pitch, crouch: look.crouch },
       city: { power: this.utilities.power, water: this.utilities.water, since: this.utilities.since },
-      belongings: this.belongings.save(), things: { ...this.apartment.save(), ...this.district.save() }, stocked: true, luggage: true, gear: true, jugs: true, cars: true, arms: true, crafts: true, kitchen: true, work: this.workshop.save(),
+      belongings: this.belongings.save(), things: { ...this.apartment.save(), ...this.district.save() }, stocked: true, luggage: true, gear: true, jugs: true, cars: true, arms: true, crafts: true, kitchen: true, camping: true, work: this.workshop.save(),
       story: this.story.state, weather: { ...this.noticed }, illness: this.illness.state, air: this.contagion.air, people: this.people.save(),
       bodies: this.bodies.map(({ thing, store, at, turn }) => ({ id: thing.id, rows: store.height, at, turn })),
     } satisfies RunState);
@@ -193,6 +199,7 @@ export class Run {
     if (!saved.crafts) stockCrafts(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
     if (!saved.kitchen) stockKitchen(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
     this.workshop.restore(saved.work);
+    if (!saved.camping) stockCamping(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
     if (!saved.cars) stockCars(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
     Object.assign(this.utilities, saved.city);
     if (!saved.city.power) { this.kitchen.hob.power = false; this.apartment.cutPower(); this.district.cutPower(); }
@@ -237,7 +244,7 @@ export class Run {
     const number = (id: string) => Number(id.split('-')[1]);
     return [...this.apartment.bodies, ...this.district.bodies].sort((a, b) => number(a.thing.id) - number(b.thing.id));
   }
-  private siteAt(at: Vec3): Site { return this.district.siteAt(at) ?? this.apartment; }
+  siteAt(at: Vec3): Site { return this.district.siteAt(at) ?? this.apartment; }
   /** The pile of an item, wherever it lies. Hides one piece while it is in the hand. */
   hold(uid: number): () => void {
     const back = [this.apartment, ...this.district.sites].map((site) => site.items.hold(uid));
@@ -336,8 +343,11 @@ export class Run {
   /** An open flame would not last there: out in the wind, the rain or the snow. */
   blows(at: Vec3): boolean { const { wind, rain, snow } = this.sky; return districtAt(at) === 'street' && (wind > FLAME.wind || rain > FLAME.rain || snow > FLAME.snow); }
 
+  /** A fire of boards would not last there. */
+  douses(at: Vec3): boolean { const { wind, rain, snow } = this.sky; return districtAt(at) === 'street' && (wind > DOUSE.wind || rain > DOUSE.rain || snow > DOUSE.snow); }
+
   /** Lights a candle: what is in the hand or packed away, or one that stands somewhere. */
-  kindle(uid: number): Stack | FlameRefusal { return this.belongings.kindle(uid, !this.blows(this.belongings.loose.get(uid)?.at ?? this.at)); }
+  kindle(uid: number): Stack | FlameRefusal { const loose = this.belongings.loose.get(uid); return this.belongings.kindle(uid, loose && ITEMS[loose.stack.kind].heats ? !this.douses(loose.at) : !this.blows(loose?.at ?? this.at)); }
 
   /** The candle that is looked at, or else the one in the hand. */
   get candle(): Stack | null {
@@ -347,15 +357,57 @@ export class Run {
     return inHand && ITEMS[inHand.kind].burns ? inHand : null;
   }
 
+  /** The small stove or the fire that the player looks at, or whose pot. */
+  get hearth(): Stack | null {
+    const { focus, belongings } = this;
+    if (!(focus instanceof ItemThing)) return null;
+    const own = belongings.find(focus.uid)?.stack, under = focus.storage ? bagOf(focus.storage) : null, stack = own && ITEMS[own.kind].heats ? own : under === null ? null : belongings.find(under)?.stack;
+    return stack && ITEMS[stack.kind].heats ? stack : null;
+  }
+
+  /** Where the work for a meal is done, so that the pot is on this heat: the first side near the player with room for the board and the body. Null when there is none. */
+  mealSpot({ kind, stack, at: [x, y, z] }: Heat): { at: Vec3; turn: number } | null {
+    if (kind === 'stove') return MEAL_SPOT;
+    const { physics, at: [px, py, pz], belongings } = this, [ox, oy, oz] = APARTMENT_ORIGIN, { top, left, right, back, front, eye } = MEAL_ROOM;
+    const others = [...belongings.loose.values()].filter((one) => one.stack !== stack && Math.abs(one.at[1] - y) < 0.3);
+    const from = Math.atan2(px - x, pz - z), spots = Array.from({ length: 24 }, (_, i) => from + (i * Math.PI) / 12).map((turn) => {
+      const c = Math.cos(turn), s = Math.sin(turn), place = (a: number, b: number): [number, number] => [x + a * c + b * s, z - a * s + b * c], [ex, ez] = place(eye[0], eye[1]);
+      return { turn, place, c, s, ex, ez, far: Math.hypot(ex - px, ez - pz) };
+    }).sort((a, b) => a.far - b.far);
+    for (const { turn, place, c, s, ex, ez } of spots) {
+      if (!physics.isOpen([px + ox, py + oy + 1.2, pz + oz], [ex + ox, py + oy + 1.2, ez + oz])) continue;
+      const flat = [[left, back], [right, back], [left, front], [right, front], [(left + right) / 2, (back + front) / 2]].every(([a, b]) => {
+        const [u, v] = place(a!, b!), floor = physics.floorBelow([u + ox, y + oy + 0.25, v + oz], 0.4);
+        return floor !== null && Math.abs(floor - oy - y) < 0.03;
+      });
+      const [u, v] = place((left + right) / 2, (back + front) / 2), [bu, bv] = place(eye[0], eye[1] + 0.12);
+      if (!flat || !physics.isClear([u + ox, y + oy + 0.17, v + oz], [right - left, 0.24, front - back], turn) || !physics.isClear([bu + ox, y + oy + 0.5, bv + oz], [0.4, 0.5, 0.26], turn)) continue;
+      if (others.some(({ at: [a, , b] }) => { const dx = a - x, dz = b - z, across = dx * c - dz * s, along = dx * s + dz * c; return across > -0.12 && across < right + 0.05 && along > back - 0.05 && along < front + 0.05; })) continue;
+      const [rx, rz] = place(-MEAL_POT[0], -MEAL_POT[1]);
+      return { at: [rx, y - top, rz], turn };
+    }
+    return null;
+  }
+
   /** Candles burn down, and go out where they cannot last. */
   private burnCandles(minutes: number, step = 0, running = false): void {
     const { belongings, bus } = this;
     if (!belongings.burning.length) { this.draught = 0; return; }
     const whole = Math.floor(this.waxed += minutes);
     this.waxed -= whole;
-    if (whole && belongings.burnDown(whole).length) bus.emit('flame:out', { why: 'burned' });
+    if (whole) for (const { uid, kind } of belongings.burnDown(whole)) {
+      const { heats } = ITEMS[kind];
+      if (!heats) bus.emit('flame:out', { why: 'burned' }); else bus.emit('heat:out', { kind: heats, why: 'burned', at: belongings.loose.get(uid)!.at });
+    }
     this.draught = running && belongings.inHand?.lit ? this.draught + step : 0;
-    for (const { uid } of belongings.burning) {
+    for (const { uid, kind } of belongings.burning) {
+      const { heats } = ITEMS[kind];
+      if (heats) {
+        // Gas burns in any weather.
+        const { at } = belongings.loose.get(uid)!;
+        if (heats === 'fire' && this.douses(at) && belongings.snuff(uid)) bus.emit('heat:out', { kind: heats, why: 'weather', at });
+        continue;
+      }
       const at = belongings.loose.get(uid)?.at, why = this.blows(at ?? this.at) ? 'weather' : !at && this.draught > FLAME.running ? 'running' : null;
       if (why && belongings.snuff(uid)) bus.emit('flame:out', { why });
     }
@@ -619,6 +671,24 @@ export class Run {
     return { at: at(least), no: first };
   }
 
+  /** Where a fire would be when the player looks there. */
+  aimFire(yaw: number, pitch: number): { at: Vec3; no: NoFire | null } {
+    const [px, py, pz] = this.at, { near, far } = FIRE, away = Math.max(near, Math.min(far, pitch < -0.05 ? this.player.eyeHeight / Math.tan(-pitch) : far));
+    const [ox, oy, oz] = APARTMENT_ORIGIN, x = px - Math.sin(yaw) * away, z = pz - Math.cos(yaw) * away, floor = this.physics.floorBelow([x + ox, py + oy + 0.6, z + oz], 1.2);
+    const at: Vec3 = [x, floor === null ? py : floor - oy, z];
+    return { at, no: this.here !== 'street' ? 'notOutside' : floor === null ? 'noRoom' : this.fireFits(at) };
+  }
+  /** What keeps a fire from burning there, or null. */
+  fireFits(at: Vec3): NoFire | null {
+    const { at: [px, py, pz], belongings } = this, [ox, oy, oz] = APARTMENT_ORIGIN, { wide, near, far } = FIRE, away = Math.hypot(px - at[0], pz - at[2]);
+    if (this.here !== 'street' || districtAt(at) !== 'street') return 'notOutside';
+    if (this.douses(at)) return 'weather';
+    if (away < near - 0.1 || away > far + 0.2 || Math.abs(py - at[1]) > 0.35) return 'noRoom';
+    if (!this.physics.isClear([at[0] + ox, at[1] + oy + 0.35, at[2] + oz], [wide, 0.5, wide], 0) || !this.inTheOpen(at)) return 'noRoom';
+    for (const { at: other } of belongings.loose.values()) if (Math.hypot(other[0] - at[0], other[2] - at[2]) < wide && Math.abs(other[1] - at[1]) < 0.4) return 'noRoom';
+    return null;
+  }
+
   /** Whether the player's own body is in the way of a bench. */
   private standsIn([x, , z]: Vec3, turn: number): boolean {
     const [px, , pz] = this.at, [w, , d] = LOOKS.workbench.size, s = Math.sin(turn), c = Math.cos(turn), dx = px - x, dz = pz - z;
@@ -664,7 +734,7 @@ export class Run {
   }
 
   /** One glass from the tap. */
-  sip(): void { this.swallow({ kind: 'water', drink: true, kcal: 0, ml: 250 }); }
+  sip(): void { this.swallow({ kind: 'water', drink: true, kcal: 0, ml: 250, cloudy: this.utilities.cloudy }); }
 
   /** True when looking at running water with something to fill. */
   get canFill(): boolean { return this.focus instanceof Tap && !this.focus.dry && this.belongings.canRefill; }
@@ -672,7 +742,7 @@ export class Run {
   /** Fills everything carried at the tap in view, or only one thing. Returns millilitres. */
   fill(only?: number): number {
     if (!this.canFill) return 0;
-    const ml = this.belongings.refill(only);
+    const ml = this.belongings.refill(only, Infinity, this.utilities.cloudy);
     if (ml) (this.focus as Tap).run(1 + ml / 2500);
     return ml;
   }
@@ -684,6 +754,7 @@ export class Run {
     this.today.kcal += meal.kcal;
     this.today.ml += meal.ml;
     this.needs.take(meal);
+    if (meal.cloudy && this.illness.roll() < CLOUDY.chance) this.needs.sicken();
     this.bus.emit('player:meal', meal);
   }
 
@@ -713,7 +784,7 @@ export class Run {
         const below = physics.look(start, [0, -1, 0], 3);
         // Things that can be used are not a surface, and a drawer might close again.
         const under = (below?.owner as { thing?: Interactable } | undefined)?.thing;
-        if (!below || (below.owner && !(under instanceof Bed) && !(under instanceof ItemThing && ITEMS[under.kind].stands))) continue;
+        if (!below || (below.owner && !(under instanceof Bed) && !(under instanceof ItemThing && ITEMS[under.kind].stands && !ITEMS[under.kind].heats))) continue;
         const spot: Vec3 = [start[0], start[1] - below.distance, start[2]];
         if (Math.hypot(spot[0] - eye[0], spot[1] - eye[1], spot[2] - eye[2]) > reach) continue;
         const at = inApartment(spot);

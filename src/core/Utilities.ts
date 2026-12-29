@@ -1,3 +1,4 @@
+import { CLOUDY } from '../balance/cooking';
 import { CUT_HOUR } from '../balance/time';
 import type { EventBus } from './EventBus';
 import type { GameClock } from './GameClock';
@@ -12,12 +13,19 @@ export class Utilities {
   /** Clock minutes at which the power stopped. Kept, because an easier difficulty would name another day. */
   since: number | null = null;
 
+  /** Whether the player has been told that the tap runs cloudy. */
+  private told = false;
+
   constructor(private readonly clock: GameClock, private readonly bus: EventBus, private readonly days: { powerOff: number; waterOff: number }) {
     bus.on('clock:hour', () => this.check());
   }
 
+  /** The last days before the water stops. What comes out of the tap is not safe any more. */
+  get cloudy(): boolean { return this.water && this.reached(this.days.waterOff - CLOUDY.days, CUT_HOUR.water); }
+
   private check(): void {
     const { powerOff, waterOff } = this.days;
+    if (this.cloudy && !this.told) { this.told = true; this.bus.emit('water:cloudy', {}); }
     if (this.power && this.reached(powerOff, CUT_HOUR.power)) {
       this.power = false;
       this.since = cutAt(powerOff);

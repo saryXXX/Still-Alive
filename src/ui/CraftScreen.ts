@@ -12,7 +12,7 @@ interface Options {
   /** Begins the chosen work. Time runs faster until it is finished or put aside. */
   onStart: () => void;
   /** The player wants to choose where the new workbench stands. */
-/** Work that is done before the player's eyes. True when it has taken over, and this screen is closed. */
+  /** Work that is done before the player's eyes. True when it has taken over, and this screen is closed. */
   onPerform: (id: RecipeId) => boolean;
   onPlace: (id: RecipeId) => void;
   /** Work that begins at once, because its place has just been chosen. */
@@ -85,7 +85,7 @@ export function craftScreen({ run, icon, onStart, onPlace, onPerform, first, onC
         ...look.parts.map(({ kind: part, need, have }) => line(have >= need, part, capital(en.craft.parts[part] ?? en.items[part].name), en.craft.have(have, need))),
         ...look.tools.map(({ work, kind: tool }) => line(!!tool, tool, tool ? capital(en.items[tool].name) : en.craft.tools[work], tool ? en.craft.tool : en.craft.lacking)),
         look.bench === null ? null : line(look.bench, null, en.craft.bench, look.bench ? en.craft.here : en.craft.benchWhere),
-        look.floor === null ? null : line(look.floor === 'free' || look.floor === 'choose', null, en.craft.floor, en.craft.floors[look.floor])),
+        look.floor === null ? null : line(look.floor === 'free' || look.floor === 'choose', null, 'id' in chosen && chosen.id === 'fire' ? en.craft.ground : en.craft.floor, en.craft.floors[look.floor])),
       el('p', { className: 'craft-time' }, en.craft.time(look.minutes), look.spent ? `, ${en.craft.leftOver(Math.ceil(look.minutes - look.spent))}` : ''));
     act.disabled = !workshop.current && !ready(chosen);
     act.replaceChildren(sign(workshop.current ? 'back' : 'gears'), workshop.current ? en.craft.stop : look.placeable ? en.craft.place : look.spent ? en.craft.goOn : 'repair' in chosen ? en.craft.startRepair : en.craft.start);

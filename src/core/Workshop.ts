@@ -6,7 +6,7 @@ import type { Stack } from '../inventory/Store';
 import type { Workbench } from '../world/apartment/interactables';
 import type { Vec3 } from '../physics/Physics';
 import { LOOKS } from '../world/items/looks';
-import type { NoSpot, Run } from './Run';
+import type { NoFire, NoSpot, Run } from './Run';
 
 /** From how far, in metres, a packed workbench on the floor can be set up. */
 const KIT_REACH = 2.2;
@@ -24,7 +24,7 @@ export interface Outlook {
   /** Null where no bench is needed. */
   bench: boolean | null;
   /** `free` when the chosen place is good, `choose` when none has been chosen, otherwise what is wrong with it. Null when it needs no floor. */
-  floor: 'free' | 'choose' | NoSpot | null;
+  floor: 'free' | 'choose' | NoSpot | NoFire | null;
   /** Everything is there, and only the place is still to be chosen. */
   placeable: boolean;
   minutes: number;
@@ -80,7 +80,9 @@ export class Workshop {
     return null;
   }
 
-  /** Where the player wants the new workbench. */
+  /** The fire that has just been laid, and waits for its match. */
+  laid: number | null = null;
+  /** Where the player wants the new workbench, or the fire. */
   plan: { at: Vec3; turn: number } | null = null;
 
   workOf(job: Job): Work | null {
@@ -103,9 +105,17 @@ export class Workshop {
     const parts = Object.entries(work.parts).map(([kind, need]) => ({ kind: kind as ItemKind, need, have: belongings.amount(kind as ItemKind, near) + Number('id' in job && ((job.id === 'packUp' && this.keepersFree(near)) || (job.id === 'setUp' && this.kitHere !== null))) }));
     const tools = work.tools.map((name) => ({ work: name, kind: (TOOLS[name] as readonly ItemKind[]).find((kind) => all.some((stack) => stack.kind === kind && stack.left !== 0)) ?? null }));
     const bench = work.bench ? this.atBench : null;
-    const floor = !work.floor ? null : !this.run.benchRoom ? 'notHere' : !this.plan ? 'choose' : this.run.benchFits(this.plan.at, this.plan.turn) ?? 'free';
+    const floor = !work.floor ? null : work.floor === 'outside' ? this.ground() : !this.run.benchRoom ? 'notHere' : !this.plan ? 'choose' : this.run.benchFits(this.plan.at, this.plan.turn) ?? 'free';
     const supplied = bench !== false && parts.every(({ need, have }) => have >= need) && tools.every(({ kind }) => kind !== null);
-    return { parts, tools, bench, floor, placeable: supplied && floor !== null && floor !== 'free' && floor !== 'notHere', minutes: work.minutes, spent: this.spent[keyOf(job)] ?? 0, ready: supplied && (floor ?? 'free') === 'free' };
+    return { parts, tools, bench, floor, placeable: supplied && floor !== null && floor !== 'free' && !['notHere', 'notOutside', 'weather'].includes(floor), minutes: work.minutes, spent: this.spent[keyOf(job)] ?? 0, ready: supplied && (floor ?? 'free') === 'free' };
+  }
+
+  /** The ground for a fire. */
+  private ground(): Outlook['floor'] {
+    const { run, plan } = this;
+    if (run.here !== 'street') return 'notOutside';
+    if (run.douses(run.at)) return 'weather';
+    return plan ? run.fireFits(plan.at) ?? 'free' : 'choose';
   }
 
   begin(job: Job): boolean {
@@ -135,6 +145,12 @@ export class Workshop {
   private finish(job: Job, { tools }: Outlook): void {
     const { belongings } = this.run, work = this.workOf(job)!, { near } = this;
     const spot = work.floor ? this.plan : null;
+    if (work.floor === 'outside') {
+      // The match is still in its box: it is struck next.
+      belongings.spend('planks', work.parts.planks!, near);
+      this.laid = belongings.layFire(spot!.at, spot!.turn);
+      return;
+    }
     const bench = 'id' in job ? this.benchFor(job.id) : null, kit = 'id' in job && job.id === 'setUp' && !belongings.amount('benchKit', near) ? this.kitHere : null;
     if (bench?.uid) this.clearTop(bench.uid);
     // Tools first: the parts may be all that is left of a kind.

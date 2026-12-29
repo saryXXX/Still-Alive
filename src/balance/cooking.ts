@@ -35,6 +35,16 @@ export type DishId = keyof typeof DISHES;
 export const DISH_IDS = Object.keys(DISHES) as DishId[];
 export const recipeOf = (id: DishId): Recipe => DISHES[id];
 
+/** How fast each kind of heat cooks, compared with the stove at home: a litre of water boils in 8, 6 and 10 minutes. */
+export const HEAT = { stove: 1, camp: 8 / 6, fire: 0.8 } as const;
+export type HeatKind = keyof typeof HEAT;
+/** Squares on a small stove or a fire: one pot. */
+export const ONE_POT = [3, 2] as const;
+/** A fire: boards to begin with, minutes that one of them burns, how near it may be to the feet and how far, and the free space it needs, in metres. */
+export const FIRE = { boards: 2, perBoard: 20, near: 0.65, far: 1.7, wide: 0.36 } as const;
+/** The tap runs cloudy for so many days before the water stops. Drunk like that it may upset the stomach: how likely, after how many hours, for how long, and how much more water the body then uses. */
+export const CLOUDY = { days: 3, chance: 0.25, after: 3, lasts: 24, thirst: 1.7 } as const;
+
 export const COOKING = {
   /** Metres from the stove at which somebody can cook on it. */
   reach: 2,
