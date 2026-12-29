@@ -1,4 +1,10 @@
 # Changelog
+
+## 0.30.2 (2026-12-29)
+
+- Fixed: the inventory twitched in a window that is not full screen. Two things caused it. A scrollbar and the size of the squares kept changing each other, and the picture of the character was taken on the visible screen, so a pale copy flashed in the bottom left corner.
+- Nothing in the inventory scrolls any more. The squares are made as large as the window allows, and in very small windows everything shrinks together. The pause menu does the same.
+- Descriptions of tools and weapons fit, buttons included.
 ## 0.30.1 (2026-12-29)
 - Fixed: the picture trembled when walking against the bench in the caretaker's room, and in other narrow places between two things. The body was thrown back and up again many times a second.
 - The pause menu fits the window. There is nothing to scroll any more.

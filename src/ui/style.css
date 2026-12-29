@@ -315,6 +315,7 @@ kbd { display: inline-grid; place-items: center; min-width: 1.75em; min-height: 
 /* Out of the way while the player eats, so the hands can be seen. */
 .bag-screen { transition: opacity 180ms cubic-bezier(0.23, 1, 0.32, 1); }
 .bag-screen.aside { opacity: 0; }
+.bag-screen > :is(.bag-head, .bag, .bag-help), .pause-screen > * { zoom: var(--fit, 1); }
 .bag-head { display: flex; gap: 24px; align-items: center; padding: 0 4px; }
 .bag-head .button { margin-left: auto; }
 .bag-head h1 { display: flex; align-items: center; gap: 16px; font-size: clamp(1.75rem, 4.6vh, 2.75rem); text-shadow: 0 2px 8px rgb(6 9 13 / 0.85); }
@@ -327,16 +328,18 @@ kbd { display: inline-grid; place-items: center; min-width: 1.75em; min-height: 
 .bag::before { content: ''; position: absolute; inset: 2px; border: 30px solid transparent; border-image: var(--corners) 30; pointer-events: none; }
 .bag h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-family: var(--display); font-size: 1.25rem; font-weight: 700; line-height: 1.2; color: #f4e6cf; }
 .bag h2 .icon { width: 24px; height: 24px; }
-.bag-panels { display: flex; gap: 26px; justify-content: center; align-items: flex-start; min-width: 0; overflow: auto; scrollbar-width: thin; padding: 2px 3px; }
+.bag-panels { display: flex; gap: 26px; justify-content: safe center; align-items: flex-start; min-width: 0; min-height: 0; overflow: hidden; padding: 2px 3px; }
 .bag-panel { display: grid; gap: 8px; justify-content: start; align-content: start; }
-.bag-panel h2 { min-height: 30px; }
+.bag-panel h2 { min-height: 30px; white-space: nowrap; }
+/* What stands above an open container never makes it wider than its cells. */
+.bag-other h2 { width: 0; min-width: 100%; flex-wrap: wrap; } .bag-other h2 .button { white-space: nowrap; min-height: 32px; padding: 3px 11px; font-size: 0.9375rem; }
 .bag-own { display: flex; gap: 26px; align-items: flex-start; }
 .bag-column { display: grid; gap: 14px; }
 .take-all { min-height: 30px; margin-left: auto; padding: 2px 8px 2px 12px; font-family: var(--text, inherit); font-size: 0.9375rem; }
 .take-all kbd { margin-left: 6px; }
 
 /* The belt: a small inventory of its own for tools, each place with its key. */
-.bag-belt { display: grid; gap: 8px; align-content: start; justify-items: start; padding-right: 22px; border-right: 1px solid rgb(222 180 122 / 0.36); overflow: auto; scrollbar-width: none; }
+.bag-belt { display: grid; gap: 8px; align-content: start; justify-items: start; padding-right: 22px; border-right: 1px solid rgb(222 180 122 / 0.36); min-height: 0; overflow: hidden; }
 .bag-belt h2 { min-height: 30px; }
 .belt-place { display: flex; align-items: center; gap: 8px; }
 .belt-place kbd { min-width: 1.6em; text-align: center; }
@@ -411,13 +414,13 @@ kbd { display: inline-grid; place-items: center; min-width: 1.75em; min-height: 
 .ghost { position: fixed; left: 0; top: 0; z-index: 10; width: calc(var(--w) * var(--cell)); height: calc(var(--h) * var(--cell)); overflow: hidden; opacity: 0.88; pointer-events: none; box-shadow: 0 10px 24px rgb(4 6 9 / 0.55); }
 .ghost.outside { opacity: 0.6; }
 .dragging, .dragging * { cursor: grabbing; }
-.bag-foot { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); gap: 30px; align-items: center; padding-top: 12px; border-top: 1px solid rgb(222 180 122 / 0.36); }
+.bag-foot { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(320px, 1fr); gap: 30px; align-items: center; padding-top: 12px; border-top: 1px solid rgb(222 180 122 / 0.36); }
 .bag-side { display: grid; gap: 10px; }
-.bag-detail { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 18px; align-content: center; min-height: 148px; }
+.bag-detail { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 18px; align-content: center; height: 176px; overflow: hidden; padding: 3px; }
 .bag-detail > h2 { grid-column: 1 / -1; }
 .bag-detail h2 .quality { font-family: var(--text, inherit); font-weight: 400; }
 .bag-picture { width: 104px; height: 104px; object-fit: contain; grid-row: span 2; }
-.bag-detail p { line-height: 1.35; }
+.bag-detail p { line-height: 1.3; } .bag-detail .facts { gap: 0 14px; margin: 1px 0 5px; font-size: 0.9375rem; line-height: 1.32; }
 .quality { font-size: 0.9375rem; }
 .quality.trashy { color: #a7adb3; } .quality.common { color: #8cc98a; } .quality.uncommon { color: #c4a1f2; } .quality.legendary { color: #e9c04f; } .quality.mythical { color: #ff8a78; }
 .facts { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 2px 0 6px; padding: 0; list-style: none; line-height: 1.4; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
@@ -500,20 +503,9 @@ kbd { display: inline-grid; place-items: center; min-width: 1.75em; min-height: 
 /* Narrow windows: messages go above the gauges and the list of keys, and words from the television to the top. */
 @media (max-width: 1100px) { .caption { bottom: auto; top: 96px; width: min(52ch, 88vw); } }
 @media (max-width: 1100px) { .message { bottom: min(270px, 34%); } }
-@media (max-width: 540px) {
-  .bag-panels { flex-wrap: wrap; }
-}
-/* Too narrow for two halves: what is chosen goes below the pockets. */
-@media (max-width: 900px) {
-  .bag-screen { height: auto; min-height: 100vh; grid-template-rows: auto; padding: 10px; overflow: visible; --slot: 52px; }
-  .bag { grid-template: none / minmax(0, 1fr); padding: 16px 12px; } .bag-panels, .bag-own { flex-wrap: wrap; } .bag-panels { overflow: visible; }
-  .bag-belt { display: flex; flex-wrap: wrap; border: 0; padding: 0; } .bag-belt h2 { width: 100%; } .bag-you { border: 0; padding: 0; } .you-figure { height: 380px; }
-  .bag-foot { grid-template-columns: minmax(0, 1fr); grid-row: 2; }
-  .bag-detail { min-height: 0; }
-}
-@media (max-height: 760px) and (min-width: 901px) {
+@media (max-height: 760px) {
   .pause-screen { gap: 10px; padding-block: 20px; } .pause-screen h1 { font-size: 2.5rem; }
-  .bag-screen { gap: 6px; padding-block: 6px; } .bag { padding: 14px 20px; gap: 10px 22px; } .bag-detail { min-height: 122px; } .bag-picture { width: 84px; height: 84px; } .bag-head .button { min-height: 38px; }
+  .bag-screen { gap: 6px; padding-block: 6px; } .bag { padding: 14px 20px; gap: 10px 22px; } .bag-detail { height: 166px; } .bag-detail p, .bag-detail .facts { font-size: 0.9rem; line-height: 1.25; } .bag-detail .button { min-height: 31px; padding-block: 1px; } .bag-picture { width: 84px; height: 84px; } .bag-head .button { min-height: 38px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .button:active, .button:not(:disabled):hover, .level .icon, .level:hover .icon { transform: none; }
@@ -533,7 +525,7 @@ kbd { display: inline-grid; place-items: center; min-width: 1.75em; min-height: 
 .take-both { display: inline-flex; gap: 8px; margin-left: auto; }
 .craft-screen { grid-template-rows: auto minmax(0, 1fr); grid-template-columns: min(1180px, 100%); }
 .bag.craft { grid-template: minmax(0, 1fr) / minmax(260px, 0.85fr) minmax(0, 1.25fr); gap: 30px; }
-.craft-list { display: grid; align-content: start; gap: 4px; min-height: 0; overflow: auto; scrollbar-width: thin; padding: 2px 10px 2px 3px; }
+.craft-list { display: grid; align-content: start; gap: 4px; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-gutter: stable; padding: 2px 10px 2px 3px; }
 .craft-list h2:not(:first-child) { margin-top: 18px; }
 .craft-list h2 { margin-bottom: 6px; }
 .craft-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 52px; padding: 4px 12px 4px 6px; border: 1px solid transparent; border-radius: 6px; background: none; color: #b9b3a8; font: inherit; line-height: 1.25; text-align: left; cursor: pointer; }
@@ -548,7 +540,7 @@ kbd { display: inline-grid; place-items: center; min-width: 1.75em; min-height: 
 @media (hover: hover) and (pointer: fine) { .craft-row:not(:disabled, [aria-pressed='true']):hover { background: rgb(222 180 122 / 0.1); } }
 .craft-none { color: var(--ink-soft); line-height: 1.4; }
 .craft-side { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 18px; min-height: 0; padding-left: 30px; border-left: 1px solid rgb(222 180 122 / 0.36); }
-.craft-detail { overflow: auto; scrollbar-width: thin; }
+.craft-detail { overflow: auto; scrollbar-width: thin; scrollbar-gutter: stable; }
 .craft-detail header { display: flex; gap: 20px; align-items: center; }
 .craft-detail header h2 { font-size: 1.625rem; margin-bottom: 4px; }
 .craft-detail header p { line-height: 1.45; max-width: 46ch; }
@@ -566,5 +558,4 @@ kbd { display: inline-grid; place-items: center; min-width: 1.75em; min-height: 
 .craft-act .button { min-width: 170px; justify-content: center; }
 .craft-clock { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
 .working .craft-clock { color: #ffd08a; }
-@media (max-width: 760px) { .bag.craft { grid-template: none / minmax(0, 1fr); } .craft-side { padding: 0; border: 0; } .craft-list { max-height: 40vh; } }
 .craft-row .long, .craft-parts .long { transform: rotate(45deg) scale(1.3); }

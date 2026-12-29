@@ -1,4 +1,13 @@
 # Testing log
+
+## 0.30.2 (2026-12-29)
+
+- Played in Chrome, at the caretaker's open workbench in full gear, at 45 combinations of window size and screen scaling: the layout never changes from one picture to the next, and there is no scrollbar.
+- 46 pictures of the character were taken, all before the game was drawn and none after it.
+- Descriptions of all 85 things: nothing cut off from 1240 x 700 to 1920 x 940.
+- Dragging, dropping and the right-click menu with a real mouse at 1920 x 940, 1000 x 560 and 800 x 500: exact.
+- Not tried: Firefox, Safari and Brave, and a real PC other than this one.
+- 516 tests, type check and build pass.
 ## 0.30.1 (2026-12-29)
 - Reproduced in the real game: 3 to 5 cm back and up, many times a second, between the caretaker's bench and the carton. Before the fix 43 of 240 ways of walking against things there did this. After it the eyes stand still.
 - 516 automatic tests pass, types and build are clean. New `tremble.test.ts` fails with the old walking code. It walks against everything at that bench and in the flat.

@@ -905,6 +905,8 @@ export class Game {
     }));
   }
 
+  /** Pictures that are taken on the screen of the game, before the next one is drawn over them. */
+  private readonly photos = new Set<() => void>();
   private openBag(): void {
     const { run } = this;
     if (!run || this.forcing) return;
@@ -914,6 +916,7 @@ export class Game {
       onTransfer: () => run.bus.emit('sound', { name: 'transfer', at: null, gain: 0.55 }),
       consume: (uid) => this.eat(uid),
       figure: (turn, width, height) => (this.figure ??= new Figure(this.icons, this.roomLight, run.belongings, (kind) => run.apartment.items.shape(kind))).draw(this.backdrop.scene, turn, width, height),
+      beforePicture: (take) => { this.photos.add(take); return () => { this.photos.delete(take); }; },
       drop: (uid) => { run.drop(uid, this.input.yaw, this.input.pitch); },
       onClose: () => this.closeOverlay(),
       fill: (uid) => { this.closeOverlay(); this.fill(uid); },
@@ -1133,6 +1136,7 @@ export class Game {
   private render(seconds: number): void {
     const { run, backdrop, renderer, eyes } = this;
     if (this.loading) return;
+    if (this.photos.size) { const all = [...this.photos]; this.photos.clear(); for (const take of all) take(); }
     if (this.news) return this.renderNews(seconds);
     if (!run) {
       backdrop.relight(MENU_LIGHT, 0.08 + 0.3 * Math.exp(-this.titleSeconds / 45), 1, 1);
@@ -1245,6 +1249,8 @@ export class Game {
   }
 
   private resize(): void {
+    // Screens full of things are drawn smaller in small windows, instead of scrolling.
+    document.documentElement.style.setProperty('--fit', Math.min(1, innerWidth / 1240, innerHeight / 700).toFixed(3));
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY[this.level].sharpest) * this.resolution.scale);
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.backdrop.resize(innerWidth / innerHeight);

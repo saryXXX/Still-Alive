@@ -21,6 +21,8 @@ interface Options {
   consume: (uid: number) => Promise<MealRefusal | null>;
   /** The player from outside, as large as asked for, turned by so many radians. */
   figure: (turn: number, width: number, height: number) => HTMLCanvasElement | null;
+  /** Runs this once, just before the next picture of the game is drawn. Returns how to call it off. */
+  beforePicture: (run: () => void) => () => void;
   onClose: () => void;
   /** Holds it under the tap in view. */
   fill: (uid: number) => void;
@@ -36,13 +38,15 @@ export interface InventoryView extends Screen { readonly needs: NeedsPanel; disp
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const DRAG_FROM = 5;
+/** Pixels of the smallest cell. */
+const SMALLEST = 14;
 
 /** Beside the figure, from top to bottom. */
 const LEFT: readonly WearSlot[] = ['head', 'eyes', 'face', 'body', 'vest', 'hands'], RIGHT: readonly WearSlot[] = ['back', 'shoulder', 'waist', 'belt', 'legs', 'feet'];
 const SIGNS: Partial<Record<WearSlot, IconName>> = { back: 'packOutline', eyes: 'eye', vest: 'shield' };
 
 /** The belt on the left, bags and an open container in the middle, and the player with everything they wear on the right. Time keeps running. */
-export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume: eat, figure, onClose, fill, kindle, craft, packUp, setUp }: Options): InventoryView {
+export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume: eat, figure, beforePicture, onClose, fill, kindle, craft, packUp, setUp }: Options): InventoryView {
   const { belongings } = run;
   let selected: number | null = null;
   /** A bag that nobody wears, looked into. */
@@ -72,7 +76,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
 
   const say = (text: string) => { message = text; status.textContent = text; };
   const refuse = (reason: Refusal) => say(en.refusals[reason]);
-  const cellOf = (grid: HTMLElement) => grid.clientWidth / Number(grid.dataset.columns);
+  const cellOf = (grid: HTMLElement) => grid.getBoundingClientRect().width / Number(grid.dataset.columns);
   const tileOf = (uid: number | string) => element.querySelector<HTMLElement>(`[data-uid="${uid}"]`);
 
   /** The bags the player has on, and the one that is open. */
@@ -110,36 +114,41 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
 
   /**
    * The cells are as large as the room allows. The bags stand in one, two or three columns, whichever leaves the largest cells:
-   * the backpack first, and the small ones below each other.
+   * the backpack first, and the small ones below each other. Nothing here scrolls: a scrollbar takes room, which changes the cells,
+   * which takes the scrollbar away again, in every picture.
    */
   function fit(): void {
     const { clientWidth: wide, clientHeight: high } = panels, own = panels.querySelector<HTMLElement>('.bag-own');
     if (!wide || !own) return;
     // Six places with their names have to fit beside the figure, above what the clothes are worth.
     const beside = you.querySelector<HTMLElement>('.you-body')?.clientHeight ?? 0;
-    if (getComputedStyle(panels).flexWrap === 'wrap' || !beside) element.style.removeProperty('--slot'); else element.style.setProperty('--slot', `${Math.floor(Math.max(30, Math.min(72, (beside - 10) / LEFT.length - 17)))}px`);
+    if (beside) element.style.setProperty('--slot', `${Math.floor(Math.max(30, Math.min(72, (beside - 10) / LEFT.length - 17)))}px`);
     const HEAD = 38, GAP = 26, sizes = ownBags().map(({ width, height }) => ({ width, height })), other = storage ? belongings.store(storage) : null;
-    const sections = [...own.querySelectorAll<HTMLElement>('.bag-panel')], wish = own.querySelector<HTMLElement>('.bag-wish'), narrow = getComputedStyle(panels).flexWrap === 'wrap';
+    const sections = [...own.querySelectorAll<HTMLElement>('.bag-panel')], wish = own.querySelector<HTMLElement>('.bag-wish');
     let best = { cell: 0, columns: [sizes.map((_, i) => i)] };
     for (let many = 1; many <= Math.min(3, sizes.length); many++) {
       // Cut the row of bags so that the highest column is as low as possible.
       const cuts = many === 1 ? [[]] : many === 2 ? sizes.slice(1).map((_, i) => [i + 1]) : sizes.slice(1).flatMap((_, i) => sizes.slice(i + 2).map((__, k) => [i + 1, i + 2 + k]));
       for (const at of cuts) {
         const columns = [0, ...at].map((from, i) => sizes.map((_, k) => k).slice(from, at[i] ?? sizes.length));
-        const across = columns.reduce((sum, list) => sum + Math.max(...list.map((k) => sizes[k]!.width)), 0) + (other && !narrow ? other.width : 0);
-        const gaps = GAP * (columns.length - 1 + (other && !narrow ? 1 : 0)) + 6;
+        const across = columns.reduce((sum, list) => sum + Math.max(...list.map((k) => sizes[k]!.width)), 0) + (other?.width ?? 0);
+        const gaps = GAP * (columns.length - 1 + (other ? 1 : 0)) + 6;
         const heights = columns.map((list) => (high - list.length * HEAD - (list.length - 1) * 14 - 4) / list.reduce((sum, k) => sum + sizes[k]!.height, 0));
-        if (other) heights.push((high - HEAD - 4 - 12 * (other.height / other.shelfRows - 1)) / Math.min(other.height, 12));
-        const cell = Math.min((wide - gaps) / across, ...(narrow ? [] : heights));
+        if (other) heights.push((high - HEAD - 4 - 12 * (other.height / other.shelfRows - 1)) / other.height);
+        const cell = Math.min((wide - gaps) / across, ...heights);
         if (cell > best.cell + 0.5) best = { cell, columns };
       }
     }
-    element.style.setProperty('--cell', `${Math.floor(Math.max(narrow ? 28 : 26, Math.min(86, best.cell)))}px`);
     // The hint about a backpack stands below the last one.
     const shape = best.columns.map((list) => list.length).join();
-    if (own.dataset.shape === shape) return;
-    own.dataset.shape = shape;
-    own.replaceChildren(...best.columns.map((list, i) => el('div', { className: 'bag-column' }, ...list.map((k) => sections[k]!), i === best.columns.length - 1 ? wish : null)));
+    if (own.dataset.shape !== shape) {
+      own.dataset.shape = shape;
+      own.replaceChildren(...best.columns.map((list, i) => el('div', { className: 'bag-column' }, ...list.map((k) => sections[k]!), i === best.columns.length - 1 ? wish : null)));
+    }
+    // Names and buttons above the bags need room as well. They are measured instead of guessed.
+    let cell = Math.floor(Math.max(SMALLEST, Math.min(86, best.cell)));
+    const size = () => element.style.setProperty('--cell', `${cell}px`), spills = () => panels.scrollWidth > panels.clientWidth || panels.scrollHeight > panels.clientHeight;
+    for (size(); cell > SMALLEST && spills(); size()) cell--;
   }
 
   function takeAllButton(): HTMLElement {
@@ -186,13 +195,18 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
   }
 
   // The figure is drawn again when something changes, when it is turned, and when its place changes its size.
-  let turned = 0.42, queued = 0;
-  function queuePicture(): void { queued ||= requestAnimationFrame(() => { queued = 0; drawPicture(); }); }
+  // It is photographed on the screen of the game, so this has to happen before the game draws over it. Afterwards it would flash up in the corner.
+  let turned = 0.42, queued: (() => void) | null = null, shown = '';
+  function queuePicture(): void { queued ??= beforePicture(() => { queued = null; drawPicture(); }); }
   function drawPicture(): void {
     const place = picture.parentElement, box = place?.getBoundingClientRect();
     if (!box?.width || !element.isConnected) return;
-    const ratio = Math.min(2, devicePixelRatio), high = Math.round(Math.max(120, picture.clientHeight) * ratio), wide = Math.round(picture.clientWidth * ratio), drawn = figure(turned, wide, high);
+    const ratio = Math.min(2, devicePixelRatio), high = Math.round(Math.max(120, picture.clientHeight) * ratio), wide = Math.round(picture.clientWidth * ratio);
+    const same = [turned, wide, high, belongings.inHand?.kind, ...Object.values(belongings.worn).flatMap(({ stacks }) => stacks.map(({ kind }) => kind))].join();
+    if (same === shown) return;
+    const drawn = figure(turned, wide, high);
     if (!drawn) return;
+    shown = same;
     Object.assign(picture, { width: drawn.width, height: drawn.height });
     picture.getContext('2d')!.drawImage(drawn, 0, 0);
   }
@@ -653,6 +667,6 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
   const unlisten = belongings.listen(() => { if (!drag) { closeMenu(); draw(); status.textContent = message; } });
   return {
     element, needs, focus: panels.querySelector<HTMLElement>('.tile') ?? close, onEscape: () => { if (!menu) return onClose(); closeMenu(); if (selected !== null) tileOf(selected)?.focus({ preventScroll: true }); },
-    dispose() { clearTimeout(hover); cancelAnimationFrame(queued); resized.disconnect(); closeMenu(); stopDrag(); removeEventListener('keydown', key); unlisten(); },
+    dispose() { clearTimeout(hover); queued?.(); resized.disconnect(); closeMenu(); stopDrag(); removeEventListener('keydown', key); unlisten(); },
   };
 }
