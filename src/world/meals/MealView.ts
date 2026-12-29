@@ -19,6 +19,7 @@ import { PRY, pryAt, type Pry } from './pry';
 import { joltAt, strikeAt } from './strike';
 import type { Shapes } from './shapes';
 import { THUMB, mix, type Pose } from './skeleton';
+import { Fingers, type Play } from './Fingers';
 
 /** Drawn after the room, so hands never sink into a wall or a worktop. */
 const LAYER = LAYERS.hands;
@@ -34,7 +35,7 @@ const REACH = 0.78;
 
 type Key = readonly [seconds: number, at: Vec3, turn: Vec3];
 interface Prop { object: THREE.Object3D; from?: number; until?: number; level?: (seconds: number) => number; }
-interface Arm { left?: boolean; /** Where the forearm comes from, if not from beside the body. */ elbow?: Vec3; hold: Pose; /** How the hand changes on the way. Before the first and after the last moment it stays. */ holds?: readonly (readonly [seconds: number, hold: Pose])[]; keys: Key[]; props: Prop[]; }
+interface Arm { left?: boolean; /** What the fingers do besides holding. */ play?: Play; /** A grip that goes on changing by itself. */ live?: (time: number) => Pose; /** Where the forearm comes from, if not from beside the body. */ elbow?: Vec3; hold: Pose; /** How the hand changes on the way. Before the first and after the last moment it stays. */ holds?: readonly (readonly [seconds: number, hold: Pose])[]; keys: Key[]; props: Prop[]; }
 interface Act {
   seconds: number;
   arms: Arm[];
@@ -58,11 +59,14 @@ function bring(local: Vec3, turn: Vec3, target: Vec3): Vec3 {
   const p = new THREE.Vector3(...local).applyQuaternion(euler(turn));
   return [target[0] - p.x, target[1] - p.y, target[2] - p.z];
 }
+const HOLDING: Play = {};
 const smooth = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 
 const SPOON_LENGTH = 0.118;
 /** The same hand before it closes. */
 const ready = (pose: Pose): Pose => ({ ...pose, bend: pose.bend.map((v, i) => (i < THUMB ? (i % 4 ? v * 0.42 : v) : v * 0.5)) });
+/** The same hand with its fingers more open: by about 25 degrees at every joint for 1. */
+const eased = (pose: Pose, much: number): Pose => (much <= 0 ? pose : { ...pose, bend: pose.bend.map((v, i) => (i < THUMB ? (i % 4 ? v - Math.min(v * 0.55, 0.45) * much : v) : i > THUMB + 2 ? v * (1 - 0.6 * much) : i === THUMB ? v * (1 - 0.3 * much) : v)) });
 /** Food that is held and tipped into the mouth: height of the hand, thickness there, and how far the hand is from the middle. */
 const TIPPED: Partial<Record<ItemKind, { like: 'round' | 'square'; hand: number; radius: number; aside: number; top?: Vec3 }>> = {
   water: { like: 'round', hand: 0.095, radius: 0.037, aside: 0 },
@@ -83,12 +87,17 @@ const GLANCE: readonly [Vec3, Vec3] = [[0.012, -0.045, -0.27], [-0.2, -0.06, 0]]
 /** Hands that swing while walking and while running. */
 let loose: Pose | null = null, closed: Pose | null = null;
 const LOOSE = (): Pose => (loose ??= mix(grasp('round', 0.041), grasp('fist'), 0.45)), FIST = (): Pose => (closed ??= grasp('fist'));
+/** Fingers bent over an edge. */
+let hooked: Pose | null = null;
+const HOOKED = (): Pose => (hooked ??= mix(grasp('reach'), grasp('hook'), 0.42));
 const VIEW = Math.tan((35 * Math.PI) / 180);
 const EAR: readonly [Vec3, Vec3] = [[0.112, -0.07, -0.068], [-0.1, -1.5, 0.1]];
+/** While it is read, the thumb comes over the screen now and then, and goes back beside it. */
+const scrolling = (time: number): Pose => { const t = (time % 2.6) / 2.6; return grasp('phone', t < 0.4 ? 0.62 * Math.sin((Math.PI * t) / 0.4) ** 2 : 0); };
 /** Upright and close enough to read. It overshoots a little and settles, as a hand does. */
 const look = ([x, y, z]: Vec3): Act => ({
   seconds: 1.15, hold: 0.62, nods: [],
-  arms: [{ hold: grasp('phone'), props: [], elbow: [0.33, -0.37, -0.15], keys: [[0, ...POCKET], [0.44, [x + 0.002, y + 0.004, z + 0.004], [0.05, 0.03, 0.02]], [0.6, [x, y, z], [0, 0, 0]], [0.64, [x, y, z], [0, 0, 0]], [1.15, ...POCKET]] }],
+  arms: [{ hold: grasp('phone'), live: scrolling, props: [], elbow: [0.33, -0.37, -0.15], keys: [[0, ...POCKET], [0.44, [x + 0.002, y + 0.004, z + 0.004], [0.05, 0.03, 0.02]], [0.6, [x, y, z], [0, 0, 0]], [0.64, [x, y, z], [0, 0, 0]], [1.15, ...POCKET]] }],
 });
 /** Out of the pocket, a glance at the name, a tap, to the ear. Afterwards a glance again, and back. */
 const ANSWER: Act = {
@@ -96,7 +105,7 @@ const ANSWER: Act = {
   arms: [{ hold: grasp('phone'), holds: [[0.85, grasp('phone')], [1.12, grasp('phone', 0.75)], [1.2, grasp('phone', 1)], [1.3, grasp('phone', 0.75)], [1.6, grasp('phone')]], props: [], keys: [[0, ...POCKET], [0.6, ...GLANCE], [1.12, ...GLANCE], [1.2, [0.012, -0.047, -0.276], [-0.23, -0.06, 0]], [1.32, ...GLANCE], [1.95, ...EAR], [2, ...EAR], [2.55, ...GLANCE], [3.15, ...GLANCE], [3.7, ...POCKET]] }],
 };
 
-interface Rigged { arm: Arm; group: THREE.Group; hand: Hand; }
+interface Rigged { arm: Arm; group: THREE.Group; hand: Hand; fingers: Fingers; /** When it was bent last. */ seen: number; }
 /** Moment at which a reaching hand arrives. */
 export const TOUCHED = 0.17;
 /** How each tool lies in the hand: thickness of its handle, the middle of the grip on it, and where the hand holds it. */
@@ -258,19 +267,37 @@ export class MealView {
       // Closed hands show more of the arm, which must not end in view.
       const far = REACH - 0.2 * grip;
       if (to.length() > far) to.setLength(far);
-      const flat = turn.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.14, side * 0.2, side * -0.06)));
+      const held = this.holding(hands[left ? 0 : 1], left, to, turn), flat = held.turn;
       if (nailing) flat.copy(turn).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.75 - 0.78 * blow, 0.1, 0.08)));
-      else if (grip > 0) {
-        // Closed around something, thumbs towards each other, with the forearm coming from its own side of the body.
-        const along = new THREE.Vector3(-side, 0.35, 0).normalize().applyQuaternion(turn), back = new THREE.Vector3(side * ELBOW[0], ELBOW[1], ELBOW[2]).sub(to);
-        back.addScaledVector(along, -back.dot(along)).normalize();
-        flat.slerp(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(along.clone().cross(back), along, back)), grip);
-      }
       group.position.set(side * 0.26, -0.56, -0.22).lerp(to, on);
       group.quaternion.setFromEuler(new THREE.Euler(-0.6, side * 0.1, 0)).slerp(flat, on);
-      worker.arm.hold = nailing ? grasp('haft', 0.0165) : mix(grasp('reach'), grasp('haft', 0.0135), grip);
+      worker.arm.hold = nailing ? grasp('haft', 0.0165) : mix(eased(held.hold, 0.7), held.hold, on);
+      worker.arm.play = nailing ? { slack: 0.8 * (1 - blow) } : held.play;
       this.bend(worker);
     }
+  }
+
+  /** How one hand is turned and closed for its work. */
+  private holding(hand: HandAt, left: boolean, to: THREE.Vector3, turn: THREE.Quaternion): { turn: THREE.Quaternion; hold: Pose; play: Play } {
+    if (hand.mix) {
+      const [from, until, share] = hand.mix, a = this.holding(from, left, to, turn), b = this.holding(until, left, to, turn);
+      // It lets go before it takes hold of the next thing.
+      return { turn: a.turn.slerp(b.turn, share), hold: eased(mix(a.hold, b.hold, share), Math.sin(Math.PI * share)), play: { loose: (a.play.loose ?? 0) * (1 - share) + (b.play.loose ?? 0) * share } };
+    }
+    const { grip, hold } = hand, side = left ? -1 : 1, flat = turn.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.14, side * 0.2, side * -0.06)));
+    /** Closed around something long, with the forearm coming from its own side of the body. */
+    const around = (long: THREE.Vector3): THREE.Quaternion => {
+      const along = long.clone().normalize().applyQuaternion(turn), back = new THREE.Vector3(side * ELBOW[0], ELBOW[1], ELBOW[2]).sub(to);
+      back.addScaledVector(along, -back.dot(along)).normalize();
+      return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(along.clone().cross(back), along, back));
+    };
+    if (hold) {
+      const { as, size, along, turn: exact } = hold;
+      return { turn: exact ? turn.clone().multiply(exact) : along ? around(along) : flat, hold: grasp(as, size), play: hold };
+    }
+    // Thumbs towards each other.
+    if (grip > 0) flat.slerp(around(new THREE.Vector3(-side, 0.35, 0)), grip);
+    return { turn: flat, hold: mix(grasp('reach'), grasp('haft', 0.0135), grip), play: { loose: Math.max(0, 1 - 1.6 * grip) } };
   }
 
   /** What should be in the hand. It is raised and lowered by itself, and stays down while the hands eat or hold the phone. */
@@ -481,8 +508,16 @@ export class MealView {
     const after: Vec3 = how === 'press' ? [0.032, -0.03, z + 0.05] : [0.06, -0.06, z + 0.1];
     const closed = how === 'press' ? grasp('point') : how === 'hold' ? grasp('hook') : grasp('round', 0.036), open = how === 'press' ? closed : how === 'hold' ? grasp('reach') : ready(closed);
     // The fingers close as they arrive, and open again on the way back unless something is in them.
-    const arm: Arm = { left, hold: open, holds: [[TOUCHED - 0.05, open], [TOUCHED + 0.05, closed], [TOUCHED + 0.17, closed], [0.55, how === 'pick' ? closed : open]], props: [], keys: ([[0, ...DOWN], [TOUCHED, at, turn], [TOUCHED + 0.05, [at[0], at[1], at[2] - 0.012], turn], [TOUCHED + 0.17, after, turn], [0.62, ...DOWN]] as Key[]).map(([when, place, way]): Key => [when, mirror(place), turned(way)]) };
-    this.start({ seconds: 0.62, nods: [], arms: [arm], brief: true }, () => {
+    // A handle is pressed down and drawn along, what is picked up is lifted out, and a switch gives way under the finger.
+    const [x, y] = at, [rx, ry, rz] = turn, end = how === 'press' ? 0.66 : 0.92;
+    const path: Key[] = how === 'hold' ? [[0.23, [x, y, z - 0.012], turn], [0.37, [x + 0.004, y - 0.03, z - 0.006], [rx + 0.12, ry + 0.05, rz - 0.55]], [0.56, after, [rx + 0.05, ry + 0.1, rz - 0.4]]]
+      : how === 'pick' ? [[0.24, [x, y - 0.008, z - 0.01], [rx - 0.06, ry, rz]], [0.36, [x, y + 0.02, z + 0.02], [rx + 0.12, ry + 0.1, rz + 0.06]], [0.58, after, [rx + 0.25, ry + 0.25, rz + 0.12]]]
+        : [[0.21, [x, y, z - 0.014], [rx - 0.06, ry, rz]], [0.33, after, turn]];
+    const arm: Arm = {
+      left, hold: open, holds: [[TOUCHED - 0.06, open], [TOUCHED + 0.09, closed], [how === 'hold' ? 0.52 : 0.4, closed], [end - 0.12, how === 'pick' ? closed : open]], props: [], play: how === 'pick' ? HOLDING : { loose: 0.3 },
+      keys: ([[0, ...DOWN], [TOUCHED, at, turn], ...path, [end, ...DOWN]] as Key[]).map(([when, place, way]): Key => [when, mirror(place), turned(way)]),
+    };
+    this.start({ seconds: end, nods: [], arms: [arm], brief: true }, () => {
       const kind = touched();
       const carrier = this.arms[0];
       if (!kind || !carrier || carrier.arm !== arm) return;
@@ -662,10 +697,12 @@ export class MealView {
       const side = runner.arm.left ? -1 : 1, way = Math.sin(steps * Math.PI) * side;
       // Walking, a loose hand comes up into view with every other step. Running, bent arms pump, and the hands close.
       const walk = stroll * (1 - amount), front = Math.max(0, way), late = Math.sin(steps * Math.PI - 0.5) * side;
-      const swing = walk * 0.13 * (way * 0.5 + 0.5) ** 1.5 + amount * (0.06 * way + 0.02 * front);
-      runner.group.position.set(side * (0.215 + 0.035 * walk - 0.035 * way * amount - 0.02 * way * walk), -0.44 + 0.19 * amount + 0.03 * walk + swing, -0.31 - 0.1 * way * amount - (0.06 + 0.07 * way) * walk);
+      const swing = walk * 0.165 * (way * 0.5 + 0.5) ** 1.5 + amount * (0.06 * way + 0.02 * front);
+      runner.group.position.set(side * (0.215 + 0.035 * walk - 0.035 * way * amount - 0.02 * way * walk), -0.44 + 0.225 * amount + 0.075 * walk + swing, -0.31 - (0.05 + 0.1 * way) * amount - (0.12 + 0.07 * way) * walk);
       runner.group.rotation.set(0.25 + 0.4 * way * amount - 0.35 * walk + 0.3 * late * walk, side * (0.3 - 0.12 * walk), side * (-0.12 - 0.1 * late * (walk + amount * 0.6)));
-      runner.arm.hold = mix(LOOSE(), FIST(), smooth(Math.min(1, amount * 1.6)));
+      // The hand opens on its way forward and closes on its way back.
+      runner.arm.hold = mix(LOOSE(), FIST(), Math.max(0, Math.min(1, smooth(Math.min(1, amount * 1.6)) * 0.86 + 0.3 * (0.5 - 0.5 * late) * (0.4 + walk))));
+      runner.arm.play = { loose: 1 - 0.55 * Math.min(1, amount) };
       this.bend(runner);
     }
     if (this.ledge.visible && this.edge) for (const puller of this.pullers) {
@@ -678,6 +715,8 @@ export class MealView {
       to.y -= 0.012 * press;
       puller.group.position.set(side * 0.24, -0.5, -0.24).lerp(to, on);
       puller.group.quaternion.setFromEuler(new THREE.Euler(-0.6, side * 0.1, 0)).slerp(turn.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1 + 0.22 * press, side * 0.16, side * -0.06))), on);
+      puller.arm.hold = mix(grasp('reach'), HOOKED(), on * (0.35 + 0.65 * press));
+      puller.arm.play = { loose: 0.5 * (1 - on) };
       this.bend(puller);
     }
     if (this.bench.visible && this.task) this.poseWork(this.task);
@@ -687,6 +726,8 @@ export class MealView {
       const push = Math.sin(Math.PI * Math.min(1, this.heaving / HEAVE)), breath = this.calm() ? 0 : Math.sin(this.alive * 1.3) * 0.0025;
       rigged.group.position.set(at[0] + sway + 0.02 * down - 0.1 * push, at[1] - 0.34 * down + Math.abs(sway) * 0.7 + breath + 0.05 * push, at[2] + 0.06 * down - 0.1 * push);
       rigged.group.rotation.set(turn[0] + 0.5 * down - 0.75 * push, turn[1] + 0.25 * push, turn[2] + sway * 2);
+      // The grip gives on the way back and is firm when it lands.
+      rigged.arm.play = this.striking ? { slack: Math.max(0, Math.sin(Math.PI * Math.min(1, this.striking.time / SWINGS[this.striking.kind].hit))) } : HOLDING;
       if (this.striking && !this.calm()) {
         const [x, y, z, rx, ry, rz] = strikeAt(this.striking.kind, this.striking.time, this.striking.way, this.striking.solid), { position, rotation } = rigged.group;
         position.x += x; position.y += y; position.z += z; rotation.x += rx; rotation.y += ry; rotation.z += rz;
@@ -743,20 +784,24 @@ export class MealView {
       back.addScaledVector(along, -back.dot(along)).normalize();
       group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along.clone().cross(back), along, back));
     }
-    for (const pryer of this.pryers) this.bend(pryer);
+    for (const pryer of this.pryers) { pryer.arm.play = { slack: 0.5 * (1 - Math.min(1, effort)) }; this.bend(pryer); }
   }
 
   /** The forearm always comes from the elbow beside the body, and the fingers are where they are at this moment. */
-  private bend({ arm, group, hand }: Rigged): void {
+  private bend(rigged: Rigged): void {
+    const { arm, group, hand, fingers } = rigged;
     const [x, y, z] = arm.elbow ?? ELBOW, side = arm.left ? -1 : 1;
     const elbow = new THREE.Vector3(x * side, y, z).sub(group.position).applyQuaternion(group.quaternion.clone().invert());
     elbow.x *= side;
     const holds = arm.holds ?? [[0, arm.hold] as const], next = holds.findIndex(([at]) => at > this.time);
     const [from, a] = holds[next < 0 ? holds.length - 1 : Math.max(0, next - 1)]!, [until, b] = holds[next < 0 ? holds.length - 1 : next]!;
-    const pose = mix(a, b, until > from ? smooth((this.time - from) / (until - from)) : 1);
-    // Living hands are never quite still.
-    const restless = this.calm() ? 0 : 0.007;
-    hand.pose({ ...pose, bend: pose.bend.map((v, i) => v + restless * Math.sin(this.alive * (0.9 + (i % 5) * 0.17) + i * 1.9)) }, elbow);
+    const pose = arm.live && !this.calm() ? arm.live(this.alive) : mix(a, b, until > from ? smooth((this.time - from) / (until - from)) : 1);
+    // Living hands are never still: the fingers follow the grip in their own time.
+    if (this.calm()) return hand.pose(pose, elbow);
+    if (rigged.seen < 0) fingers.reset();
+    const seconds = Math.max(0, this.alive - Math.max(0, rigged.seen));
+    rigged.seen = this.alive;
+    hand.pose(fingers.step(pose, seconds, group.position, group.quaternion, !!arm.left, arm.play ?? HOLDING, this.hand.skeleton.data.rest[0]!), elbow);
   }
 
   private build(arm: Arm, into: THREE.Group): Rigged {
@@ -764,7 +809,7 @@ export class MealView {
     hand.sleeve.add(new THREE.Mesh(this.shapes.get('sleeve')!.geometry, this.materials.sleeve ?? this.materials.food));
     group.add(hand.object, ...arm.props.map(({ object }) => object));
     into.add(group);
-    return { arm, group, hand };
+    return { arm, group, hand, fingers: new Fingers(arm.left ? 2 : 1), seen: -1 };
   }
 
   // ---------------------------------------------------------------- choreography

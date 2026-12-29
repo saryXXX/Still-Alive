@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { ItemKind } from '../../balance/items';
 import type { Vec3 } from '../../physics/Physics';
 import type { Builder } from '../apartment/Builder';
-import { between, flat, grip, part, staged, type Folding, type HandAt, type Hands, type Heard, type Stance } from './folding';
+import { between, flat, part, pinching, staged, type Folding, type HandAt, type Hands, type Heard, type Hold, type Stance } from './folding';
 import { LOOKS } from './looks';
 import { PIECE, POT, cooked, levelOf, liquid, surface, type Fare } from './pot';
 
@@ -34,6 +34,12 @@ const STANDS: Vec3 = [0.075, TOP, -0.07];
 const v3 = (at: Vec3) => new THREE.Vector3(...at);
 const mix = (a: Vec3, b: Vec3, k: number) => v3(a).lerp(v3(b), k);
 const no = { touch: false } as const;
+const UP = new THREE.Vector3(0, 1, 0), RIGHT = new THREE.Vector3(1, 0, 0), AHEAD = new THREE.Vector3(0, 0, -1);
+const held = (at: THREE.Vector3, hold: Hold): HandAt => ({ at, grip: 1, hold });
+/** Thumb on top of a handle of the pot, fingers below it. */
+/** Fingertips on what is cut, pointing away from the body and towards the knife. */
+const CLAW = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, -0.75, 0.05));
+const HANDLE = pinching(true, RIGHT, UP);
 
 /** The knife points to the left, with its edge down and the hand around its handle at the middle. */
 function knife(b: Builder): void {
@@ -202,42 +208,56 @@ export class MealPrep implements Folding {
   private pinch(t: number): THREE.Vector3 { return mix([STANDS[0], TOP + 0.02, STANDS[2]], [ON[0] + 0.03, 1.09, ON[2] + 0.02], part(t, 0, 0.32)); }
 
   hands(p: number): Hands {
-    const pot = (): HandAt => grip(ON[0] - 0.115, ON[1] + 0.095, ON[2] + 0.02);
+    const pot = (): HandAt => held(new THREE.Vector3(ON[0] - 0.12, ON[1] + 0.09, ON[2]), { as: 'pinch', size: 0.01, turn: HANDLE });
+    const tool = (at: THREE.Vector3): HandAt => { const { z } = this.blade.rotation; return held(at, { as: 'haft', size: 0.0095, along: new THREE.Vector3(-Math.cos(z), -Math.sin(z), 0) }); };
     return staged(this.steps.map((step) => [step.from, (): Hands => {
       const { task, what } = step, t = this.at(step, p);
       switch (task) {
         case 'cut': {
-          const { z, high } = this.edge(step, t), at = this.grasped(step, t, z, high), long = LOOKS[what!].size[0], height = Math.min(0.07, this.heightOf(what!));
+          const { z, high, cuts } = this.edge(step, t), at = this.grasped(step, t, z, high), long = LOOKS[what!].size[0], height = Math.min(0.07, this.heightOf(what!));
           // The fingers hold what is left of it, behind the knife.
-          return [{ at: new THREE.Vector3(BOARD[0] + 0.02, TOP + 0.02 + height, BOARD[2] + Math.max(-long / 2, z - 0.06)), grip: 0.35 }, { at, grip: 1 }];
+          return [{ at: new THREE.Vector3(BOARD[0] + 0.02, TOP + 0.02 + height, BOARD[2] + Math.max(-long / 2, z - 0.06)), grip: 0.35, hold: { as: 'hook', turn: CLAW, loose: 0.25, walk: cuts + part(high, 0.3, 1) * 0.9 } }, tool(at)];
         }
         case 'tip': {
-          const on = (x: number, z: number): HandAt => ({ at: new THREE.Vector3(x, 0.01, z).applyEuler(this.board.rotation).add(this.board.position), grip: 0.85 });
-          return [on(-0.02, 0.1), on(0.14, 0.04)];
+          // Thumbs on top, fingers below, at the near edge and at the right one.
+          const on = (at: Vec3, left: boolean, into: THREE.Vector3): HandAt => held(v3(at).applyEuler(this.board.rotation).add(this.board.position), { as: 'pinch', size: 0.014, turn: new THREE.Quaternion().setFromEuler(this.board.rotation).multiply(pinching(left, into, UP)) });
+          return [on([-0.07, 0.007, 0.088], true, AHEAD), on([0.138, 0.007, 0.03], false, RIGHT.clone().negate())];
         }
         case 'tin': {
           const height = this.heightOf(what!);
           // The left hand lets go of it when the right one takes it to the pot.
           const over = part(t, 0.4, 0.58), swap = part(t, 0.34, 0.44), a = Math.min(t, 0.42) * 15, home = this.homeOf(step);
-          return [between(grip(home[0] - 0.03, home[1] + height * 0.55, home[2]), pot(), over), between(grip(home[0] + 0.13 + 0.012 * Math.cos(a), TOP + height + 0.016, home[2] + 0.025 * Math.sin(a)), this.around(step, 0.5), swap)];
+          return [between(held(new THREE.Vector3(home[0], home[1] + height * 0.5, home[2]), { as: 'round', size: this.radius(what!), along: UP }), pot(), over), between(tool(new THREE.Vector3(home[0] + 0.13 + 0.012 * Math.cos(a), TOP + height + 0.016, home[2] + 0.025 * Math.sin(a))), this.around(step, 0.5), swap)];
         }
         case 'shake': case 'pour': return [pot(), this.around(step, 0.55)];
-        case 'crumble': { const at = this.pinch(t), rub = 0.008 * Math.sin(t * 40) * part(t, 0.3, 0.4); return [pot(), { at: new THREE.Vector3(at.x + rub, at.y + 0.015, at.z), grip: 0.7 }]; }
-        case 'knob': { const near = part(t, 0, 0.5); return [between(grip(ON[0] - 0.1, 0.98, 0.05), grip(...KNOB), near), flat(-0.08, TOP + 0.02, 0)]; }
+        case 'crumble': {
+          // Rubbed to powder between the thumb and two fingers.
+          const at = this.pinch(t), busy = part(t, 0.3, 0.4) - part(t, 0.85, 0.95);
+          return [pot(), held(at, { as: 'pinch', size: 0.014, turn: pinching(false, new THREE.Vector3(-0.35, -0.94, 0), new THREE.Vector3(0, 0, 1)), ...(busy > 0 && { rub: t * 30 }) })];
+        }
+        case 'knob': {
+          // Two fingers and the thumb take the knob and turn it.
+          const near = part(t, 0, 0.45), turned = new THREE.Vector3(0, 0, 1), twist = -0.5 + 1.25 * part(t, 0.48, 0.78);
+          return [between(pot(), held(v3(KNOB), { as: 'pinch', size: 0.02, turn: pinching(true, AHEAD, RIGHT.clone().applyAxisAngle(turned, -twist)) }), near), { ...flat(-0.08, TOP + 0.02, 0), hold: { as: 'reach', loose: 1 } }];
+        }
       }
     }] as const), p, false, Math.min(0.045, 0.35 / this.seconds));
   }
   /** Where something stands before it goes to the pot. */
   private homeOf({ task, turn }: Step): Vec3 { return task === 'tin' ? [0.24, TOP, -0.06 - 0.09 * (turn % 2)] : STANDS; }
+  private radius(kind: ItemKind): number { const [x, , z] = LOOKS[kind].size; return Math.min(x, z) / 2; }
   /** A hand around something that is tipped. */
   private around(step: Step, share: number): HandAt {
-    const { position: at, rotation: { z } } = this.goods.get(step)!, up = this.heightOf(step.what!) * share;
-    return grip(at.x - up * Math.sin(z) + 0.02, at.y + up * Math.cos(z), at.z + 0.01);
+    const { position: at, rotation: { z } } = this.goods.get(step)!, kind = step.what!, up = this.heightOf(kind) * share, thick = this.radius(kind), along = new THREE.Vector3(-Math.sin(z), Math.cos(z), 0);
+    const boxy = kind === 'milk' || kind === 'peas' || kind === 'oats', size = boxy ? Math.max(0.024, Math.min(0.037, thick)) : Math.max(0.026, Math.min(0.046, thick));
+    // Packets are held by their right side, everything round in the middle.
+    const aside = boxy ? LOOKS[kind].size[0] / 2 - size : thick - size;
+    return held(at.clone().addScaledVector(along, up).addScaledVector(new THREE.Vector3(Math.cos(z), Math.sin(z), 0), aside), { as: boxy ? 'square' : 'round', size, along });
   }
 
   stance(p: number): Stance {
     const view = ({ task }: Step, t: number): Stance => {
-      const board: Stance = { eye: [0.24, 1.4, 0.26], look: [0.28, 0.93, -0.09] }, pot: Stance = { eye: [-0.25, 1.42, 0.27], look: [-0.33, 0.98, -0.11] };
+      const board: Stance = { eye: [0.26, 1.29, 0.2], look: [0.3, 0.93, -0.1] }, pot: Stance = { eye: [-0.25, 1.42, 0.27], look: [-0.33, 0.98, -0.11] };
       const toPot = task === 'cut' ? 0 : task === 'tip' ? part(t, 0, 0.36) - 0.45 * part(t, 0.74, 1) : task === 'tin' ? part(t, 0.4, 0.56) : 1, knob = task === 'knob' ? part(t, 0, 0.45) : 0;
       const at = (a: Vec3, b: Vec3, k: number): Vec3 => mix(a, b, k).toArray();
       return { eye: at(at(board.eye, pot.eye, toPot), [-0.3, 1.32, 0.32], knob), look: at(at(board.look, pot.look, toPot), [-0.4, 0.86, 0], knob) };

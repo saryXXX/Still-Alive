@@ -1,5 +1,13 @@
 # Testing log
 
+## 0.33.0 (2026-12-29)
+
+- Reported: the hands looked like two blobs and the fingers never moved. True: each hand was one fixed grip that was carried around, and only a cut-off piece of it was seen while walking.
+- Filmed in Chrome: soup, a tin, eating, drinking, spoon, door, picking up, phone, walking, running, hammer, knife, a blow, building a workbench, climbing, crowbar.
+- New tests: every finger moves while something is held and never bends into it, a hand closes finger by finger, an empty hand trails behind, no jumps from 15 to 144 pictures a second.
+- 543 tests, type check and build pass.
+- Not tried: Firefox, Safari and Brave.
+
 ## 0.32.1 (2026-12-29)
 
 - Reported: the game seemed to ask for more ingredients although there were enough. Cooking itself was right: 184 of 184 random orders that were ready were cooked. The wording was misleading.

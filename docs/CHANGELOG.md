@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.33.0 (2026-12-29)
+
+- Living hands. Every finger and thumb now moves by itself in everything the character does. A hand closes one finger after the other, trails behind when it moves, and shifts its grip on what it holds.
+- Each kitchen task has its own grip: fingertips that creep back before the knife, a thumb and fingers on the pot handle, the board, the knob and the stock cube, a whole hand around tins and bottles.
+- Doors: the hand takes the handle, presses it down and draws it along. What is picked up is grasped and lifted out.
+- Walking and running: the whole hands come into view, open in front and close on the way back, and give at the wrist.
+- The grip on a hammer, a weapon and the crowbar is slack before the effort and firm on the blow. The thumb moves over the phone while it is read. Fingers bend over the edge when climbing.
+- With reduced motion the hands stay calm, as before.
+
 ## 0.32.1 (2026-12-29)
 
 - The cooking screen says plainly whether everything is there: "You have everything for this", or what is missing by name. In the list, a dish that cannot be cooked says why.

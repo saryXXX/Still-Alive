@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { Play } from '../meals/Fingers';
+import type { GraspName } from '../meals/grasps';
 import type { Vec3 } from '../../physics/Physics';
 import type { Builder } from '../apartment/Builder';
 import type { SoundName } from '../../audio/synth';
@@ -115,8 +117,28 @@ export function standingHeavy(b: Builder): void {
   HEAVY.handle([IRON[0], IRON[1] + 0.055, IRON[2] + 0.2])(b);
 }
 
+/** Thumb on one side of something thin, fingers on the other. `into` points from the hand into it, `thumb` to the side of the thumb. */
+export function pinching(left: boolean, into: THREE.Vector3, thumb: THREE.Vector3): THREE.Quaternion {
+  const x = into.clone().normalize().multiplyScalar(left ? 1 : -1), z = thumb.clone().addScaledVector(x, -thumb.dot(x)).normalize();
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z));
+}
+
 /** Where one hand is: a point of the bench, flat on it or closed around something. */
-export interface HandAt { at: THREE.Vector3; grip: number; /** The hammer in it: 0 raised, 1 down on the nail. */ blow?: number }
+export interface HandAt {
+  at: THREE.Vector3; grip: number; /** The hammer in it: 0 raised, 1 down on the nail. */ blow?: number;
+  /** Holds something of a certain shape there, in place of the plain fist that `grip` makes. */
+  hold?: Hold;
+  /** On the way from one hold to another. */
+  mix?: readonly [from: HandAt, to: HandAt, share: number];
+}
+/** Directions are those of the bench. */
+export interface Hold extends Play {
+  as: GraspName; size?: number;
+  /** Which way something long points, on the side of the thumb. The forearm comes from the body. */
+  along?: THREE.Vector3;
+  /** Exactly how the held thing is turned: its axes as in grasps.ts. */
+  turn?: THREE.Quaternion;
+}
 export type Hands = readonly [left: HandAt, right: HandAt];
 /** Where the eyes are and what they look at. */
 export interface Stance { eye: Vec3; look: Vec3 }
@@ -138,7 +160,7 @@ type Make = (build: Shape) => THREE.Group;
 export type Stage = readonly [from: number, hands: (p: number, back: boolean) => Hands];
 export const flat = (x: number, y: number, z: number): HandAt => ({ at: new THREE.Vector3(x, y, z), grip: 0 });
 export const grip = (x: number, y: number, z: number): HandAt => ({ at: new THREE.Vector3(x, y, z), grip: 1 });
-export const between = (a: HandAt, b: HandAt, k: number): HandAt => ({ at: a.at.clone().lerp(b.at, k), grip: a.grip + (b.grip - a.grip) * k, ...(a.blow !== undefined || b.blow !== undefined ? { blow: (a.blow ?? 0) + ((b.blow ?? 0) - (a.blow ?? 0)) * k } : {}) });
+export const between = (a: HandAt, b: HandAt, k: number): HandAt => ({ ...(a.hold || b.hold || a.mix || b.mix ? { mix: [a, b, k] as const } : {}), at: a.at.clone().lerp(b.at, k), grip: a.grip + (b.grip - a.grip) * k, ...(a.blow !== undefined || b.blow !== undefined ? { blow: (a.blow ?? 0) + ((b.blow ?? 0) - (a.blow ?? 0)) * k } : {}) });
 /** The hands go from one task to the next without a jump. */
 export function staged(stages: readonly Stage[], p: number, back: boolean, over = 0.045): Hands {
   let i = 0;
