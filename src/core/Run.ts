@@ -46,6 +46,7 @@ export type Waking = 'rested' | 'woken' | 'floor';
 
 /** Why a workbench cannot be built here. */
 export type NoSpot = 'notHere' | 'noRoom' | 'inTheWay';
+const BENCH_ROOMS: ReadonlySet<Place> = new Set<Place>(['bedroom', 'living', 'kitchen']);
 
 /** One playthrough: its rules and everything that changes while playing. */
 export class Run {
@@ -577,27 +578,46 @@ export class Run {
   /** Free places on the floor around the feet, for what does not fit in any bag. */
   spotBeside(i: number): { at: Vec3; turn: number } { const turn = i * 1.3; return { at: this.dropSpot(turn, 0), turn }; }
 
-  /**
-   * Where a workbench would stand: in front of the player, square to the walls, and back against one when it is near.
-   * Otherwise why it cannot.
-   */
-  spotForBench(yaw: number): { at: Vec3; turn: number } | NoSpot {
-    const { at: [px, py, pz], physics } = this, [ox, oy, oz] = APARTMENT_ORIGIN, [w, h, d] = LOOKS.workbench.size;
-    if (!['bedroom', 'living', 'kitchen'].includes(this.here) || Math.abs(py) > 0.3) return 'notHere';
-    const turn = Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2), s = Math.sin(turn), c = Math.cos(turn);
-    const middle = (far: number): Vec3 => [px - s * far + ox, oy, pz - c * far + oz];
-    const fits = (far: number) => { const [x, y, z] = middle(far); return physics.isClear([x, y + 0.06 + h / 2, z], [w + 0.02, h, d + 0.02], turn) && physics.isOpen([px + ox, y + 1, pz + oz], [x, y + 1, z]); };
-    let best = 0;
-    for (let far: number = BENCH_SPOT.near; far <= BENCH_SPOT.far; far += BENCH_SPOT.step) if (fits(far)) best = far; else if (best) break;
-    if (!best) return 'noRoom';
-    const [x, y, z] = middle(best), space = 2 * BENCH_SPOT.doors;
+  /** Where a workbench would stand when the player looks there: as far as the look falls on the floor, and pulled back when something is in the way. */
+  aimBench(yaw: number, pitch: number, turn: number): { at: Vec3; no: NoSpot | null } {
+    const [px, , pz] = this.at, high = this.eye[1] - APARTMENT_ORIGIN[1], { near, far, step } = BENCH_SPOT;
+    const at = (away: number): Vec3 => [px - Math.sin(yaw) * away, 0, pz - Math.cos(yaw) * away];
+    const aimed = Math.max(near, Math.min(far, pitch < -0.05 ? high / Math.tan(-pitch) : far));
+    // Never into the feet: turned, it reaches further.
+    let least = aimed;
+    while (least < far && this.standsIn(at(least), turn)) least += step;
+    const first = this.benchFits(at(least), turn);
+    if (first !== 'noRoom') return { at: at(least), no: first };
+    for (let away = least - step; away >= near && !this.standsIn(at(away), turn); away -= step) {
+      const no = this.benchFits(at(away), turn);
+      if (no !== 'noRoom') return { at: at(away), no };
+    }
+    return { at: at(least), no: first };
+  }
+
+  /** Whether the player's own body is in the way of a bench. */
+  private standsIn([x, , z]: Vec3, turn: number): boolean {
+    const [px, , pz] = this.at, [w, , d] = LOOKS.workbench.size, s = Math.sin(turn), c = Math.cos(turn), dx = px - x, dz = pz - z;
+    const across = Math.max(0, Math.abs(dx * c - dz * s) - w / 2), deep = Math.max(0, Math.abs(dx * s + dz * c) - d / 2);
+    return Math.hypot(across, deep) < BENCH_SPOT.body;
+  }
+
+  /** What keeps a workbench from standing there, or null. */
+  benchFits(at: Vec3, turn: number): NoSpot | null {
+    const { physics } = this, [px, py, pz] = this.at, [ox, oy, oz] = APARTMENT_ORIGIN, [w, h, d] = LOOKS.workbench.size, [x, y, z] = [at[0] + ox, at[1] + oy, at[2] + oz];
+    if (!this.benchRoom || !BENCH_ROOMS.has(this.placeAt(at))) return 'notHere';
+    if (this.standsIn(at, turn) || Math.hypot(px - at[0], pz - at[2]) > BENCH_SPOT.far + 0.1) return 'noRoom';
+    if (!physics.isClear([x, y + 0.06 + h / 2, z], [w + 0.02, h, d + 0.02], turn) || !physics.isOpen([px + ox, py + oy + 1, pz + oz], [x, y + 1, z])) return 'noRoom';
     // It must not stand where a door, a drawer or the bed needs room.
+    const space = 2 * BENCH_SPOT.doors;
     for (const owner of physics.touching([x, y + 0.95, z], [w + space, 1.8, d + space], turn)) {
       const { thing } = owner as { thing?: Interactable };
       if ((thing instanceof Openable && !(thing instanceof Curtains)) || thing instanceof Bed) return 'inTheWay';
     }
-    return { at: [x - ox, 0, z - oz], turn };
+    return null;
   }
+  /** Whether the player is in a room of the flat that has a floor for it. */
+  get benchRoom(): boolean { return BENCH_ROOMS.has(this.here) && Math.abs(this.at[1]) < 0.3; }
 
   /** Opens the container in view, if there is one, and returns its name. */
   search(): string | null {

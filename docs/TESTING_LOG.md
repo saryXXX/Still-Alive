@@ -1,4 +1,9 @@
 # Testing log
+## 0.29.0 (2026-12-29)
+- 500 automatic tests pass (six parts), types and build are clean. New: the place follows the look, stays out of the player's feet, is asked for first, and the outline stands exactly where the bench will. The search through the flat now uses eight directions with odd angles.
+- Real game (Chrome): outline moved, turned with R and the wheel, red beside the armchair and refused with E, back with B, built askew where it was shown. 43 frames a second with the outline.
+- Found in the game and fixed: the outline hung 29 metres below the flat.
+- Not tested: a touchpad, a real older save, Firefox, Safari.
 ## 0.28.0 (2026-12-28)
 - 498 automatic tests pass (six parts), types and build are clean. New `tests/workbench.test.ts`: every place in the flat where it can stand was tried in four directions, and no door, drawer or cupboard is within reach of it. Also building, saving, using, taking apart, and that it does not work through a wall.
 - Real game (Chrome): built between living room and kitchen, things lay on it, the player stops at it, climbs over it and took it apart. 47 frames a second with it in view.

@@ -19,8 +19,10 @@ export interface Outlook {
   tools: { work: ToolWork; kind: ItemKind | null }[];
   /** Null where no bench is needed. */
   bench: boolean | null;
-  /** What keeps it from being built here, `free` when nothing does, or null when it needs no floor. */
-  floor: 'free' | NoSpot | null;
+  /** `free` when the chosen place is good, `choose` when none has been chosen, otherwise what is wrong with it. Null when it needs no floor. */
+  floor: 'free' | 'choose' | NoSpot | null;
+  /** Everything is there, and only the place is still to be chosen. */
+  placeable: boolean;
   minutes: number;
   /** Minutes that have been worked on it already. */
   spent: number;
@@ -51,8 +53,8 @@ export class Workshop {
     return storage === BENCH.store || (bag !== null && this.run.belongings.find(bag)?.stack.kind === 'workbench');
   }
 
-  /** Which way the player looked when the work was chosen. */
-  facing = 0;
+  /** Where the player wants the new workbench. */
+  plan: { at: Vec3; turn: number } | null = null;
 
   workOf(job: Job): Work | null {
     if ('id' in job) return RECIPES[job.id];
@@ -74,8 +76,9 @@ export class Workshop {
     const parts = Object.entries(work.parts).map(([kind, need]) => ({ kind: kind as ItemKind, need, have: belongings.amount(kind as ItemKind, near) }));
     const tools = work.tools.map((name) => ({ work: name, kind: (TOOLS[name] as readonly ItemKind[]).find((kind) => all.some((stack) => stack.kind === kind && stack.left !== 0)) ?? null }));
     const bench = work.bench ? this.atBench : null;
-    const spot = work.floor ? this.run.spotForBench(this.facing) : null, floor = spot && (typeof spot === 'string' ? spot : 'free');
-    return { parts, tools, bench, floor, minutes: work.minutes, spent: this.spent[keyOf(job)] ?? 0, ready: bench !== false && (floor ?? 'free') === 'free' && parts.every(({ need, have }) => have >= need) && tools.every(({ kind }) => kind) };
+    const floor = !work.floor ? null : !this.run.benchRoom ? 'notHere' : !this.plan ? 'choose' : this.run.benchFits(this.plan.at, this.plan.turn) ?? 'free';
+    const supplied = bench !== false && parts.every(({ need, have }) => have >= need) && tools.every(({ kind }) => kind !== null);
+    return { parts, tools, bench, floor, placeable: supplied && floor !== null && floor !== 'free' && floor !== 'notHere', minutes: work.minutes, spent: this.spent[keyOf(job)] ?? 0, ready: supplied && (floor ?? 'free') === 'free' };
   }
 
   begin(job: Job): boolean {
@@ -104,13 +107,13 @@ export class Workshop {
 
   private finish(job: Job, { tools }: Outlook): void {
     const { belongings } = this.run, work = this.workOf(job)!, { near } = this;
-    const spot = work.floor ? this.run.spotForBench(this.facing) : null;
+    const spot = work.floor ? this.plan : null;
     if ('id' in job && job.id === 'unbench') this.clearTop(near);
     // Tools first: the parts may be all that is left of a kind.
     for (const { kind } of tools) belongings.wearDown(kind!, WEAR.work, near, 'repair' in job ? job.repair : null);
     for (const [kind, need] of Object.entries(work.parts)) belongings.spend(kind as ItemKind, need, near);
     if ('repair' in job) belongings.mend(job.repair);
-    else { const { makes, count } = RECIPES[job.id]; belongings.receive(makes, count, (i) => (spot && typeof spot !== 'string' ? spot : this.run.spotBeside(i))); }
+    else { const { makes, count } = RECIPES[job.id]; belongings.receive(makes, count, (i) => (spot ?? this.run.spotBeside(i))); }
   }
 
   /** Things that were put down on a bench by hand must not hang in the air when it is gone. */

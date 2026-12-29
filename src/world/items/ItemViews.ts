@@ -10,6 +10,7 @@ import type { Shelf } from '../apartment/Frame';
 import { Interactable, type Touch, type UseResult } from '../apartment/interactables';
 import { lit, type AnyLight } from '../apartment/materials';
 import { candleScale } from './candle';
+import { Ghost } from './Ghost';
 import { LOOKS, buildItem } from './looks';
 
 /** An item that can be seen and picked up. */
@@ -72,6 +73,9 @@ export class ItemViews {
     }
     return shape;
   }
+
+  /** What is about to be built, shown where furniture stands. */
+  ghost(kind: ItemKind): Ghost { return new Ghost(this.shape(kind), this.b.root); }
 
   private readonly specials = new Map<string, THREE.Group>();
 
@@ -156,13 +160,12 @@ export class ItemViews {
 
   /** Something that was built here. What is on it stands there to be seen, and what is under it can still be reached. */
   private furnish(stack: Stack, at: Vec3, turn: number): View {
-    const [w, h, d] = LOOKS[stack.kind].size, group = this.pile(stack, 1), s = Math.sin(turn), c = Math.cos(turn), [ox, oy, oz] = this.b.origin;
+    const [w, h, d] = LOOKS[stack.kind].size, group = this.pile(stack, 1), s = Math.sin(turn), c = Math.cos(turn), [ox, oy, oz] = this.b.origin, under = h - 0.2;
     group.position.set(...at);
     group.rotation.y = turn;
     this.b.root.add(group);
-    const wide = w * Math.abs(c) + d * Math.abs(s), deep = w * Math.abs(s) + d * Math.abs(c), under = h - 0.2;
-    const view = this.view(stack, GROUND, group, group, [at[0], at[1] + under, at[2]], [wide, h - under, deep], null);
-    const solid = this.physics.addBox([at[0] + ox - wide / 2, at[1] + oy, at[2] + oz - deep / 2], [at[0] + ox + wide / 2, at[1] + oy + h, at[2] + oz + deep / 2], LAYER.walk);
+    const view = this.view(stack, GROUND, group, group, [at[0], at[1] + under, at[2]], [w, h - under, d], null, turn);
+    const solid = this.physics.addBox([at[0] + ox - w / 2, at[1] + oy, at[2] + oz - d / 2], [at[0] + ox + w / 2, at[1] + oy + h, at[2] + oz + d / 2], LAYER.walk, undefined, undefined, turned(turn));
     const across = w - 0.16, forward = d - 0.14, x = -across / 2, z = -forward / 2;
     this.addShelves(inside(stack.uid), [{ corner: [at[0] + x * c + z * s, at[1] + h, at[2] - x * s + z * c], across: [across * c, -across * s], forward: [forward * s, forward * c], clear: 0.5, part: null }]);
     return { ...view, at, solid };
@@ -202,16 +205,18 @@ export class ItemViews {
     const pivot = shelf.part?.pivot ?? [0, 0, 0];
     group.position.set(at[0] - pivot[0], at[1] - pivot[1], at[2] - pivot[2]);
     (shelf.part?.group ?? this.b.root).add(group);
+    // On furniture that stands askew, the box that can be touched stands askew as well.
+    if (Math.min(Math.abs(shelf.forward[0]), Math.abs(shelf.forward[1])) > 0.01) return this.view(stack, store.id, group, pile, at, [w, h * count, d], shelf, group.rotation.y);
     if (stack.turned !== Math.abs(shelf.forward[0]) > Math.abs(shelf.forward[1])) [w, d] = [d, w];
     return this.view(stack, store.id, group, pile, at, [w, h * count, d], shelf);
   }
 
-  private view(stack: Stack, place: string, group: THREE.Group, pile: THREE.Group, at: Vec3, [w, h, d]: Vec3, shelf: Shelf | null): View {
+  private view(stack: Stack, place: string, group: THREE.Group, pile: THREE.Group, at: Vec3, [w, h, d]: Vec3, shelf: Shelf | null, turn = 0): View {
     const p = [0, 1, 2].map((i) => at[i]! - (shelf?.part ? shelf.part.pivot[i]! : -this.b.origin[i]!));
     const grow = shelf ? 0.004 : 0.012;
     const collider = this.physics.addBox(
       [p[0]! - w / 2 - grow, p[1]!, p[2]! - d / 2 - grow], [p[0]! + w / 2 + grow, p[1]! + h + grow, p[2]! + d / 2 + grow],
-      LAYER.touch, { thing: new ItemThing(stack, place, this.belongings) }, shelf?.part?.body,
+      LAYER.touch, { thing: new ItemThing(stack, place, this.belongings) }, shelf?.part?.body, turn ? turned(turn) : undefined,
     );
     return { key: keyOf(stack), group, pile, collider, at };
   }
@@ -237,4 +242,5 @@ export class ItemViews {
   }
 }
 
+const turned = (turn: number) => ({ x: 0, y: Math.sin(turn / 2), z: 0, w: Math.cos(turn / 2) });
 const keyOf = ({ kind, left, x, y, turned, count }: Stack) => `${x},${y},${turned},${count}${kind === 'candle' ? `,${Math.floor(left! / 24)}` : ''}`;

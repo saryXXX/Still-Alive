@@ -41,6 +41,8 @@ export class RunScreen implements Screen {
   private messageLeft = 0;
   private hintLeft = HINT_SECONDS;
   private shown = '';
+  /** Keys and what they do now, in place of what is in view. Without a key it says what is wrong. */
+  guide: readonly (readonly [key: string | null, text: string])[] | null = null;
 
   constructor(private readonly run: Run, private readonly settings: Settings, onPause: () => void, private readonly picture: (kind: ItemKind) => string) {
     this.onEscape = onPause;
@@ -91,9 +93,11 @@ export class RunScreen implements Screen {
     // A message that arrives behind the inventory waits until it can be read.
     if (this.messageLeft > 0 && this.element.isConnected && (this.messageLeft -= seconds) <= 0) this.message.textContent = '';
     if (this.hintLeft > 0 && locked && (this.hintLeft -= seconds) <= 0) this.hint.remove();
-    const key = `${locked} ${prompt} ${more?.[1]}`;
+    const guide = locked ? this.guide : null;
+    const key = guide ? guide.map(([, text]) => text).join() : `${locked} ${prompt} ${more?.[1]}`;
     if (this.shown === key) return;
     this.shown = key;
+    if (guide) return this.prompt.replaceChildren(...guide.map(([name, text]) => el('span', {}, ...(name ? [keycap(name)] : []), text)));
     this.prompt.replaceChildren(
       ...(prompt ? [el('span', {}, ...(locked ? [keycap('E')] : []), prompt)] : []),
       ...(more ? [el('span', {}, keycap(more[0]), more[1])] : []));

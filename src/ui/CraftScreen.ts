@@ -11,6 +11,10 @@ interface Options {
   icon: (kind: ItemKind) => string;
   /** Begins the chosen work. Time runs faster until it is finished or put aside. */
   onStart: () => void;
+  /** The player wants to choose where the new workbench stands. */
+  onPlace: () => void;
+  /** Work that begins at once, because its place has just been chosen. */
+  first?: Job;
   onClose: () => void;
 }
 export interface CraftView extends Screen { /** Every picture while the hands are busy. */ refresh(): void; ended(how: WorkEnd): void; dispose(): void; }
@@ -18,14 +22,14 @@ export interface CraftView extends Screen { /** Every picture while the hands ar
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** What can be made and repaired on the left, and what it takes on the right. */
-export function craftScreen({ run, icon, onStart, onClose }: Options): CraftView {
+export function craftScreen({ run, icon, onStart, onPlace, first, onClose }: Options): CraftView {
   const { workshop, belongings } = run;
   const jobs = (): Job[] => [...RECIPE_IDS.map((id) => ({ id })), ...workshop.worn.map(({ uid }) => ({ repair: uid }))];
   const kindOf = (job: Job): ItemKind => ('id' in job ? RECIPES[job.id].makes : belongings.find(job.repair)!.stack.kind);
   /** Long things lie across their picture, or nobody would recognise them. */
   const picture = (kind: ItemKind) => el('img', { src: icon(kind), alt: '', draggable: false, className: ITEMS[kind].size[1] > ITEMS[kind].size[0] * 1.5 ? 'long' : '' });
-  const ready = (job: Job) => !!workshop.outlook(job)?.ready;
-  let chosen: Job = jobs().find((job) => (workshop.outlook(job)?.spent ?? 0) > 0) ?? jobs().find(ready) ?? jobs()[0]!;
+  const ready = (job: Job) => { const look = workshop.outlook(job); return !!look && (look.ready || look.placeable); };
+  let chosen: Job = first ?? jobs().find((job) => (workshop.outlook(job)?.spent ?? 0) > 0) ?? jobs().find(ready) ?? jobs()[0]!;
 
   const list = el('div', { className: 'craft-list' });
   const detail = el('section', { className: 'craft-detail', ariaLive: 'off' });
@@ -40,6 +44,7 @@ export function craftScreen({ run, icon, onStart, onClose }: Options): CraftView
 
   function toggle(): void {
     if (workshop.current) { workshop.stop(); status.textContent = en.craft.stopped; draw(); return; }
+    if (workshop.outlook(chosen)?.placeable) return onPlace();
     if (!workshop.begin(chosen)) return draw();
     status.textContent = '';
     onStart();
@@ -49,9 +54,9 @@ export function craftScreen({ run, icon, onStart, onClose }: Options): CraftView
 
   function row(job: Job): HTMLElement {
     const look = workshop.outlook(job)!, key = keyOf(job), kind = kindOf(job), share = look.spent / look.minutes;
-    const button = el('button', { type: 'button', className: `craft-row${look.ready ? ' ready' : ''}`, data: { job: key }, ariaPressed: String(key === keyOf(chosen)), disabled: !!workshop.current && key !== keyOf(chosen) },
+    const button = el('button', { type: 'button', className: `craft-row${ready(job) ? ' ready' : ''}`, data: { job: key }, ariaPressed: String(key === keyOf(chosen)), disabled: !!workshop.current && key !== keyOf(chosen) },
       picture(kind), el('span', {}, workshop.nameOf(job)),
-      el('small', {}, share ? en.craft.begun(Math.floor(share * 100)) : look.ready ? en.craft.ready : ''));
+      el('small', {}, share ? en.craft.begun(Math.floor(share * 100)) : ready(job) ? en.craft.ready : ''));
     button.addEventListener('click', () => { chosen = job; status.textContent = ''; draw(); });
     return button;
   }
@@ -77,10 +82,10 @@ export function craftScreen({ run, icon, onStart, onClose }: Options): CraftView
         ...look.parts.map(({ kind: part, need, have }) => line(have >= need, part, capital(en.craft.parts[part] ?? en.items[part].name), en.craft.have(have, need))),
         ...look.tools.map(({ work, kind: tool }) => line(!!tool, tool, tool ? capital(en.items[tool].name) : en.craft.tools[work], tool ? en.craft.tool : en.craft.lacking)),
         look.bench === null ? null : line(look.bench, null, en.craft.bench, look.bench ? en.craft.here : en.craft.benchWhere),
-        look.floor === null ? null : line(look.floor === 'free', null, en.craft.floor, en.craft.floors[look.floor])),
+        look.floor === null ? null : line(look.floor === 'free' || look.floor === 'choose', null, en.craft.floor, en.craft.floors[look.floor])),
       el('p', { className: 'craft-time' }, en.craft.time(look.minutes), look.spent ? `, ${en.craft.leftOver(Math.ceil(look.minutes - look.spent))}` : ''));
-    act.disabled = !workshop.current && !look.ready;
-    act.replaceChildren(sign(workshop.current ? 'back' : 'gears'), workshop.current ? en.craft.stop : look.spent ? en.craft.goOn : 'repair' in chosen ? en.craft.startRepair : en.craft.start);
+    act.disabled = !workshop.current && !ready(chosen);
+    act.replaceChildren(sign(workshop.current ? 'back' : 'gears'), workshop.current ? en.craft.stop : look.placeable ? en.craft.place : look.spent ? en.craft.goOn : 'repair' in chosen ? en.craft.startRepair : en.craft.start);
     refresh();
   }
 
@@ -103,6 +108,7 @@ export function craftScreen({ run, icon, onStart, onClose }: Options): CraftView
   addEventListener('keydown', key);
   draw();
   const unlisten = belongings.listen(() => draw());
+  if (first) toggle();
   return {
     element, focus: act.disabled ? list.querySelector<HTMLElement>('.craft-row') ?? close : act, refresh,
     onEscape: () => { if (workshop.current) toggle(); else leave(); },
@@ -111,6 +117,6 @@ export function craftScreen({ run, icon, onStart, onClose }: Options): CraftView
       draw();
       act.focus({ preventScroll: true });
     },
-    dispose() { workshop.stop(); removeEventListener('keydown', key); unlisten(); },
+    dispose() { workshop.stop(); workshop.plan = null; removeEventListener('keydown', key); unlisten(); },
   };
 }

@@ -19,11 +19,15 @@ const [w, h, d] = LOOKS.workbench.size;
 
 /** Every place and direction in the flat from which a bench can be built. */
 const places = (one = run) => {
-  const found: { x: number; z: number; yaw: number; room: string }[] = [];
+  const found: { x: number; z: number; at: readonly [number, number, number]; turn: number; room: string }[] = [];
   for (let x = 0.4; x < 10.2; x += 0.3) for (let z = 0.4; z < 4.1; z += 0.3) {
     if (!one.physics.isClear([x + O[0], O[1] + 0.95, z + O[2]], [0.5, 1.7, 0.5], 0)) continue;
     stand(x, z, one);
-    for (let i = 0; i < 4; i++) if (typeof one.spotForBench((i * Math.PI) / 2) !== 'string') found.push({ x, z, yaw: (i * Math.PI) / 2, room: one.apartment.roomAt(x, z) });
+    for (let i = 0; i < 8; i++) {
+      // Looked at from both sides, as it stands and turned askew.
+      const yaw = (i * Math.PI) / 4, turn = i * 0.61, { at, no } = one.aimBench(yaw, -0.9, turn);
+      if (!no) found.push({ x, z, at, turn, room: one.apartment.roomAt(x, z) });
+    }
   }
   return found;
 };
@@ -36,7 +40,7 @@ const build = () => {
   const [spot] = places().filter(({ room }) => room === 'living');
   expect(spot).toBeDefined();
   stand(spot!.x, spot!.z);
-  run.workshop.facing = spot!.yaw;
+  run.workshop.plan = { at: spot!.at, turn: spot!.turn };
   equip();
   expect(run.workshop.begin({ id: 'bench' })).toBe(true);
   expect(run.workOn(RECIPES.bench.minutes + 1)).toBe('done');
@@ -50,9 +54,8 @@ describe('a workbench at home', () => {
     expect(rooms.has('living')).toBe(true);
     expect(rooms.size).toBeGreaterThan(1);
     // Every door, drawer and cupboard still opens beside a bench anywhere.
-    for (const { x, z, yaw } of found) {
+    for (const { x, z, at, turn } of found) {
       stand(x, z);
-      const { at, turn } = run.spotForBench(yaw) as { at: [number, number, number]; turn: number };
       const near = run.physics.touching([at[0] + O[0], O[1] + 0.95, at[2] + O[2]], [w + 0.9, 1.7, d + 0.9], turn);
       expect(near.filter((owner) => (owner as { thing?: unknown }).thing instanceof Openable && !/curtain/.test(((owner as { thing: Openable }).thing).id)), `${x} ${z}`).toEqual([]);
       expect(Math.hypot(at[0] - x, at[2] - z)).toBeGreaterThan(d / 2 + 0.3);
@@ -60,11 +63,40 @@ describe('a workbench at home', () => {
   });
 
   it('is refused outside, in the hall and against a wall', () => {
-    stand(5, 5.6); expect(run.spotForBench(0)).toBe('notHere');
+    stand(5, 5.6); expect(run.aimBench(0, -0.9, 0).no).toBe('notHere');
     const [x, y, z] = run.district.stairs.benchAt; run.player.stand([x + O[0] + 0.8, y + O[1] + 0.02, z + O[2]]);
     equip();
-    expect(run.spotForBench(0)).toBe('notHere');
-    expect(run.workshop.outlook({ id: 'bench' })).toMatchObject({ floor: 'notHere', ready: false });
+    expect(run.workshop.outlook({ id: 'bench' })).toMatchObject({ floor: 'notHere', ready: false, placeable: false });
+  });
+
+  it('goes where the player looks, stays out of the feet, and asks for a place first', () => {
+    stand(7.3, 3.4); equip();
+    const { workshop } = run, near = run.aimBench(0, -1.4, 0), far = run.aimBench(0, -0.8, 0), turned = run.aimBench(0, -1.4, Math.PI / 2);
+    expect(near.at[2]).toBeGreaterThan(far.at[2] + 0.2);
+    expect(3.4 - near.at[2]).toBeGreaterThan(d / 2 + 0.3);
+    // Lengthwise it needs more room before the player.
+    expect(3.4 - turned.at[2]).toBeGreaterThan(w / 2 + 0.3);
+    expect(workshop.outlook({ id: 'bench' })).toMatchObject({ floor: 'choose', ready: false, placeable: true });
+    expect(workshop.begin({ id: 'bench' })).toBe(false);
+    workshop.plan = { at: near.at, turn: 0 };
+    expect(near.no).toBeNull();
+    expect(workshop.outlook({ id: 'bench' })).toMatchObject({ floor: 'free', ready: true, placeable: false });
+    // Having walked away from it, the place counts no longer.
+    stand(5.8, 0.9 + 2.9);
+    workshop.plan = { at: [9.2, 0, 2], turn: 0 };
+    expect(workshop.begin({ id: 'bench' })).toBe(false);
+  });
+
+  it('is shown beforehand exactly where it will stand', () => {
+    const { at, stack } = build(), ghost = run.apartment.items.ghost('workbench'), seen = new THREE.Vector3();
+    ghost.show(at, 0.5, true);
+    run.apartment.root.updateMatrixWorld(true);
+    ghost.group.getWorldPosition(seen);
+    expect(seen.toArray().map((v, i) => v - O[i]!)).toEqual([at[0], at[1], at[2]].map((v) => expect.closeTo(v, 5)));
+    const parent = ghost.group.parent!, count = parent.children.length;
+    ghost.dispose();
+    expect(parent.children.length).toBe(count - 1);
+    expect(run.belongings.find(stack.uid)).not.toBeNull();
   });
 
   it('is built from its parts, works as one, and keeps what lies on it', () => {
@@ -82,7 +114,7 @@ describe('a workbench at home', () => {
     const thing = new ItemThing(stack, 'ground', belongings);
     expect([thing.verb, thing.storage, workshop.isBench(thing.storage)]).toEqual(['Search', inside(stack.uid), true]);
     // A second one does not fit into the first.
-    expect(typeof run.spotForBench(workshop.facing)).toBe('string');
+    expect(run.benchFits(at, turn)).toBe('noRoom');
     const back = again(run);
     back.physics.step(1 / 60);
     expect(back.physics.isClear(middle, [w, h, d], turn)).toBe(false);

@@ -17,7 +17,8 @@ import type { MealRefusal, Refusal } from '../inventory/Belongings';
 import { SLEEP } from '../balance/needs';
 import { MINUTES_PER_DAY } from './GameClock';
 import { ITEMS, ITEM_KINDS, type ItemKind } from '../balance/items';
-import { WORK_SCREEN } from '../balance/crafting';
+import { BENCH_SPOT, WORK_SCREEN } from '../balance/crafting';
+import type { Ghost } from '../world/items/Ghost';
 import { craftScreen, type CraftView } from '../ui/CraftScreen';
 import { inventoryScreen, type InventoryView } from '../ui/InventoryScreen';
 import { MealView } from '../world/meals/MealView';
@@ -68,7 +69,9 @@ import { beamAt, SunShadows } from '../world/sun';
 import { drawWorld, markSolid } from '../world/solid';
 import { beamsIn, blurFor, Finish, gradeFor } from '../world/finish';
 import { GameLoop } from './GameLoop';
-import { Run, type Waking } from './Run';
+import { Run, type NoSpot, type Waking } from './Run';
+import type { Job } from './Workshop';
+import type { Vec3 } from '../physics/Physics';
 import type { Cause } from '../player/Needs';
 
 // Film-like curve, with deeper shadows and slightly richer colour than the built-in one.
@@ -180,18 +183,20 @@ export class Game {
     this.eyes.rotation.order = 'YXZ';
     this.input = new Input(ui);
     this.icons = new ItemIcons(this.renderer, this.roomLight);
-    this.input.onUse = () => this.use();
-    this.input.onClick = () => this.click();
-    this.input.onBag = () => this.openBag();
-    this.input.onPhone = () => this.usePhone();
+    this.input.onUse = () => { if (this.placing) this.buildHere(); else this.use(); };
+    this.input.onClick = () => { if (this.placing) this.buildHere(); else this.click(); };
+    this.input.onBag = () => { this.stopPlacing(); this.openBag(); };
+    this.input.onPhone = () => { this.stopPlacing(); this.usePhone(); };
     this.input.onGauges = () => this.runView?.toggleGauges();
-    this.input.onBelt = (place) => this.takeTool(() => this.run!.belongings.hold(place));
-    this.input.onNextTool = (step) => this.takeTool(() => this.run!.belongings.holdNext(step));
+    this.input.onBelt = (place) => { if (!this.placing) this.takeTool(() => this.run!.belongings.hold(place)); };
+    this.input.onNextTool = (step) => { if (this.placing) this.turnPlaced(step); else this.takeTool(() => this.run!.belongings.holdNext(step)); };
+    this.input.onTurn = () => this.turnPlaced(1);
     this.input.onFill = () => {
+      if (this.placing) return;
       if (this.run?.canFill) this.fill(); else this.useCandle();
     };
-    this.input.onSetDown = () => this.setDown();
-    this.input.onCraft = () => this.openCraft();
+    this.input.onSetDown = () => { if (!this.placing) this.setDown(); };
+    this.input.onCraft = () => { this.stopPlacing(); this.openCraft(); };
     this.input.onLockChange = (locked) => {
       // Releasing the mouse with Esc means the player wants out.
       if (!locked && this.run && !this.paused && this.input.active) this.pause();
@@ -260,6 +265,7 @@ export class Game {
 
   /** Takes the current run off the stage. Its saves stay. */
   private leaveRun(): void {
+    this.stopPlacing();
     this.closeNews();
     this.sounds?.dispose();
     this.sounds = null;
@@ -866,6 +872,7 @@ export class Game {
   }
 
   private die(cause: Cause): void {
+    this.stopPlacing();
     this.input.active = false;
     this.paused = true;
     this.sounds?.pause();
@@ -917,15 +924,50 @@ export class Game {
   }
 
   /** What can be made and repaired here, with what is at hand. */
-  private openCraft(): void {
+  private openCraft(first?: Job): void {
     const { run } = this, no = !run || this.forcing || this.meal?.busy ? en.craft.busy : run.call.active ? en.craft.onCall : null;
     if (!run) return;
     if (no) { this.runView?.say(no); if (this.screen !== this.runView) this.closeOverlay(); return; }
-    run.workshop.facing = this.input.yaw;
-    this.craft = craftScreen({ run, icon: (kind) => this.icon(kind), onStart: () => { this.workHeard = 0; }, onClose: () => this.closeOverlay() });
+    this.craft = craftScreen({
+      run, first, onPlace: () => this.startPlacing(), icon: (kind) => this.icon(kind), onStart: () => { this.workHeard = 0; }, onClose: () => this.closeOverlay(),
+    });
     this.showOver(this.craft, ['KeyB', 'Tab']);
   }
   private craft: CraftView | null = null;
+
+  /** The workbench that is about to be built, moved by looking around. `no` is why it cannot stand there. */
+  private placing: { ghost: Ghost; turn: number; at: Vec3; no: NoSpot | null } | null = null;
+  private startPlacing(): void {
+    const { run } = this, quarter = Math.PI / 2;
+    this.closeOverlay();
+    if (!run) return;
+    // Square to the room at first, with its front to the player.
+    this.placing = { ghost: run.apartment.items.ghost('workbench'), turn: Math.round(this.input.yaw / quarter) * quarter, at: [0, 0, 0], no: 'noRoom' };
+    this.movePlaced();
+  }
+  private stopPlacing(): void {
+    this.placing?.ghost.dispose();
+    this.placing = null;
+    if (this.runView) this.runView.guide = null;
+  }
+  private turnPlaced(step: 1 | -1): void { if (this.placing) { this.placing.turn += step * BENCH_SPOT.turn; this.movePlaced(); } }
+  private movePlaced(): void {
+    const { run, placing, input } = this;
+    if (!run || !placing) return;
+    if (run.call.active || run.needs.died) return this.stopPlacing();
+    Object.assign(placing, run.aimBench(input.yaw, input.pitch, placing.turn));
+    placing.ghost.show(placing.at, placing.turn, !placing.no);
+    // Nothing else is offered meanwhile.
+    run.focus = null;
+    if (this.runView) this.runView.guide = [placing.no ? [null, en.craft.trouble[placing.no]] : ['E', en.craft.build], ['R', en.craft.turn], ['B', en.craft.back]];
+  }
+  private buildHere(): void {
+    const { run, placing } = this;
+    if (!run || !placing || placing.no) return;
+    run.workshop.plan = { at: placing.at, turn: placing.turn };
+    this.stopPlacing();
+    this.openCraft({ id: 'bench' });
+  }
   /** Seconds until the work is heard again. */
   private workHeard = 0;
 
@@ -1062,6 +1104,7 @@ export class Game {
     const { forward, side } = input.move;
     this.watchFill(step, input.active && (forward !== 0 || side !== 0));
     if (this.filling) run.focus = null;
+    this.movePlaced();
     if (run.needs.died) return this.die(run.needs.died);
     if (this.saveDue) void this.save('current');
     this.holdPhone();

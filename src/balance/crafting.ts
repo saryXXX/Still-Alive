@@ -53,7 +53,7 @@ export const REPAIR_FROM = 0.9;
 export const WORN_OUT = 0.3;
 /** Metres from a workbench at which it can be used. */
 export const BENCH = { store: 'lobby-store-1', reach: 1.9 } as const;
-/** Building one at home, in metres: from the player to its middle, how far it is pushed back toward a wall, and the free space that doors and drawers beside it keep. */
-export const BENCH_SPOT = { near: 0.75, far: 1.75, step: 0.05, doors: 0.6 } as const;
+/** Building one at home, in metres: how near and how far its middle can be from the player, the free space that doors and drawers beside it keep, and the angle of one turn. */
+export const BENCH_SPOT = { near: 0.7, far: 2.1, step: 0.05, doors: 0.6, body: 0.34, turn: Math.PI / 12 } as const;
 /** Seconds on the screen for one piece of work: at least, at most, and minutes of the game for each second between. */
 export const WORK_SCREEN = { least: 2.5, most: 10, perSecond: 8 } as const;

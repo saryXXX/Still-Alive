@@ -1,4 +1,9 @@
 # Changelog
+## 0.29.0 (2026-12-29)
+Choosing where the workbench stands:
+- "Choose the place" shows the bench see-through in the room before anything is built. It follows the look, green where it fits and red where it does not, with the reason.
+- R or the mouse wheel turns it by 15 degrees. E or a click builds it there, B goes back.
+- It can stand at any angle. Things on it, and its edges, turn with it.
 ## 0.28.0 (2026-12-28)
 A workbench at home:
 - With 6 boards, 24 nails, a hammer and a saw you can build a workbench in your bedroom, living room or kitchen. It takes 1 hour 40 minutes.
