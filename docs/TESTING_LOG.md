@@ -1,4 +1,10 @@
 # Testing log
+## 0.30.1 (2026-12-29)
+- Reproduced in the real game: 3 to 5 cm back and up, many times a second, between the caretaker's bench and the carton. Before the fix 43 of 240 ways of walking against things there did this. After it the eyes stand still.
+- 516 automatic tests pass, types and build are clean. New `tremble.test.ts` fails with the old walking code. It walks against everything at that bench and in the flat.
+- Pause menu measured at ten window sizes from 1024 x 768 to 1920 x 1080: nothing to scroll.
+- Known: walking on top of low furniture along a wall can still bob by 1 to 2 cm.
+- Not tested: Brave itself, Firefox, Safari, touchpad.
 ## 0.30.0 (2026-12-29)
 - 503 automatic tests pass (six parts), types and build are clean. New: packed, saved, loaded and set up in another room without a board or nail lost, the caretaker's bench taken once and gone after loading, and a bench works from every place it can be built from.
 - Real game (Chrome): refused with things on it, the caretaker's bench packed, carried home, set up by right-click.

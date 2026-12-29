@@ -1,4 +1,7 @@
 # Changelog
+## 0.30.1 (2026-12-29)
+- Fixed: the picture trembled when walking against the bench in the caretaker's room, and in other narrow places between two things. The body was thrown back and up again many times a second.
+- The pause menu fits the window. There is nothing to scroll any more.
 ## 0.30.0 (2026-12-29)
 Workbenches can be packed up and taken along:
 - "Pack up" beside a workbench in the inventory, or in "Make and repair". It takes 10 minutes and no tools, and nothing may lie on it.

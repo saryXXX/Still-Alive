@@ -254,12 +254,12 @@ export class PlayerController {
   private move(x: number, y: number, z: number): RAPIER.Vector {
     this.controller.computeColliderMovement(this.collider, { x, y, z }, undefined, WALK_QUERY);
     let moved = this.controller.computedMovement();
-    const wanted = Math.hypot(x, z), gone = Math.hypot(moved.x, moved.z);
+    const wanted = Math.hypot(x, z), gone = Math.hypot(moved.x, moved.z), ahead = (by: { x: number; z: number }) => by.x * x + by.z * z;
     if (y < 0 && gone < wanted * 0.98) {
       const wall = this.wall();
       const again = (ax: number, ay: number, az: number): boolean => {
         this.controller.computeColliderMovement(this.collider, { x: ax, y: ay, z: az }, undefined, WALK_QUERY);
-        const other = this.controller.computedMovement(), better = Math.hypot(other.x, other.z) > gone + 1e-5;
+        const other = this.controller.computedMovement(), better = Math.hypot(other.x, other.z) > gone + 1e-5 && ahead(other) >= 0;
         if (better) moved = other;
         return better;
       };
@@ -272,6 +272,15 @@ export class PlayerController {
         const into = x * wall.x + z * wall.z, slideX = x - into * wall.x, slideZ = z - into * wall.z, slide = Math.hypot(slideX, slideZ);
         if (into < 0 && slide > wanted * 0.1 && gone < slide * 0.5) again(slideX + wall.x * 0.001, 0, slideZ + wall.z * 0.001);
       }
+    }
+    // Wedged between two things, the physics engine throws the body back out and up, and the next step brings it in again.
+    // Seen as trembling. Nobody who walks forward is moved backward by what stands there, so they stay where they are.
+    // For single moments there the feet count as in the air.
+    if (!this.airborne && this.steps && this.sinceFloor < 0.2 && wanted > 1e-5) {
+      const far = Math.hypot(moved.x, moved.z) / wanted;
+      if (ahead(moved) < 0) moved = { x: 0, y: Math.min(0, moved.y), z: 0 };
+      // Nor does a step ever go farther than it is long.
+      else if (far > 1.02) moved = { x: moved.x / far, y: moved.y, z: moved.z / far };
     }
     this.position.x += moved.x;
     this.position.y += moved.y;
