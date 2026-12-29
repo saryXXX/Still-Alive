@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { LAYER, type Physics, type Vec3 } from '../../physics/Physics';
 import { en } from '../../i18n/en';
 import { HOB } from '../../balance/cooking';
-import { ITEMS } from '../../balance/items';
+import { isVessel } from '../../balance/items';
 import { Belongings } from '../../inventory/Belongings';
 import { Store } from '../../inventory/Store';
 import { Hob } from './Hob';
@@ -669,7 +669,7 @@ export class Apartment extends Site {
     const hob = this.add(new Hob([9.921, 0.905, 0.809], [9.765, 0.822, 0.785]));
     hob.dish = () => this.belongings.store(HOB).stacks[0]?.dish ?? null;
     b.root.add(hob.root);
-    this.belongings.addStore(new Store(HOB, 3, 2, { accepts: (kind) => !!ITEMS[kind].cooks }));
+    this.belongings.addStore(new Store(HOB, 3, 2, { accepts: isVessel }));
     this.items.addShelves(HOB, [e.shelf([0.074, 0.905, 0.379], [0.344, 0.579], 0.5)]);
     b.owned({ thing: hob }, () => { b.touch([9.8, 0.89, 0.62], [10.36, 0.912, 1.18]); b.touch([9.752, 0.76, 0.62], [9.8, 0.905, 1.18]); });
 

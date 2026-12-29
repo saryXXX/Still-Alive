@@ -1,6 +1,6 @@
 import type { Source } from '../core/Contagion';
 import { PEOPLE as P } from '../balance/people';
-import { ITEMS, type ItemKind } from '../balance/items';
+import { CARDS, ITEMS, type ItemKind } from '../balance/items';
 import { TRUST, type TrustReason } from '../balance/trust';
 import type { Run } from '../core/Run';
 import { seeded } from '../core/random';
@@ -79,7 +79,9 @@ export class People {
   private present(person: Person): ItemKind | null {
     const { belongings, clock } = this.run, known = this.known.get(person.life.id);
     if (!known || (known.gift >= 0 && clock.day - known.gift < TRUST.giftDays)) return null;
-    const kind = PRESENTS[Math.floor(this.random() * PRESENTS.length)]!;
+    // Now and then a recipe that the player has not seen yet.
+    const { cookbook } = this.run, cards = CARDS.filter((card) => !cookbook.knows(ITEMS[card].teaches!) && !belongings.within([]).some((stack) => stack.kind === card));
+    const from = cards.length && this.random() < TRUST.sharesRecipe ? cards : PRESENTS, kind = from[Math.floor(this.random() * from.length)]!;
     if (belongings.weight + ITEMS[kind].weight > belongings.most) return null;
     const bag = belongings.bags.find((store) => store.findFree(kind));
     if (!bag || !belongings.stock(bag.id, kind)) return null;

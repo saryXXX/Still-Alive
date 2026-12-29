@@ -9,14 +9,26 @@ export const VEGETABLES = ['carrot', 'potato', 'onion', 'tomato', 'pepper', 'pea
 /** One glass of water, in millilitres. Cooking counts in glasses, as bottles do. */
 export const GLASS = 250;
 
+/** What can go into a pot together, with or without a recipe. */
+export const POTTABLE = [...VEGETABLES, 'beans', 'tomatoes', 'rice', 'pasta', 'lentils', 'cheese', 'jerky'] as const satisfies readonly ItemKind[];
+/** What is cut up on the board. Everything else is poured. */
+export const CUTTABLE: readonly ItemKind[] = ['carrot', 'potato', 'onion', 'tomato', 'pepper', 'cheese'];
+
+export type CookTool = 'blade' | 'opener';
 export interface Recipe {
-  /** Any of these kinds, so many portions of them together. */
-  takes: readonly { any: readonly ItemKind[]; need: number }[];
-  /** Glasses of water. */
+  /** Any of these kinds, so many portions of them together. With `most`, up to that many. */
+  takes: readonly { any: readonly ItemKind[]; need: number; most?: number }[];
+  /** Glasses of water, and for two amounts when that is not twice as much. */
   water: number;
+  twice?: number;
+  /** The water is poured away in the end. */
+  drains?: true;
   /** Milk does as well as water, and feeds. */
   milk?: true;
-  tool?: 'blade' | 'opener';
+  /** Without these, what is needed follows from what goes in. */
+  tools?: readonly CookTool[];
+  /** Fried in a pan instead of a pot. Its water is lost as steam. */
+  fries?: true;
   /** Minutes of work with the hands, then minutes on the heat for one and for two amounts. */
   prepare: number;
   heat: readonly [number, number];
@@ -24,16 +36,29 @@ export interface Recipe {
   portions: number;
 }
 
-/** What can be cooked. The ids are kept in saves. */
+/** The ids are kept in saves. */
+export type DishId = 'water' | 'tin' | 'soup' | 'porridge' | 'tomatoSoup' | 'beanStew' | 'riceBeans' | 'lentilStew' | 'pasta' | 'fried' | 'leftovers';
+/** What can be cooked. */
 export const DISHES = {
   water: { takes: [], water: 4, prepare: 1, heat: [8, 16], portions: 4 },
-  tin: { takes: [{ any: ['beans', 'tomatoes'], need: 1 }], water: 0, tool: 'opener', prepare: 2, heat: [6, 8], portions: 1 },
-  soup: { takes: [{ any: VEGETABLES, need: 3 }, { any: ['stock'], need: 1 }], water: 2, tool: 'blade', prepare: 6, heat: [25, 30], portions: 2 },
+  tin: { takes: [{ any: ['beans', 'tomatoes'], need: 1 }], water: 0, tools: ['opener'], prepare: 2, heat: [6, 8], portions: 1 },
+  soup: { takes: [{ any: VEGETABLES, need: 3 }, { any: ['stock'], need: 1 }], water: 2, tools: ['blade'], prepare: 6, heat: [25, 30], portions: 2 },
   porridge: { takes: [{ any: ['oats'], need: 1 }], water: 2, milk: true, prepare: 2, heat: [10, 12], portions: 2 },
-} as const satisfies Record<string, Recipe>;
-export type DishId = keyof typeof DISHES;
+  tomatoSoup: { takes: [{ any: ['tomatoes'], need: 1 }, { any: ['onion'], need: 1 }], water: 1, tools: ['opener', 'blade'], prepare: 4, heat: [15, 19], portions: 2 },
+  beanStew: { takes: [{ any: ['beans'], need: 1 }, { any: ['tomatoes'], need: 1 }, { any: ['onion'], need: 1 }], water: 0, tools: ['opener', 'blade'], prepare: 5, heat: [20, 24], portions: 2 },
+  riceBeans: { takes: [{ any: ['rice'], need: 2 }, { any: ['beans'], need: 1 }], water: 2, tools: ['opener'], prepare: 3, heat: [20, 25], portions: 3 },
+  lentilStew: { takes: [{ any: ['lentils'], need: 2 }, { any: VEGETABLES, need: 2 }], water: 3, tools: ['blade'], prepare: 5, heat: [35, 42], portions: 2 },
+  pasta: { takes: [{ any: ['pasta'], need: 2 }, { any: ['tomatoes'], need: 1 }], water: 4, twice: 5, drains: true, tools: ['opener'], prepare: 4, heat: [15, 18], portions: 2 },
+  fried: { takes: [{ any: ['potato'], need: 3 }, { any: ['onion'], need: 1 }], water: 0, fries: true, tools: ['blade'], prepare: 6, heat: [20, 26], portions: 2 },
+  leftovers: { takes: [{ any: POTTABLE, need: 2, most: 4 }], water: 2, prepare: 6, heat: [25, 30], portions: 2 },
+} as const satisfies Record<DishId, Recipe>;
 export const DISH_IDS = Object.keys(DISHES) as DishId[];
 export const recipeOf = (id: DishId): Recipe => DISHES[id];
+export const glassesOf = ({ water, twice }: Recipe, amount: 1 | 2): number => (amount === 2 ? twice ?? water * 2 : water);
+/** Known to everybody. A leftover stew needs no recipe: whatever is there goes in. */
+export const KNOWN: readonly DishId[] = ['water', 'tin', 'soup', 'porridge', 'leftovers'];
+/** Everything else is learned from its card, or by putting the right things together as a leftover stew. Nobody fries by accident in a pot. */
+export const LEARNED = DISH_IDS.filter((id) => !KNOWN.includes(id));
 
 /** How fast each kind of heat cooks, compared with the stove at home: a litre of water boils in 8, 6 and 10 minutes. */
 export const HEAT = { stove: 1, camp: 8 / 6, fire: 0.8 } as const;

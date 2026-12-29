@@ -1,8 +1,8 @@
 import { cutAt } from '../core/Utilities';
 import { SETTINGS, SETTING_KEYS, createProfile, type Choices } from '../balance/difficulty';
-import { ITEMS } from '../balance/items';
+import { ITEMS, holdsMeal } from '../balance/items';
 import { keepsOf, type Dish, type Stack } from '../inventory/Store';
-import { CLOUDY, COOKING, DISH_IDS } from '../balance/cooking';
+import { CLOUDY, COOKING, DISH_IDS, LEARNED, type DishId } from '../balance/cooking';
 import { ROOMS, type AirState } from '../core/Contagion';
 import type { PeopleState } from '../people/People';
 import { DOINGS } from '../people/Person';
@@ -11,7 +11,7 @@ import type { Vec3 } from '../physics/Physics';
 import { GOAL_IDS, type StoryState } from '../story/Story';
 
 /** Raise this when the shape of `RunState` changes, and add the step from the old version to MIGRATIONS. */
-export const SAVE_VERSION = 17;
+export const SAVE_VERSION = 18;
 
 export interface BelongingsState {
   nextUid: number;
@@ -63,6 +63,10 @@ export interface RunState {
   kitchen: boolean;
   /** The same for a small stove and gas. */
   camping: boolean;
+  /** The same for dry food, food boxes and recipe cards. */
+  pantry: boolean;
+  /** Dishes that this survivor has learned. */
+  recipes: DishId[];
   /** Minutes of work in what has been begun and not finished. */
   work: Record<string, number>;
   story: StoryState;
@@ -137,6 +141,8 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
   15: (old) => ({ ...old, version: 16, kitchen: false }),
   // In version 16 there was only the stove at home, and all water was clean.
   16: (old) => ({ ...old, version: 17, camping: false, needs: { ...(old.needs as object), upset: 0 } }),
+  // In version 17 there were four dishes, and everybody knew them.
+  17: (old) => ({ ...old, version: 18, pantry: false, recipes: [] }),
 };
 
 type Check = (value: unknown, path: string) => void;
@@ -165,8 +171,8 @@ const stack: Check = (v, path) => {
   shape({ uid: whole(1), kind: text, count: whole(1), x: whole(), y: whole(), turned: flag })(v, path);
   const one = v as Stack;
   if (!Object.hasOwn(ITEMS, one.kind)) bad(`${path}.kind`);
-  const { portions, stack: most = 1, burns, cooks, heats, drink, empty } = ITEMS[one.kind];
-  if (one.dish !== undefined) { if (!cooks) bad(`${path}.dish`); dish(one.dish, `${path}.dish`); }
+  const { portions, stack: most = 1, burns, heats, drink, empty } = ITEMS[one.kind];
+  if (one.dish !== undefined) { if (!holdsMeal(one.kind)) bad(`${path}.dish`); dish(one.dish, `${path}.dish`); }
   const keeps = keepsOf(one);
   if (one.lit !== undefined && !((burns || heats) && one.lit === true)) bad(`${path}.lit`);
   if (one.cloudy !== undefined && !(drink && empty !== undefined && one.left && one.cloudy === true)) bad(`${path}.cloudy`);
@@ -185,7 +191,7 @@ const state = shape({
   player: shape({ at: point, yaw: number(), pitch: number(-1.6, 1.6), crouch: flag }),
   city: shape({ power: flag, water: flag, since: maybe(number(0)) }),
   belongings: shape({ nextUid: whole(1), unpowered: maybe(number(0)), held: maybe(whole(0, 11)), stores: each(list(stack)), loose: list(shape({ stack, at: point, turn: number() })) }),
-  things: each(number()), stocked: flag, luggage: flag, gear: flag, jugs: flag, cars: flag, arms: flag, crafts: flag, kitchen: flag, camping: flag, work: each(number(0)),
+  things: each(number()), stocked: flag, luggage: flag, gear: flag, jugs: flag, cars: flag, arms: flag, crafts: flag, kitchen: flag, camping: flag, pantry: flag, recipes: list(oneOf(LEARNED)), work: each(number(0)),
   story: shape({ read: whole(), plan: maybe(oneOf(['stay', 'leave'])), plannedAt: number(0), calledAt: maybe(number(0)), phone: flag, reached: list(oneOf(GOAL_IDS)), guided: flag }),
   weather: shape({ seen: whole(-1), told: whole(-1) }),
   illness: shape({ luck: number(), stage: maybe(number(0, 4)), waiting: number(0), speed: number(0.1, 5), turned: maybe(oneOf(['better', 'worse'])), care: share, careHours: number(0), recovered: whole(), bad: number(0), quiet: number(0), dice: whole() }),

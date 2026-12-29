@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { recipeOf, type DishId } from '../src/balance/cooking';
 import type { ItemKind } from '../src/balance/items';
 import { expect, it } from 'vitest';
 import { MealPrep } from '../src/world/items/cooking';
@@ -21,10 +22,15 @@ function wrists(work: MealPrep, p: number): { fold: number; side: number; far: n
     return { ...wristFor(elbow.sub(new THREE.Vector3().fromArray(held.hold.at)).applyQuaternion(new THREE.Quaternion().fromArray(held.hold.turn).invert())), far: at.length() };
   });
 }
-const dish = (id: 'soup' | 'tin' | 'porridge' | 'water', used: ItemKind[]) => { const make = () => new THREE.Group(); return new MealPrep(make, make, { fare: { id, of: used, state: 'raw' }, used, from: id === 'tin' ? null : 'tap', ml: 800 } as never); };
+const dish = (id: DishId, used: ItemKind[], more: object = {}) => { const make = () => new THREE.Group(); return new MealPrep(make, make, { fare: { id, of: used, state: 'raw' }, used, from: recipeOf(id).water ? 'tap' : null, ml: 800, ...more } as never); };
 /** The same work at a small stove, and at a fire on the ground. */
 const away = (used: ItemKind[], knob: [number, number, number] | null) => { const make = () => new THREE.Group(); return new MealPrep(make, make, { fare: { id: used.length ? 'soup' : 'water', of: used, state: 'raw' }, used, from: 'bottles', ml: 800, brings: true, on: { rise: knob ? 0.14 : 0.16, knob, low: true } } as never); };
-const DISHES = () => [away([], [0, -0.041, 0.062]), away(['carrot', 'onion', 'potato', 'stock'], [0, -0.041, 0.062]), away([], null), away(['carrot', 'onion', 'potato', 'stock'], null), dish('soup', ['carrot', 'onion', 'pepper', 'stock']), dish('soup', ['potato', 'peas', 'tomato', 'stock']), dish('tin', ['beans', 'tomatoes']), dish('porridge', ['oats']), dish('water', [])];
+const NEW = () => [
+  dish('tomatoSoup', ['tomatoes', 'onion']), dish('beanStew', ['beans', 'tomatoes', 'onion']), dish('riceBeans', ['rice', 'beans']), dish('lentilStew', ['lentils', 'carrot', 'pepper']), dish('pasta', ['pasta', 'tomatoes']),
+  dish('fried', ['potato', 'potato', 'potato', 'onion']), dish('fried', ['potato', 'potato', 'potato', 'onion'], { brings: true, clears: 'pot' }), dish('fried', ['potato', 'potato', 'potato', 'onion'], { brings: true, on: { rise: 0.14, knob: [0, -0.041, 0.062], low: true } }),
+  dish('soup', ['carrot', 'onion', 'potato', 'stock'], { brings: true, clears: 'pan' }), dish('leftovers', ['cheese', 'rice', 'beans', 'carrot']), dish('leftovers', ['rice', 'pasta', 'lentils', 'peas']),
+];
+const DISHES = () => [...NEW(), away([], [0, -0.041, 0.062]), away(['carrot', 'onion', 'potato', 'stock'], [0, -0.041, 0.062]), away([], null), away(['carrot', 'onion', 'potato', 'stock'], null), dish('soup', ['carrot', 'onion', 'pepper', 'stock']), dish('soup', ['potato', 'peas', 'tomato', 'stock']), dish('tin', ['beans', 'tomatoes']), dish('porridge', ['oats']), dish('water', [])];
 
 it('no wrist is bent further than a wrist can, whatever is done in the kitchen', () => {
   for (const work of DISHES()) {

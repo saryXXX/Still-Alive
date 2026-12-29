@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
-import { COOKING, DISH_IDS, HOB, VEGETABLES, recipeOf, type DishId } from '../src/balance/cooking';
+import { COOKING, DISH_IDS, HOB, LEARNED, VEGETABLES, recipeOf, type DishId } from '../src/balance/cooking';
 import { ITEMS, type ItemKind } from '../src/balance/items';
 import { Run } from '../src/core/Run';
 import { dishState, freshness, isHot, weightOf, type Dish } from '../src/inventory/Store';
@@ -25,7 +25,8 @@ function atStove(): Run {
   const pot = run.kitchen.pot!;
   if (pot.dish) belongings.pourAway(pot.uid);
   belongings.wearPack();
-  for (const kind of ['oats', 'stock', 'potato', 'onion', 'carrot', 'beans', 'knife'] as const) belongings.stock(belongings.pack!.id, kind);
+  for (const kind of ['oats', 'stock', 'potato', 'onion', 'carrot', 'beans', 'knife', 'tomatoes', 'rice', 'lentils', 'pasta', 'potato', 'potato'] as const) belongings.stock(belongings.pack!.id, kind);
+  for (const id of LEARNED) run.cookbook.learn(id, 'card');
   return run;
 }
 function cook(run: Run, id: DishId, amount: 1 | 2 = 1): Dish {
@@ -40,6 +41,12 @@ const energy = (run: Run) => [...run.belongings.all()].reduce((sum, { kind, coun
   return sum + ((food?.kcal ?? drink?.kcal ?? 0) * (left === undefined ? count * portions : (count - 1) * portions + left)) + (dish ? dish.left * dish.kcal : 0);
 }, 0);
 const pass = (run: Run, minutes: number) => { for (let i = 0; i < minutes; i++) run.kitchen.pass(1); };
+
+const USED: Record<DishId, ItemKind[][]> = {
+  water: [[]], tin: [['beans', 'tomatoes']], porridge: [['oats']], soup: [['carrot', 'potato', 'onion', 'stock'], ['peas', 'peas', 'peas', 'stock']], tomatoSoup: [['tomatoes', 'onion']], beanStew: [['beans', 'tomatoes', 'onion']],
+  riceBeans: [['rice', 'rice', 'beans']], lentilStew: [['lentils', 'lentils', 'carrot', 'pepper']], pasta: [['pasta', 'pasta', 'tomatoes']], fried: [['potato', 'potato', 'potato', 'onion']],
+  leftovers: [['cheese', 'rice', 'beans', 'carrot'], ['rice', 'pasta', 'lentils', 'peas'], ['beans', 'tomatoes', 'jerky', 'tomato']],
+};
 
 describe('cooking', () => {
   it('every dish gives exactly what went into it, and uses the time it says', () => {
@@ -199,10 +206,10 @@ describe('cooking', () => {
 
   it('the hands reach everything they work on, for every dish', () => {
     const make = (): THREE.Group => new THREE.Group();
-    for (const id of DISH_IDS) for (const used of id === 'soup' ? [['carrot', 'potato', 'onion', 'stock'], ['peas', 'peas', 'peas', 'stock']] : id === 'tin' ? [['beans', 'tomatoes']] : id === 'porridge' ? [['oats']] : [[]]) {
-      const prep = new MealPrep(make, make, { fare: { id, of: used as ItemKind[], state: 'raw' }, used: used as ItemKind[], from: id === 'tin' ? null : 'tap', ml: 800 });
+    for (const id of DISH_IDS) for (const used of USED[id]) {
+      const prep = new MealPrep(make, make, { fare: { id, of: used as ItemKind[], state: 'raw' }, used: used as ItemKind[], from: recipeOf(id).water ? 'tap' : null, ml: 800 });
       expect(prep.seconds, id).toBeGreaterThan(3);
-      expect(prep.seconds, id).toBeLessThan(21);
+      expect(prep.seconds, id).toBeLessThan(24);
       let last: THREE.Vector3[] | null = null, eyes: THREE.Vector3 | null = null;
       for (let i = 0; i <= 600; i++) {
         const p = i / 600;
@@ -211,9 +218,9 @@ describe('cooking', () => {
         const now = hands.map(({ at }) => at.clone());
         now.forEach((at, h) => {
           expect(at.distanceTo(eye), `${id} ${p} hand ${h}`).toBeLessThan(0.86);
-          if (last) expect(at.distanceTo(last[h]!), `${id} ${p} hand ${h} jumps`).toBeLessThan(0.085);
+          if (last) expect(at.distanceTo(last[h]!), `${id} ${p} hand ${h} jumps`).toBeLessThan((3.4 * prep.seconds) / 600);
         });
-        if (eyes) expect(eye.distanceTo(eyes), `${id} ${p} eyes jump`).toBeLessThan(0.03);
+        if (eyes) expect(eye.distanceTo(eyes), `${id} ${p} eyes jump`).toBeLessThan((1.25 * prep.seconds) / 600);
         last = now; eyes = eye;
       }
     }

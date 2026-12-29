@@ -129,14 +129,14 @@ export class Soundscape {
     // The pot that is nearest is the one that is heard.
     const far = ({ at }: Heat) => Math.hypot(at[0] - run.at[0], at[1] - run.at[1], at[2] - run.at[2]), burning = run.kitchen.heats.filter((heat) => run.kitchen.burns(heat)).sort((a, b) => far(a) - far(b));
     const pot = burning.map((heat) => ({ heat, dish: run.belongings.store(heat.id).stacks[0]?.dish ?? null })).find((one) => one.dish), fire = burning.find(({ kind }) => kind !== 'stove');
-    const dish = pot?.dish ?? null, state = dish && dishState(dish), hot = dish ? Math.max(0, Math.min(1, dish.heated / (dish.needs * 0.5) - 0.3)) : 0, burns = state === 'burnt' || state === 'ruined';
+    const dish = pot?.dish ?? null, state = dish && dishState(dish), hot = dish ? Math.max(0, Math.min(1, dish.heated / (dish.needs * 0.5) - 0.3)) : 0, burns = state === 'burnt' || state === 'ruined', fries = dish?.id === 'fried';
     if (pot) { this.potAt = pot.heat.at; for (const loop of [this.loops.simmer, this.loops.sizzle]) loop.move(world(this.potAt)); }
     if (fire) this.loops.fire.move(world(this.fireAt = fire.at));
     const near = this.hears(run.placeAt(this.potAt)), warm = this.hears(run.placeAt(this.fireAt));
     this.flame += ((fire ? (fire.kind === 'fire' ? 1 : 0.3) : 0) - this.flame) * (1 - Math.exp(-seconds * 2));
     this.loops.fire.set(0.7 * this.flame * warm.gain, warm.hz);
-    this.boil += ((burns && dish!.id !== 'water' ? 0.15 : hot) - this.boil) * (1 - Math.exp(-seconds * 0.8));
-    this.burning += ((hot && burns && dish!.id !== 'water' ? 1 : 0) - this.burning) * (1 - Math.exp(-seconds * 0.8));
+    this.boil += (((burns && dish!.id !== 'water') || fries ? 0.15 * hot : hot) - this.boil) * (1 - Math.exp(-seconds * 0.8));
+    this.burning += ((hot && burns && dish!.id !== 'water' ? 1 : fries ? 0.7 * hot : 0) - this.burning) * (1 - Math.exp(-seconds * 0.8));
     this.loops.simmer.set(0.55 * this.boil * near.gain, near.hz);
     this.loops.sizzle.set(0.4 * this.burning * near.gain, near.hz);
     this.broadcast();

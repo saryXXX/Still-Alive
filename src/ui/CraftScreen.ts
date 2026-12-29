@@ -15,6 +15,7 @@ interface Options {
   /** Work that is done before the player's eyes. True when it has taken over, and this screen is closed. */
   onPerform: (id: RecipeId) => boolean;
   onPlace: (id: RecipeId) => void;
+  onBook: () => void;
   /** Work that begins at once, because its place has just been chosen. */
   first?: Job;
   onClose: () => void;
@@ -24,7 +25,7 @@ export interface CraftView extends Screen { /** Every picture while the hands ar
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** What can be made and repaired on the left, and what it takes on the right. */
-export function craftScreen({ run, icon, onStart, onPlace, onPerform, first, onClose }: Options): CraftView {
+export function craftScreen({ run, icon, onStart, onPlace, onPerform, onBook, first, onClose }: Options): CraftView {
   const { workshop, belongings } = run;
   const jobs = (): Job[] => [...RECIPE_IDS.map((id) => ({ id })), ...workshop.worn.map(({ uid }) => ({ repair: uid }))];
   const kindOf = (job: Job): ItemKind => ('id' in job ? RECIPES[job.id].makes : belongings.find(job.repair)!.stack.kind);
@@ -41,7 +42,7 @@ export function craftScreen({ run, icon, onStart, onPlace, onPerform, first, onC
   const act = el('button', { type: 'button', className: 'button primary', onclick: () => toggle() });
   const close = el('button', { type: 'button', className: 'button', onclick: () => leave() }, en.bag.close, keycap('B'));
   const element = el('main', { className: 'screen bag-screen craft-screen' },
-    el('header', { className: 'bag-head' }, el('h1', {}, sign('gears'), en.craft.title), status, close),
+    el('header', { className: 'bag-head' }, el('h1', {}, sign('gears'), en.craft.title), status, el('div', { className: 'take-both' }, el('button', { type: 'button', className: 'button', onclick: () => { workshop.stop(); onBook(); } }, sign('book'), en.book.tab), close)),
     el('div', { className: 'bag craft' }, list, el('div', { className: 'craft-side' }, detail, el('div', { className: 'craft-work' }, bar, el('div', { className: 'craft-act' }, act, clock)))));
 
   function toggle(): void {

@@ -77,4 +77,5 @@ Planned systems and their order: `MILESTONE_1_PLAN.md`.
 | Breaking things open | `balance/weapons.ts`, `world/apartment/interactables.ts` (`CarDoor`, `Boot`, `Locked`, `barred`), `world/meals/strike.ts`, `world/meals/pry.ts` | Tested and verified in browser | run, cars, people |
 | Props of the news | `world/news/props.ts`, `world/news/sets.ts` | Verified in browser | cars, people |
 | Camping stove, small fire, cloudy water | `core/Kitchen.ts` (`heats`), `core/Run.ts` (`aimFire`, `mealSpot`), `inventory/Belongings.ts`, `world/items/campfire.ts`, `world/flames.ts`, `world/steam.ts` | Tested and verified in browser | cooking, weather, needs, saves |
+| Recipes and food boxes | `core/Cookbook.ts`, `ui/BookScreen.ts`, `inventory/Belongings.ts` (`boxUp`), `world/district/loot.ts` (`stockPantry`) | Tested and verified in browser | cooking, saves, people |
 | Cooking | `balance/cooking.ts`, `core/Kitchen.ts`, `world/apartment/Hob.ts`, `world/items/pot.ts`, `world/items/cooking.ts`, `ui/CookScreen.ts` | Tested and verified in browser | run, inventory, needs, city power and water, saves |

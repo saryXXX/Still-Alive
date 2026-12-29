@@ -27,6 +27,8 @@ export const TRUST = {
   returns: 0.45, remembers: 24,
   /** Hours until somebody who was helped may need something again, and days between two presents. */
   needsAgain: 20, giftDays: 2,
+  /** Chance that a present is a recipe, as long as there is one to learn. */
+  sharesRecipe: 0.4,
 } as const;
 
 export type TrustReason = keyof typeof TRUST.changes;

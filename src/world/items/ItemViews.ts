@@ -16,7 +16,15 @@ import { Ghost } from './Ghost';
 import { LOOKS, buildItem } from './looks';
 import { FireLay, firewood } from './campfire';
 import { MealPrep, type Prep } from './cooking';
-import { POT, fareKey, fareOf, levelOf, surface } from './pot';
+import { PAN, POT, fareKey, fareOf, filling, levelIn, surface, volumeOf } from './pot';
+
+/** A stove or a fire, where a pot is for cooking. */
+function isHeat(place: string | null, belongings: Belongings): boolean {
+  const bag = place ? bagOf(place) : null;
+  return place === HOB || (bag !== null && !!ITEMS[belongings.find(bag)?.stack.kind ?? 'pot'].heats);
+}
+/** From the way somebody faces the heat to the way the pan is turned. */
+export const PAN_TURN = Math.PI * 0.75;
 
 /** An item that can be seen and picked up. */
 export class ItemThing extends Interactable {
@@ -30,8 +38,7 @@ export class ItemThing extends Interactable {
   private get isBox(): boolean { const { holds, worn } = ITEMS[this.stack.kind]; return !!holds && !worn; }
   /** On the stove it is for cooking. Tab still takes it away. */
   private get cooks(): boolean {
-    const { storage, belongings } = this, bag = storage ? bagOf(storage) : null;
-    return storage === HOB || (bag !== null && !!ITEMS[belongings.find(bag)?.stack.kind ?? 'pot'].heats);
+    return isHeat(this.storage, this.belongings);
   }
   get verb(): string { return this.cooks ? (ITEMS[this.stack.kind].heats ? en.verbs.cookAt : this.stack.dish ? en.verbs.lookAt : en.verbs.cookIn) : ITEMS[this.stack.kind].stands ? en.verbs.search : this.isBox && this.storage === inside(this.stack.uid) ? en.verbs.open : en.verbs.take; }
   override get touch(): Touch | null { return this.cooks ? null : 'pick'; }
@@ -58,6 +65,8 @@ export class ItemViews {
   private readonly shapes = new Map<ItemKind, THREE.Group>();
   private readonly views = new Map<string, Map<number, View>>();
   private readonly shelves = new Map<string, Shelf[]>();
+  /** From which side somebody cooks at a small stove or a fire. */
+  readonly facing = new Map<string, number>();
   private readonly labels = new Map<THREE.Texture, THREE.Material>();
 
   constructor(
@@ -248,6 +257,14 @@ export class ItemViews {
     }
     const front = Math.atan2(shelf.forward[0], shelf.forward[1]);
     group.rotation.y = front + (stack.turned ? Math.PI / 2 : 0);
+    // On the heat stands the bowl of the pan, and the handle points to the left and towards whoever cooks.
+    if (stack.kind === 'pan' && isHeat(store.id, this.belongings)) {
+      group.rotation.y = (this.facing.get(store.id) ?? front) + PAN_TURN;
+      pile.position.z = -PAN.ahead;
+      group.position.set(at[0], at[1], at[2]);
+      this.b.root.add(group);
+      return this.view(stack, store.id, group, pile, at, [PAN.radius * 2, h, PAN.radius * 2], shelf);
+    }
     const pivot = shelf.part?.pivot ?? [0, 0, 0];
     group.position.set(at[0] - pivot[0], at[1] - pivot[1], at[2] - pivot[2]);
     (shelf.part?.group ?? this.b.root).add(group);
@@ -280,8 +297,8 @@ export class ItemViews {
       group.add(one);
     }
     if (dish) {
-      const fare = fareOf(dish), food = this.special(`pot of ${fareKey(fare)}`, (b) => surface(b, fare, POT.inside));
-      food.position.y = levelOf(dish.left * (dish.ml || 200));
+      const fare = fareOf(dish), food = this.special(`${kind} of ${fareKey(fare)}`, (b) => { if (kind === 'foodBox') filling(b, fare); else surface(b, fare, kind === 'pan' ? PAN.inside : POT.inside); });
+      food.position.set(0, levelIn(kind, volumeOf(dish)), kind === 'pan' ? PAN.ahead : 0);
       group.add(food);
     }
     return group;

@@ -149,3 +149,5 @@
 | 2026-12-29 | New food replaces cereal, crackers and bread in the lists of what is found | The city does not hold more energy than before. Only older saves get the new food on top, once | Adding it for everybody |
 | 2026-12-29 | Fingers move in one layer above the grips, and only open around a held thing | It reaches every action at once, and no finger can sink into what it holds | A film of finger movement for each action |
 | 2026-12-29 | A stove or a fire is an item that holds one pot, and its fuel is what is left of the item | Saving, carrying and burning down work as they do for candles | A separate list of fires |
+| 2026-12-29 | A leftover stew needs no recipe | Otherwise nobody could find out a dish by trying | Hiding it behind a card like the others |
+| 2026-12-29 | Reading a recipe card does not use it up, and nobody else takes it | A new survivor in the same city can find it again | Cards that vanish when read |

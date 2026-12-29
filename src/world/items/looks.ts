@@ -1,6 +1,6 @@
 import { packed, standing } from './folding';
 import { CAMP, FIREWOOD, campStoveShape, cartridge, firewood } from './campfire';
-import { POT, potShape } from './pot';
+import { BOX, POT, boxShape, potShape } from './pot';
 import * as THREE from 'three';
 import type { ItemKind } from '../../balance/items';
 import type { Vec3 } from '../../physics/Physics';
@@ -64,6 +64,23 @@ function carton(id: string, [w, h, d]: Vec3, colour: string, draw: (c: CanvasRen
       label(id, w * 0.985, h * 0.985, [0, h / 2, -d / 2 - 0.0004], draw, [0, Math.PI, 0]);
     },
   };
+}
+
+/** A card with a recipe in handwriting, lying on its back. */
+function card(title: string, colour: string): Look {
+  const [w, d] = [0.115, 0.08];
+  return { size: [w, 0.0022, d], above: true, build: (b, label) => {
+    b.box('matte', '#eee5cd', [-w / 2, 0, -d / 2], [w / 2, 0.0016, d / 2], { touch: false });
+    label(`card ${title}`, w * 0.99, d * 0.99, [0, 0.0021, 0], (c, cw, ch) => {
+      fill(c, '#f1e8d2'); fill(c, colour, 0, 0, cw, ch * 0.045);
+      c.font = `italic 700 ${ch * 0.17}px Georgia, serif`; c.fillStyle = colour; c.textAlign = 'left'; c.fillText(title, cw * 0.07, ch * 0.25, cw * 0.86);
+      c.strokeStyle = 'rgb(90 100 120 / 0.35)'; c.lineWidth = 1.5;
+      for (let i = 0; i < 5; i++) { const y = ch * (0.4 + 0.12 * i); c.beginPath(); c.moveTo(cw * 0.07, y); c.lineTo(cw * 0.93, y); c.stroke(); }
+      // Handwriting that nobody can read from here.
+      c.strokeStyle = '#3b3a45'; c.lineWidth = Math.max(1.5, ch * 0.012);
+      for (let i = 0; i < 5; i++) { const y = ch * (0.385 + 0.12 * i), end = 0.9 - 0.13 * ((i * 3) % 4); c.beginPath(); for (let x = 0.08; x < end; x += 0.012) { const gap = Math.sin(x * 40 + i * 5) > 0.88; (gap ? c.moveTo : c.lineTo).call(c, cw * x, y - ch * 0.022 * (1 + Math.sin(x * 210 + i * 7))); } c.stroke(); }
+    }, [-Math.PI / 2, 0, 0]);
+  } };
 }
 
 function fruit(colour: string, [x, y, z]: Vec3, stalk: boolean): Look {
@@ -220,6 +237,26 @@ export const LOOKS: Record<ItemKind, Look> = {
     for (let i = 0; i < 34; i++) { c.fillStyle = i % 3 ? '#efdcb4' : '#c79f63'; c.beginPath(); c.ellipse(w * (0.16 + ((i * 37) % 68) / 100), h * (0.56 + ((i * 23) % 26) / 100), w * 0.045, h * 0.016, i, 0, 7); c.fill(); }
     word(c, '500 g', w * 0.5, h * 0.94, h * 0.06, '#5a3a24');
   }),
+  rice: carton('rice', [0.1, 0.17, 0.055], '#e4e1d4', (c, w, h) => {
+    fill(c, '#eceadf'); fill(c, '#2f5a74', 0, h * 0.12, w, h * 0.27); word(c, 'RICE', w / 2, h * 0.32, h * 0.18, '#f3f1e6', w * 0.8);
+    for (let i = 0; i < 44; i++) { c.fillStyle = i % 3 ? '#cfc7ae' : '#fffdf2'; c.beginPath(); c.ellipse(w * (0.16 + ((i * 37) % 68) / 100), h * (0.52 + ((i * 23) % 30) / 100), w * 0.032, h * 0.007, i * 1.3, 0, 7); c.fill(); }
+    word(c, '500 g', w * 0.5, h * 0.94, h * 0.06, '#2f4a58');
+  }),
+  pasta: carton('pasta', [0.1, 0.19, 0.055], '#2b3f73', (c, w, h) => {
+    fill(c, '#2b3f73'); word(c, 'PASTA', w / 2, h * 0.24, h * 0.13, '#f2e6c4', w * 0.84); fill(c, '#f2e6c4', w * 0.14, h * 0.28, w * 0.72, h * 0.008);
+    // A window in the packet, with the tubes behind it.
+    c.fillStyle = '#6b4c23'; c.beginPath(); c.roundRect(w * 0.14, h * 0.38, w * 0.72, h * 0.42, 14); c.fill(); c.save(); c.clip();
+    for (let i = 0; i < 30; i++) { c.save(); c.translate(w * (0.16 + ((i * 37) % 70) / 100), h * (0.4 + ((i * 23) % 40) / 100)); c.rotate(i * 1.9); c.fillStyle = i % 3 ? '#e2bd6c' : '#cfa551'; c.beginPath(); c.roundRect(-w * 0.09, -h * 0.013, w * 0.18, h * 0.026, 4); c.fill(); c.restore(); }
+    c.restore(); word(c, '500 g', w * 0.5, h * 0.93, h * 0.06, '#f2e6c4');
+  }),
+  lentils: carton('lentils', [0.1, 0.16, 0.055], '#7c7a4a', (c, w, h) => {
+    fill(c, '#8b8852'); fill(c, '#3f4526', 0, h * 0.12, w, h * 0.27); word(c, 'LENTILS', w / 2, h * 0.3, h * 0.13, '#efe7c6', w * 0.86);
+    for (let i = 0; i < 50; i++) { c.fillStyle = i % 3 ? '#6d5230' : '#8d6c3f'; c.beginPath(); c.ellipse(w * (0.14 + ((i * 37) % 72) / 100), h * (0.5 + ((i * 23) % 33) / 100), w * 0.032, h * 0.018, i, 0, 7); c.fill(); }
+    word(c, '500 g', w * 0.5, h * 0.94, h * 0.06, '#efe7c6');
+  }),
+  foodBox: { size: [BOX.wide + 0.012, BOX.height + 0.008, BOX.deep + 0.012], build: boxShape },
+  cardTomatoSoup: card('Tomato soup', '#b5472f'), cardBeanStew: card('Bean stew', '#8a5a35'), cardRiceBeans: card('Rice and beans', '#3f6a7a'),
+  cardLentilStew: card('Lentil stew', '#6c6b34'), cardPasta: card('Pasta', '#33457a'), cardFried: card('Fried potatoes', '#a9782c'),
   potato: {
     size: [0.1, 0.066, 0.072],
     build: (b) => {

@@ -1,3 +1,5 @@
+import type { DishId } from './cooking';
+
 /** Every item in the game. Sizes are grid cells, weights are kilograms. All numbers are starting values to tune. */
 export const QUALITIES = ['trashy', 'common', 'uncommon', 'legendary', 'mythical'] as const;
 export type Quality = (typeof QUALITIES)[number];
@@ -22,6 +24,12 @@ export interface ItemInfo {
   raw?: true;
   /** Meals are cooked in it, and stay in it until they are eaten. */
   cooks?: true;
+  /** The same for what is fried. */
+  fries?: true;
+  /** Portions of a cooked meal that it keeps, on the shelf, in the fridge or in a bag. */
+  boxes?: number;
+  /** A recipe card, and what it is about. */
+  teaches?: DishId;
   /** Needs something that opens tins. */
   tin?: boolean;
   opensTins?: boolean;
@@ -91,7 +99,7 @@ export const ITEMS = {
   canister: item({ size: [2, 3], weight: 5.2, quality: 'common', portions: 20, drink: { ml: 250 }, empty: 0.2 }),
   opener: item({ size: [1, 1], weight: 0.12, quality: 'common', opensTins: true, tool: true }),
   knife: item({ size: [1, 2], weight: 0.16, empty: 0.16, portions: 40, wears: true, quality: 'common', opensTins: true, tool: true, weapon: true }),
-  pan: item({ size: [2, 3], weight: 0.95, empty: 0.95, portions: 60, wears: true, quality: 'uncommon', tool: true, weapon: true }),
+  pan: item({ size: [2, 3], weight: 0.95, empty: 0.95, portions: 60, wears: true, quality: 'uncommon', tool: true, weapon: true, fries: true }),
   painkillers: item({ size: [1, 1], weight: 0.03, quality: 'common', stack: 10 }),
   bandage: item({ size: [1, 1], weight: 0.04, quality: 'common', stack: 10 }),
   soap: item({ size: [1, 1], weight: 0.1, quality: 'common', stack: 10 }),
@@ -162,11 +170,26 @@ export const ITEMS = {
   potato: item({ size: [1, 1], weight: 0.15, quality: 'common', food: { kcal: 115, ml: 100 }, raw: true, keeps: 900 }),
   onion: item({ size: [1, 1], weight: 0.12, quality: 'common', food: { kcal: 45, ml: 100 }, raw: true, keeps: 1100 }),
   stock: item({ size: [1, 1], weight: 0.012, quality: 'common', stack: 10, food: { kcal: 15 }, raw: true }),
+  rice: item({ size: [1, 2], weight: 0.5, quality: 'common', stack: 10, portions: 5, food: { kcal: 350 }, raw: true }),
+  pasta: item({ size: [1, 2], weight: 0.5, quality: 'common', stack: 10, portions: 5, food: { kcal: 350 }, raw: true }),
+  lentils: item({ size: [1, 2], weight: 0.5, quality: 'common', stack: 10, portions: 5, food: { kcal: 340 }, raw: true }),
+  foodBox: item({ size: [2, 1], weight: 0.12, quality: 'common', boxes: 2 }),
+  cardTomatoSoup: item({ size: [1, 1], weight: 0.005, quality: 'uncommon', teaches: 'tomatoSoup' }),
+  cardBeanStew: item({ size: [1, 1], weight: 0.005, quality: 'uncommon', teaches: 'beanStew' }),
+  cardRiceBeans: item({ size: [1, 1], weight: 0.005, quality: 'uncommon', teaches: 'riceBeans' }),
+  cardLentilStew: item({ size: [1, 1], weight: 0.005, quality: 'uncommon', teaches: 'lentilStew' }),
+  cardPasta: item({ size: [1, 1], weight: 0.005, quality: 'uncommon', teaches: 'pasta' }),
+  cardFried: item({ size: [1, 1], weight: 0.005, quality: 'uncommon', teaches: 'fried' }),
   nailBat: item({ size: [1, 4], weight: 1.05, empty: 1.05, portions: 50, wears: true, quality: 'legendary', tool: true, weapon: true }),
 };
 
 export type ItemKind = keyof typeof ITEMS;
 export const ITEM_KINDS = Object.keys(ITEMS) as ItemKind[];
+/** A pot or a pan: it stands on the heat. */
+export const isVessel = (kind: ItemKind): boolean => !!(ITEMS[kind].cooks || ITEMS[kind].fries);
+/** A cooked meal can be in it. */
+export const holdsMeal = (kind: ItemKind): boolean => isVessel(kind) || !!ITEMS[kind].boxes;
+export const CARDS = ITEM_KINDS.filter((kind) => ITEMS[kind].teaches);
 
 export const CARRY = {
   pockets: [4, 2],

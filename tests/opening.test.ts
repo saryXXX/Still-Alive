@@ -232,7 +232,7 @@ describe("Nadia's call", () => {
 
 describe('saving the story', () => {
   /** There were no shops yet, so nothing lay in them. */
-  const beforeShops = <T extends { belongings: { stores: Record<string, unknown[]> } }>(save: T): T => ({ ...save, belongings: { ...save.belongings, stores: Object.fromEntries(Object.entries(save.belongings.stores).filter(([id]) => !/^(grocery|pharmacy|teo)-/.test(id))) } });
+  const beforeShops = <T extends { belongings: { stores: Record<string, unknown[]> } }>(save: T): T => ({ ...save, belongings: { ...save.belongings, stores: Object.fromEntries(Object.entries(save.belongings.stores).filter(([id]) => !/^(grocery|pharmacy|teo|car|boot|luggage|lobby)-/.test(id))) } });
   it('keeps messages, answer, goals and television', () => {
     run.story.readPhone(); run.story.answer('leave'); run.sip();
     thing('tv').use(run.player);

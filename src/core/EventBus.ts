@@ -55,6 +55,8 @@ export interface GameEvents {
   'player:upset': Record<string, never>;
   /** Something in a pot is done, burns, or is lost. */
   'dish': { id: DishId; state: 'done' | 'burnt' | 'ruined'; /** The heat it is on. */ on: string };
+  /** The player knows a new dish: from a card, or by trying. */
+  'recipe:learned': { id: DishId; how: 'card' | 'tried' };
   /** The tool in the hand is worn out now. */
   'tool:worn': { kind: ItemKind };
   /** The player broke something open, in world coordinates. */

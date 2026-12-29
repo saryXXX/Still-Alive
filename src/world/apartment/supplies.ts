@@ -22,7 +22,7 @@ const CERTAIN: readonly Supply[] = [
   { kind: 'beans', at: [4.2, 0.551, 0.62], turn: 0.7 },
   { kind: 'milk', in: 'fridge-door' }, { kind: 'cheese', in: 'fridge-door' },
   { kind: 'sardines', count: 2, in: 'kitchen-cupboard-1' }, { kind: 'tomatoes', count: 2, in: 'kitchen-cupboard-1' },
-  { kind: 'crackers', in: 'wall-cupboard-2' }, { kind: 'jerky', in: 'wall-cupboard-2' },
+  { kind: 'jerky', in: 'wall-cupboard-2' },
   { kind: 'carrot', in: 'fridge-door' }, { kind: 'tomato', in: 'fridge-door' },
   { kind: 'bleach', in: 'sink-cupboard' }, { kind: 'cleaner', in: 'sink-cupboard' },
   { kind: 'towel', in: 'kitchen-drawer-2' }, { kind: 'towel', in: 'basin-cupboard-2' },

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.0 (2026-12-29)
+
+- Seven more dishes: tomato soup, bean stew, rice and beans, lentil stew, pasta with tomato, fried potatoes in the pan, and a leftover stew of any 2 to 4 foods. Each gives exactly the energy that goes in.
+- Rice, pasta and lentils: long-lasting, and only edible cooked. They came in place of some crackers, cereal and tins, so there is no more to eat in the city than before.
+- Six recipe cards at home, at the neighbour's and in the shop. "Read it" in the inventory teaches the dish. People who trust the player sometimes give one, and the right things in a leftover stew teach it too. What is learned stays in saves. A new survivor starts with the first dishes, and the cards stay where they are.
+- Recipe book: a button on the crafting screen (B). It shows what a dish takes, what is there, and what it gives.
+- Food box: holds two portions for the fridge or the backpack.
+- The pan is held by its handle, on the stove, the camping stove and the fire. A pot that is in the way is carried aside first.
+- Fixed: while cooking on the ground, the view went through the player's own knee.
+
 ## 0.34.0 (2026-12-29)
 
 - Camping stove: cooks on the floor or on a table, with or without power. A litre boils in 6 minutes. One cartridge burns for 90 minutes, and an empty stove takes the next one by itself. X sets it down and packs it up.

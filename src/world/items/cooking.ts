@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import type { ItemKind } from '../../balance/items';
+import { CUTTABLE, recipeOf } from '../../balance/cooking';
+import { ITEMS, type ItemKind } from '../../balance/items';
 import type { Vec3 } from '../../physics/Physics';
 import type { Builder } from '../apartment/Builder';
 import { between, flat, part, pinching, staged, type Folding, type HandAt, type Hands, type Heard, type Hold, type Stance } from './folding';
 import { LOOKS } from './looks';
-import { PIECE, POT, cooked, levelOf, liquid, surface, type Fare } from './pot';
+import { PAN, PIECE, POT, cooked, levelIn, liquid, surface, type Fare } from './pot';
 
 /** What the hands have to do for one meal. */
 export interface Prep {
@@ -25,12 +26,14 @@ export interface Prep {
   };
   /** The pot is not there yet: both hands put it down first. */
   brings?: boolean;
+  /** Something empty stands in its place: it is taken away before that. */
+  clears?: ItemKind | null;
 }
-type Task = 'set' | 'cut' | 'tip' | 'tin' | 'shake' | 'pour' | 'crumble' | 'knob';
+type Task = 'clear' | 'set' | 'cut' | 'tip' | 'tin' | 'shake' | 'pour' | 'crumble' | 'knob';
 interface Step { task: Task; what: ItemKind | null; from: number; to: number; /** Which of the vegetables it is. */ turn: number }
-const LONG: Record<Task, number> = { set: 2, cut: 3, tip: 3.8, tin: 3.9, shake: 2.1, pour: 2.6, crumble: 1.5, knob: 1.2 };
-/** Share of what is in the pot in the end that is in it after this. */
-const ADDS: Record<Task, number> = { set: 0, cut: 0, tip: 0.22, tin: 1, shake: 0.2, pour: 1, crumble: 0, knob: 0 };
+const LONG: Record<Task, number> = { clear: 1.7, set: 2, cut: 3, tip: 3.8, tin: 3.9, shake: 2.1, pour: 2.6, crumble: 1.5, knob: 1.2 };
+/** How much of what is in the pot in the end comes from this, compared with the others. */
+const ADDS: Record<Task, number> = { clear: 0, set: 0, cut: 0, tip: 1, tin: 1.5, shake: 1, pour: 4, crumble: 0, knob: 0 };
 
 /** Where all of this happens: before the edge of the stove, with the worktop to the right of it. In apartment coordinates. */
 export const MEAL_SPOT = { at: [9.8, 0, 1.2] as Vec3, turn: -Math.PI / 2 } as const;
@@ -39,7 +42,7 @@ const CUTS = 6, TOP = 0.905;
 /** For cooking anywhere else, in metres from the pot at the height of what it all stands on: the corners of the work surface, and the head. */
 export const MEAL_ROOM = { top: TOP, left: 0.4, right: 0.96, back: -0.28, front: 0.2, eye: [0.33, 0.36] } as const;
 /** Where the pot is when the hands have just taken it out. */
-const FETCHED: Vec3 = [-0.2, TOP + 0.16, 0.2];
+const FETCHED: Vec3 = [-0.2, TOP + 0.16, 0.2], PAN_FETCHED: Vec3 = [-0.12, TOP + 0.15, 0.06];
 const BOARD: Vec3 = [0.3, TOP, -0.1], OVER: Vec3 = [-0.21, 1.15, -0.12], ON: Vec3 = [-0.391, TOP, -0.121], KNOB: Vec3 = [-0.415, 0.822, 0.04];
 /** Where the pot stands in all of this. */
 export const MEAL_POT: readonly [number, number] = [ON[0], ON[2]];
@@ -48,6 +51,12 @@ const MOUTH: Vec3 = [-0.37, 1.1, -0.12];
 /** The vegetables wait behind the board, everything else to the left of it. */
 const WAITS = (i: number): Vec3 => [0.34 + 0.072 * i, TOP, -0.275 - 0.03 * i];
 const STANDS: Vec3 = [0.055, TOP, -0.28], NEARER: Vec3 = [0.07, TOP, -0.15], LAST: Vec3 = [0.085, TOP, -0.05];
+/** Tins and packets, while there is a board: to the left of it, and behind it. */
+const ASIDE: readonly Vec3[] = [NEARER, [-0.058, TOP, -0.22], [0.45, TOP, -0.275], [0.575, TOP, -0.275]];
+/** The same without a board: all of them in front. */
+const FREE: readonly Vec3[] = [NEARER, [-0.058, TOP, -0.22], [0.2, TOP, -0.17], [0.19, TOP, -0.28]];
+/** Held by the side, as they are flat. */
+const FLAT: readonly ItemKind[] = ['milk', 'peas', 'oats', 'rice', 'pasta', 'lentils', 'jerky'];
 /** The knife points ahead and to the left, as it does when the forearm comes from the right side of the body. */
 const YAW = 0.6, POINTS = new THREE.Vector3(-Math.cos(YAW), 0, -Math.sin(YAW));
 /** Vegetables lie across it. Cutting begins at the right end, and this points to the left one, where the other hand is. */
@@ -74,6 +83,8 @@ function towards(left: boolean, right: number, roll: number): THREE.Quaternion {
   return pinching(left, into, UP.clone().applyAxisAngle(into, roll));
 }
 /** Thumb on top of a handle of the pot, fingers below it. */
+/** The handle of the pan points to the left and to the body. From the middle of the bowl to where it is held, and the way back. */
+const PAN_HANDLE = new THREE.Vector3(-Math.SQRT1_2, 0, Math.SQRT1_2), PAN_HELD = PAN_HANDLE.clone().multiplyScalar(PAN.ahead + 0.11).setY(0.04), TO_BOWL = PAN_HANDLE.clone().negate();
 const HANDLE = towards(true, 0.8, 0.9), HANDLE_RIGHT = towards(false, -0.8, -0.9);
 /** Across a vegetable, thumb towards the knife. */
 const OVERHAND = new THREE.Vector3(Math.cos(0.3), 0, Math.sin(0.3));
@@ -96,10 +107,13 @@ export class MealPrep implements Folding {
   private readonly chunks: THREE.Group[][] = [];
   private readonly goods = new Map<Step, THREE.Group>();
   private readonly blade: THREE.Group;
-  private readonly food: THREE.Group;
+  /** What is in the pot after each thing that goes in. */
+  private readonly foods: { step: Step; group: THREE.Group }[] = [];
   private readonly streams = new Map<Step, THREE.Group>();
   private readonly crumbs: THREE.Group[] = [];
-  private readonly pot: THREE.Group | null = null;
+  private readonly pots = new Map<Step, THREE.Group>();
+  private readonly vessel: 'pot' | 'pan';
+  private readonly homes = new Map<Step, Vec3>();
   /** The middle of the pot, where things are tipped into it, and the knob. */
   private readonly on: Vec3; private readonly over_: Vec3; private readonly mouth: Vec3; private readonly knob: Vec3 | null;
 
@@ -108,25 +122,49 @@ export class MealPrep implements Folding {
     this.on = up(ON); this.over_ = up(OVER); this.mouth = up(MOUTH);
     this.knob = !prep.on ? KNOB : knob ? [this.on[0] + knob[0], this.on[1] + knob[1], this.on[2] + knob[2]] : null;
     const { fare, used, from } = prep, kinds = [...new Set(used)], plan: [Task, ItemKind | null][] = [];
-    const cut = used.filter((kind) => fare.id === 'soup' && kind !== 'peas' && kind !== 'stock').slice(0, 3);
+    this.vessel = recipeOf(fare.id).fries ? 'pan' : 'pot';
+    // One of each first, then more of the same.
+    const all = used.filter((kind) => CUTTABLE.includes(kind)), cut = [...new Set(all), ...all.filter((kind, i) => all.indexOf(kind) !== i)].slice(0, 3);
+    const tins = (fare.id === 'tin' ? used : kinds).filter((kind) => ITEMS[kind].tin);
+    if (prep.clears) plan.push(['clear', null]);
     if (prep.brings) plan.push(['set', null]);
     for (const kind of cut) plan.push(['cut', kind]);
     if (cut.length) plan.push(['tip', null]);
-    if (fare.id === 'tin') for (const kind of used) plan.push(['tin', kind]);
-    for (const kind of kinds) if (kind === 'peas' || kind === 'oats') plan.push(['shake', kind]);
+    for (const kind of tins) plan.push(['tin', kind]);
+    for (const kind of kinds) if (kind !== 'milk' && FLAT.includes(kind)) plan.push(['shake', kind]);
     if (from) plan.push(['pour', from === 'tap' ? 'jug' : from === 'milk' ? 'milk' : 'water']);
     if (kinds.includes('stock')) plan.push(['crumble', 'stock']);
     if (this.knob) plan.push(['knob', null]);
-    this.seconds = plan.reduce((sum, [task]) => sum + LONG[task], 0);
-    let at = 0;
-    for (const [task, what] of plan) { const to = at + LONG[task] / this.seconds; this.steps.push({ task, what, from: at, to, turn: this.steps.length }); at = to; }
+    let free = 0, tin = 0, at = 0;
+    const jobs = plan.map(([task, what]) => {
+      const home = task === 'tin' ? (cut.length ? ASIDE[free++ % ASIDE.length]! : ([0.27, TOP, -0.09 - 0.1 * (tin++ % 2)] as Vec3)) : task === 'shake' ? (cut.length ? ASIDE : FREE)[free++ % ASIDE.length]! : null;
+      // What stands far away takes longer, and so does putting the knife down for it.
+      return { task, what, home, long: LONG[task] + (home && home[0] > 0.3 ? 1.2 : home && cut.length ? 0.4 : 0) };
+    });
+    this.seconds = jobs.reduce((sum, { long }) => sum + long, 0);
+    for (const { task, what, home, long } of jobs) {
+      const step: Step = { task, what, from: at, to: at + long / this.seconds, turn: this.steps.length };
+      this.steps.push(step);
+      if (home) this.homes.set(step, home);
+      at = step.to;
+    }
 
     this.blade = make(knife);
     this.board.add(make((b) => b.box('wood', '#b98f5c', [-0.15, 0, -0.1], [0.15, 0.014, 0.1], { ...no, grain: 0, round: 0.005 })));
     this.board.visible = cut.length > 0;
-    this.food = make((b) => surface(b, fare, POT.inside));
-    this.root.add(this.board, this.blade, this.food);
-    if (prep.brings) { this.pot = new THREE.Group(); this.pot.add(shape('pot')); this.root.add(this.pot); }
+    this.root.add(this.board, this.blade);
+    const inIt: ItemKind[] = [];
+    let wet = this.vessel === 'pan' || fare.id === 'porridge';
+    for (const step of this.steps) {
+      const { task, what } = step;
+      if (task === 'clear' || (task === 'set' && prep.brings)) { const one = this.standing(shape, task === 'set' ? this.vessel : prep.clears!); this.pots.set(step, one); this.root.add(one); }
+      if (!ADDS[task]) continue;
+      inIt.push(...(task === 'tip' ? cut : task === 'pour' ? [] : [what!]));
+      wet ||= task === 'tin' || task === 'pour';
+      const now = [...new Set(inIt)], damp = wet, group = make((b) => surface(b, { ...fare, of: now }, this.vessel === 'pan' ? PAN.inside : POT.inside, 0, damp));
+      this.foods.push({ step, group });
+      this.root.add(group);
+    }
     for (const step of this.steps) {
       const { task, what } = step;
       if (!what) continue;
@@ -142,7 +180,7 @@ export class MealPrep implements Folding {
       this.goods.set(step, one);
       this.root.add(one);
       if (task === 'pour' || task === 'tin' || task === 'shake') {
-        const colour = task === 'pour' ? (what === 'milk' ? '#efece1' : '#b5cdd3') : task === 'tin' ? liquid({ ...fare, of: [what] }) : cooked(PIECE[what]!, fare), wide = task === 'tin' ? 0.011 : task === 'pour' ? 0.0055 : 0.008;
+        const colour = task === 'pour' ? (what === 'milk' ? '#efece1' : '#b5cdd3') : task === 'tin' ? liquid({ id: 'tin', of: [what], state: 'raw' }) : cooked(PIECE[what]!, fare), wide = task === 'tin' ? 0.011 : task === 'pour' ? 0.0055 : 0.008;
         // One metre long, and hung from its upper end.
         const stream = make((b) => { if (task !== 'shake') b.tube('gloss', colour, [0, -0.5, 0], 1, wide * 0.7, wide, { ...no, segments: 12 }); else for (let i = 0; i < 90; i++) b.ball('matte', colour, [Math.sin(i * 2.4) * wide, -(i + 0.5) / 90, Math.cos(i * 1.7) * wide], [0.0034, 0.014, 0.0028]); });
         this.streams.set(step, stream);
@@ -153,6 +191,7 @@ export class MealPrep implements Folding {
     this.heard = this.steps.flatMap(({ task, from: a, to }): Heard[] => {
       const when = (t: number) => a + (to - a) * t;
       switch (task) {
+        case 'clear': return [[when(0.24), 'transfer', 0.3]];
         case 'set': return [[when(0.8), 'putDown', 0.5]];
         case 'cut': return Array.from({ length: CUTS }, (_, i): Heard => [when(CUT + ((DONE - CUT) * (i + 0.5)) / CUTS), 'chop', 0.6]);
         case 'tip': return [[when(0.12), 'putDown', 0.2], [when(0.52), 'transfer', 0.5], [when(0.92), 'putDown', 0.4]];
@@ -168,15 +207,21 @@ export class MealPrep implements Folding {
 
   private at(step: Step, p: number): number { return Math.max(0, Math.min(1, (p - step.from) / (step.to - step.from))); }
 
+  /** A pot, or a pan the way it is held, with the middle of the bowl at the middle. */
+  private standing(shape: (kind: ItemKind) => THREE.Group, kind: ItemKind): THREE.Group {
+    const group = new THREE.Group(), thing = shape(kind);
+    if (kind === 'pan') { thing.position.z = -PAN.ahead; group.rotation.y = Math.PI * 0.75; }
+    group.userData.pan = kind === 'pan';
+    group.add(thing);
+    return group;
+  }
+  /** How much of this step has gone into the pot, 0 to 1. */
+  private inside(step: Step, p: number): number { const t = this.at(step, p); return step.task === 'tip' ? part(t, 0.52, 0.72) : part(this.flow(step, t), 0.34, 0.8); }
   /** How full the pot is, 0 to 1. */
   private filled(p: number): number {
-    const tins = this.steps.filter(({ task }) => task === 'tin').length;
-    let full = 0;
-    for (const step of this.steps) {
-      const { task } = step, t = this.at(step, p), adds = task === 'tin' ? full + 1 / tins : ADDS[task], done = task === 'tip' ? part(t, 0.52, 0.72) : part(this.flow(step, t), 0.34, 0.8);
-      if (adds > full) full += (adds - full) * done;
-    }
-    return full;
+    let full = 0, all = 0;
+    for (const step of this.steps) { full += ADDS[step.task] * this.inside(step, p); all += ADDS[step.task]; }
+    return all ? full / all : 0;
   }
 
   /** Lifts something, tips it over the pot and puts it back. Where it is, and how far it is tipped. */
@@ -221,7 +266,7 @@ export class MealPrep implements Folding {
       const [x, y, z] = this.homeOf(step), turned = (part(t, 0.2, 0.42)) * 7, tilt = 0.42 + 0.1 * Math.sin(t * 60) * (part(t, 0.2, 0.24) - part(t, 0.38, 0.42)), r = Math.max(0.01, this.radius(step.what!) - 0.008);
       const point = new THREE.Vector3(x + r * Math.cos(turned), y + this.heightOf(step.what!), z + r * Math.sin(turned));
       const open: Knife = { at: point.addScaledVector(POINTS, -0.2 * Math.cos(tilt)).add(new THREE.Vector3(0, 0.2 * Math.sin(tilt), 0)), yaw: -YAW, tilt, flat: 0 };
-      return moved(REST, open, part(t, 0.08, 0.2) - part(t, 0.42, 0.49));
+      return moved(REST, open, part(t, 0.08, 0.2) - part(t, 0.42, 0.485));
     }
     return REST;
   }
@@ -235,7 +280,7 @@ export class MealPrep implements Folding {
   pose(p: number): void {
     const tip = this.steps.find(({ task }) => task === 'tip'), t = tip ? this.at(tip, p) : 0, there = part(t, 0.22, 0.45) - part(t, 0.74, 0.95), aside = part(there, 0.25, 1);
     // Up first, then across: a packet may stand between the board and the pot.
-    const lift = this.steps.some(({ task }) => task === 'shake') ? 0.25 : 0.1;
+    const lift = this.homes.size ? 0.25 : 0.1;
     this.board.position.copy(mix(BOARD, this.over_, aside));
     this.board.position.y = BOARD[1] + lift * part(there, 0, 0.3) + (this.over_[1] - BOARD[1] - lift) * part(aside, 0.1, 0.9);
     const leans = 0.85 * (part(t, 0.4, 0.52) - part(t, 0.7, 0.8));
@@ -284,30 +329,36 @@ export class MealPrep implements Folding {
       stream.position.copy(mouth);
       stream.scale.y = Math.max(0.01, mouth.y - this.on[1] - this.level(p));
     }
-    if (this.pot) { const set = this.steps[0]!, k = part(this.at(set, p), 0.2, 0.82); this.pot.position.copy(this.carriedPot(k)); }
-    const full = this.filled(p);
-    this.food.visible = full > 0.01;
-    this.food.position.set(this.on[0], this.on[1] + this.level(p), this.on[2]);
+    for (const [step, pot] of this.pots) {
+      const t = this.at(step, p), away = step.task === 'clear';
+      pot.position.copy(this.carriedPot(away ? 1 - part(t, 0.22, 0.95) : part(t, 0.2, 0.82), pot.userData.pan === true));
+      pot.visible = away ? p < step.to : p >= step.from;
+    }
+    const full = this.filled(p), now = this.foods.filter(({ step }) => this.inside(step, p) > 0.01).at(-1);
+    for (const one of this.foods) { one.group.visible = one === now; one.group.position.set(this.on[0], this.on[1] + this.level(p, full), this.on[2]); }
   }
   /** Over the edge first, then down. */
-  private carriedPot(k: number): THREE.Vector3 {
-    const at = mix(FETCHED, this.on, k);
+  private carriedPot(k: number, pan: boolean): THREE.Vector3 {
+    const at = mix(pan ? PAN_FETCHED : FETCHED, this.on, k);
     at.y += 0.12 * Math.sin(Math.PI * k) * (1 - 0.4 * k);
     return at;
   }
-  private level(p: number): number { return POT.floor + (levelOf(this.prep.ml) - POT.floor) * this.filled(p); }
+  private level(p: number, full = this.filled(p)): number { const { floor } = this.vessel === 'pan' ? PAN : POT; return floor + (levelIn(this.vessel, this.prep.ml) - floor) * full; }
   private pinch(t: number): THREE.Vector3 { return mix([LAST[0], TOP + 0.012, LAST[2]], [this.on[0] + 0.03, this.on[1] + 0.185, this.on[2] + 0.02], part(t, 0.14, 0.4)); }
 
   hands(p: number): Hands {
-    const pot = (): HandAt => held(new THREE.Vector3(this.on[0] - 0.12, this.on[1] + 0.09, this.on[2]), { as: 'pinch', size: 0.01, turn: HANDLE });
+    const pot = (): HandAt => this.vessel === 'pan' ? held(v3(this.on).add(PAN_HELD), { as: 'haft', size: 0.0115, along: TO_BOWL }) : held(new THREE.Vector3(this.on[0] - 0.12, this.on[1] + 0.09, this.on[2]), { as: 'pinch', size: 0.01, turn: HANDLE });
     const tool = (): HandAt => held(this.blade.position.clone(), { as: 'haft', size: 0.0095, along: new THREE.Vector3(-1, 0, 0).applyEuler(this.blade.rotation) });
     const cuts = this.steps.filter(({ task }) => task === 'cut');
     return staged(this.steps.map((step) => [step.from, (): Hands => {
       const { task, what } = step, t = this.at(step, p);
       switch (task) {
-        case 'set': {
-          const { x, y, z } = this.pot!.position, gone = 0.06 * part(t, 0.86, 1);
-          return [held(new THREE.Vector3(x - 0.12 - gone, y + 0.09, z), { as: 'pinch', size: 0.01, turn: HANDLE }), between(held(new THREE.Vector3(x + 0.12 + gone, y + 0.09 + gone, z), { as: 'pinch', size: 0.01, turn: HANDLE_RIGHT }), tool(), 0.55 * part(t, 0.9, 1))];
+        case 'clear': case 'set': {
+          const thing = this.pots.get(step)!, { x, y, z } = thing.position, sets = task === 'set', gone = sets ? 0.06 * part(t, 0.86, 1) : 0, near = sets ? 0 : 0.06 * (1 - part(t, 0, 0.16));
+          // A pan is held by its handle with one hand.
+          if (thing.userData.pan) return [held(thing.position.clone().add(PAN_HELD).add(new THREE.Vector3(0, near, near)), { as: 'haft', size: 0.0115, along: TO_BOWL }), tool()];
+          const away = gone + near;
+          return [held(new THREE.Vector3(x - 0.12 - away, y + 0.09, z), { as: 'pinch', size: 0.01, turn: HANDLE }), between(held(new THREE.Vector3(x + 0.12 + away, y + 0.09 + away, z), { as: 'pinch', size: 0.01, turn: HANDLE_RIGHT }), tool(), sets ? 0.55 * part(t, 0.86, 1) : 0)];
         }
         case 'cut': {
           const { s, high, cuts: through } = this.edge(step, t), thick = this.heightOf(what!) / 2, size = Math.max(0.026, Math.min(0.046, thick)), at = this.carried(cuts.indexOf(step), t);
@@ -335,18 +386,18 @@ export class MealPrep implements Folding {
         }
         case 'knob': {
           // Two fingers and the thumb take the knob and turn it.
-          return [between(pot(), held(v3(this.knob!), { as: 'pinch', size: 0.02, turn: towards(true, -0.6, -1.9 + 0.9 * part(t, 0.48, 0.78)) }), part(t, 0, 0.45)), { ...flat(-0.08, TOP + 0.02, 0), hold: { as: 'reach', loose: 1 } }];
+          return [between(pot(), held(v3(this.knob!), { as: 'pinch', size: 0.02, turn: towards(true, -0.6, -1.9 + 0.9 * part(t, 0.48, 0.78)) }), part(t, 0, 0.45)), { ...flat(this.prep.on?.low && this.vessel === 'pan' ? 0.06 : -0.08, TOP + 0.02, 0), hold: { as: 'reach', loose: 1 } }];
         }
       }
-    }] as const), p, false, Math.min(0.045, (this.prep.brings ? 0.5 : 0.35) / this.seconds));
+    }] as const), p, false, Math.min(0.045, (this.prep.brings ? 0.5 : 0.42) / this.seconds));
   }
   /** Where something stands before it goes to the pot. */
-  private homeOf({ task, turn }: Step): Vec3 { return task === 'tin' ? [0.27, TOP, -0.09 - 0.1 * (turn % 2)] : task === 'shake' ? NEARER : STANDS; }
+  private homeOf(step: Step): Vec3 { return this.homes.get(step) ?? STANDS; }
   private radius(kind: ItemKind): number { const [x, , z] = LOOKS[kind].size; return Math.min(x, z) / 2; }
   /** A hand around something that is tipped. */
   private around(step: Step, share: number): HandAt {
     const { position: at, rotation: { z } } = this.goods.get(step)!, kind = step.what!, up = this.heightOf(kind) * share, thick = this.radius(kind), along = new THREE.Vector3(-Math.sin(z), Math.cos(z), 0);
-    const boxy = kind === 'milk' || kind === 'peas' || kind === 'oats', size = boxy ? Math.max(0.024, Math.min(0.037, thick)) : Math.max(0.026, Math.min(0.046, thick));
+    const boxy = FLAT.includes(kind), size = boxy ? Math.max(0.024, Math.min(0.037, thick)) : Math.max(0.026, Math.min(0.046, thick));
     // Packets are held by their right side, everything round in the middle.
     const aside = boxy ? LOOKS[kind].size[0] / 2 - size : thick - size;
     return held(at.clone().addScaledVector(along, up).addScaledVector(new THREE.Vector3(Math.cos(z), Math.sin(z), 0), aside), { as: boxy ? 'square' : 'round', size, along });
@@ -354,15 +405,16 @@ export class MealPrep implements Folding {
 
   stance(p: number): Stance {
     const { rise = 0, low = false } = this.prep.on ?? {}, up = low ? 0.1 : 0;
-    const view = ({ task }: Step, t: number): Stance => {
+    const view = (step: Step, t: number): Stance => {
+      const { task } = step, far = task === 'shake' && this.homeOf(step)[0] > 0.3 ? 0.6 : 0;
       const board: Stance = { eye: [0.26, 1.29 + up, 0.2], look: [0.3, 0.93, -0.1] }, pot: Stance = { eye: [-0.25, 1.42 + 0.7 * rise + up, 0.27], look: [-0.33, 0.98 + 0.8 * rise, -0.11] };
-      const toPot = task === 'set' ? 1 - 0.45 * part(t, 0.8, 1) : task === 'cut' ? 0 : task === 'tip' ? part(t, 0.2, 0.44) - 0.45 * part(t, 0.74, 1) : task === 'tin' ? part(t, 0.5, 0.66) - 0.45 * part(t, 0.86, 1) : 1, knob = task === 'knob' ? part(t, 0, 0.45) : 0;
+      const toPot = task === 'clear' ? 1 : task === 'set' ? 1 - 0.45 * part(t, 0.68, 1) : task === 'cut' ? 0 : task === 'tip' ? part(t, 0.19, 0.48) - (low ? 0.6 : 0.45) * part(t, 0.7, 1) : task === 'tin' ? part(t, 0.42, 0.7) - 0.45 * part(t, 0.82, 1) : 1 - far * (1 - part(t, 0.08, 0.36) + part(t, 0.76, 1)), knob = task === 'knob' ? part(t, 0, 0.55) : 0;
       const at = (a: Vec3, b: Vec3, k: number): Vec3 => mix(a, b, k).toArray();
       return { eye: at(at(board.eye, pot.eye, toPot), [-0.3, 1.32 + 0.7 * rise + up, 0.32], knob), look: at(at(board.look, pot.look, toPot), [-0.4, 0.86 + 0.8 * rise, 0], knob) };
     };
     const found = this.steps.findIndex(({ to }) => p <= to), i = found < 0 ? this.steps.length - 1 : found, step = this.steps[i]!, now = view(step, this.at(step, p)), k = part(this.at(step, p), 0, 0.3);
     // Only after the board or a tin is put back, the eyes have to go somewhere else.
-    if (!i || !['set', 'tip', 'tin'].includes(this.steps[i - 1]!.task) || k >= 1) return now;
+    if (!i || !['set', 'tip', 'tin', 'shake'].includes(this.steps[i - 1]!.task) || k >= 1) return now;
     const last = view(this.steps[i - 1]!, 1);
     return { eye: mix(last.eye, now.eye, k).toArray(), look: mix(last.look, now.look, k).toArray() };
   }

@@ -1,5 +1,6 @@
 import type { Place } from '../../audio/hearing';
 import { HOB } from '../../balance/cooking';
+import { ITEMS } from '../../balance/items';
 import { OTHERS } from '../../balance/district';
 import { seeded } from '../../core/random';
 import { GROUND, type Belongings } from '../../inventory/Belongings';
@@ -10,9 +11,9 @@ const shelf = (n: number) => `grocery-shelf-${n}`;
 
 /** On every difficulty. Little enough that nobody could live from it. */
 const CERTAIN: readonly Supply[] = [
-  { kind: 'beans', in: shelf(3) }, { kind: 'crackers', in: shelf(6) }, { kind: 'water', in: 'grocery-cooler-3' },
+  { kind: 'beans', in: shelf(3) }, { kind: 'water', in: 'grocery-cooler-3' },
   { kind: 'bandage', count: 2, in: 'pharmacy-first-aid' }, { kind: 'painkillers', in: 'pharmacy-drawer-2' },
-  { kind: 'jam', in: 'teo-cupboard-1' }, { kind: 'candle', count: 2, in: 'teo-drawer-1' }, { kind: 'apricots', in: 'car-hatch' },
+  { kind: 'jam', in: 'teo-cupboard-1' }, { kind: 'candle', count: 2, in: 'teo-drawer-1' },
 ];
 
 /** Shared out by the "Supplies you find" setting, as at home. */
@@ -26,12 +27,12 @@ const PERHAPS: readonly Supply[] = [
   { kind: 'carrot', in: 'grocery-crate-1' }, { kind: 'apple', in: 'grocery-crate-1' }, { kind: 'orange', in: 'grocery-crate-2' }, { kind: 'pepper', in: 'grocery-crate-2' },
   { kind: 'painkillers', in: 'pharmacy-drawer-1' }, { kind: 'painkillers', in: 'pharmacy-drawer-3' }, { kind: 'bandage', count: 2, in: 'pharmacy-drawer-1' }, { kind: 'bandage', in: 'pharmacy-drawer-2' }, { kind: 'bandage', in: 'pharmacy-counter' },
   { kind: 'soap', count: 2, in: 'pharmacy-shelf-2' }, { kind: 'soap', in: 'pharmacy-shelf-3' }, { kind: 'cleaner', in: 'pharmacy-shelf-1' }, { kind: 'water', in: 'pharmacy-counter' }, { kind: 'toiletRoll', in: 'pharmacy-shelf-3' }, { kind: 'towel', in: 'pharmacy-shelf-1' },
-  { kind: 'beans', count: 2, in: 'teo-cupboard-1' }, { kind: 'crackers', in: 'teo-cupboard-1' }, { kind: 'pan', in: 'teo-cupboard-2' }, { kind: 'peas', in: 'teo-freezer' }, { kind: 'peas', in: 'teo-freezer' }, { kind: 'towel', in: 'teo-drawer-3' }, { kind: 'batteries', count: 2, in: 'teo-drawer-2' }, { kind: 'chocolate', in: 'teo-drawer-2' },
+  { kind: 'beans', count: 2, in: 'teo-cupboard-1' }, { kind: 'pan', in: 'teo-cupboard-2' }, { kind: 'peas', in: 'teo-freezer' }, { kind: 'peas', in: 'teo-freezer' }, { kind: 'towel', in: 'teo-drawer-3' }, { kind: 'batteries', count: 2, in: 'teo-drawer-2' }, { kind: 'chocolate', in: 'teo-drawer-2' },
   { kind: 'water', in: 'car-hatch' }, { kind: 'jerky', in: 'car-van' }, { kind: 'canister', in: 'car-van' }, { kind: 'bandage', in: 'car-saloon' }, { kind: 'matches', in: 'car-saloon' }, { kind: 'crackers', in: 'car-saloon' },
 ];
 
 /** Suitcases and boxes left behind, in the street, on the stairs and in 9B. What people pack when they have ten minutes. */
-const PACKED: readonly Supply[] = [{ kind: 'towel', in: 'luggage-1' }, { kind: 'painkillers', in: 'luggage-2' }, { kind: 'crackers', in: 'luggage-1' }];
+const PACKED: readonly Supply[] = [{ kind: 'towel', in: 'luggage-1' }, { kind: 'painkillers', in: 'luggage-2' }];
 const PERHAPS_PACKED: readonly Supply[] = [
   { kind: 'soap', in: 'luggage-1' }, { kind: 'water', in: 'luggage-2' }, { kind: 'chocolate', in: 'luggage-2' }, { kind: 'batteries', count: 2, in: 'luggage-2' },
   { kind: 'tomatoes', in: 'luggage-3' }, { kind: 'candle', count: 2, in: 'luggage-3' }, { kind: 'toiletRoll', in: 'luggage-4' }, { kind: 'bandage', in: 'luggage-4' }, { kind: 'carrot', in: 'luggage-5' }, { kind: 'apple', in: 'luggage-5' },
@@ -79,6 +80,19 @@ export function stockCamping(belongings: Belongings, values: Found, seed: number
   for (const place of ['boot-estate', 'boot-van', 'lobby-store-1', 'grocery-store-2']) if (!there()) belongings.stock(place, 'campStove');
 }
 
+/** Dry food that has to be cooked, and how to do it. It came in place of crackers, cereal and some tins, so there is no more to eat than before. */
+const PANTRY: readonly Supply[] = [
+  { kind: 'pasta', in: 'wall-cupboard-2' }, { kind: 'rice', in: shelf(6) }, { kind: 'lentils', in: 'teo-cupboard-1' }, { kind: 'foodBox', in: 'kitchen-cupboard-2' },
+  { kind: 'cardPasta', in: 'kitchen-drawer-2' }, { kind: 'cardTomatoSoup', in: 'grocery-counter' }, { kind: 'cardFried', in: 'grocery-crate-1' }, { kind: 'cardRiceBeans', in: 'grocery-store-1' }, { kind: 'cardBeanStew', in: 'teo-drawer-1' }, { kind: 'cardLentilStew', in: 'teo-drawer-2' },
+];
+const PERHAPS_PANTRY: readonly Supply[] = [
+  { kind: 'rice', in: 'grocery-store-1' }, { kind: 'pasta', in: shelf(4) },
+  { kind: 'foodBox', in: 'kitchen-cupboard-2' }, { kind: 'foodBox', in: 'teo-cupboard-2' }, { kind: 'foodBox', in: shelf(9) },
+];
+export function stockPantry(belongings: Belongings, values: Found, seed: number, older = 0): void {
+  share(belongings, values, (seed ^ 0x510e527f) >>> 0, PANTRY, PERHAPS_PANTRY, older, true);
+}
+
 export function stockKitchen(belongings: Belongings, values: Found, seed: number, older = 0): void {
   share(belongings, values, (seed ^ 0x2545f491) >>> 0, KITCHEN, PERHAPS_KITCHEN, older, true);
 }
@@ -108,9 +122,11 @@ export function takenByOthers(belongings: Belongings, lootTaken: number, seed: n
     if (place.includes('-store-')) continue;
     const draw = stairs ? (player === 'stairs' ? 0 : OTHERS.draw.stairs) : kind === 'teo' ? (player === 'teo' ? 0 : teoOpened ? OTHERS.draw.teo : OTHERS.draw.teoLocked)
       : kind === 'grocery' || kind === 'pharmacy' || kind === 'car' || kind === 'luggage' || kind === 'boot' ? (watched ? 0 : OTHERS.draw[kind]) : 0;
-    for (const { uid } of stacks) pass(uid, draw);
+    // Nobody takes a recipe with them.
+    for (const { uid, kind: what } of stacks) if (!ITEMS[what].teaches) pass(uid, draw);
   }
   for (const { stack, at } of belongings.loose.values()) {
+    if (ITEMS[stack.kind].teaches) continue;
     const where = districtAt(at);
     if (!where) continue;
     const seen = where === player || (watched && OUTDOORS.includes(where));
@@ -121,15 +137,15 @@ export function takenByOthers(belongings: Belongings, lootTaken: number, seed: n
 
 /** What lies on the seats and in the boots of the cars that nobody could open before. */
 const CARS: readonly Supply[] = [
-  { kind: 'water', in: 'boot-saloon' }, { kind: 'canister', in: 'boot-hatch' }, { kind: 'beans', count: 2, in: 'boot-limousine' }, { kind: 'torch', in: 'car-estate' }, { kind: 'bandage', count: 2, in: 'car-coupe' }, { kind: 'boots', in: 'boot-van' },
+  { kind: 'water', in: 'boot-saloon' }, { kind: 'canister', in: 'boot-hatch' }, { kind: 'beans', in: 'boot-limousine' }, { kind: 'torch', in: 'car-estate' }, { kind: 'bandage', count: 2, in: 'car-coupe' }, { kind: 'boots', in: 'boot-van' },
   // Behind locked doors that nobody forced before.
-  { kind: 'beans', count: 3, in: 'grocery-store-1' }, { kind: 'water', in: 'grocery-store-2' }, { kind: 'painkillers', count: 2, in: 'pharmacy-store-1' }, { kind: 'bandage', count: 3, in: 'pharmacy-store-2' }, { kind: 'batteries', count: 3, in: 'lobby-store-1' }, { kind: 'gloves', in: 'lobby-store-1' },
+  { kind: 'beans', in: 'grocery-store-1' }, { kind: 'water', in: 'grocery-store-2' }, { kind: 'painkillers', count: 2, in: 'pharmacy-store-1' }, { kind: 'bandage', count: 3, in: 'pharmacy-store-2' }, { kind: 'batteries', count: 3, in: 'lobby-store-1' }, { kind: 'gloves', in: 'lobby-store-1' },
 ];
 const PERHAPS_CARS: readonly Supply[] = [
-  { kind: 'towel', in: 'boot-saloon' }, { kind: 'toiletRoll', in: 'boot-saloon' }, { kind: 'crackers', count: 2, in: 'boot-hatch' }, { kind: 'cereal', in: 'boot-hatch' }, { kind: 'gloves', in: 'boot-van' }, { kind: 'cleaner', in: 'boot-van' }, { kind: 'toolBelt', in: 'boot-van' },
+  { kind: 'towel', in: 'boot-saloon' }, { kind: 'toiletRoll', in: 'boot-saloon' }, { kind: 'cereal', in: 'boot-hatch' }, { kind: 'gloves', in: 'boot-van' }, { kind: 'cleaner', in: 'boot-van' }, { kind: 'toolBelt', in: 'boot-van' },
   { kind: 'chocolate', in: 'car-estate' }, { kind: 'jerky', in: 'car-estate' }, { kind: 'matches', in: 'car-sport' }, { kind: 'chocolate', in: 'car-sport' }, { kind: 'satchel', in: 'boot-sport' }, { kind: 'water', count: 1, in: 'boot-sport' }, { kind: 'apricots', count: 2, in: 'boot-sport' },
   { kind: 'painkillers', in: 'car-limousine' }, { kind: 'mask', in: 'car-limousine' }, { kind: 'winterJacket', in: 'boot-limousine' }, { kind: 'sardines', count: 3, in: 'boot-limousine' },
-  { kind: 'tomatoes', count: 3, in: 'grocery-store-1' }, { kind: 'cereal', count: 2, in: 'grocery-store-1' }, { kind: 'sardines', count: 4, in: 'grocery-store-2' }, { kind: 'chocolate', count: 3, in: 'grocery-store-2' }, { kind: 'toiletRoll', count: 3, in: 'grocery-store-2' },
+  { kind: 'tomatoes', count: 3, in: 'grocery-store-1' }, { kind: 'sardines', count: 4, in: 'grocery-store-2' }, { kind: 'chocolate', count: 3, in: 'grocery-store-2' }, { kind: 'toiletRoll', count: 3, in: 'grocery-store-2' },
   { kind: 'mask', in: 'pharmacy-store-1' }, { kind: 'soap', count: 3, in: 'pharmacy-store-1' }, { kind: 'respirator', in: 'pharmacy-store-2' }, { kind: 'cleaner', in: 'pharmacy-store-2' }, { kind: 'candle', count: 3, in: 'lobby-store-1' }, { kind: 'matches', count: 2, in: 'lobby-store-1' }, { kind: 'toolBelt', in: 'lobby-store-1' },
   { kind: 'batteries', count: 2, in: 'car-coupe' }, { kind: 'scarf', in: 'car-coupe' }, { kind: 'tomatoes', count: 2, in: 'boot-coupe' }, { kind: 'candle', count: 2, in: 'boot-coupe' }, { kind: 'pan', in: 'boot-coupe' }, { kind: 'raincoat', in: 'boot-coupe' },
 ];

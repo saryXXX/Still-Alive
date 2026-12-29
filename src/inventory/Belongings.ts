@@ -1,5 +1,5 @@
 import { FIRE, GLASS, ONE_POT } from '../balance/cooking';
-import { AGEING, CARRY, ITEMS, STAYS_COLD, WEAR_SLOTS, type Climate, type ItemKind, type WearSlot } from '../balance/items';
+import { AGEING, CARRY, ITEMS, holdsMeal, isVessel, STAYS_COLD, WEAR_SLOTS, type Climate, type ItemKind, type WearSlot } from '../balance/items';
 import type { Vec3 } from '../physics/Physics';
 import { SaveError, type BelongingsState } from '../save/RunState';
 import { type Dish, dishState, isHot, keepsOf, portionOf, Slots, Store, freshness, unitsIn, infoOf, isOpened, portionsIn, roomOnStack, sizeOf, under, weightOf, type Spot, type Stack } from './Store';
@@ -66,7 +66,7 @@ export class Belongings {
   private unpack(bag: number, stack = this.find(bag)?.stack): Store | null {
     const known = this.stores.get(inside(bag)), { holds, heats } = stack ? infoOf(stack) : {};
     // On a small stove or a fire stands a pot, and nothing else.
-    if (heats) return known ?? this.addStore(new Store(inside(bag), ...ONE_POT, { accepts: (kind) => !!ITEMS[kind].cooks }));
+    if (heats) return known ?? this.addStore(new Store(inside(bag), ...ONE_POT, { accepts: isVessel }));
     return known ?? (holds ? this.addStore(new Store(inside(bag), ...holds)) : null);
   }
 
@@ -277,7 +277,7 @@ export class Belongings {
   /** From where it stands into the hand, without putting it out. Null when the belt has no room. */
   pickUp(uid: number): Stack | null {
     const found = this.find(uid), spot = found && this.belt.findFree(found.stack.kind);
-    if (!found || found.place !== GROUND || !spot || this.liftable(found.stack, GROUND, this.belt.id) < found.stack.count) return null;
+    if (!found || found.place !== GROUND || !spot || found.stack.dish || this.liftable(found.stack, GROUND, this.belt.id) < found.stack.count) return null;
     this.held = spot.x;
     this.detach(found.stack, GROUND);
     this.belt.stacks.push(Object.assign(found.stack, spot));
@@ -495,6 +495,8 @@ export class Belongings {
     // A stove is not lifted with a pot on it.
     if (infoOf(stack).heats && this.contents(uid).length) return 'notEmpty';
     const store = this.store(to);
+    // Nobody carries a meal on the belt.
+    if (stack.dish && store instanceof Slots) return 'notEmpty';
     const wanted = Math.min(Math.floor(count), stack.count);
     const amount = Math.min(wanted, this.liftable(stack, place, to));
     if (wanted < 1) return 'noRoom';
@@ -743,8 +745,8 @@ export class Belongings {
     const found = this.find(uid);
     if (!found) return 'notFood';
     const { stack, place } = found;
-    const { food, drink, tin, raw, cooks } = infoOf(stack);
-    if (cooks) {
+    const { food, drink, tin, raw, cooks, boxes } = infoOf(stack);
+    if (cooks || boxes || stack.dish) {
       const state = stack.dish && dishState(stack.dish);
       return !state ? 'empty' : state === 'raw' ? 'notCooked' : state === 'ruined' ? 'ruined' : freshness(stack) === 'spoiled' ? 'spoiled' : null;
     }
@@ -794,13 +796,26 @@ export class Belongings {
     for (const { stack } of this.loose.values()) if (stack.dish) found.push({ stack, place: GROUND });
     return found as { stack: Stack & { dish: Dish }; place: string }[];
   }
-  /** Fills an empty pot. */
+  /** Fills an empty pot or pan. */
   serve(uid: number, dish: Dish): void {
     const { stack, place } = this.find(uid)!;
-    if (!infoOf(stack).cooks || stack.dish) throw new Error('Only an empty pot can be filled');
+    if (!holdsMeal(stack.kind) || stack.dish) throw new Error('Only an empty pot can be filled');
     stack.dish = dish;
     if (keepsOf(stack)) stack.age = 0;
     this.tell(place);
+  }
+  /** Puts portions of a finished meal into an empty food box within reach. Returns how many. */
+  boxUp(uid: number, near: readonly string[]): number {
+    const pot = this.find(uid), dish = pot?.stack.dish, box = this.within(near).find(({ kind, dish: inIt }) => ITEMS[kind].boxes && !inIt);
+    if (!pot || !dish || !box || dish.id === 'water' || dishState(dish) === 'raw') return 0;
+    const n = Math.min(dish.left, infoOf(box).boxes!);
+    box.dish = { ...dish, left: n };
+    if (pot.stack.age !== undefined) box.age = pot.stack.age;
+    dish.left -= n;
+    if (dish.left < 1) this.emptyPot(pot.stack);
+    this.tell(pot.place);
+    this.tell(this.find(box.uid)!.place);
+    return n;
   }
   /** Pours away what is in a pot. */
   pourAway(uid: number): boolean {
