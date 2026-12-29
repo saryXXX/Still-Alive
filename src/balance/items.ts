@@ -18,6 +18,10 @@ export interface ItemInfo {
   empty?: number;
   /** Hours it stays good at room temperature. */
   keeps?: number;
+  /** Nobody gets it down before it is cooked. `food` is what it gives in a meal. */
+  raw?: true;
+  /** Meals are cooked in it, and stay in it until they are eaten. */
+  cooks?: true;
   /** Needs something that opens tins. */
   tin?: boolean;
   opensTins?: boolean;
@@ -146,6 +150,12 @@ export const ITEMS = {
   crate: item({ size: [4, 3], weight: 3.6, quality: 'common', holds: [7, 5] }),
   workbench: item({ size: [5, 3], weight: 6.6, quality: 'common', holds: [7, 3], stands: true }),
   benchKit: item({ size: [5, 3], weight: 6.6, quality: 'uncommon' }),
+  // For the stove.
+  pot: item({ size: [3, 2], weight: 1.1, quality: 'common', cooks: true }),
+  oats: item({ size: [1, 2], weight: 0.5, quality: 'common', stack: 10, portions: 5, food: { kcal: 370 }, raw: true }),
+  potato: item({ size: [1, 1], weight: 0.15, quality: 'common', food: { kcal: 115, ml: 100 }, raw: true, keeps: 900 }),
+  onion: item({ size: [1, 1], weight: 0.12, quality: 'common', food: { kcal: 45, ml: 100 }, raw: true, keeps: 1100 }),
+  stock: item({ size: [1, 1], weight: 0.012, quality: 'common', stack: 10, food: { kcal: 15 }, raw: true }),
   nailBat: item({ size: [1, 4], weight: 1.05, empty: 1.05, portions: 50, wears: true, quality: 'legendary', tool: true, weapon: true }),
 };
 

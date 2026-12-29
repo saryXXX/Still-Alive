@@ -87,16 +87,18 @@ describe('making', () => {
     const { belongings, workshop } = run;
     belongings.wearPack(); belongings.stock('belt', 'knife'); belongings.stock('belt', 'hammer');
     give('saw');
+    // Only what is with the player: while the hours pass, others search the shops.
+    const own = () => census({ all: () => belongings.within([]) } as unknown as Belongings);
     // Workbenches stand somewhere, and are tested in workbench.test.ts.
     for (const id of RECIPE_IDS.filter((one) => !['bench', 'unbench', 'packUp', 'setUp'].includes(one))) {
       const work = RECIPES[id];
       for (const [kind, n] of Object.entries(work.parts) as [ItemKind, number][]) while (belongings.amount(kind, []) < n) give(kind);
-      const before = census(belongings);
+      const before = own();
       expect(workshop.begin({ id }), id).toBe(true);
       const from = run.clock.totalMinutes;
       while (workshop.current) run.workOn(3.7);
       expect(run.clock.totalMinutes - from, id).toBeCloseTo(work.minutes, 4);
-      const after = census(belongings);
+      const after = own();
       const want = { ...before };
       for (const [kind, n] of Object.entries(work.parts) as [ItemKind, number][]) want[kind] -= n;
       want[work.makes] += ITEMS[work.makes].portions && !ITEMS[work.makes].wears ? work.count * ITEMS[work.makes].portions! : work.count;

@@ -1,5 +1,14 @@
 # Testing log
 
+## 0.32.0 (2026-12-29)
+
+- Played in Chrome: all four dishes prepared by hand and put on the stove; soup and porridge done, soup burnt and ruined; eating from the pot, drinking hot water, waiting beside it, walking away until the message comes, putting the work aside, emptying the pot. With reduced motion the cooking screen does the work.
+- The cooking screen shows everything without scrolling from 800 x 500 to 1920 x 940, also without power.
+- New tests: energy in equals energy out, time used, burning, boiling dry, cold and warm again, spoiling, power cut, save and load, damaged saves, older saves, empty bottles, and hands that reach and never jump.
+- Fixed while testing: the pot stood beside the hot plate, and the hands jumped while tins were opened.
+- 539 tests, type check and build pass.
+- Not tried: Firefox, Safari and Brave, and a whole winter of cooking.
+
 ## 0.31.0 (2026-12-29)
 
 - Played in Chrome: building, packing up, putting aside halfway and going on, pausing, setting up, and taking apart, in real time. Seen step by step from the front and from behind, at home and in the caretaker's room.

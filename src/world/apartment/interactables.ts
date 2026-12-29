@@ -21,7 +21,7 @@ export interface Walker {
 }
 
 /** What using something asks the interface to do. */
-export type UseResult = { note: NoteName } | { say: string } | { sip: Tap } | { sleep: true } | { search: true } | null;
+export type UseResult = { note: NoteName } | { say: string } | { sip: Tap } | { sleep: true } | { search: true } | { cook: true } | null;
 
 export type Touch = 'hold' | 'press' | 'pick';
 

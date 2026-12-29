@@ -366,6 +366,23 @@ const RECIPES = {
   sawing: { variants: 3, peak: 0.42, make: (r) => make(1.2, (o) => { for (const [at, long, high] of [[0.01, 0.4, 1], [0.44, 0.3, 0.7], [0.76, 0.4, 1.05]] as const) hiss(o, r, at, long, new Filter('band', 1500 * high, 1.1), (t) => Math.sin(Math.min(1, t / long) * Math.PI) * (0.5 + 0.5 * Math.sin(t * 620)) * high, (t) => (1350 + 900 * t) * high); }) },
   /** A blade through cloth. */
   snip: { variants: 3, peak: 0.34, make: (r) => make(0.6, (o) => { hiss(o, r, 0.01, 0.34, new Filter('band', 2600 + r() * 500, 0.8), (t) => Math.sin((t / 0.34) * Math.PI) * (0.35 + 0.65 * r()), (t) => 2200 + 2600 * t); tick(o, r, 0.36, 0.35, 3400); }) },
+  /** A knife goes through something firm, down to the board. */
+  chop: { variants: 4, peak: 0.42, make: (r) => make(0.3, (o) => { tick(o, r, 0.01, 0.35, 2700 + r() * 900, 0.006); strike(o, r, 0.03, 0.8, WOOD); strike(o, r, 0.03, 0.25, [[1900 + r() * 500, 0.012, 1]]); }) },
+  /** Water out of a bottle, into a pot that gets fuller. */
+  pour: { variants: 2, peak: 0.42, make: (r) => make(1.7, (o) => {
+    const loud = swell(1.6, 0.12, 0.35);
+    hiss(o, r, 0.01, 1.6, new Filter('band', 1700, 0.5), (t) => loud(t) * 0.4);
+    for (let i = 0; i < 120; i++) { const at = 0.05 + r() * 1.5, f = 340 + 420 * (at / 1.6) + r() * 700; tone(o, at, 0.045, (t) => f * (1 + 5 * t), (t) => loud(at) * 0.5 * Math.exp(-t * 70) * Math.min(1, t * 700)); }
+  }) },
+  /** Something dry runs out of a packet. */
+  shake: { variants: 2, peak: 0.34, make: (r) => make(0.95, (o) => { const loud = swell(0.9, 0.08, 0.3); hiss(o, r, 0.01, 0.9, new Filter('band', 4200, 0.7), (t) => loud(t) * 0.45); for (let i = 0; i < 90; i++) tick(o, r, 0.02 + r() * 0.8, 0.12 + r() * 0.25, 2600 + r() * 3400, 0.003); }) },
+  /** A pot on the heat: bubbles that rise, one after the other, and the steam over them. */
+  simmer: { loops: 0.5, peak: 0.42, make: (r) => make(5, (o) => {
+    hiss(o, r, 0, 5, new Filter('band', 620, 0.5), () => 0.3); hiss(o, r, 0, 5, new Filter('high', 5200), () => 0.05);
+    for (let i = 0; i < 190; i++) { const at = r() * 4.9, f = 190 + r() * r() * 620; tone(o, at, 0.07, (t) => f * (1 + 4 * t), (t) => (0.25 + 0.6 * r()) * Math.exp(-t * 42) * Math.min(1, t * 400)); }
+  }) },
+  /** Food that sticks to the pot and burns. */
+  sizzle: { loops: 0.5, peak: 0.4, make: (r) => make(4, (o) => { hiss(o, r, 0, 4, new Filter('band', 5200, 0.5), () => 0.4); for (let i = 0; i < 300; i++) tick(o, r, r() * 3.9, 0.15 + r() * 0.5, 2800 + r() * 5000, 0.003); }) },
 } satisfies Record<string, Recipe>;
 
 export type SoundName = keyof typeof RECIPES;

@@ -1,4 +1,5 @@
 import { packed, standing } from './folding';
+import { POT, potShape } from './pot';
 import * as THREE from 'three';
 import type { ItemKind } from '../../balance/items';
 import type { Vec3 } from '../../physics/Physics';
@@ -207,6 +208,39 @@ export const LOOKS: Record<ItemKind, Look> = {
       const wedge = new THREE.Shape([[-0.065, -0.045], [0.065, 0], [-0.065, 0.045]].map(([x, y]) => new THREE.Vector2(x, y)));
       b.shape('matte', '#d8b04a', new THREE.ExtrudeGeometry(wedge, { depth: 0.044, bevelEnabled: true, bevelSize: 0.002, bevelThickness: 0.003, bevelSegments: 2 }), [0, 0.003, 0], [-Math.PI / 2, 0, 0]);
       b.box('matte', '#b5533c', [-0.069, 0, -0.044], [-0.064, 0.05, 0.044], { round: 0.002, touch: false });
+    },
+  },
+  pot: { size: [0.265, POT.height + 0.003, POT.radius * 2], build: potShape },
+  oats: carton('oats', [0.115, 0.185, 0.062], '#c9a978', (c, w, h) => {
+    fill(c, '#d2b283'); fill(c, '#6b3f2a', 0, h * 0.14, w, h * 0.3); word(c, 'ROLLED', w / 2, h * 0.26, h * 0.1, '#f3e3c1', w * 0.8); word(c, 'OATS', w / 2, h * 0.41, h * 0.15, '#f3e3c1', w * 0.84);
+    for (let i = 0; i < 34; i++) { c.fillStyle = i % 3 ? '#efdcb4' : '#c79f63'; c.beginPath(); c.ellipse(w * (0.16 + ((i * 37) % 68) / 100), h * (0.56 + ((i * 23) % 26) / 100), w * 0.045, h * 0.016, i, 0, 7); c.fill(); }
+    word(c, '500 g', w * 0.5, h * 0.94, h * 0.06, '#5a3a24');
+  }),
+  potato: {
+    size: [0.1, 0.066, 0.072],
+    build: (b) => {
+      // Never quite round, with a few eyes in the skin.
+      const skin = new THREE.SphereGeometry(1, 32, 20), p = skin.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) { const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)], k = 1 + 0.05 * Math.sin(x * 3.1 + z * 2.3) + 0.03 * Math.sin(y * 5 + x * 4); p.setXYZ(i, x * k * 0.047, 0.032 + y * k * 0.0305, z * k * 0.0335); }
+      skin.computeVertexNormals();
+      b.shape('matte', '#a88654', skin, [0, 0, 0]);
+      for (const [x, y, z] of [[0.02, 0.055, 0.016], [-0.024, 0.05, 0.02], [0.004, 0.034, 0.0335], [-0.012, 0.0625, -0.006]] as const) b.ball('matte', '#7d5f38', [x, y, z], [0.0032, 0.0018, 0.0022]);
+    },
+  },
+  onion: {
+    size: [0.074, 0.082, 0.074],
+    build: (b) => {
+      const outline = [[0, 0], [0.01, 0.001], [0.028, 0.012], [0.036, 0.03], [0.031, 0.049], [0.014, 0.062], [0.005, 0.072], [0.0035, 0.08], [0, 0.081]].map(([x, y]) => new THREE.Vector2(x, y));
+      b.shape('gloss', '#b0702f', new THREE.LatheGeometry(new THREE.SplineCurve(outline).getPoints(36), 28), [0, 0, 0]);
+      for (let i = 0; i < 6; i++) b.tube('matte', '#d8c9a3', [Math.cos(i) * 0.004, 0.0015, Math.sin(i) * 0.004], 0.003, 0.0004, 0.0006, { touch: false, segments: 5 });
+    },
+  },
+  stock: {
+    size: [0.03, 0.024, 0.03],
+    build: (b, label) => {
+      b.box('metal', '#c8a646', [-0.0145, 0, -0.0145], [0.0145, 0.023, 0.0145], { round: 0.002, touch: false });
+      label('stock', 0.026, 0.02, [0, 0.0115, 0.0147], (c, w, h) => { fill(c, '#a83a24'); word(c, 'STOCK', w / 2, h * 0.62, h * 0.34, '#f6e7bd', w * 0.86); });
+      label('stockTop', 0.026, 0.026, [0, 0.0232, 0], (c, w, h) => { fill(c, '#a83a24'); word(c, 'STOCK', w / 2, h * 0.6, h * 0.28, '#f6e7bd', w * 0.86); }, [-Math.PI / 2, 0, 0]);
     },
   },
   pear: {

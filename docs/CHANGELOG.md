@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.32.0 (2026-12-29)
+
+- Cooking, first part. There is a pot on the stove at home. E opens the cooking screen with four dishes: boiled water, hot tin, vegetable soup and porridge.
+- Vegetables are cut, tins opened and water poured by hand before the player's eyes. X puts it aside, and nothing is used up.
+- The pot then cooks by itself. The player can walk away or wait beside it. A message, steam and sound tell when it is done. Left on the heat it burns, and later it is ruined.
+- A dish gives exactly the energy that went in. Hot food also warms. What goes bad first is taken first, and the player can choose other vegetables.
+- New to find: pots, oats, potatoes, onions and stock cubes. They replace some cereal, crackers and bread.
+- The stove needs the city's power. Without tap water, bottles are used, and the empty bottles stay.
+- Older saves get the pot and the new food once.
+
 ## 0.31.0 (2026-12-29)
 
 - X packs up the workbench in view. The same key sets a packed one up at home, whether it is carried or lies on the floor, and works in the inventory too. Pressed again, it puts the work aside, and nothing is lost.

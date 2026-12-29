@@ -231,6 +231,8 @@ describe("Nadia's call", () => {
 });
 
 describe('saving the story', () => {
+  /** There were no shops yet, so nothing lay in them. */
+  const beforeShops = <T extends { belongings: { stores: Record<string, unknown[]> } }>(save: T): T => ({ ...save, belongings: { ...save.belongings, stores: Object.fromEntries(Object.entries(save.belongings.stores).filter(([id]) => !/^(grocery|pharmacy|teo)-/.test(id))) } });
   it('keeps messages, answer, goals and television', () => {
     run.story.readPhone(); run.story.answer('leave'); run.sip();
     thing('tv').use(run.player);
@@ -247,7 +249,7 @@ describe('saving the story', () => {
 
   it('opens saves from version 0.7, without starting the introduction over', () => {
     const { story: _story, ...old } = run.save(LOOK);
-    const back = load({ ...old, version: 1 });
+    const back = load({ ...beforeShops(old), version: 1 });
     expect(back.story.goal).toBeNull();
     expect(back.story.unread).toBe(4);
     expect(back.save(LOOK).version).toBe(SAVE_VERSION);
@@ -256,7 +258,7 @@ describe('saving the story', () => {
   it('opens saves from the first version of the opening', () => {
     run.story.readPhone(); run.story.answer('stay');
     const now = run.save(LOOK), { calledAt: _c, phone: _p, ...story } = now.story;
-    const back = load({ ...now, version: 2, story, things: { ...now.things, phone: 0 } });
+    const back = load({ ...beforeShops(now), version: 2, story, things: { ...now.things, phone: 0 } });
     expect(back.story.state).toEqual({ ...now.story, calledAt: null, phone: true });
   });
 

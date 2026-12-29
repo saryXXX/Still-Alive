@@ -1,4 +1,5 @@
 import { BODY } from '../balance/climate';
+import { COOKING } from '../balance/cooking';
 import { NEEDS, SLEEP, STAMINA } from '../balance/needs';
 import type { EventBus } from '../core/EventBus';
 import { ROOM_AIR, felt, type Air } from '../core/Weather';
@@ -93,7 +94,9 @@ export class Needs {
   /** A new person, as strong as on the first morning. */
   renew(): void { Object.assign(this, NEEDS.start, { stamina: 1, winded: false, died: null, heat: 0, burden: NO_BURDEN }); }
 
-  take({ kcal, ml }: { kcal: number; ml: number }): void {
+  /** `hot` food warms from the inside. */
+  take({ kcal, ml, hot }: { kcal: number; ml: number; hot?: boolean }): void {
+    if (hot) this.warmth = Math.min(1, this.warmth + COOKING.warms);
     this.food = Math.min(1, this.food + kcal / NEEDS.reserve.food);
     this.water = Math.min(1, this.water + ml / NEEDS.reserve.water);
   }

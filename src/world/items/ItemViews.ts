@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
+import { HOB } from '../../balance/cooking';
 import { ITEMS, ITEM_KINDS, type ItemKind } from '../../balance/items';
 import { en } from '../../i18n/en';
 import { GROUND, inside, type Belongings } from '../../inventory/Belongings';
-import { sizeOf, type Stack, type Store } from '../../inventory/Store';
+import { dishState, sizeOf, type Stack, type Store } from '../../inventory/Store';
 import { LAYER, type Physics, type Vec3 } from '../../physics/Physics';
 import type { Builder } from '../apartment/Builder';
 import type { Shelf } from '../apartment/Frame';
@@ -13,6 +14,8 @@ import { candleScale } from './candle';
 import { BoardBench, BoardBuild, type Folding } from './folding';
 import { Ghost } from './Ghost';
 import { LOOKS, buildItem } from './looks';
+import { MealPrep, type Prep } from './cooking';
+import { POT, fareKey, fareOf, levelOf, surface } from './pot';
 
 /** An item that can be seen and picked up. */
 export class ItemThing extends Interactable {
@@ -22,15 +25,18 @@ export class ItemThing extends Interactable {
     this.storage = place === GROUND ? (this.isBox ? inside(stack.uid) : null) : place;
   }
 
-  override get label(): string { return en.items[this.stack.kind].name + (this.stack.count > 1 ? ` (${this.stack.count})` : ''); }
+  override get label(): string { if (this.stack.dish) return en.cook.potOf(this.stack.dish.id, dishState(this.stack.dish)); return en.items[this.stack.kind].name + (this.stack.count > 1 ? ` (${this.stack.count})` : ''); }
   private get isBox(): boolean { const { holds, worn } = ITEMS[this.stack.kind]; return !!holds && !worn; }
-  get verb(): string { return ITEMS[this.stack.kind].stands ? en.verbs.search : this.isBox && this.storage === inside(this.stack.uid) ? en.verbs.open : en.verbs.take; }
-  override get touch(): Touch { return 'pick'; }
+  /** On the stove it is for cooking. Tab still takes it away. */
+  private get cooks(): boolean { return this.storage === HOB; }
+  get verb(): string { return this.cooks ? (this.stack.dish ? en.verbs.lookAt : en.verbs.cookIn) : ITEMS[this.stack.kind].stands ? en.verbs.search : this.isBox && this.storage === inside(this.stack.uid) ? en.verbs.open : en.verbs.take; }
+  override get touch(): Touch | null { return this.cooks ? null : 'pick'; }
   get kind(): ItemKind { return this.stack.kind; }
   get uid(): number { return this.stack.uid; }
 
   use(): UseResult {
     const { belongings, stack } = this;
+    if (this.cooks) return { cook: true };
     if (this.isBox && this.storage === inside(stack.uid)) return { search: true };
     const { name } = en.items[stack.kind];
     // What burns goes into the hand, or it would go out.
@@ -83,6 +89,12 @@ export class ItemViews {
     const make = (build: (b: Builder) => void) => this.b.detached(() => build(this.b)), bench = how === 'build' ? new BoardBuild(make) : new BoardBench(make).tie();
     this.b.root.add(bench.root);
     return bench;
+  }
+  /** Everything that is needed to prepare a meal at the stove, moved by hand. */
+  cooking(prep: Prep): Folding {
+    const work = new MealPrep((build) => this.b.detached(() => build(this.b)), (kind) => this.shape(kind).clone(), prep);
+    this.b.root.add(work.root);
+    return work;
   }
   /** Hides something that stands or lies in the room while it is in pieces. Returns the way to put it back. */
   veil(uid: number): () => void {
@@ -239,7 +251,7 @@ export class ItemViews {
     return { key: keyOf(stack), group, pile, collider, at };
   }
 
-  private pile({ kind, left }: Stack, count: number): THREE.Group {
+  private pile({ kind, left, dish }: Stack, count: number): THREE.Group {
     const group = new THREE.Group();
     for (let i = 0; i < count; i++) {
       const one = this.shape(kind).clone();
@@ -248,6 +260,11 @@ export class ItemViews {
       // The open one lies on top.
       if (kind === 'candle' && i === count - 1) one.scale.y = candleScale(left);
       group.add(one);
+    }
+    if (dish) {
+      const fare = fareOf(dish), food = this.special(`pot of ${fareKey(fare)}`, (b) => surface(b, fare, POT.inside));
+      food.position.y = levelOf(dish.left * (dish.ml || 200));
+      group.add(food);
     }
     return group;
   }
@@ -261,4 +278,4 @@ export class ItemViews {
 }
 
 const turned = (turn: number) => ({ x: 0, y: Math.sin(turn / 2), z: 0, w: Math.cos(turn / 2) });
-const keyOf = ({ kind, left, x, y, turned, count }: Stack) => `${x},${y},${turned},${count}${kind === 'candle' ? `,${Math.floor(left! / 24)}` : ''}`;
+const keyOf = ({ kind, left, x, y, turned, count, dish }: Stack) => `${x},${y},${turned},${count}${dish ? `,${fareKey(fareOf(dish))},${dish.left}` : ''}${kind === 'candle' ? `,${Math.floor(left! / 24)}` : ''}`;

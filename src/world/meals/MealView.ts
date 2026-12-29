@@ -1,6 +1,7 @@
 import { Flame } from '../flames';
 import { CANDLE, candleHeight, candleScale } from '../items/candle';
 import * as THREE from 'three';
+import { MUG, fareKey, mugShape, spoonful, surface as broth, type Fare } from '../items/pot';
 import { LAYERS } from '../layers';
 import { ITEMS, type ItemKind } from '../../balance/items';
 import type { Vec3 } from '../../physics/Physics';
@@ -437,9 +438,10 @@ export class MealView {
   }
 
   /** Starts the movement. `done` runs when the last bite or gulp is taken. */
-  play(meal: Meal, done: () => void): boolean {
+  /** `fare` is what a pot holds: a portion of it is eaten or drunk from a mug. */
+  play(meal: Meal, done: () => void, fare?: Fare): boolean {
     if (this.busy) return false;
-    this.start(this.plan(meal), done);
+    this.start(fare ? (fare.id === 'water' ? this.sipHot() : this.spoon(fare)) : this.plan(meal), done);
     return true;
   }
 
@@ -774,6 +776,19 @@ export class MealView {
     return this.spoon(meal as Contents);
   }
 
+  private sipHot(): Act {
+    const mug = this.items.special('mug', mugShape), water = this.items.special('mug of water', (b) => broth(b, { id: 'water', of: [], state: 'done' }, MUG.radius - 0.003));
+    mug.position.y = water.position.y = -0.042;
+    water.position.y += MUG.full - 0.006;
+    const local: Vec3 = [0, MUG.height - 0.042, 0.03], at = (seconds: number, angle: number): Key => [seconds, bring(local, [angle, 0, 0], MOUTH), [angle, 0, 0]];
+    return {
+      seconds: 3.4, nods: [1.3, 1.75, 2.15], lean: [0.8, 2.4, 0.07],
+      arms: [{ hold: grasp('round', MUG.radius), props: [{ object: water, until: 1.2 }, { object: mug }], keys: [
+        [0, [0.17, -0.55, -0.3], [-0.3, 0, -0.1]], [0.55, [0.06, -0.14, -0.36], [0.05, 0, 0]], [0.8, [0.05, -0.12, -0.34], [0.08, 0, 0]], at(1.2, 0.5), at(1.5, 0.62), at(1.65, 0.6), at(1.95, 0.8), at(2.4, 1), [2.9, [0.07, -0.17, -0.35], [0.1, 0, 0.03]], [3.4, [0.17, -0.55, -0.3], [-0.3, 0, -0.1]],
+      ] }],
+    };
+  }
+
   private tip(kind: ItemKind): Act {
     const { like, hand, radius, aside, top } = TIPPED[kind]!;
     const height = kind === 'water' || kind === 'jug' ? 0.24 : kind === 'cereal' ? 0.27 : kind === 'peas' ? 0.2 : boundsOf(kind as ModelName).max[1]!;
@@ -875,9 +890,10 @@ export class MealView {
     };
   }
 
-  private spoon(kind: Contents): Act {
-    const open = this.items.special(`open ${kind}`, (b) => opened(b, kind));
-    const { max } = kind === 'jam' ? { max: [0.036, 0.094, 0.036] } : boundsOf(kind);
+  private spoon(what: Contents | Fare): Act {
+    const fare = typeof what === 'string' ? null : what, kind = fare ? fareKey(fare) : (what as Contents);
+    const open = this.items.special(`open ${kind}`, (b) => { if (!fare) return opened(b, what as Contents); mugShape(b); broth(b, fare, MUG.radius - 0.002, MUG.full); });
+    const { max } = fare ? { max: [MUG.radius, MUG.full, MUG.radius] } : what === 'jam' ? { max: [0.036, 0.094, 0.036] } : boundsOf(what as Exclude<Contents, 'jam'>);
     const height = max[1]!, flat = kind === 'sardines';
     const hand = flat ? height / 2 : height * 0.5;
     const radius = flat ? 0.044 : Math.min(0.044, max[0]!);
@@ -886,7 +902,7 @@ export class MealView {
     const tin: Vec3 = [-0.075, flat ? -0.17 : -0.2, -0.32];
     const surface = new THREE.Vector3(flat ? 0.01 : 0.006, height - hand, 0).applyQuaternion(euler(tilt)).add(new THREE.Vector3(...tin));
     const spoon = this.items.special('spoon', spoonShape);
-    const load = this.items.special(`spoonful ${kind}`, (b) => heapOf(b, kind, 0.011, [-SPOON_LENGTH, 0.003, 0], 9));
+    const load = this.items.special(`spoonful ${kind}`, (b) => { if (fare) spoonful(b, fare, 0.0115, [-SPOON_LENGTH, 0.0032, 0]); else heapOf(b, what as Contents, 0.011, [-SPOON_LENGTH, 0.003, 0], 9); });
     const load2 = load.clone(), load3 = load.clone();
     const bowl: Vec3 = [-SPOON_LENGTH, 0, 0];
     const dip = (seconds: number, down: number, turn: Vec3): Key => [seconds, bring(bowl, turn, [surface.x, surface.y - down, surface.z]), turn];
@@ -993,4 +1009,5 @@ function opened(b: Builder, kind: Contents): void {
   }
 }
 
-export const EDIBLE = (Object.keys(ITEMS) as ItemKind[]).filter((kind) => ITEMS[kind].food ?? ITEMS[kind].drink);
+/** What goes from the hand to the mouth as it is. */
+export const EDIBLE = (Object.keys(ITEMS) as ItemKind[]).filter((kind) => !ITEMS[kind].raw && (ITEMS[kind].food ?? ITEMS[kind].drink));

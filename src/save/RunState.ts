@@ -1,7 +1,8 @@
 import { cutAt } from '../core/Utilities';
 import { SETTINGS, SETTING_KEYS, createProfile, type Choices } from '../balance/difficulty';
 import { ITEMS } from '../balance/items';
-import type { Stack } from '../inventory/Store';
+import { keepsOf, type Dish, type Stack } from '../inventory/Store';
+import { COOKING, DISH_IDS } from '../balance/cooking';
 import { ROOMS, type AirState } from '../core/Contagion';
 import type { PeopleState } from '../people/People';
 import { DOINGS } from '../people/Person';
@@ -10,7 +11,7 @@ import type { Vec3 } from '../physics/Physics';
 import { GOAL_IDS, type StoryState } from '../story/Story';
 
 /** Raise this when the shape of `RunState` changes, and add the step from the old version to MIGRATIONS. */
-export const SAVE_VERSION = 15;
+export const SAVE_VERSION = 16;
 
 export interface BelongingsState {
   nextUid: number;
@@ -58,6 +59,8 @@ export interface RunState {
   arms: boolean;
   /** The same for boards, nails, cloth and what else is worked with. */
   crafts: boolean;
+  /** The same for a pot and what can be cooked in it. */
+  kitchen: boolean;
   /** Minutes of work in what has been begun and not finished. */
   work: Record<string, number>;
   story: StoryState;
@@ -128,6 +131,8 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
       stores: Object.fromEntries(Object.entries(belongings.stores).map(([id, stacks]) => [id, stacks.map(fill)])),
       loose: belongings.loose.map((one) => ({ ...one, stack: fill(one.stack) })) } };
   },
+  // In version 15 nobody could cook.
+  15: (old) => ({ ...old, version: 16, kitchen: false }),
 };
 
 type Check = (value: unknown, path: string) => void;
@@ -148,11 +153,17 @@ const each = (check: Check): Check => (v, path) => { if (!isObject(v)) return ba
 const point: Check = (v, path) => { list(number(-1000, 1000))(v, path); if ((v as unknown[]).length !== 3) bad(path); };
 const share = number(0, 1);
 
+const dish: Check = (v, path) => {
+  shape({ id: oneOf(DISH_IDS), of: list(oneOf(Object.keys(ITEMS))), left: whole(1, 20), kcal: number(0, 10000), ml: number(0, 10000), kg: number(0, 100), needs: number(0, 1000), heated: number(0), cool: number(0, COOKING.cold) })(v, path);
+  if (!(v as Dish).of.length !== ((v as Dish).id === 'water')) bad(`${path}.of`);
+};
 const stack: Check = (v, path) => {
   shape({ uid: whole(1), kind: text, count: whole(1), x: whole(), y: whole(), turned: flag })(v, path);
   const one = v as Stack;
   if (!Object.hasOwn(ITEMS, one.kind)) bad(`${path}.kind`);
-  const { portions, stack: most = 1, keeps, burns } = ITEMS[one.kind];
+  const { portions, stack: most = 1, burns, cooks } = ITEMS[one.kind];
+  if (one.dish !== undefined) { if (!cooks) bad(`${path}.dish`); dish(one.dish, `${path}.dish`); }
+  const keeps = keepsOf(one);
   if (one.lit !== undefined && !(burns && one.lit === true)) bad(`${path}.lit`);
   if (one.count > most) bad(`${path}.count`);
   if (portions) whole(0, portions)(one.left, `${path}.left`); else if (one.left !== undefined) bad(`${path}.left`);
@@ -169,7 +180,7 @@ const state = shape({
   player: shape({ at: point, yaw: number(), pitch: number(-1.6, 1.6), crouch: flag }),
   city: shape({ power: flag, water: flag, since: maybe(number(0)) }),
   belongings: shape({ nextUid: whole(1), unpowered: maybe(number(0)), held: maybe(whole(0, 11)), stores: each(list(stack)), loose: list(shape({ stack, at: point, turn: number() })) }),
-  things: each(number()), stocked: flag, luggage: flag, gear: flag, jugs: flag, cars: flag, arms: flag, crafts: flag, work: each(number(0)),
+  things: each(number()), stocked: flag, luggage: flag, gear: flag, jugs: flag, cars: flag, arms: flag, crafts: flag, kitchen: flag, work: each(number(0)),
   story: shape({ read: whole(), plan: maybe(oneOf(['stay', 'leave'])), plannedAt: number(0), calledAt: maybe(number(0)), phone: flag, reached: list(oneOf(GOAL_IDS)), guided: flag }),
   weather: shape({ seen: whole(-1), told: whole(-1) }),
   illness: shape({ luck: number(), stage: maybe(number(0, 4)), waiting: number(0), speed: number(0.1, 5), turned: maybe(oneOf(['better', 'worse'])), care: share, careHours: number(0), recovered: whole(), bad: number(0), quiet: number(0), dice: whole() }),

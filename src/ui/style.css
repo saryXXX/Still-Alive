@@ -559,3 +559,27 @@ kbd { display: inline-grid; place-items: center; min-width: 1.75em; min-height: 
 .craft-clock { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
 .working .craft-clock { color: #ffd08a; }
 .craft-row .long, .craft-parts .long { transform: rotate(45deg) scale(1.3); }
+
+/* ------------------------------------------------------------------ the stove */
+.cook-amount, .cook-choice > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.cook-needs { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin: 14px 0 6px; }
+.cook-needs h3 { margin: 0; }
+/* Everything a dish needs is in view at once: nothing scrolls. */
+.cook-screen .craft-detail { overflow: hidden; scrollbar-gutter: auto; }
+.cook-screen .craft-parts li { min-height: 32px; }
+.cook-screen .craft-detail header p { max-width: 64ch; }
+.cook-screen .craft-parts :is(img, .icon) { width: 28px; height: 28px; }
+.cook-screen .craft-time { margin-top: 10px; }
+.cook-choice { margin-top: 10px; }
+.cook-choice p { margin-bottom: 8px; color: var(--ink-soft); }
+.cook-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 2px 12px; border: 1px solid rgb(222 180 122 / 0.36); border-radius: 6px; background: rgb(6 10 15 / 0.45); color: #d8d0c2; font: inherit; cursor: pointer; transition: background-color 140ms, transform 120ms; }
+.cook-chip img { width: 28px; height: 28px; object-fit: contain; }
+.cook-chip small { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.cook-chip[aria-pressed='true'] { border-color: rgb(222 180 122 / 0.85); background: rgb(222 180 122 / 0.2); color: #f6ead6; }
+.cook-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cook-chip:active:not(:disabled) { transform: translateY(1px); }
+.cook-chip:disabled { opacity: 0.45; cursor: default; }
+@media (hover: hover) and (pointer: fine) { .cook-chip:not(:disabled, [aria-pressed='true']):hover { background: rgb(222 180 122 / 0.1); } }
+.cook-screen .craft-act { flex-wrap: wrap; }
+.cook-screen .craft-act .button { min-width: 0; }
+.cook-screen.eating { opacity: 0; pointer-events: none; }

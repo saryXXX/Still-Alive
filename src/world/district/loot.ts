@@ -1,4 +1,5 @@
 import type { Place } from '../../audio/hearing';
+import { HOB } from '../../balance/cooking';
 import { OTHERS } from '../../balance/district';
 import { seeded } from '../../core/random';
 import { GROUND, type Belongings } from '../../inventory/Belongings';
@@ -17,8 +18,8 @@ const CERTAIN: readonly Supply[] = [
 /** Shared out by the "Supplies you find" setting, as at home. */
 const PERHAPS: readonly Supply[] = [
   { kind: 'beans', count: 2, in: shelf(1) }, { kind: 'tomatoes', in: shelf(1) }, { kind: 'sardines', count: 2, in: shelf(2) }, { kind: 'tomatoes', count: 2, in: shelf(3) },
-  { kind: 'cereal', in: shelf(4) }, { kind: 'crackers', in: shelf(4) }, { kind: 'jam', in: shelf(5) }, { kind: 'sardines', in: shelf(5) }, { kind: 'beans', in: shelf(6) },
-  { kind: 'apricots', in: shelf(7) }, { kind: 'chocolate', in: shelf(7) }, { kind: 'cereal', in: shelf(8) }, { kind: 'bread', in: shelf(8) },
+  { kind: 'cereal', in: shelf(4) }, { kind: 'jam', in: shelf(5) }, { kind: 'sardines', in: shelf(5) }, { kind: 'beans', in: shelf(6) },
+  { kind: 'apricots', in: shelf(7) }, { kind: 'chocolate', in: shelf(7) },
   { kind: 'toiletRoll', count: 2, in: shelf(9) }, { kind: 'cleaner', in: shelf(9) }, { kind: 'soap', in: shelf(9) }, { kind: 'bleach', in: shelf(9) },
   { kind: 'batteries', count: 2, in: 'grocery-counter' }, { kind: 'matches', count: 2, in: 'grocery-counter' }, { kind: 'chocolate', in: 'grocery-counter' }, { kind: 'jerky', in: 'grocery-counter' }, { kind: 'opener', in: 'grocery-counter' },
   { kind: 'water', in: 'grocery-cooler-1' }, { kind: 'milk', in: 'grocery-cooler-1' }, { kind: 'cheese', in: 'grocery-cooler-2' }, { kind: 'water', in: 'grocery-cooler-4' },
@@ -56,6 +57,18 @@ const PERHAPS_GEAR: readonly Supply[] = [
 /** A list of its own as well. Where the player has filled a place meanwhile, the thing is simply not there. */
 export function stockGear(belongings: Belongings, values: Found, seed: number, older = 0): void {
   share(belongings, values, (seed ^ 0x7f4a7c15) >>> 0, GEAR, PERHAPS_GEAR, older, true);
+}
+
+/** What it takes to cook. It came in place of cereal, crackers and bread, so there is no more to eat than before. */
+const KITCHEN: readonly Supply[] = [
+  { kind: 'pot', in: HOB }, { kind: 'stock', count: 2, in: 'wall-cupboard-2' }, { kind: 'potato', in: 'kitchen-cupboard-2' }, { kind: 'potato', in: 'kitchen-cupboard-2' }, { kind: 'onion', in: 'kitchen-cupboard-2' },
+];
+const PERHAPS_KITCHEN: readonly Supply[] = [
+  { kind: 'oats', in: 'wall-cupboard-2' }, { kind: 'oats', in: shelf(8) }, { kind: 'stock', count: 2, in: shelf(4) }, { kind: 'stock', in: 'teo-cupboard-1' },
+  { kind: 'potato', in: 'kitchen-cupboard-2' }, { kind: 'onion', in: 'kitchen-cupboard-2' }, { kind: 'potato', in: 'grocery-crate-1' }, { kind: 'potato', in: 'grocery-crate-1' }, { kind: 'onion', in: 'grocery-crate-2' }, { kind: 'pot', in: 'teo-cupboard-2' },
+];
+export function stockKitchen(belongings: Belongings, values: Found, seed: number, older = 0): void {
+  share(belongings, values, (seed ^ 0x2545f491) >>> 0, KITCHEN, PERHAPS_KITCHEN, older, true);
 }
 
 /** Not the seed of the flat, or both would share out the same positions of their lists. */

@@ -1,3 +1,4 @@
+import { dishState } from '../inventory/Store';
 import { WEATHER_SOUND as W, ambienceAt } from '../balance/ambience';
 import { SHUT_IN } from '../balance/disease';
 import type { Run } from '../core/Run';
@@ -20,7 +21,7 @@ const RINGS = { soon: 5, later: 24, soonTimes: 7 } as const;
 
 /** Turns what happens in a run into sound: near things, muffled rooms, the city, and the player's own body. */
 export class Soundscape {
-  private readonly loops: { city: Playing; wind: Playing; hum: Playing; rain: Playing; drops: Playing };
+  private readonly loops: { city: Playing; wind: Playing; hum: Playing; rain: Playing; drops: Playing; simmer: Playing; sizzle: Playing };
   /** Thunder on its way: light is faster than sound. */
   private rolling: { in: number; near: number; side: number }[] = [];
   private gust = 9;
@@ -36,6 +37,9 @@ export class Soundscape {
   private handled = 0;
   private readonly voices: Record<'tv' | 'nadia' | 'person', { id: string | null; playing: Playing | null }> = { tv: { id: null, playing: null }, nadia: { id: null, playing: null }, person: { id: null, playing: null } };
   private hum = 1;
+  /** How loud it boils and burns on the stove, 0 to 1. */
+  private boil = 0;
+  private burning = 0;
 
   constructor(
     private readonly run: Run, private readonly speaker: Speaker,
@@ -45,6 +49,7 @@ export class Soundscape {
     this.loops = {
       city: speaker.loop('city', { gain: 0 }), wind: speaker.loop('wind', { gain: 0 }),
       hum: speaker.loop('hum', { gain: 0, at: world(FRIDGE) }), rain: speaker.loop('rain', { gain: 0 }), drops: speaker.loop('drops', { gain: 0 }),
+      simmer: speaker.loop('simmer', { gain: 0, at: world(run.kitchen.hob.at) }), sizzle: speaker.loop('sizzle', { gain: 0, at: world(run.kitchen.hob.at) }),
     };
     if (!run.utilities.power) this.hum = 0;
     const { bus } = run;
@@ -117,6 +122,11 @@ export class Soundscape {
     const fridge = this.hears('kitchen');
     this.hum += ((run.utilities.power ? 1 : 0) - this.hum) * (1 - Math.exp(-seconds * 1.2));
     this.loops.hum.set(0.34 * this.hum * fridge.gain, fridge.hz);
+    const { dish, heating } = run.kitchen, state = dish && dishState(dish), hot = dish && heating ? Math.max(0, Math.min(1, dish.heated / (dish.needs * 0.5) - 0.3)) : 0, burns = state === 'burnt' || state === 'ruined';
+    this.boil += ((burns && dish!.id !== 'water' ? 0.15 : hot) - this.boil) * (1 - Math.exp(-seconds * 0.8));
+    this.burning += ((hot && burns && dish!.id !== 'water' ? 1 : 0) - this.burning) * (1 - Math.exp(-seconds * 0.8));
+    this.loops.simmer.set(0.55 * this.boil * fridge.gain, fridge.hz);
+    this.loops.sizzle.set(0.4 * this.burning * fridge.gain, fridge.hz);
     this.broadcast();
     this.speak('nadia', run.call.speaking, { gain: 0.8 });
     const someone = run.people.speaker;

@@ -18,7 +18,7 @@ const tone = (i: number) => TONES[((i % 5) + 5) % 5]!;
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 /** Goes gently from 0 to 1 between two moments. */
-const part = (p: number, from: number, to: number) => { const t = clamp((p - from) / (to - from)); return t * t * (3 - 2 * t); };
+export const part = (p: number, from: number, to: number) => { const t = clamp((p - from) / (to - from)); return t * t * (3 - 2 * t); };
 const HALF = Math.PI / 2;
 
 /** Half the width and depth, and the height, of the bench that is built from boards. Folded, it is exactly 0.2 thick. */
@@ -135,12 +135,12 @@ export interface Folding {
 }
 
 type Make = (build: Shape) => THREE.Group;
-type Stage = readonly [from: number, hands: (p: number, back: boolean) => Hands];
-const flat = (x: number, y: number, z: number): HandAt => ({ at: new THREE.Vector3(x, y, z), grip: 0 });
-const grip = (x: number, y: number, z: number): HandAt => ({ at: new THREE.Vector3(x, y, z), grip: 1 });
-const between = (a: HandAt, b: HandAt, k: number): HandAt => ({ at: a.at.clone().lerp(b.at, k), grip: a.grip + (b.grip - a.grip) * k, ...(a.blow !== undefined || b.blow !== undefined ? { blow: (a.blow ?? 0) + ((b.blow ?? 0) - (a.blow ?? 0)) * k } : {}) });
+export type Stage = readonly [from: number, hands: (p: number, back: boolean) => Hands];
+export const flat = (x: number, y: number, z: number): HandAt => ({ at: new THREE.Vector3(x, y, z), grip: 0 });
+export const grip = (x: number, y: number, z: number): HandAt => ({ at: new THREE.Vector3(x, y, z), grip: 1 });
+export const between = (a: HandAt, b: HandAt, k: number): HandAt => ({ at: a.at.clone().lerp(b.at, k), grip: a.grip + (b.grip - a.grip) * k, ...(a.blow !== undefined || b.blow !== undefined ? { blow: (a.blow ?? 0) + ((b.blow ?? 0) - (a.blow ?? 0)) * k } : {}) });
 /** The hands go from one task to the next without a jump. */
-function staged(stages: readonly Stage[], p: number, back: boolean, over = 0.045): Hands {
+export function staged(stages: readonly Stage[], p: number, back: boolean, over = 0.045): Hands {
   let i = 0;
   while (i + 1 < stages.length && p >= stages[i + 1]![0]) i++;
   const now = stages[i]![1](p, back), k = i ? part(p, stages[i]![0], stages[i]![0] + over) : 1;

@@ -4,7 +4,7 @@ import { MINUTES_PER_DAY } from '../core/GameClock';
 import type { Run } from '../core/Run';
 import { en } from '../i18n/en';
 import { bagOf, inside, wearing, type MealRefusal, type Refusal } from '../inventory/Belongings';
-import { freshness, infoOf, portionsIn, sizeOf, under, type Spot, type Stack, type Store } from '../inventory/Store';
+import { dishState, isHot, portionOf, freshness, infoOf, portionsIn, sizeOf, under, type Spot, type Stack, type Store } from '../inventory/Store';
 import { el, keycap, type Screen } from './dom';
 import { icon as sign, type IconName } from './icons';
 import { NeedsPanel } from './NeedsPanel';
@@ -293,14 +293,15 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
     if (!found) { detail.replaceChildren(el('h2', {}, sign('target'), en.bag.empty)); return; }
     const { stack } = found;
     const info = infoOf(stack), text = en.items[stack.kind], state = freshness(stack);
-    const gives = info.drink ?? info.food;
+    const { dish } = stack, gives = dish ? portionOf(dish) : info.drink ?? info.food;
     const kg = (value: number) => `${value.toFixed(2)} ${en.bag.kg}`;
     const facts = [
       stack.count > 1 ? `${kg(belongings.heft(stack))} (${kg(belongings.heft(stack, 1))} ${en.bag.each})` : kg(belongings.heft(stack)),
       found.place.startsWith('wear-') ? en.bag.light : null,
       belongings.contents(stack.uid).length ? capital(en.bag.within(belongings.contents(stack.uid).length)) : null,
-      info.wears ? en.bag.lasts(stack.left!, info.portions!) : info.shines ? en.bag.charge(stack.left ?? 0, info.portions!) : info.burns ? en.bag.burns(stack.left!) : stack.kind === 'matches' ? en.bag.matches(portionsIn(stack)) : info.portions ? (stack.left ? en.bag.left(stack.left, info.portions) : en.bag.emptied) : null,
-      gives ? [gives.kcal ? `${gives.kcal} ${en.bag.gives.kcal}` : '', gives.ml ? `${gives.ml} ${en.bag.gives.ml}` : ''].filter(Boolean).join(', ') + (info.portions ? ` ${en.bag.gives.per}` : '') : null,
+      info.wears ? en.bag.lasts(stack.left!, info.portions!) : info.shines ? en.bag.charge(stack.left ?? 0, info.portions!) : info.burns ? en.bag.burns(stack.left!) : stack.kind === 'matches' ? en.bag.matches(portionsIn(stack)) : dish ? `${capital(en.cook.potOf(dish.id, dishState(dish)))}, ${isHot(dish) ? en.cook.hot : en.cook.cold}` : info.portions ? (stack.left ? en.bag.left(stack.left, info.portions) : en.bag.emptied) : null,
+      dish ? en.cook.left(dish.left) : null,
+      gives ? [gives.kcal ? `${Math.round(gives.kcal)} ${en.bag.gives.kcal}` : '', gives.ml ? `${Math.round(gives.ml)} ${en.bag.gives.ml}` : ''].filter(Boolean).join(', ') + (info.portions || dish ? ` ${en.bag.gives.per}` : '') : null,
       ...worthOf(stack.kind),
     ].filter((fact) => fact !== null);
     const action = (label: string, run_: () => void, primary = false) =>
@@ -334,10 +335,11 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
     const { stack, place } = found, info = infoOf(stack), { bag } = en, carried = belongings.isCarried(place), onBelt = place === belongings.belt.id, onBody = place.startsWith('wear-');
     const deeds: (Deed | string | null | boolean | undefined)[] = [
       belongings.opens(uid) && (opened === uid ? { label: bag.shut, act: () => look(null) } : { label: bag.look, act: () => look(uid) }),
-      (info.food || info.drink) && { label: info.drink ? bag.drink : bag.eat, act: () => { void consume(uid); } },
+      (stack.dish || ((info.food || info.drink) && !info.raw)) && { label: info.drink || stack.dish?.id === 'water' ? bag.drink : bag.eat, act: () => { void consume(uid); } },
       info.empty !== undefined && !!info.drink && carried && stack.left! < info.portions! && run.canFill && { label: bag.fill, act: () => { if (belongings.roomIn(stack)) fill(uid); else say(en.refusals.tooHeavy); } },
       info.burns && (stack.lit ? { label: bag.putOut, act: () => { belongings.snuff(uid); say(''); } } : { label: bag.kindle, act: () => { if (belongings.matches) kindle(uid); else say(en.candle.noMatches); } }),
       stack.kind === 'benchKit' && carried && { label: bag.setUp, act: () => { if (run.benchRoom) setUp(); else say(en.craft.trouble.notHere); } },
+      !!stack.dish && { label: bag.pourAway, act: () => { belongings.pourAway(uid); say(en.cook.poured); } },
       info.worn && !onBody && { label: bag.wear, act: () => settle(belongings.wear(uid)) },
       onBody && { label: bag.takeOff, act: () => settle(belongings.takeOff(uid)) },
       info.tool && (belongings.inHand?.uid === uid ? { label: bag.fromHand, act: () => { belongings.hold(null); say(''); } } : { label: bag.toHand, act: () => takeInHand(uid) }),

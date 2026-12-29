@@ -18,7 +18,7 @@ import { APARTMENT_ORIGIN, ARRIVAL, Apartment, START } from '../world/apartment/
 import { District } from '../world/district/District';
 import { districtAt } from '../world/district/layout';
 import { SHUT_IN_DOORS } from '../world/district/Stairwell';
-import { stockArms, stockCars, stockCrafts, stockDistrict, stockGear, stockJugs, stockLuggage, takenByOthers } from '../world/district/loot';
+import { stockArms, stockCars, stockCrafts, stockDistrict, stockGear, stockJugs, stockKitchen, stockLuggage, takenByOthers } from '../world/district/loot';
 import type { Passage, Place } from '../audio/hearing';
 import type { SoundName } from '../audio/synth';
 import { FLAME, ITEMS } from '../balance/items';
@@ -33,6 +33,7 @@ import { Story } from '../story/Story';
 import { HOUSE, LIGHTNING, TRAVEL } from '../balance/climate';
 import { AIR, ILLNESS } from '../balance/disease';
 import { BENCH_SPOT, WEAR, WORN_OUT } from '../balance/crafting';
+import { Kitchen, type CookEnd } from './Kitchen';
 import { Workshop, type WorkEnd } from './Workshop';
 import { People } from '../people/People';
 import { Contagion, airRoom, susceptibility, type Source } from './Contagion';
@@ -61,6 +62,8 @@ export class Run {
   readonly utilities: Utilities;
   /** Making and repairing. */
   readonly workshop: Workshop;
+  /** The stove, and what is cooked on it. */
+  readonly kitchen: Kitchen;
   readonly needs: Needs;
   readonly weather: Weather;
   /** The weather of this moment. */
@@ -111,7 +114,7 @@ export class Run {
     this.apartment = new Apartment(this.physics, materials, light, this.belongings, (at) => (districtAt(at) ? null : at));
     this.district = new District(this.physics, materials, this.belongings);
     this.district.share(this.thing('front-door') as Hinge);
-    if (!saved) { supply(this.belongings, difficulty.values, seed); stockDistrict(this.belongings, difficulty.values, seed); stockLuggage(this.belongings, difficulty.values, seed); stockGear(this.belongings, difficulty.values, seed); stockArms(this.belongings, difficulty.values, seed); stockCrafts(this.belongings, difficulty.values, seed); stockCars(this.belongings, difficulty.values, seed); stockJugs(this.belongings); }
+    if (!saved) { supply(this.belongings, difficulty.values, seed); stockDistrict(this.belongings, difficulty.values, seed); stockLuggage(this.belongings, difficulty.values, seed); stockGear(this.belongings, difficulty.values, seed); stockArms(this.belongings, difficulty.values, seed); stockCrafts(this.belongings, difficulty.values, seed); stockKitchen(this.belongings, difficulty.values, seed); stockCars(this.belongings, difficulty.values, seed); stockJugs(this.belongings); }
     this.story = new Story(this.clock, this.bus, this.belongings);
     this.call = new Call(this.story, this.bus);
     const pries = () => { const tool = this.belongings.inHand; return !!tool && !!ITEMS[tool.kind].pries && tool.left !== 0; };
@@ -132,6 +135,7 @@ export class Run {
     this.bus.on('city:cut', ({ what }) => {
       if (what === 'water') { this.apartment.cutWater(); return this.district.cutWater(); }
       this.apartment.cutPower();
+      this.kitchen.hob.power = false;
       this.district.cutPower();
       this.belongings.cutPower();
     });
@@ -139,6 +143,7 @@ export class Run {
     this.bus.on('clock:day', () => { this.today = { kcal: 0, ml: 0 }; });
     this.people = new People(this);
     this.workshop = new Workshop(this);
+    this.kitchen = new Kitchen(this);
     this.player = new PlayerController(this.physics, [0, 1, 2].map((i) => APARTMENT_ORIGIN[i]! + START[i]!) as unknown as Vec3);
     if (saved) {
       try { this.restore(saved); } catch (error) {
@@ -165,7 +170,7 @@ export class Run {
       needs: { health, food, water, rest, warmth, wet, stamina, winded }, sleeping: this.sleeping,
       player: { at: [x, y, z], yaw: look.yaw, pitch: look.pitch, crouch: look.crouch },
       city: { power: this.utilities.power, water: this.utilities.water, since: this.utilities.since },
-      belongings: this.belongings.save(), things: { ...this.apartment.save(), ...this.district.save() }, stocked: true, luggage: true, gear: true, jugs: true, cars: true, arms: true, crafts: true, work: this.workshop.save(),
+      belongings: this.belongings.save(), things: { ...this.apartment.save(), ...this.district.save() }, stocked: true, luggage: true, gear: true, jugs: true, cars: true, arms: true, crafts: true, kitchen: true, work: this.workshop.save(),
       story: this.story.state, weather: { ...this.noticed }, illness: this.illness.state, air: this.contagion.air, people: this.people.save(),
       bodies: this.bodies.map(({ thing, store, at, turn }) => ({ id: thing.id, rows: store.height, at, turn })),
     } satisfies RunState);
@@ -186,10 +191,11 @@ export class Run {
     // The largest things first, or they find no room.
     if (!saved.arms) stockArms(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
     if (!saved.crafts) stockCrafts(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
+    if (!saved.kitchen) stockKitchen(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
     this.workshop.restore(saved.work);
     if (!saved.cars) stockCars(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
     Object.assign(this.utilities, saved.city);
-    if (!saved.city.power) { this.apartment.cutPower(); this.district.cutPower(); }
+    if (!saved.city.power) { this.kitchen.hob.power = false; this.apartment.cutPower(); this.district.cutPower(); }
     if (!saved.city.water) { this.apartment.cutWater(); this.district.cutWater(); }
     this.story.restore(saved.story);
     this.player.stand(saved.player.at, saved.player.crouch);
@@ -253,6 +259,8 @@ export class Run {
     const away = morning - clock.totalMinutes;
     clock.advanceMinutes(away);
     this.burnCandles(away);
+    this.kitchen.pass(away);
+    this.kitchen.stop();
     this.story.passOn();
     this.people.forget();
     this.workshop.forget();
@@ -440,6 +448,7 @@ export class Run {
     this.breathe(passed, activity);
     this.shine(passed);
     this.burnCandles(passed, step, running);
+    this.kitchen.pass(passed);
     needs.pass(passed, activity);
     needs.breathe(step, running, this.belongings.effort);
     this.physics.step(step);
@@ -514,6 +523,7 @@ export class Run {
       this.breathe(step, 'asleep');
       needs.pass(step, 'asleep', sleeping.quality);
       this.burnCandles(step);
+      this.kitchen.pass(step);
       if (needs.died) { this.sleeping = null; return null; }
       if (had && (needs.water <= 0 || needs.food <= 0 || needs.warmth <= 0)) return this.wake('woken');
     }
@@ -557,20 +567,34 @@ export class Run {
 
   /** Lets time pass with work in the hands, minute by minute. Returns how it ended, or null while it goes on. */
   workOn(minutes: number): WorkEnd | null {
-    const { workshop, clock, needs } = this;
-    for (let left = minutes; left > 1e-9 && workshop.current; left -= 1) {
-      const step = Math.min(left, 1, workshop.toGo), had = needs.water > 0 && needs.food > 0 && needs.warmth > 0;
+    const { workshop } = this;
+    return this.busyFor(minutes, () => (workshop.current ? workshop.toGo : 0), (step) => workshop.work(step), () => workshop.stop());
+  }
+  /** The same at the stove: preparing a meal, or only waiting beside it until it is done. */
+  cookOn(minutes: number): CookEnd | WorkEnd | null {
+    const { kitchen } = this;
+    return this.busyFor(minutes, () => (kitchen.current ? kitchen.toGo : kitchen.waiting ? 1 : 0), (step) => {
+      if (kitchen.current) return kitchen.work(step);
+      return kitchen.untilDone === null ? 'done' : null;
+    }, () => kitchen.stop());
+  }
+
+  private busyFor(minutes: number, toGo: () => number, work: (step: number) => WorkEnd | null, stop: () => void): WorkEnd | null {
+    const { clock, needs } = this;
+    for (let left = minutes; left > 1e-9 && toGo() > 0; left -= 1) {
+      const step = Math.min(left, 1, toGo()), had = needs.water > 0 && needs.food > 0 && needs.warmth > 0;
       clock.advanceMinutes(step);
       this.feelWeather();
       this.breathe(step, 'awake');
       this.shine(step);
       this.burnCandles(step);
+      this.kitchen.pass(step);
       needs.pass(step, 'awake');
-      if (needs.died) { workshop.stop(); return 'died'; }
-      const how = workshop.work(step);
+      if (needs.died) { stop(); return 'died'; }
+      const how = work(step);
       if (how) return how;
       // The body comes first. What has been done stays done.
-      if (this.exhausted || (had && (needs.water <= 0 || needs.food <= 0 || needs.warmth <= 0))) { workshop.stop(); return 'needs'; }
+      if (this.exhausted || (had && (needs.water <= 0 || needs.food <= 0 || needs.warmth <= 0))) { stop(); return 'needs'; }
     }
     return null;
   }

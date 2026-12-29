@@ -1,6 +1,7 @@
 import type { Alert } from '../world/apartment/interactables';
 import type { Place } from '../audio/hearing';
 import type { Footfall } from '../player/Gait';
+import type { DishId } from '../balance/cooking';
 import type { ItemKind } from '../balance/items';
 import type { SoundName } from '../audio/synth';
 import type { Vec3 } from '../physics/Physics';
@@ -46,6 +47,8 @@ export interface GameEvents {
   'torch:empty': Record<string, never>;
   /** A flame went out: burned down, by the weather, or by running with it. */
   'flame:out': { why: 'burned' | 'weather' | 'running' };
+  /** Something in a pot is done, burns, or is lost. */
+  'dish': { id: DishId; state: 'done' | 'burnt' | 'ruined' };
   /** The tool in the hand is worn out now. */
   'tool:worn': { kind: ItemKind };
   /** The player broke something open, in world coordinates. */

@@ -11,7 +11,7 @@ const CHANNELS: readonly Channel[] = ['music', 'ambience', 'effects'];
 /** Everything not named here is an effect: what the player does, voices, and the body. */
 const OF: Partial<Record<SoundName, Channel>> = {
   city: 'ambience', wind: 'ambience', siren: 'ambience', hum: 'ambience', cough: 'ambience', rain: 'ambience', drops: 'ambience', thunder: 'ambience', gust: 'ambience',
-  flame: 'ambience', clock: 'ambience', creaking: 'ambience', clank: 'ambience', piano: 'music', pad: 'music', sting: 'music', bed: 'music',
+  simmer: 'ambience', sizzle: 'ambience', flame: 'ambience', clock: 'ambience', creaking: 'ambience', clank: 'ambience', piano: 'music', pad: 'music', sting: 'music', bed: 'music',
 };
 /** Needed on the title screen, so they are made first. */
 const EARLY: readonly SoundName[] = ['rain', 'drops', 'flame', 'clock', 'wind', 'pad', 'piano', 'thunder', 'gust', 'creaking', 'clank'];

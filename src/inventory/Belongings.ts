@@ -1,14 +1,14 @@
 import { AGEING, CARRY, ITEMS, STAYS_COLD, WEAR_SLOTS, type Climate, type ItemKind, type WearSlot } from '../balance/items';
 import type { Vec3 } from '../physics/Physics';
 import { SaveError, type BelongingsState } from '../save/RunState';
-import { Slots, Store, freshness, unitsIn, infoOf, isOpened, portionsIn, roomOnStack, sizeOf, under, weightOf, type Spot, type Stack } from './Store';
+import { type Dish, dishState, isHot, keepsOf, portionOf, Slots, Store, freshness, unitsIn, infoOf, isOpened, portionsIn, roomOnStack, sizeOf, under, weightOf, type Spot, type Stack } from './Store';
 
 /** An item lying somewhere outside any container. */
 export interface Loose { readonly stack: Stack; readonly at: Vec3; readonly turn: number; }
 export type Refusal = 'noRoom' | 'tooHeavy' | 'wrongPlace' | 'notEmpty' | 'fullBag';
 /** Why something did not catch fire. */
 export type FlameRefusal = Refusal | 'noMatches' | 'blownOut';
-export type MealRefusal = 'needsOpener' | 'spoiled' | 'empty' | 'notFood';
+export type MealRefusal = 'needsOpener' | 'spoiled' | 'empty' | 'notFood' | 'raw' | 'notCooked' | 'ruined';
 /** Which place changed. `null` means values such as freshness changed everywhere. */
 type Listener = (place: string | null) => void;
 
@@ -24,7 +24,7 @@ export const inside = (bag: number): string => `in-${bag}`;
 export const bagOf = (place: string): number | null => (place.startsWith('in-') ? Number(place.slice(3)) : null);
 /** Columns of what lies beside somebody who died. */
 export const BODY = { width: 9, rows: 60, least: 9 } as const;
-export interface Meal { kind: ItemKind; drink: boolean; kcal: number; ml: number; }
+export interface Meal { kind: ItemKind; drink: boolean; kcal: number; ml: number; /** Straight from the heat. */ hot?: boolean; }
 
 /**
  * Every item in the world and where it is. Each stack is in exactly one place:
@@ -400,7 +400,7 @@ export class Belongings {
     const [other, ...more] = under(store, stack.kind, spot);
     if (place === GROUND) return 'noRoom';
     const from = this.store(place);
-    if (store instanceof Slots && !store.accepts(stack.kind)) return 'wrongPlace';
+    if (store.accepts && !store.accepts(stack.kind)) return 'wrongPlace';
     if (!other || other === stack || more.length) return 'noRoom';
     if (this.barred(stack, store.id) || this.barred(other, place)) return 'wrongPlace';
     const mine = this.isCarried(store.id), was = this.isCarried(place), into = mine ? store.id : place;
@@ -454,7 +454,7 @@ export class Belongings {
     // It is worn there already.
     if (place === to && slotOf(to)) return stack.count;
     if (this.barred(stack, to)) return bagOf(to) === stack.uid ? 'noRoom' : 'fullBag';
-    if (store instanceof Slots && !store.accepts(stack.kind)) return 'wrongPlace';
+    if (store.accepts && !store.accepts(stack.kind)) return 'wrongPlace';
     if (amount < 1 && !under(store, stack.kind, spot).size) return 'tooHeavy';
     const there = store.at(spot.x, spot.y);
     const onto = there ? Math.min(amount, roomOnStack(stack, there)) : 0;
@@ -508,6 +508,7 @@ export class Belongings {
     for (const store of to) {
       const found = this.find(uid);
       if (!found || moved >= count) return moved;
+      if (store.accepts && !store.accepts(found.stack.kind)) refusal = 'wrongPlace';
       const spot = found.place === store.id && count === Infinity ? null : store.findFree(found.stack.kind);
       if (!spot) continue;
       const before = moved;
@@ -695,8 +696,13 @@ export class Belongings {
     const found = this.find(uid);
     if (!found) return 'notFood';
     const { stack, place } = found;
-    const { food, drink, tin } = infoOf(stack);
+    const { food, drink, tin, raw, cooks } = infoOf(stack);
+    if (cooks) {
+      const state = stack.dish && dishState(stack.dish);
+      return !state ? 'empty' : state === 'raw' ? 'notCooked' : state === 'ruined' ? 'ruined' : freshness(stack) === 'spoiled' ? 'spoiled' : null;
+    }
     if (!food && !drink) return 'notFood';
+    if (raw) return 'raw';
     if (stack.left === 0) return 'empty';
     if (freshness(stack) === 'spoiled') return 'spoiled';
     const near = [...this.along, ...(place === GROUND || this.isCarried(place) ? [] : [this.store(place)])];
@@ -710,6 +716,12 @@ export class Belongings {
     if (refusal) return refusal;
     const { stack, place } = this.find(uid)!;
     const info = infoOf(stack);
+    if (stack.dish) {
+      const { dish } = stack, gives = portionOf(dish), hot = isHot(dish);
+      if (--dish.left < 1) this.emptyPot(stack);
+      this.tell(place);
+      return { kind: stack.kind, drink: dish.id === 'water', ...gives, hot };
+    }
     const { kcal = 0, ml = 0 } = info.drink ?? info.food!;
     if (stack.left && (stack.left > 1 || info.empty !== undefined)) stack.left--;
     else {
@@ -719,6 +731,52 @@ export class Belongings {
     }
     this.tell(place);
     return { kind: stack.kind, drink: !!info.drink, kcal, ml };
+  }
+
+  // ---------------------------------------------------------------- cooking
+
+  /** Every pot with something in it, wherever it is. */
+  get dishes(): { stack: Stack & { dish: Dish }; place: string }[] {
+    const found: { stack: Stack; place: string }[] = [];
+    for (const store of this.stores.values()) for (const stack of store.stacks) if (stack.dish) found.push({ stack, place: store.id });
+    for (const { stack } of this.loose.values()) if (stack.dish) found.push({ stack, place: GROUND });
+    return found as { stack: Stack & { dish: Dish }; place: string }[];
+  }
+  /** Fills an empty pot. */
+  serve(uid: number, dish: Dish): void {
+    const { stack, place } = this.find(uid)!;
+    if (!infoOf(stack).cooks || stack.dish) throw new Error('Only an empty pot can be filled');
+    stack.dish = dish;
+    if (keepsOf(stack)) stack.age = 0;
+    this.tell(place);
+  }
+  /** Pours away what is in a pot. */
+  pourAway(uid: number): boolean {
+    const found = this.find(uid);
+    if (!found?.stack.dish) return false;
+    this.emptyPot(found.stack);
+    this.tell(found.place);
+    return true;
+  }
+  private emptyPot(stack: Stack): void { delete stack.dish; delete stack.age; }
+  /** Something about it looks different now, without having moved. */
+  touch(place: string): void { this.tell(place); }
+
+  /** Food of these kinds that is still good, what goes bad first at the front. */
+  ingredients(kinds: readonly ItemKind[], near: readonly string[]): Stack[] {
+    const old = (stack: Stack) => (stack.age ?? 0) / (keepsOf(stack) ?? Infinity);
+    return this.within(near).filter((stack) => kinds.includes(stack.kind) && freshness(stack) !== 'spoiled').sort((a, b) => old(b) - old(a) || (a.left ?? 0) - (b.left ?? 0));
+  }
+  /** Takes portions out of one stack: the open one first. Bottles stay when they are empty. */
+  useUp(uid: number, portions: number): void {
+    const { stack, place } = this.find(uid)!, info = infoOf(stack);
+    if (portions > portionsIn(stack)) throw new RangeError(`Not ${portions} portions of ${stack.kind}`);
+    for (let i = 0; i < portions; i++) {
+      if (stack.left && (stack.left > 1 || info.empty !== undefined)) { stack.left--; continue; }
+      this.reduce(stack, place, 1);
+      if (info.portions && stack.count > 0) stack.left = info.portions;
+    }
+    this.tell(place);
   }
 
   /** Somebody else could eat or drink this now. */
@@ -743,9 +801,9 @@ export class Belongings {
   /** How many hours this food stays good where it is now. `Infinity` when it never goes bad there, null when it is not food that could. */
   goodFor(uid: number): number | null {
     const found = this.find(uid);
-    if (!found || !(infoOf(found.stack).food || infoOf(found.stack).drink?.kcal)) return null;
+    if (!found || !(found.stack.dish || infoOf(found.stack).food || infoOf(found.stack).drink?.kcal)) return null;
     const { stack, place } = found;
-    const { keeps } = infoOf(stack);
+    const keeps = keepsOf(stack);
     if (!keeps) return Infinity;
     const left = Math.max(0, keeps - (stack.age ?? 0));
     const climate = place === GROUND ? 'room' : this.store(place).climate;

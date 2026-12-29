@@ -1,3 +1,5 @@
+import type { DishId } from '../balance/cooking';
+import type { DishState } from '../inventory/Store';
 import type { RecipeId, ToolWork } from '../balance/crafting';
 import type { TrustLevel, TrustReason } from '../balance/trust';
 import type { Sign } from '../player/Illness';
@@ -10,6 +12,7 @@ import type { WeatherName } from '../core/Weather';
 
 interface SettingText { label: string; options: readonly string[]; }
 
+const DISH_NAMES: Record<DishId, string> = { water: 'boiled water', tin: 'hot tin', soup: 'vegetable soup', porridge: 'porridge' };
 export const en = {
   title: 'Still Alive',
   logo: 'Still Alive. Survival is not enough.',
@@ -99,10 +102,10 @@ export const en = {
     steps: {
       street: 'Fetching the street outside', signal: 'Tuning in', rooms: 'Building the rooms', light: 'Setting the light', hands: 'Laying out your things' },
   },
-  verbs: { open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', read: 'Read', try: 'Open', take: 'Take', drinkFrom: 'Drink from', sleepIn: 'Sleep in', search: 'Search', lookAt: 'Look at', reachInto: 'Reach into', talkTo: 'Talk to', pry: 'Force open', call: 'Press' },
+  verbs: { open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', read: 'Read', try: 'Open', take: 'Take', drinkFrom: 'Drink from', sleepIn: 'Sleep in', search: 'Search', lookAt: 'Look at', reachInto: 'Reach into', talkTo: 'Talk to', pry: 'Force open', call: 'Press', cookAt: 'Cook at', cookIn: 'Cook in' },
   things: {
     stranger: 'stranger', boot: 'boot of the car', carDoor: 'car door', storeDoor: 'door', door: 'door', drawer: 'drawer', cupboard: 'cupboard', fridge: 'fridge', freezer: 'freezer', wardrobe: 'wardrobe',
-    curtains: 'curtains', light: 'light', lamp: 'lamp', oven: 'oven', washer: 'washing machine', frontDoor: 'front door',
+    curtains: 'curtains', light: 'light', lamp: 'lamp', oven: 'oven', stove: 'stove', washer: 'washing machine', frontDoor: 'front door',
     postcard: 'postcard', list: 'shopping list', notice: 'notice', leaflet: 'leaflet', neighbour: 'folded note', backpack: 'backpack', item: 'item', tap: 'tap', bed: 'bed', body: 'body', tv: 'television',
     houseDoor: 'house door', shopDoor: 'shop door', neighbourDoor: 'neighbour\u2019s door', letterbox: 'letterbox', shelf: 'shelves', workbench: 'workbench', counter: 'counter', cooler: 'cooler', medicine: 'medicine drawers', car: 'car', crate: 'crate', suitcase: 'suitcase', box: 'box', firstAid: 'first-aid box', barrier: 'barrier', sign: 'sign', letter: 'letter', lift: 'lift button', display: 'window display', barometer: 'barometer',
   },
@@ -372,6 +375,31 @@ export const en = {
     performed: { packUp: 'Packed up. It lies where the workbench stood.', carried: 'Packed up. You carry it now. At home, X sets it up again.', setUp: 'The workbench stands.', bench: 'The workbench is built.', unbench: 'Taken apart. The boards are yours again.' },
     onCall: 'Not with a phone at your ear.', busy: 'Your hands are full.',
   },
+  cook: {
+    title: 'Cook', dishesTitle: 'Dishes', onStove: 'On the stove', emptyPot: 'an empty pot',
+    dishes: DISH_NAMES,
+    about: {
+      water: 'Hot to drink, and it warms you. The pot can go on the stove again and again.', tin: 'The same food as cold, but hot. That helps when the flat is cold.',
+      soup: 'Three vegetables, a stock cube and water. A good way to use what will not keep.', porridge: 'Oats with milk or water. Milk makes it feed you far better.',
+    } satisfies Record<DishId, string>,
+    potOf: (id: DishId, state: DishState) => `${state === 'burnt' ? 'burnt ' : state === 'ruined' ? 'ruined ' : ''}${DISH_NAMES[id]}${state === 'raw' ? (id === 'water' ? ', not boiling yet' : ', not cooked yet') : ''}`,
+    amount: 'How much', amounts: ['One pot', 'Twice as much'] as const, choose: 'What goes in. What goes bad first is taken first, and you can change it.',
+    needs: 'What it takes', vegetables: 'vegetables', any: (names: readonly string[]) => names.join(' or '), chip: (n: number, all: number) => `${n} of ${all}`,
+    water: { tap: 'Water from the tap', bottles: 'Water you have with you', milk: 'Milk' }, litres: (n: number, have: number | null) => `${n.toFixed(2)} l${have === null ? '' : ` needed, you have ${have.toFixed(2)} l`}`,
+    tools: { blade: 'A knife', opener: 'A tin opener or a knife' }, pot: 'A pot', pots: { none: 'you have none here', full: 'there is something in it', ready: 'ready' }, power: 'Power for the stove', powers: { on: 'on', off: 'the city gives none any more' },
+    time: (hands: number, heat: number) => `${hands} ${hands === 1 ? 'minute' : 'minutes'} of work, then ${heat} minutes on the heat by itself`,
+    gives: (portions: number, kcal: number, ml: number) => `${portions} ${portions === 1 ? 'portion' : 'portions'}${kcal ? `, ${Math.round(kcal)} kcal` : ''}${ml ? `${kcal ? ' and' : ','} ${Math.round(ml)} ml of water` : ''}${portions === 1 ? '' : ' each'}`,
+    start: 'Cook it', eat: 'Eat a portion', drink: 'Drink a cup', wait: 'Wait beside it', stopWait: 'Stop waiting', off: 'Turn the stove off', on: 'Turn the stove on', empty: 'Empty the pot', takeAway: 'Tab takes the pot away.', progress: 'Cooked',
+    toGo: (minutes: number) => `${minutes} ${minutes === 1 ? 'minute' : 'minutes'} to go`, left: (n: number) => (n === 1 ? '1 portion left' : `${n} portions left`),
+    states: { raw: 'Not cooked yet', done: 'Done', burnt: 'Burnt: only half as good', ruined: 'Burnt black' } satisfies Record<DishState, string>, hot: 'hot', cold: 'cold',
+    notBoiling: 'Not boiling yet', boiledAway: 'Half of it has boiled away',
+    burnsIn: (minutes: number) => `Burns in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} if it stays on the heat`, heat: { on: 'The stove is on', off: 'The stove is off', dead: 'There is no power' },
+    began: 'It is on the stove. You do not have to stay.', stopped: 'You stop. Nothing is used up.', missing: 'Something it needs is gone.', body: 'Your body needs you first.', poured: 'The pot is empty.', busy: 'Your hands are full.', onCall: 'Not with a phone at your ear.', noPower: 'The stove gets no power.',
+    told: {
+      done: (name: string) => `The ${name} is done.`, burnt: (name: string) => (name === 'boiled water' ? 'Half of the water has boiled away.' : `Something smells burnt. The ${name}!`), ruined: (name: string) => (name === 'boiled water' ? 'The pot has boiled dry.' : `Black smoke in the kitchen. The ${name} is ruined.`),
+    } satisfies Record<Exclude<DishState, 'raw'>, (name: string) => string>,
+    tooFar: 'You are too far from the stove.',
+  },
   toolWorn: (name: string) => `The ${name} is worn out. It needs repair at a workbench.`,
   bag: {
     lasts: (left: number, all: number) => (left ? `Condition ${Math.max(1, Math.round((left / all) * 100))}%` : 'Worn out: does little until it is repaired'), pickUp: 'Pick up', packUp: 'Pack up', packFull: 'Take everything off it first.', setUp: 'Set up',
@@ -383,7 +411,7 @@ export const en = {
     slots: { head: 'Head', eyes: 'Eyes', face: 'Face', body: 'Jacket', vest: 'Vest', hands: 'Hands', legs: 'Legs', feet: 'Feet', back: 'Back', shoulder: 'Shoulder', waist: 'Waist', belt: 'Tool belt' },
     takeAll: 'Take all', tookAll: (n: number) => (n === 1 ? 'One thing taken.' : `${n} things taken.`),
     tookSome: { noRoom: 'The rest does not fit.', tooHeavy: 'The rest is too heavy.' },
-    wear: 'Put on', takeOff: 'Take off', toBelt: 'Put on the belt', toHand: 'Take in hand', fromHand: 'Put away', reload: 'Put into the torch', kindle: 'Light', putOut: 'Put out', use: 'Use',
+    pourAway: 'Empty the pot', wear: 'Put on', takeOff: 'Take off', toBelt: 'Put on the belt', toHand: 'Take in hand', fromHand: 'Put away', reload: 'Put into the torch', kindle: 'Light', putOut: 'Put out', use: 'Use',
     worn: {
       warm: (n: number) => `${n} degrees warmer`, dry: (n: number) => `Keeps out ${n}% of the rain`, filters: (n: number) => `Keeps out ${n}% of bad air`, grip: (n: number) => `Climbing takes ${n}% less breath`,
       holds: (n: number) => `Room for ${n} more squares`, belt: (n: number) => `${n} places for tools`, eases: (n: number) => `Carry ${n} kg more with ease`,
@@ -412,7 +440,7 @@ export const en = {
   },
   refusals: {
     noRoom: 'There is no room for that.', noRoomPockets: 'Your pockets are full. A backpack would help.', wrongPlace: 'That does not go there.', notEmpty: 'Empty it first.', fullBag: 'Empty that bag before it goes into another one.', tooHeavy: 'You cannot carry any more weight.',
-    needsOpener: 'You need a tin opener or a knife.', spoiled: 'It has gone bad. You cannot get it down.', empty: 'It is empty.', notFood: 'You cannot eat that.',
+    needsOpener: 'You need a tin opener or a knife.', spoiled: 'It has gone bad. You cannot get it down.', empty: 'It is empty.', notFood: 'You cannot eat that.', raw: 'Not raw. Cook it on the stove.', notCooked: 'It is not cooked yet.', ruined: 'It is burnt black. Nobody could eat that.',
   },
   tookTheirPack: 'You take their backpack. Their things are still here. Press Tab to look.',
   arrivedBody: 'Someone died here. You cover them with a blanket.',
@@ -420,6 +448,11 @@ export const en = {
   qualities: { trashy: 'Trashy', common: 'Common', uncommon: 'Uncommon', legendary: 'Legendary', mythical: 'Mythical' } satisfies Record<Quality, string>,
   items: {
     beans: { name: 'tinned beans', about: 'White beans in salted water. Good cold, if you do not think about it.' },
+    pot: { name: 'pot', about: 'Steel, with a dent. Holds two litres. Cook in it on the stove at home.' },
+    oats: { name: 'rolled oats', about: 'Dry and dull, and full of strength. For porridge.' },
+    potato: { name: 'potato', about: 'Keeps for weeks. Has to be cooked.' },
+    onion: { name: 'onion', about: 'Makes everything taste of something. For soup.' },
+    stock: { name: 'stock cube', about: 'Salt and fat in foil. One makes half a litre of soup.' },
     tomatoes: { name: 'tinned tomatoes', about: 'As many as they let you.' },
     sardines: { name: 'sardines', about: 'In oil, with a ring to pull. No opener needed.' },
     bread: { name: 'bread', about: 'The last loaf from the corner shop. The crust is hard already.' },

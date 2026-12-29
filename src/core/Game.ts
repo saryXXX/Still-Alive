@@ -1,3 +1,8 @@
+import { COOKING, recipeOf } from '../balance/cooking';
+import { fareOf } from '../world/items/pot';
+import { MEAL_SPOT } from '../world/items/cooking';
+import { cookScreen, type CookView } from '../ui/CookScreen';
+import type { Order } from './Kitchen';
 import { Flames, flicker } from '../world/flames';
 import { candleHeight } from '../world/items/candle';
 import { Warmer } from '../world/warm';
@@ -197,7 +202,7 @@ export class Game {
       if (this.run?.canFill) this.fill(); else this.useCandle();
     };
     this.input.onSetDown = () => { if (!this.placing) this.setDown(); };
-    this.input.onPack = () => { if (this.labour) this.run?.workshop.stop(); else if (!this.placing) this.packHere(); };
+    this.input.onPack = () => { if (this.labour) { this.run?.workshop.stop(); this.run?.kitchen.stop(); } else if (!this.placing) this.packHere(); };
     this.input.onCraft = () => { if (this.labour) return; this.stopPlacing(); this.openCraft(); };
     this.input.onLockChange = (locked) => {
       // Releasing the mouse with Esc means the player wants out.
@@ -439,6 +444,7 @@ export class Game {
     run.bus.on('weather:signs', ({ name }) => { if (!run.sleeping && name in en.weather.signs) runView.say(en.weather.signs[name as keyof typeof en.weather.signs]); });
     run.bus.on('torch:empty', () => runView.say(en.torchEmpty));
     run.bus.on('tool:worn', ({ kind }) => runView.say(en.toolWorn(en.items[kind].name)));
+    run.bus.on('dish', ({ id, state }) => { const [x, y, z] = run.at, [a, , c] = run.kitchen.hob.at; if (!run.sleeping && !this.cook && Math.abs(y) < 1.5 && Math.hypot(x - a, z - c) < 13) runView.say(en.cook.told[state](en.cook.dishes[id])); });
     run.bus.on('flame:out', ({ why }) => { if (run.sleeping) return; runView.say(en.candle.out[why]); if (why !== 'burned') run.bus.emit('sound', { name: 'puff', at: null }); });
     run.bus.on('person:trust', ({ why }) => { if (!run.sleeping) runView.say(en.people.why[why]); });
     run.bus.on('phone:message', () => { if (!run.sleeping) runView.say(en.newMessage); });
@@ -832,6 +838,7 @@ export class Game {
     if ('say' in result) return this.runView?.say(result.say);
     if ('sleep' in result) return this.askSleep();
     if ('search' in result) return this.openBag();
+    if ('cook' in result) return this.openCook();
     if ('sip' in result) {
       const { run, meal } = this;
       if (meal?.play('tap', () => run!.sip())) result.sip.run(1.3);
@@ -996,7 +1003,7 @@ export class Game {
   }
 
   /** A bench that is packed up, set up, built or taken apart before the player's eyes, each kind in its own way. */
-  private labour: { id: Performed; bench: Folding; back: boolean; clear: boolean; done: number; heard: number; lean: number; over: boolean; show: () => void; stir: () => void } | null = null;
+  private labour: { id: Performed | 'cook'; bench: Folding; back: boolean; clear: boolean; done: number; heard: number; lean: number; over: boolean; show: () => void; stir: () => void } | null = null;
   /** The hands are at something that cannot be left for something else. */
   private get tied(): boolean { return this.forcing !== null || this.labour !== null; }
 
@@ -1029,7 +1036,7 @@ export class Game {
     return true;
   }
   /** How far the bench is folded, or built, at this moment. */
-  private folded({ id, done }: { id: Performed; done: number }): number { return id === 'setUp' || id === 'unbench' ? 1 - done : done; }
+  private folded({ id, done }: { id: Performed | 'cook'; done: number }): number { return id === 'setUp' || id === 'unbench' ? 1 - done : done; }
 
   /** A point of the bench where it stands in the world, on the side of the player. */
   private stanceAt([x, y, z]: Vec3): THREE.Vector3 {
@@ -1041,7 +1048,7 @@ export class Game {
   private advanceLabour(how: WorkEnd | null): void {
     const { run, labour } = this;
     if (!run || !labour) return;
-    const { current } = run.workshop, look = current && run.workshop.outlook(current);
+    const { current } = run.workshop, { kitchen } = run, look = labour.id === 'cook' ? kitchen.current && { spent: kitchen.spent, minutes: recipeOf(kitchen.current.id).prepare } : current && run.workshop.outlook(current);
     if (look) {
       labour.done = Math.min(1, look.spent / look.minutes);
       const p = this.folded(labour);
@@ -1050,6 +1057,7 @@ export class Game {
       return;
     }
     this.endLabour();
+    if (labour.id === 'cook') return this.runView?.say(how === 'done' ? en.cook.began : how === 'missing' ? en.cook.missing : how ? en.cook.body : en.cook.stopped);
     const carried = labour.id === 'packUp' && run.belongings.amount('benchKit', []) > 0 && !run.workshop.kitHere;
     this.runView?.say(how === 'done' ? en.craft.performed[carried ? 'carried' : labour.id] : how === 'missing' ? en.craft.missing : how ? en.craft.body : en.craft.stopped);
   }
@@ -1059,7 +1067,7 @@ export class Game {
     if (!labour || labour.over) return;
     labour.over = true;
     labour.show();
-    if (run) { run.workshop.stop(); run.workshop.plan = null; }
+    if (run) { run.workshop.stop(); run.workshop.plan = null; run.kitchen.stop(); }
     if (this.runView) this.runView.guide = null;
   }
 
@@ -1104,6 +1112,59 @@ export class Game {
     if (this.labour) { this.meal?.update(step); this.before.copy(this.now); this.advanceLabour(how); }
     if (!how) return;
     craft?.ended(how);
+    void this.save('current');
+  }
+
+  // ---------------------------------------------------------------- cooking
+
+  private cook: CookView | null = null;
+  /** Minutes that the player has decided to wait beside the pot. */
+  private waits = 1;
+  private openCook(): void {
+    const { run } = this, no = !run || this.tied || this.meal?.busy ? en.cook.busy : run.call.active ? en.cook.onCall : !run.kitchen.atHob ? en.cook.tooFar : null;
+    if (!run) return;
+    if (no) return this.runView?.say(no);
+    this.cook = cookScreen({
+      run, icon: (kind) => this.icon(kind), onClose: () => this.closeOverlay(), consume: (uid) => this.eat(uid),
+      onCook: (order) => { if (this.cookIt(order)) return true; this.workHeard = 0; run.kitchen.begin(order); return false; },
+      onWait: () => { this.waits = run.kitchen.untilDone ?? 1; },
+    });
+    this.showOver(this.cook, ['Tab', 'KeyE']);
+  }
+
+  /** Prepares a meal before the player's eyes. False when that is not shown: then it is done on the screen. */
+  private cookIt(order: Order): boolean {
+    const { run, meal } = this;
+    if (!run || !meal || meal.busy || this.labour || this.reducedMotion.matches) return false;
+    const { kitchen, apartment } = run, look = kitchen.outlook(order);
+    if (!look.ready) return false;
+    this.closeOverlay();
+    if (!kitchen.begin(order)) return false;
+    const used = look.takes.flatMap(({ chosen }) => chosen.map(({ kind }) => kind)), { gives, water } = look;
+    const bench = apartment.items.cooking({ fare: { id: order.id, of: [...new Set(used)], state: 'raw' }, used, from: water?.from ?? null, ml: gives.portions * (gives.ml || 200) }), where = MEAL_SPOT;
+    bench.root.position.set(...where.at);
+    bench.root.rotation.y = where.turn;
+    this.labour = { id: 'cook', bench, back: false, clear: true, done: 0, heard: -1, lean: 0, over: false, show: () => bench.root.removeFromParent(), stir: () => apartment.items.stir(where.at) };
+    run.focus = null;
+    this.before.copy(this.now);
+    if (this.runView) this.runView.guide = [['X', en.craft.stop]];
+    return true;
+  }
+
+  /** Time runs faster while a meal is prepared, or while the player waits for it. */
+  private heat(step: number): void {
+    const run = this.run!, { kitchen } = run, { current } = kitchen, { least, most, perSecond } = COOKING.wait;
+    const minutes = current ? recipeOf(current.id).prepare : this.waits, seconds = this.labour ? this.labour.bench.seconds : Math.min(most, Math.max(least, minutes / perSecond));
+    if (current && !this.labour && (this.workHeard -= step) <= 0) {
+      run.bus.emit('sound', { name: recipeOf(current.id).tool === 'blade' ? 'chop' : 'transfer', at: null, gain: 0.6 });
+      this.workHeard = 0.45 + Math.random() * 0.2;
+    }
+    const how = run.cookOn((step * minutes) / seconds);
+    if (run.needs.died) return this.die(run.needs.died);
+    if (this.labour) { this.meal?.update(step); this.before.copy(this.now); this.advanceLabour(how); }
+    if (!how) return;
+    kitchen.stop();
+    this.cook?.ended(how);
     void this.save('current');
   }
 
@@ -1156,12 +1217,14 @@ export class Game {
     if (refusal) return Promise.resolve(refusal);
     if (meal!.busy) return Promise.resolve(null);
     return new Promise((resolve) => {
-      const putBack = run!.hold(uid);
-      meal!.play(run!.belongings.find(uid)!.stack.kind, () => {
+      const { kind, dish } = run!.belongings.find(uid)!.stack;
+      // The pot stays where it is. Only a portion of it goes into the mug.
+      const putBack = dish ? () => {} : run!.hold(uid);
+      meal!.play(kind, () => {
         const result = run!.consume(uid);
         // Gives the hands time to go down before the inventory returns.
         setTimeout(() => { putBack(); resolve(typeof result === 'string' ? result : null); }, 320);
-      });
+      }, dish && fareOf(dish));
     });
   }
 
@@ -1182,6 +1245,8 @@ export class Game {
     this.bag = null;
     this.craft?.dispose();
     this.craft = null;
+    this.cook?.dispose();
+    this.cook = null;
     this.night = null;
   }
 
@@ -1210,6 +1275,7 @@ export class Game {
       return;
     }
     if (run.workshop.current) return this.work(step);
+    if (run.kitchen.current || run.kitchen.waiting) return this.heat(step);
     // Put aside with the key.
     if (this.labour && !this.labour.over) this.advanceLabour(null);
     // A meal in the hands is finished first.
@@ -1284,6 +1350,7 @@ export class Game {
     this.bag?.needs.refresh();
     this.night?.refresh();
     if (this.run?.workshop.current) this.craft?.refresh();
+    this.cook?.refresh();
     this.runView?.refresh(this.paused ? 0 : seconds, this.input.locked);
     const passed = this.paused ? 0 : seconds;
     this.flash = this.flashes.update(passed);

@@ -37,7 +37,7 @@ const PERHAPS: readonly Supply[] = [
   { kind: 'water', in: 'kitchen-cupboard-2' }, { kind: 'water', in: 'kitchen-cupboard-2' }, { kind: 'water', in: 'fridge-door' },
   { kind: 'beans', count: 2, in: 'wall-cupboard-1' }, { kind: 'beans', count: 2, in: 'kitchen-cupboard-1' }, { kind: 'tomatoes', count: 2, in: 'wall-cupboard-1' },
   { kind: 'tomatoes', in: 'wall-cupboard-1' }, { kind: 'sardines', count: 3, in: 'wall-cupboard-1' },
-  { kind: 'cereal', in: 'wall-cupboard-2' }, { kind: 'crackers', in: 'kitchen-cupboard-1' }, { kind: 'jam', in: 'fridge-door' },
+  { kind: 'crackers', in: 'kitchen-cupboard-1' }, { kind: 'jam', in: 'fridge-door' },
   { kind: 'peas', in: 'freezer-door' }, { kind: 'peas', in: 'freezer-door' }, { kind: 'pear', in: 'fridge-door' },
   { kind: 'apple', at: [8.95, 0.768, 3.93] }, { kind: 'orange', at: [9.03, 0.768, 3.985] },
   { kind: 'carrot', in: 'fridge-door' }, { kind: 'pepper', in: 'fridge-door' }, { kind: 'pepper', in: 'fridge-door' }, { kind: 'tomato', in: 'fridge-door' },
