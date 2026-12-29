@@ -1,4 +1,10 @@
 # Changelog
+## 0.30.0 (2026-12-29)
+Workbenches can be packed up and taken along:
+- "Pack up" beside a workbench in the inventory, or in "Make and repair". It takes 10 minutes and no tools, and nothing may lie on it.
+- The packed bench is one bundle of 6.6 kg for the backpack. Right-click it at home and choose "Set up" to place it again, without new boards or nails.
+- The bench in the caretaker's room can be taken as well. It is gone from there afterwards.
+- Fixed: a bench between living room and kitchen could stand in front of you and not count as a workbench.
 ## 0.29.0 (2026-12-29)
 Choosing where the workbench stands:
 - "Choose the place" shows the bench see-through in the room before anything is built. It follows the look, green where it fits and red where it does not, with the reason.

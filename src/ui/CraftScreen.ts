@@ -1,4 +1,4 @@
-import { RECIPES, RECIPE_IDS } from '../balance/crafting';
+import { RECIPES, RECIPE_IDS, type RecipeId } from '../balance/crafting';
 import { ITEMS, type ItemKind } from '../balance/items';
 import type { Run } from '../core/Run';
 import { keyOf, type Job, type WorkEnd } from '../core/Workshop';
@@ -12,7 +12,7 @@ interface Options {
   /** Begins the chosen work. Time runs faster until it is finished or put aside. */
   onStart: () => void;
   /** The player wants to choose where the new workbench stands. */
-  onPlace: () => void;
+  onPlace: (id: RecipeId) => void;
   /** Work that begins at once, because its place has just been chosen. */
   first?: Job;
   onClose: () => void;
@@ -44,7 +44,7 @@ export function craftScreen({ run, icon, onStart, onPlace, first, onClose }: Opt
 
   function toggle(): void {
     if (workshop.current) { workshop.stop(); status.textContent = en.craft.stopped; draw(); return; }
-    if (workshop.outlook(chosen)?.placeable) return onPlace();
+    if ('id' in chosen && workshop.outlook(chosen)?.placeable) return onPlace(chosen.id);
     if (!workshop.begin(chosen)) return draw();
     status.textContent = '';
     onStart();

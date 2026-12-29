@@ -28,6 +28,9 @@ interface Options {
   kindle: (uid: number) => void;
   /** Closes the inventory and opens what can be made and repaired. */
   craft: () => void;
+  /** Closes the inventory and packs up the workbench, or shows where a packed one could stand. */
+  packUp: () => void;
+  setUp: () => void;
 }
 export interface InventoryView extends Screen { readonly needs: NeedsPanel; dispose(): void; }
 
@@ -39,7 +42,7 @@ const LEFT: readonly WearSlot[] = ['head', 'eyes', 'face', 'body', 'vest', 'hand
 const SIGNS: Partial<Record<WearSlot, IconName>> = { back: 'packOutline', eyes: 'eye', vest: 'shield' };
 
 /** The belt on the left, bags and an open container in the middle, and the player with everything they wear on the right. Time keeps running. */
-export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume: eat, figure, onClose, fill, kindle, craft }: Options): InventoryView {
+export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume: eat, figure, onClose, fill, kindle, craft, packUp, setUp }: Options): InventoryView {
   const { belongings } = run;
   let selected: number | null = null;
   /** A bag that nobody wears, looked into. */
@@ -141,8 +144,11 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
 
   function takeAllButton(): HTMLElement {
     const button = el('button', { type: 'button', className: 'button take-all', onclick: takeAll, disabled: !belongings.store(storage!).stacks.length }, en.bag.takeAll, keycap('F'));
+    if (run.workshop.isBench(storage)) return el('span', { className: 'take-both' }, button, el('button', { type: 'button', className: 'button', onclick: () => {
+      if (belongings.store(storage!).stacks.length) say(en.bag.packFull); else packUp();
+    } }, en.bag.packUp));
     const box = bagOf(storage!), found = box === null ? null : belongings.find(box);
-    if (!found || ITEMS[found.stack.kind].stands) return button;
+    if (!found) return button;
     // A box on the floor is picked up with everything in it.
     const lift = el('button', { type: 'button', className: 'button', onclick: () => {
       const result = belongings.take(box!);
@@ -318,6 +324,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
       (info.food || info.drink) && { label: info.drink ? bag.drink : bag.eat, act: () => { void consume(uid); } },
       info.empty !== undefined && !!info.drink && carried && stack.left! < info.portions! && run.canFill && { label: bag.fill, act: () => { if (belongings.roomIn(stack)) fill(uid); else say(en.refusals.tooHeavy); } },
       info.burns && (stack.lit ? { label: bag.putOut, act: () => { belongings.snuff(uid); say(''); } } : { label: bag.kindle, act: () => { if (belongings.matches) kindle(uid); else say(en.candle.noMatches); } }),
+      stack.kind === 'benchKit' && carried && { label: bag.setUp, act: () => { if (run.benchRoom) setUp(); else say(en.craft.trouble.notHere); } },
       info.worn && !onBody && { label: bag.wear, act: () => settle(belongings.wear(uid)) },
       onBody && { label: bag.takeOff, act: () => settle(belongings.takeOff(uid)) },
       info.tool && (belongings.inHand?.uid === uid ? { label: bag.fromHand, act: () => { belongings.hold(null); say(''); } } : { label: bag.toHand, act: () => takeInHand(uid) }),

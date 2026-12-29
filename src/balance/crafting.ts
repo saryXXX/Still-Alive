@@ -30,6 +30,9 @@ export const RECIPES = {
   crate: { makes: 'crate', count: 1, parts: { planks: 4, nails: 16 }, tools: ['hammer', 'saw'], bench: true, minutes: 45 },
   uncrate: { makes: 'planks', count: 3, parts: { crate: 1 }, tools: ['hammer'], minutes: 12 },
   bench: { makes: 'workbench', count: 1, parts: { planks: 6, nails: 24 }, tools: ['hammer', 'saw'], floor: true, minutes: 100 },
+  // Taken with you as it is. Anything else that is built to work at gets such a pair as well.
+  packUp: { makes: 'benchKit', count: 1, parts: { workbench: 1 }, tools: [], minutes: 10 },
+  setUp: { makes: 'workbench', count: 1, parts: { benchKit: 1 }, tools: [], floor: true, minutes: 10 },
   unbench: { makes: 'planks', count: 5, parts: { workbench: 1 }, tools: ['hammer'], minutes: 25 },
   nailBat: { makes: 'nailBat', count: 1, parts: { bat: 1, nails: 8 }, tools: ['hammer'], bench: true, minutes: 15 },
 } as const satisfies Record<string, Recipe>;

@@ -1,4 +1,9 @@
 # Testing log
+## 0.30.0 (2026-12-29)
+- 503 automatic tests pass (six parts), types and build are clean. New: packed, saved, loaded and set up in another room without a board or nail lost, the caretaker's bench taken once and gone after loading, and a bench works from every place it can be built from.
+- Real game (Chrome): refused with things on it, the caretaker's bench packed, carried home, set up by right-click.
+- Found by these tests and fixed: the bench between two rooms.
+- Not tested: a real older save, Firefox, Safari.
 ## 0.29.0 (2026-12-29)
 - 500 automatic tests pass (six parts), types and build are clean. New: the place follows the look, stays out of the player's feet, is asked for first, and the outline stands exactly where the bench will. The search through the flat now uses eight directions with odd angles.
 - Real game (Chrome): outline moved, turned with R and the wheel, red beside the armchair and refused with E, back with B, built askew where it was shown. 43 frames a second with the outline.

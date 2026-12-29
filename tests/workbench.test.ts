@@ -138,9 +138,83 @@ describe('a workbench at home', () => {
     expect(workshop.atBench).toBe(false);
   });
 
+  it('is packed up without tools, carried, and set up again with nothing lost', () => {
+    const { belongings, workshop } = run, { at, stack } = build();
+    belongings.stock(inside(stack.uid), 'apple');
+    expect(workshop.begin({ id: 'packUp' })).toBe(false);
+    belongings.take(belongings.contents(stack.uid)[0]!.uid);
+    belongings.lay('candle', [at[0], at[1] + h, at[2]]);
+    const boards = belongings.amount('planks', []), nails = belongings.amount('nails', []);
+    expect(workshop.begin({ id: 'packUp' })).toBe(true);
+    expect(run.workOn(4)).toBeNull();
+    workshop.stop();
+    expect(belongings.find(stack.uid)).not.toBeNull();
+    workshop.begin({ id: 'packUp' });
+    expect(run.workOn(7)).toBe('done');
+    expect([...belongings.loose.values()].filter((one) => one.stack.kind === 'workbench')).toEqual([]);
+    expect([...belongings.loose.values()].find((one) => one.stack.kind === 'candle')!.at[1]).toBe(at[1]);
+    expect(belongings.amount('benchKit', [])).toBe(1);
+    expect(workshop.atBench).toBe(false);
+    run.physics.step(1 / 60);
+    // Through a save, and to another place.
+    const back = again(run), spot = places(back).filter(({ room }) => room === 'kitchen')[0]!;
+    stand(spot.x, spot.z, back);
+    expect(back.workshop.outlook({ id: 'setUp' })).toMatchObject({ placeable: true, tools: [] });
+    back.workshop.plan = { at: spot.at, turn: spot.turn };
+    expect(back.workshop.begin({ id: 'setUp' })).toBe(true);
+    expect(back.workOn(11)).toBe('done');
+    const stands = [...back.belongings.loose.values()].filter((one) => one.stack.kind === 'workbench');
+    expect(stands.map((one) => one.at)).toEqual([spot.at]);
+    expect([back.belongings.amount('benchKit', []), back.belongings.amount('planks', []), back.belongings.amount('nails', [])]).toEqual([0, boards, nails]);
+    expect(back.workshop.atBench).toBe(true);
+  });
+
+  it('the one of the caretaker can be taken along once, and stays gone', () => {
+    const { belongings, workshop, physics } = run, [x, y, z] = run.district.stairs.benchAt;
+    run.player.stand([x + O[0] + 0.8, y + O[1] + 0.02, z + O[2]]);
+    belongings.wearPack();
+    const blocked = (one: Run) => { one.physics.step(1 / 60); return !one.physics.isClear([x + O[0], y + O[1] + 0.5, z + O[2]], [0.4, 0.7, 1.4], 0); };
+    expect(blocked(run)).toBe(true);
+    // Not while anything lies on it.
+    expect(belongings.store('lobby-store-1').stacks.length).toBeGreaterThan(0);
+    expect(workshop.begin({ id: 'packUp' })).toBe(false);
+    const taken = [...belongings.store('lobby-store-1').stacks];
+    for (const { uid } of taken) belongings.drop(uid, [x + 1.2, y, z], 0);
+    expect(workshop.atBench).toBe(true);
+    expect(workshop.begin({ id: 'packUp' })).toBe(true);
+    expect(run.workOn(11)).toBe('done');
+    expect([...belongings.all()].filter(({ kind }) => kind === 'benchKit')).toHaveLength(1);
+    expect(blocked(run)).toBe(false);
+    expect([workshop.atBench, workshop.begin({ id: 'packUp' })]).toEqual([false, false]);
+    expect(physics.touching([x + O[0], y + O[1] + 0.9, z + O[2]], [0.3, 0.2, 1], 0)).toEqual([]);
+    const back = again(run);
+    expect(blocked(back)).toBe(false);
+    expect(back.workshop.atBench).toBe(false);
+    for (const { uid } of taken) expect(back.belongings.find(uid)).not.toBeNull();
+    // A run from before still has it.
+    const old = JSON.parse(JSON.stringify(run.save(LOOK))) as { things: Record<string, number> };
+    delete old.things['lobby-store-1'];
+    const before = Run.from(old, plainMaterials(), createRoomLight(new THREE.Vector3(...O))); made.push(before);
+    expect(blocked(before)).toBe(true);
+  });
+
+  it('works from everywhere it can be built, also between two rooms', () => {
+    const { belongings, workshop } = run;
+    let between = 0;
+    for (const { x, z, at, turn } of places()) {
+      stand(x, z);
+      belongings.lay('workbench', at as [number, number, number], turn);
+      if (run.placeAt(at as [number, number, number]) !== run.here) between++;
+      expect(workshop.atBench, `${x} ${z}`).toBe(true);
+      belongings.lose([...belongings.loose.values()].find(({ stack }) => stack.kind === 'workbench')!.stack.uid);
+    }
+    expect(between).toBeGreaterThan(0);
+  });
+
   it('cannot be reached through a wall', () => {
-    run.belongings.lay('workbench', [3.5, 0, 2]);
-    stand(3.2, 3); expect(run.workshop.atBench).toBe(true);
-    stand(4.4, 2.6); expect(run.workshop.atBench).toBe(false);
+    run.belongings.lay('workbench', [7.2, 0, 3.6]);
+    stand(7.2, 2.6); expect(run.workshop.atBench).toBe(true);
+    // As near as before, but in the hall behind the wall.
+    stand(7.2, 4.8); expect([run.here, run.workshop.atBench]).toEqual(['hall', false]);
   });
 });

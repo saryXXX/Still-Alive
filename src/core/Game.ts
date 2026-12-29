@@ -17,7 +17,7 @@ import type { MealRefusal, Refusal } from '../inventory/Belongings';
 import { SLEEP } from '../balance/needs';
 import { MINUTES_PER_DAY } from './GameClock';
 import { ITEMS, ITEM_KINDS, type ItemKind } from '../balance/items';
-import { BENCH_SPOT, WORK_SCREEN } from '../balance/crafting';
+import { BENCH_SPOT, WORK_SCREEN, type RecipeId } from '../balance/crafting';
 import type { Ghost } from '../world/items/Ghost';
 import { craftScreen, type CraftView } from '../ui/CraftScreen';
 import { inventoryScreen, type InventoryView } from '../ui/InventoryScreen';
@@ -919,6 +919,8 @@ export class Game {
       fill: (uid) => { this.closeOverlay(); this.fill(uid); },
       kindle: (uid) => { this.closeOverlay(); this.kindle(uid); },
       craft: () => { this.clearOverlay(); this.openCraft(); },
+      packUp: () => { this.clearOverlay(); this.openCraft({ id: 'packUp' }); },
+      setUp: () => this.startPlacing('setUp'),
     });
     this.showOver(this.bag, ['Tab', 'KeyI']);
   }
@@ -929,20 +931,20 @@ export class Game {
     if (!run) return;
     if (no) { this.runView?.say(no); if (this.screen !== this.runView) this.closeOverlay(); return; }
     this.craft = craftScreen({
-      run, first, onPlace: () => this.startPlacing(), icon: (kind) => this.icon(kind), onStart: () => { this.workHeard = 0; }, onClose: () => this.closeOverlay(),
+      run, first, onPlace: (id) => this.startPlacing(id), icon: (kind) => this.icon(kind), onStart: () => { this.workHeard = 0; }, onClose: () => this.closeOverlay(),
     });
     this.showOver(this.craft, ['KeyB', 'Tab']);
   }
   private craft: CraftView | null = null;
 
   /** The workbench that is about to be built, moved by looking around. `no` is why it cannot stand there. */
-  private placing: { ghost: Ghost; turn: number; at: Vec3; no: NoSpot | null } | null = null;
-  private startPlacing(): void {
+  private placing: { id: RecipeId; ghost: Ghost; turn: number; at: Vec3; no: NoSpot | null } | null = null;
+  private startPlacing(id: RecipeId): void {
     const { run } = this, quarter = Math.PI / 2;
     this.closeOverlay();
     if (!run) return;
     // Square to the room at first, with its front to the player.
-    this.placing = { ghost: run.apartment.items.ghost('workbench'), turn: Math.round(this.input.yaw / quarter) * quarter, at: [0, 0, 0], no: 'noRoom' };
+    this.placing = { id, ghost: run.apartment.items.ghost('workbench'), turn: Math.round(this.input.yaw / quarter) * quarter, at: [0, 0, 0], no: 'noRoom' };
     this.movePlaced();
   }
   private stopPlacing(): void {
@@ -966,7 +968,7 @@ export class Game {
     if (!run || !placing || placing.no) return;
     run.workshop.plan = { at: placing.at, turn: placing.turn };
     this.stopPlacing();
-    this.openCraft({ id: 'bench' });
+    this.openCraft({ id: placing.id });
   }
   /** Seconds until the work is heard again. */
   private workHeard = 0;

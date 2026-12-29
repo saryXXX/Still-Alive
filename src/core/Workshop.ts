@@ -1,8 +1,9 @@
-import { BENCH, RECIPES, RECIPE_IDS, REPAIRS, REPAIR_FROM, TOOLS, WEAR, type RecipeId, type ToolWork, type Work } from '../balance/crafting';
+import { BENCH, BENCH_SPOT, RECIPES, RECIPE_IDS, REPAIRS, REPAIR_FROM, TOOLS, WEAR, type RecipeId, type ToolWork, type Work } from '../balance/crafting';
 import { ITEMS, type ItemKind } from '../balance/items';
 import { en } from '../i18n/en';
 import { bagOf, inside } from '../inventory/Belongings';
 import type { Stack } from '../inventory/Store';
+import type { Workbench } from '../world/apartment/interactables';
 import type { Vec3 } from '../physics/Physics';
 import { LOOKS } from '../world/items/looks';
 import type { NoSpot, Run } from './Run';
@@ -42,11 +43,15 @@ export class Workshop {
   /** Workbenches within reach: the caretaker's, and those somebody built. Parts and tools may lie on them. */
   private get near(): string[] {
     const { run } = this, { at, here } = run, found: string[] = [];
-    const reached = ([x, y, z]: Vec3) => Math.hypot(at[0] - x, at[2] - z) < BENCH.reach && Math.abs(at[1] - y) < 1.2;
-    if (here === 'stairs' && run.thing(BENCH.store) && reached(run.district.stairs.benchAt)) found.push(BENCH.store);
-    for (const { stack, at: stands } of run.belongings.loose.values()) if (stack.kind === 'workbench' && reached(stands) && run.placeAt(stands) === here) found.push(inside(stack.uid));
+    const reached = ([x, y, z]: Vec3, far: number = BENCH.reach) => Math.hypot(at[0] - x, at[2] - z) < far && Math.abs(at[1] - y) < 1.2;
+    if (here === 'stairs' && !this.keepers.gone && reached(run.district.stairs.benchAt)) found.push(BENCH.store);
+    for (const { stack, at: stands } of run.belongings.loose.values()) if (stack.kind === 'workbench' && reached(stands, BENCH_SPOT.far + 0.15) && run.inTheOpen(stands)) found.push(inside(stack.uid));
     return found;
   }
+  /** The bench in the caretaker's room. */
+  private get keepers(): Workbench { return this.run.thing(BENCH.store) as Workbench; }
+  /** It is here with nothing on it, so that it could be packed up. */
+  private keepersFree(near: readonly string[]): boolean { return near.includes(BENCH.store) && !this.run.belongings.store(BENCH.store).stacks.length; }
   /** Whether this is the top of a workbench. */
   isBench(storage: string | null | undefined): boolean {
     const bag = storage ? bagOf(storage) : null;
@@ -73,7 +78,7 @@ export class Workshop {
     if (!work) return null;
     // A tool cannot be used on itself, and not when it is worn out.
     const all = belongings.within(near).filter((stack) => !('repair' in job && stack.uid === job.repair));
-    const parts = Object.entries(work.parts).map(([kind, need]) => ({ kind: kind as ItemKind, need, have: belongings.amount(kind as ItemKind, near) }));
+    const parts = Object.entries(work.parts).map(([kind, need]) => ({ kind: kind as ItemKind, need, have: belongings.amount(kind as ItemKind, near) + Number('id' in job && job.id === 'packUp' && this.keepersFree(near)) }));
     const tools = work.tools.map((name) => ({ work: name, kind: (TOOLS[name] as readonly ItemKind[]).find((kind) => all.some((stack) => stack.kind === kind && stack.left !== 0)) ?? null }));
     const bench = work.bench ? this.atBench : null;
     const floor = !work.floor ? null : !this.run.benchRoom ? 'notHere' : !this.plan ? 'choose' : this.run.benchFits(this.plan.at, this.plan.turn) ?? 'free';
@@ -108,7 +113,8 @@ export class Workshop {
   private finish(job: Job, { tools }: Outlook): void {
     const { belongings } = this.run, work = this.workOf(job)!, { near } = this;
     const spot = work.floor ? this.plan : null;
-    if ('id' in job && job.id === 'unbench') this.clearTop(near);
+    if ('id' in job && (job.id === 'unbench' || job.id === 'packUp')) this.clearTop(near);
+    if ('id' in job && job.id === 'packUp' && !belongings.amount('workbench', near)) this.keepers.takeAway();
     // Tools first: the parts may be all that is left of a kind.
     for (const { kind } of tools) belongings.wearDown(kind!, WEAR.work, near, 'repair' in job ? job.repair : null);
     for (const [kind, need] of Object.entries(work.parts)) belongings.spend(kind as ItemKind, need, near);

@@ -359,6 +359,16 @@ export class Shelving extends Interactable {
   use(): UseResult { return { search: true }; }
 }
 
+/** A workbench that stands there from the beginning, until somebody packs it up. */
+export class Workbench extends Shelving {
+  /** Takes away what can be seen and touched. */
+  clear: () => void = () => {};
+  gone = false;
+  takeAway(): void { if (!this.gone) { this.gone = true; this.clear(); } }
+  override get state(): number { return Number(this.gone); }
+  override set state(value: number) { if (value) this.takeAway(); }
+}
+
 /** How far the lid of a boot opens, in radians, and how long it takes. */
 const BOOT = { angle: 1.32, seconds: 1.1 };
 

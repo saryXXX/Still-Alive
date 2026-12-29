@@ -602,12 +602,18 @@ export class Run {
     return Math.hypot(across, deep) < BENCH_SPOT.body;
   }
 
+  /** Whether no wall or closed door is between the player and this place on the floor. */
+  inTheOpen([x, y, z]: Vec3): boolean {
+    const [px, py, pz] = this.at, [ox, oy, oz] = APARTMENT_ORIGIN;
+    return this.physics.isOpen([px + ox, py + oy + 1, pz + oz], [x + ox, y + oy + 1, z + oz]);
+  }
+
   /** What keeps a workbench from standing there, or null. */
   benchFits(at: Vec3, turn: number): NoSpot | null {
-    const { physics } = this, [px, py, pz] = this.at, [ox, oy, oz] = APARTMENT_ORIGIN, [w, h, d] = LOOKS.workbench.size, [x, y, z] = [at[0] + ox, at[1] + oy, at[2] + oz];
+    const { physics } = this, [px, , pz] = this.at, [ox, oy, oz] = APARTMENT_ORIGIN, [w, h, d] = LOOKS.workbench.size, [x, y, z] = [at[0] + ox, at[1] + oy, at[2] + oz];
     if (!this.benchRoom || !BENCH_ROOMS.has(this.placeAt(at))) return 'notHere';
     if (this.standsIn(at, turn) || Math.hypot(px - at[0], pz - at[2]) > BENCH_SPOT.far + 0.1) return 'noRoom';
-    if (!physics.isClear([x, y + 0.06 + h / 2, z], [w + 0.02, h, d + 0.02], turn) || !physics.isOpen([px + ox, py + oy + 1, pz + oz], [x, y + 1, z])) return 'noRoom';
+    if (!physics.isClear([x, y + 0.06 + h / 2, z], [w + 0.02, h, d + 0.02], turn) || !this.inTheOpen(at)) return 'noRoom';
     // It must not stand where a door, a drawer or the bed needs room.
     const space = 2 * BENCH_SPOT.doors;
     for (const owner of physics.touching([x, y + 0.95, z], [w + space, 1.8, d + space], turn)) {

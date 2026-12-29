@@ -35,7 +35,17 @@ export class Physics {
     if (turn) desc.setRotation(turn);
     const collider = this.world.createCollider(desc, body);
     if (owner !== undefined) this.owners.set(collider.handle, owner);
+    this.gathered?.push(collider);
     return collider;
+  }
+
+  private gathered: RAPIER.Collider[] | null = null;
+  /** Every box added by `build`, for something that can be taken away again. */
+  gather(build: () => void): RAPIER.Collider[] {
+    const found: RAPIER.Collider[] = this.gathered = [];
+    build();
+    this.gathered = null;
+    return found;
   }
 
   /** A sloping floor along X, `from` one end `to` the other, both at the middle of its width. Stairs are walked on this, so nobody bumps along the steps. */

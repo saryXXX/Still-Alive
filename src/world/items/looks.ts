@@ -656,6 +656,18 @@ export const LOOKS: Record<ItemKind, Look> = {
     b.tube('wood', '#caa06a', [-0.41, top - 0.115, d + 0.055], 0.19, 0.014, 0.014, { ...no, turn: [Math.PI / 2, 0, 0] });
     b.tube('wood', '#7a5a38', [-0.41, top - 0.115, d + 0.135], 0.17, 0.008, 0.008, { ...no, turn: [0, 0, 0.5] });
   } },
+  benchKit: { size: [0.66, 0.2, 0.6], build: (b) => {
+    // The top folded over itself, with the legs between the halves and two ropes around it.
+    const tone = (i: number) => ['#b48c5a', '#a88152', '#bb9562', '#ae8757', '#b89060'][i % 5]!, no = { touch: false } as const;
+    for (const [y, k] of [[0, 0], [0.166, 2]] as const) for (let i = 0; i < 5; i++) b.box('wood', tone(i + k), [-0.324, y, -0.3 + i * 0.12 + 0.0012], [0.324, y + 0.03, -0.3 + i * 0.12 + 0.1188], { ...no, grain: 0, round: 0.003 });
+    for (let i = 0; i < 4; i++) b.box('wood', tone(i + 1), [-0.31 + (i % 2) * 0.012, 0.032, -0.25 + i * 0.13], [0.3 + (i % 2) * 0.012, 0.092, -0.25 + i * 0.13 + 0.066], { ...no, grain: 0, round: 0.003 });
+    for (let i = 0; i < 3; i++) b.box('wood', tone(i + 3), [-0.29, 0.094, -0.23 + i * 0.17], [0.29, 0.164, -0.23 + i * 0.17 + 0.09], { ...no, grain: 0, round: 0.003 });
+    for (const x of [-0.17, 0.17]) for (const o of [-0.007, 0.007]) {
+      for (const y of [-0.0005, 0.1975]) b.box('cloth', '#c8b083', [x + o - 0.005, y - 0.002, -0.303], [x + o + 0.005, y + 0.004, 0.303], { ...no, round: 0.002 });
+      for (const z of [-0.302, 0.302]) b.box('cloth', '#c8b083', [x + o - 0.005, 0, z - 0.004], [x + o + 0.005, 0.2, z + 0.004], { ...no, round: 0.002 });
+    }
+    for (const x of [-0.17, 0.17]) b.ball('cloth', '#bba274', [x, 0.203, 0.06], [0.014, 0.009, 0.011]);
+  } },
   nailBat: { size: [0.13, 0.13, 0.82], above: true, build: (b, label, open) => {
     LOOKS.bat.build(b, label, open);
     for (let i = 0; i < 12; i++) {

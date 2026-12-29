@@ -145,6 +145,7 @@ export const ITEMS = {
   saw: item({ size: [1, 3], weight: 0.5, quality: 'uncommon' }),
   crate: item({ size: [4, 3], weight: 3.6, quality: 'common', holds: [7, 5] }),
   workbench: item({ size: [5, 3], weight: 6.6, quality: 'common', holds: [7, 3], stands: true }),
+  benchKit: item({ size: [5, 3], weight: 6.6, quality: 'uncommon' }),
   nailBat: item({ size: [1, 4], weight: 1.05, empty: 1.05, portions: 50, wears: true, quality: 'legendary', tool: true, weapon: true }),
 };
 
