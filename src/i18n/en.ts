@@ -16,6 +16,15 @@ const DISH_NAMES: Record<DishId, string> = { water: 'boiled water', tin: 'hot ti
 export const en = {
   title: 'Still Alive',
   logo: 'Still Alive. Survival is not enough.',
+  /** The page behind ?test=world. */
+  worldTest: {
+    title: 'Loading test', about: 'Grey blocks, with as many shapes as real streets, but plain and without shadows. This shows whether the larger world can load on this computer without a pause. It is not part of the game.',
+    speeds: { walk: 'Walk 1 km', run: 'Run 1 km', car: '1 km by car' }, loading: 'Loading what is around you', settling: 'Everything around you is loading first', walking: (gone: number, all: number) => `${gone} of ${all} m`,
+    click: 'Click on the picture to look and walk around', keys: 'W A S D to walk, E picks up an orange crate, Esc lets go of the mouse',
+    result: (r: { metres: number; perSecond: number; p99: number; worst: number; jerks: number; held: number }) => `${r.jerks || r.held ? 'Not smooth' : 'Smooth'}: ${r.metres} m\nPictures a second: ${r.perSecond}\nSlowest picture: ${r.worst} ms\nPictures over 25 ms: ${r.jerks}\nWaited for the ground: ${r.held} times`,
+    numbers: (n: { perSecond: number; worst: number; near: number; mid: number; waiting: number; x: number; y: number; z: number; place: string; sector: string; triangles: number; calls: number; chip: string }) =>
+      `${n.perSecond} pictures a second, slowest ${n.worst} ms\n${n.triangles} million triangles, ${n.calls} drawing calls\nSectors: ${n.near} complete, ${n.mid} simple, ${n.waiting} on their way\n${n.place}, ${n.x} / ${n.y} / ${n.z}\n${n.sector}\n${n.chip}`,
+  },
   tagline: 'The world didn\u2019t end with an explosion. It ended with a cough.',
   newGame: 'New game',
   back: 'Back',

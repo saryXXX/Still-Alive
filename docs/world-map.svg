@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3700 -2050 4900 3050" width="1960" height="1220" font-family="Segoe UI, Arial, sans-serif">
+<rect x="-3700" y="-2050" width="4900" height="3050" fill="#cfd8b4"/>
+<path d="M-2900,-2050 L350,-2050 L350,-900 L-450,-800 L-1250,-820 L-2750,-900 Z" fill="#8fac7c" stroke="#4a4a40" stroke-width="5" stroke-dasharray="22 16" stroke-linejoin="round"/>
+<path d="M-1250,-820 L-450,-800 L-450,650 L-1250,650 Z" fill="#e6d3a8" stroke="#4a4a40" stroke-width="5" stroke-dasharray="22 16" stroke-linejoin="round"/>
+<path d="M-450,-800 L350,-900 L420,-450 L420,560 L-450,650 Z" fill="#d9b3a0" stroke="#4a4a40" stroke-width="5" stroke-dasharray="22 16" stroke-linejoin="round"/>
+<path d="M420,-450 L1150,-450 L1150,700 L420,560 Z" fill="#b9b3c4" stroke="#4a4a40" stroke-width="5" stroke-dasharray="22 16" stroke-linejoin="round"/>
+<path d="M350,-1750 L1150,-1750 L1150,-450 L420,-450 L350,-900 Z" fill="#d49a8f" stroke="#4a4a40" stroke-width="5" stroke-dasharray="22 16" stroke-linejoin="round"/>
+<path d="M-3180,-650 L-2750,-900 L-2700,900 L-3150,900 Z" fill="#e9e2c8" stroke="#4a4a40" stroke-width="5" stroke-dasharray="22 16" stroke-linejoin="round"/>
+<path d="M-3700,-2050 L-2990,-2050 C-2950,-1500 -3250,-1000 -3220,-600 C-3200,-300 -3350,-100 -3300,150 C-3270,400 -3200,700 -3290,1000 L-3700,1000 Z" fill="#8fb6c9"/>
+<path d="M-1250,-1720 C-1000,-1850 -650,-1700 -620,-1480 C-600,-1300 -850,-1220 -1020,-1290 C-1200,-1340 -1420,-1600 -1250,-1720 Z" fill="#8fb6c9" stroke="#5b8ba3" stroke-width="6"/>
+<path d="M-960,-1280 C-1000,-1000 -1300,-850 -1420,-500 C-1500,-200 -1450,0 -1650,200 C-1900,450 -2500,520 -3270,640" fill="none" stroke="#8fb6c9" stroke-width="46"/>
+<path d="M-600,-1050 L-560,-1950" fill="none" stroke="#6b6455" stroke-width="22"/>
+<path d="M-600,-1050 L-560,-1950" fill="none" stroke="#fffdf5" stroke-width="10"/>
+<path d="M-1650,-60 C-1750,-500 -2150,-700 -2350,-1300" fill="none" stroke="#6b6455" stroke-width="22"/>
+<path d="M-1650,-60 C-1750,-500 -2150,-700 -2350,-1300" fill="none" stroke="#fffdf5" stroke-width="10"/>
+<path d="M-2300,40 L-2250,560" fill="none" stroke="#6b6455" stroke-width="22"/>
+<path d="M-2300,40 L-2250,560" fill="none" stroke="#fffdf5" stroke-width="10"/>
+<path d="M700,-350 L720,-1100" fill="none" stroke="#6b6455" stroke-width="28"/>
+<path d="M700,-350 L720,-1100" fill="none" stroke="#fffdf5" stroke-width="16"/>
+<path d="M-3000,-480 L-2960,120 L-2990,560" fill="none" stroke="#6b6455" stroke-width="26"/>
+<path d="M-3000,-480 L-2960,120 L-2990,560" fill="none" stroke="#fffdf5" stroke-width="14"/>
+<path d="M-3100,100 C-2600,130 -2000,-20 -1480,-60 L-900,-10 L0,-14 L950,40" fill="none" stroke="#6b6455" stroke-width="38"/>
+<path d="M-3100,100 C-2600,130 -2000,-20 -1480,-60 L-900,-10 L0,-14 L950,40" fill="none" stroke="#fffdf5" stroke-width="26"/>
+<path d="M-560,-700 C-300,-1000 300,-900 420,-600 L440,480 C200,700 -300,680 -560,480 Z" fill="none" stroke="#6b6455" stroke-width="42"/>
+<path d="M-560,-700 C-300,-1000 300,-900 420,-600 L440,480 C200,700 -300,680 -560,480 Z" fill="none" stroke="#f3c86b" stroke-width="30"/>
+<path d="M-600,-1050 C-590,-950 -570,-850 -540,-740" fill="none" stroke="#6b6455" stroke-width="22"/>
+<path d="M-600,-1050 C-590,-950 -570,-850 -540,-740" fill="none" stroke="#fffdf5" stroke-width="10"/>
+<path d="M0,-500 L0,-14" fill="none" stroke="#6b6455" stroke-width="22"/>
+<path d="M0,-500 L0,-14" fill="none" stroke="#fffdf5" stroke-width="10"/>
+<path d="M110,-10 L110,480" fill="none" stroke="#6b6455" stroke-width="22"/>
+<path d="M110,-10 L110,480" fill="none" stroke="#fffdf5" stroke-width="10"/>
+<path d="M-430,-300 L400,-300" fill="none" stroke="#6b6455" stroke-width="22"/>
+<path d="M-430,-300 L400,-300" fill="none" stroke="#fffdf5" stroke-width="10"/>
+<path d="M-430,260 L420,260" fill="none" stroke="#6b6455" stroke-width="22"/>
+<path d="M-430,260 L420,260" fill="none" stroke="#fffdf5" stroke-width="10"/>
+<path d="M-900,-500 L-900,500" fill="none" stroke="#6b6455" stroke-width="22"/>
+<path d="M-900,-500 L-900,500" fill="none" stroke="#fffdf5" stroke-width="10"/>
+<path d="M700,-350 L700,560" fill="none" stroke="#6b6455" stroke-width="22"/>
+<path d="M700,-350 L700,560" fill="none" stroke="#fffdf5" stroke-width="10"/>
+<path d="M1100,330 L300,380 C-300,430 -900,420 -1500,330 C-2100,260 -2600,330 -3000,300" fill="none" stroke="#3a3a3a" stroke-width="13" stroke-dasharray="26 12"/>
+<text x="-30" y="-745" font-size="64" font-weight="800" fill="#23231f" text-anchor="middle" stroke="#ffffff" stroke-opacity=".78" stroke-width="13" paint-order="stroke" stroke-linejoin="round">CITY</text>
+<text x="-860" y="-730" font-size="64" font-weight="800" fill="#23231f" text-anchor="middle" stroke="#ffffff" stroke-opacity=".78" stroke-width="13" paint-order="stroke" stroke-linejoin="round">SUBURBS</text>
+<text x="800" y="-385" font-size="64" font-weight="800" fill="#23231f" text-anchor="middle" stroke="#ffffff" stroke-opacity=".78" stroke-width="13" paint-order="stroke" stroke-linejoin="round">INDUSTRY</text>
+<text x="760" y="-1600" font-size="64" font-weight="800" fill="#23231f" text-anchor="middle" stroke="#ffffff" stroke-opacity=".78" stroke-width="13" paint-order="stroke" stroke-linejoin="round">QUARANTINE</text>
+<text x="-1950" y="-1650" font-size="64" font-weight="800" fill="#23231f" text-anchor="middle" stroke="#ffffff" stroke-opacity=".78" stroke-width="13" paint-order="stroke" stroke-linejoin="round">WILDERNESS</text>
+<text x="-2060" y="-330" font-size="64" font-weight="800" fill="#23231f" text-anchor="middle" stroke="#ffffff" stroke-opacity=".78" stroke-width="13" paint-order="stroke" stroke-linejoin="round">COUNTRYSIDE</text>
+<text x="-2960" y="-560" font-size="64" font-weight="800" fill="#23231f" text-anchor="middle" stroke="#ffffff" stroke-opacity=".78" stroke-width="13" paint-order="stroke" stroke-linejoin="round">COAST</text>
+<circle cx="-190" cy="-430" r="17" fill="#2f2f2a" stroke="#fff" stroke-width="6"/>
+<text x="-156" y="-415" font-size="42" font-weight="500" fill="#23231f" text-anchor="start" stroke="#ffffff" stroke-opacity=".78" stroke-width="8" paint-order="stroke" stroke-linejoin="round">Old Town</text>
+<circle cx="170" cy="-440" r="17" fill="#2f2f2a" stroke="#fff" stroke-width="6"/>
+<text x="204" y="-425" font-size="42" font-weight="500" fill="#23231f" text-anchor="start" stroke="#ffffff" stroke-opacity=".78" stroke-width="8" paint-order="stroke" stroke-linejoin="round">Kestrel Square</text>
+<circle cx="170" cy="-180" r="17" fill="#2f2f2a" stroke="#fff" stroke-width="6"/>
+<text x="204" y="-165" font-size="42" font-weight="500" fill="#23231f" text-anchor="start" stroke="#ffffff" stroke-opacity=".78" stroke-width="8" paint-order="stroke" stroke-linejoin="round">Medical Quarter</text>
+<circle cx="-240" cy="175" r="17" fill="#2f2f2a" stroke="#fff" stroke-width="6"/>
+<text x="-206" y="190" font-size="42" font-weight="500" fill="#23231f" text-anchor="start" stroke="#ffffff" stroke-opacity=".78" stroke-width="8" paint-order="stroke" stroke-linejoin="round">Market Cross</text>
+<circle cx="150" cy="470" r="17" fill="#2f2f2a" stroke="#fff" stroke-width="6"/>
+<text x="184" y="485" font-size="42" font-weight="500" fill="#23231f" text-anchor="start" stroke="#ffffff" stroke-opacity=".78" stroke-width="8" paint-order="stroke" stroke-linejoin="round">Station Quarter</text>
+<circle cx="-1000" cy="-420" r="17" fill="#2f2f2a" stroke="#fff" stroke-width="6"/>
+<text x="-966" y="-405" font-size="42" font-weight="500" fill="#23231f" text-anchor="start" stroke="#ffffff" stroke-opacity=".78" stroke-width="8" paint-order="stroke" stroke-linejoin="round">Orchard Rise</text>
+<circle cx="-1060" cy="-190" r="17" fill="#2f2f2a" stroke="#fff" stroke-width="6"/>
+<text x="-1026" y="-175" font-size="42" font-weight="500" fill="#23231f" text-anchor="start" stroke="#ffffff" stroke-opacity=".78" stroke-width="8" paint-order="stroke" stroke-linejoin="round">Westbrook</text>
+<circle cx="-1000" cy="250" r="17" fill="#2f2f2a" stroke="#fff" stroke-width="6"/>
+<text x="-966" y="265" font-size="42" font-weight="500" fill="#23231f" text-anchor="start" stroke="#ffffff" stroke-opacity=".78" stroke-width="8" paint-order="stroke" stroke-linejoin="round">Ring Road Park</text>
+<circle cx="640" cy="-150" r="17" fill="#2f2f2a" stroke="#fff" stroke-width="6"/>
+<text x="674" y="-135" font-size="42" font-weight="500" fill="#23231f" text-anchor="start" stroke="#ffffff" stroke-opacity=".78" stroke-width="8" paint-order="stroke" stroke-linejoin="round">Foundry Row</text>
+<circle cx="760" cy="250" r="17" fill="#2f2f2a" stroke="#fff" stroke-width="6"/>
+<text x="794" y="265" font-size="42" font-weight="500" fill="#23231f" text-anchor="start" stroke="#ffffff" stroke-opacity=".78" stroke-width="8" paint-order="stroke" stroke-linejoin="round">Rail Yard</text>
+<circle cx="-1640" cy="-70" r="17" fill="#2f2f2a" stroke="#fff" stroke-width="6"/>
+<text x="-1650" y="10" font-size="42" font-weight="500" fill="#23231f" text-anchor="middle" stroke="#ffffff" stroke-opacity=".78" stroke-width="8" paint-order="stroke" stroke-linejoin="round">Millbridge</text>
+<circle cx="-2250" cy="480" r="17" fill="#2f2f2a" stroke="#fff" stroke-width="6"/>
+<text x="-2216" y="495" font-size="42" font-weight="500" fill="#23231f" text-anchor="start" stroke="#ffffff" stroke-opacity=".78" stroke-width="8" paint-order="stroke" stroke-linejoin="round">Ashfield</text>
+<circle cx="-2960" cy="-200" r="17" fill="#2f2f2a" stroke="#fff" stroke-width="6"/>
+<text x="-2926" y="-185" font-size="42" font-weight="500" fill="#23231f" text-anchor="start" stroke="#ffffff" stroke-opacity=".78" stroke-width="8" paint-order="stroke" stroke-linejoin="round">Cliff Road</text>
+<circle cx="-2990" cy="470" r="17" fill="#2f2f2a" stroke="#fff" stroke-width="6"/>
+<text x="-2956" y="485" font-size="42" font-weight="500" fill="#23231f" text-anchor="start" stroke="#ffffff" stroke-opacity=".78" stroke-width="8" paint-order="stroke" stroke-linejoin="round">Harbour</text>
+<circle cx="-560" cy="-1900" r="17" fill="#2f2f2a" stroke="#fff" stroke-width="6"/>
+<text x="-526" y="-1885" font-size="42" font-weight="500" fill="#23231f" text-anchor="start" stroke="#ffffff" stroke-opacity=".78" stroke-width="8" paint-order="stroke" stroke-linejoin="round">Teo's brother's farm</text>
+<circle cx="720" cy="-1100" r="17" fill="#2f2f2a" stroke="#fff" stroke-width="6"/>
+<text x="754" y="-1085" font-size="42" font-weight="500" fill="#23231f" text-anchor="start" stroke="#ffffff" stroke-opacity=".78" stroke-width="8" paint-order="stroke" stroke-linejoin="round">Quarantine camp</text>
+<circle cx="-2350" cy="-1300" r="17" fill="#2f2f2a" stroke="#fff" stroke-width="6"/>
+<text x="-2316" y="-1285" font-size="42" font-weight="500" fill="#23231f" text-anchor="start" stroke="#ffffff" stroke-opacity=".78" stroke-width="8" paint-order="stroke" stroke-linejoin="round">Ranger cabin</text>
+<text x="-930" y="-1500" font-size="44" font-weight="500" fill="#1f4a60" text-anchor="middle" stroke="#ffffff" stroke-opacity=".78" stroke-width="9" paint-order="stroke" stroke-linejoin="round">Reservoir</text>
+<text x="-3560" y="-900" font-size="64" font-weight="800" fill="#1f4a60" text-anchor="start" stroke="#ffffff" stroke-opacity=".78" stroke-width="13" paint-order="stroke" stroke-linejoin="round">SEA</text>
+<circle cx="0" cy="0" r="30" fill="#c2331f" stroke="#fff" stroke-width="6"/>
+<text x="40" y="-28" font-size="42" font-weight="500" fill="#23231f" text-anchor="start" stroke="#ffffff" stroke-opacity=".78" stroke-width="8" paint-order="stroke" stroke-linejoin="round">Linden: your flat</text>
+<circle cx="-2985" cy="95" r="30" fill="#c2331f" stroke="#fff" stroke-width="6"/>
+<text x="-2945" y="73" font-size="42" font-weight="500" fill="#23231f" text-anchor="start" stroke="#ffffff" stroke-opacity=".78" stroke-width="8" paint-order="stroke" stroke-linejoin="round">Nadia's house</text>
+<path d="M-3600,880 h1000 M-3600,860 v40 M-3100,860 v40 M-2600,860 v40" stroke="#23231f" stroke-width="9" fill="none"/>
+<text x="-3100" y="840" font-size="40" font-weight="500" fill="#23231f" text-anchor="middle" stroke="#ffffff" stroke-opacity=".78" stroke-width="8" paint-order="stroke" stroke-linejoin="round">1 km, about 9 minutes on foot</text>
+<path d="M1060,-1960 l34,110 l-34,-26 l-34,26 Z" fill="#23231f"/>
+<text x="1060" y="-1790" font-size="54" font-weight="800" fill="#23231f" text-anchor="middle" stroke="#ffffff" stroke-opacity=".78" stroke-width="11" paint-order="stroke" stroke-linejoin="round">N</text>
+</svg>

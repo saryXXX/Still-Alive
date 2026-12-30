@@ -1,3 +1,4 @@
+import { isOpen } from '../geo/places';
 import * as THREE from 'three';
 import type { Run } from '../core/Run';
 import { MOVEMENT as M } from '../balance/movement';
@@ -71,7 +72,7 @@ export class OwnBody {
     if (!this.root.visible) { this.steps = this.y = null; return; }
     const { run: { player, gait, here, district, at }, motion: m, hidden } = this, site = district.siteAt(at);
     this.mesh.material = site ? this.clothes(here, site.light) : this.clothes('home', this.home);
-    this.shadow.visible = here === 'street';
+    this.shadow.visible = isOpen(here);
     const ease = (from: number, to: number, quick: number) => from + (to - from) * (1 - Math.exp(-quick * seconds));
     JOINTS.forEach((name, i) => { hidden.value[i] = HEAD.includes(name) || (busy.left && LEFT.includes(name)) || (busy.right && RIGHT.includes(name)) ? 1 : 0; });
 

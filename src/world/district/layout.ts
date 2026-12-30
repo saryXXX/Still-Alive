@@ -1,5 +1,4 @@
 import type { Vec3 } from '../../physics/Physics';
-import type { Place } from '../../audio/hearing';
 
 /** Where the places of the district are. World coordinates: the street is at Y = 0, north is negative Z. */
 
@@ -30,21 +29,3 @@ export const HOLES: readonly (readonly [Vec3, Vec3])[] = [
   [[CORNER.x[0] - 0.1, -1, CORNER.front - 0.1], [CORNER.x[1] + 0.1, 3.55, CORNER.front + 0.1]],
   [[STREET.west - 9, 0.1, STREET.north - 9], [STREET.east + 12, 0.3, CORNER.front + 3]],
 ];
-
-const within = (v: number, [a, b]: readonly [number, number]): boolean => v >= a && v <= b;
-
-export type Outside = Extract<Place, 'stairs' | 'street' | 'grocery' | 'pharmacy' | 'teo'>;
-/** Which place outside the flat this is, in apartment coordinates. Null inside the flat. */
-export function districtAt([x, y, z]: Vec3): Outside | null {
-  const up = y > -1;
-  if (up && x < 10.55) return null;
-  const X = x + HOME[0], Y = y + HOME[1], Z = z + HOME[2];
-  if (up && z < 4.35) return 'teo';
-  if (within(x, [STAIRS.x[0] - 0.1, STAIRS.x[1]]) && z >= 4.35) return 'stairs';
-  if (Y < 5 && within(x, [STAIRS.x[0] - 0.1, STAIRS.landing + 0.1]) && Z > FRONT) return 'stairs';
-  // The room of the caretaker, behind the west wall of the entrance.
-  if (Y < 5 && within(x, [STAIRS.x[0] - 2.75, STAIRS.x[0]]) && Z > FRONT + 0.15) return 'stairs';
-  if (Y < 5 && within(X, GROCERY.x) && Z > FRONT + 0.1) return 'grocery';
-  if (Y < 5 && within(X, PHARMACY.x) && Z < PHARMACY.z[1]) return 'pharmacy';
-  return 'street';
-}

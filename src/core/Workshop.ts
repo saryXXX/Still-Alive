@@ -1,3 +1,4 @@
+import { isOpen } from '../geo/places';
 import { BENCH, BENCH_SPOT, RECIPES, RECIPE_IDS, REPAIRS, REPAIR_FROM, TOOLS, WEAR, type RecipeId, type ToolWork, type Work } from '../balance/crafting';
 import { ITEMS, type ItemKind } from '../balance/items';
 import { en } from '../i18n/en';
@@ -113,7 +114,7 @@ export class Workshop {
   /** The ground for a fire. */
   private ground(): Outlook['floor'] {
     const { run, plan } = this;
-    if (run.here !== 'street') return 'notOutside';
+    if (!isOpen(run.here)) return 'notOutside';
     if (run.douses(run.at)) return 'weather';
     return plan ? run.fireFits(plan.at) ?? 'free' : 'choose';
   }

@@ -1,3 +1,4 @@
+import { WORLD_RULES } from '../geo/sectors';
 import { cutAt } from '../core/Utilities';
 import { SETTINGS, SETTING_KEYS, createProfile, type Choices } from '../balance/difficulty';
 import { ITEMS, holdsMeal } from '../balance/items';
@@ -11,7 +12,7 @@ import type { Vec3 } from '../physics/Physics';
 import { GOAL_IDS, type StoryState } from '../story/Story';
 
 /** Raise this when the shape of `RunState` changes, and add the step from the old version to MIGRATIONS. */
-export const SAVE_VERSION = 18;
+export const SAVE_VERSION = 19;
 
 export interface BelongingsState {
   nextUid: number;
@@ -75,6 +76,8 @@ export interface RunState {
   /** Hidden from the player, as everything about the disease. */
   illness: IllnessState;
   air: AirState;
+  /** Which rules made this world. With the seed they give the same one again, also after an update. */
+  world: { rules: number };
   /** Everybody else in the district. Who they are follows from the seed. */
   people: PeopleState;
 }
@@ -143,6 +146,8 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
   16: (old) => ({ ...old, version: 17, camping: false, needs: { ...(old.needs as object), upset: 0 } }),
   // In version 17 there were four dishes, and everybody knew them.
   17: (old) => ({ ...old, version: 18, pantry: false, recipes: [] }),
+  // Version 18 ended at the barriers.
+  18: (old) => ({ ...old, version: 19, world: { rules: 1 } }),
 };
 
 type Check = (value: unknown, path: string) => void;
@@ -160,7 +165,9 @@ const shape = (fields: Record<string, Check>): Check => (v, path) => {
 };
 const list = (check: Check): Check => (v, path) => { if (!Array.isArray(v)) return bad(path); v.forEach((one, i) => check(one, `${path}[${i}]`)); };
 const each = (check: Check): Check => (v, path) => { if (!isObject(v)) return bad(path); for (const [key, one] of Object.entries(v)) check(one, `${path}.${key}`); };
-const point: Check = (v, path) => { list(number(-1000, 1000))(v, path); if ((v as unknown[]).length !== 3) bad(path); };
+/** Nothing in the world is further away than this. */
+const REACH = 10_000;
+const point: Check = (v, path) => { list(number(-REACH, REACH))(v, path); if ((v as unknown[]).length !== 3) bad(path); };
 const share = number(0, 1);
 
 const dish: Check = (v, path) => {
@@ -192,6 +199,7 @@ const state = shape({
   city: shape({ power: flag, water: flag, since: maybe(number(0)) }),
   belongings: shape({ nextUid: whole(1), unpowered: maybe(number(0)), held: maybe(whole(0, 11)), stores: each(list(stack)), loose: list(shape({ stack, at: point, turn: number() })) }),
   things: each(number()), stocked: flag, luggage: flag, gear: flag, jugs: flag, cars: flag, arms: flag, crafts: flag, kitchen: flag, camping: flag, pantry: flag, recipes: list(oneOf(LEARNED)), work: each(number(0)),
+  world: shape({ rules: whole(1, WORLD_RULES) }),
   story: shape({ read: whole(), plan: maybe(oneOf(['stay', 'leave'])), plannedAt: number(0), calledAt: maybe(number(0)), phone: flag, reached: list(oneOf(GOAL_IDS)), guided: flag }),
   weather: shape({ seen: whole(-1), told: whole(-1) }),
   illness: shape({ luck: number(), stage: maybe(number(0, 4)), waiting: number(0), speed: number(0.1, 5), turned: maybe(oneOf(['better', 'worse'])), care: share, careHours: number(0), recovered: whole(), bad: number(0), quiet: number(0), dice: whole() }),
@@ -199,7 +207,7 @@ const state = shape({
   people: shape({
     next: whole(), dice: whole(), until: number(0), standing: number(-100, 100),
     known: list(shape({ id: whole(), trust: number(-100, 100), met: whole(), gift: whole(-1) })),
-    here: list(shape({ id: whole(), at: point, yaw: number(), doing: oneOf(DOINGS), left: number(), goal: maybe(list(number(-1000, 1000))), errands: number(), given: flag, asked: number(), cough: number() })),
+    here: list(shape({ id: whole(), at: point, yaw: number(), doing: oneOf(DOINGS), left: number(), goal: maybe(list(number(-REACH, REACH))), errands: number(), given: flag, asked: number(), cough: number() })),
   }),
   bodies: list(shape({ id: text, at: point, turn: number(), rows: whole(1, 60) })),
 });

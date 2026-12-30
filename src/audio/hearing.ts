@@ -1,17 +1,19 @@
+import { OUTSIDE, PLACES, type Outside } from '../geo/places';
 import type { RoomName } from '../world/apartment/materials';
 
 /** `outside` is the city heard through glass, `neighbour` the flat behind the hall wall, and `teo` flat 9B. */
-export type Place = RoomName | 'outside' | 'neighbour' | 'stairs' | 'street' | 'grocery' | 'pharmacy' | 'teo';
+export type Place = RoomName | 'outside' | 'neighbour' | Outside;
 export interface Passage { rooms: readonly [Place, Place]; /** 0 closed to 1 open. */ open: number; }
 
 /** How much of a sound gets through a closed and an open door. The living room and kitchen are one space. */
 const THROUGH = { closed: 0.16, open: 0.8, window: 0.2, wall: 0.1 } as const;
+const CITY = OUTSIDE.flatMap((name): [Place, Place, number][] => { const heard = PLACES[name].city; return heard === undefined ? [] : [['outside', name, heard]]; });
 export const doorway = (openness: number): number => THROUGH.closed + (THROUGH.open - THROUGH.closed) * openness;
 
 /** The clearest way from one room to another, 1 for the same room. */
 export function clarity(from: Place, to: Place, passages: readonly Passage[]): number {
   const links: [Place, Place, number][] = passages.map(({ rooms: [a, b], open }) => [a, b, doorway(open)]);
-  links.push(['living', 'kitchen', 0.95], ['outside', 'street', 1], ['outside', 'teo', THROUGH.window], ['outside', 'stairs', 0.05], ['neighbour', 'stairs', 0.22]);
+  links.push(['living', 'kitchen', 0.95], ...CITY, ['neighbour', 'stairs', 0.22]);
   for (const room of ['bedroom', 'living', 'kitchen'] as const) links.push(['outside', room, THROUGH.window]);
   for (const room of ['hall', 'bathroom'] as const) links.push(['neighbour', room, THROUGH.wall]);
   const best = new Map<Place, number>([[from, 1]]);

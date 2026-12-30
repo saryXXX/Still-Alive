@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.36.0 (2026-12-30)
+
+- Nothing new to see in the game yet: this is the foundation of the larger world (step W1 of `WORLD_PLAN.md`).
+- The world exists as data: 7 regions, 15 neighbourhoods, roads, railway, river, hills and coast, and invisible sectors with their own seeds.
+- The street, the staircase, flat 9B, the market and the pharmacy are part of that data now. They look and behave as before.
+- A loading test for any computer at `?test=world`: walk, run or drive 1 km through furnished grey houses and see whether it stays smooth.
+- Saves remember which rules made their world. Older saves keep working.
+
 ## 0.35.0 (2026-12-29)
 
 - Seven more dishes: tomato soup, bean stew, rice and beans, lentil stew, pasta with tomato, fried potatoes in the pan, and a leftover stew of any 2 to 4 foods. Each gives exactly the energy that goes in.

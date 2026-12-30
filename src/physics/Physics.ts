@@ -13,6 +13,9 @@ const groups = (member: number, filter = 0xffff) => ((member << 16) | filter) >>
 export const WALK_QUERY = groups(LAYER.player, LAYER.walk);
 const TOUCH_QUERY = groups(LAYER.player, LAYER.touch);
 
+/** Two triangles for each side, seen from outside. Corner 4 is the far x, 2 the upper y, 1 the far z. */
+const BOX_FACES = [0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3];
+
 export class Physics {
   readonly world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   private readonly fixed = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
@@ -39,6 +42,20 @@ export class Physics {
     return collider;
   }
 
+  /**
+   * Many boxes as one solid, for walls and furniture that never move and belong to nobody. Six numbers each: middle, then half sizes. 
+   * With 20,000 single boxes a step took up to 15 ms after each change, in groups of 64 it takes 0.1.
+   * It hangs on no body: the shared one is worked out anew with every change, which alone took 6 ms.
+   */
+  addBoxes(boxes: Float32Array, layers: number): RAPIER.Collider {
+    const count = boxes.length / 6, corners = new Float32Array(count * 24), faces = new Uint32Array(count * 36);
+    for (let b = 0; b < count; b++) {
+      for (let c = 0; c < 8; c++) for (let axis = 0; axis < 3; axis++) corners[b * 24 + c * 3 + axis] = boxes[b * 6 + axis]! + (c & (4 >> axis) ? 1 : -1) * boxes[b * 6 + 3 + axis]!;
+      for (let i = 0; i < 36; i++) faces[b * 36 + i] = b * 8 + BOX_FACES[i]!;
+    }
+    return this.world.createCollider(RAPIER.ColliderDesc.trimesh(corners, faces).setCollisionGroups(groups(layers)));
+  }
+
   private gathered: RAPIER.Collider[] | null = null;
   /** Every box added by `build`, for something that can be taken away again. */
   gather(build: () => void): RAPIER.Collider[] {
@@ -55,6 +72,12 @@ export class Physics {
     const dx = to[0] - from[0], dy = to[1] - from[1], long = Math.hypot(dx, dy), lean = Math.atan2(dy, dx), thick = 0.2;
     const x = (from[0] + to[0]) / 2 + Math.sin(lean) * thick / 2, y = (from[1] + to[1]) / 2 - Math.cos(lean) * thick / 2;
     this.addBox([x - long / 2, y - thick / 2, from[2] - width / 2], [x + long / 2, y + thick / 2, from[2] + width / 2], layers, undefined, this.fixed, { x: 0, y: 0, z: Math.sin(lean / 2), w: Math.cos(lean / 2) });
+  }
+
+  /** Open ground: `points` heights along each side of a square, column by column from the west, each from north to south. */
+  addGround(heights: Float32Array, points: number, [x, z]: readonly [number, number], size: number, layers: number): RAPIER.Collider {
+    const desc = RAPIER.ColliderDesc.heightfield(points - 1, points - 1, heights, { x: size, y: 1, z: size }).setTranslation(x + size / 2, 0, z + size / 2).setCollisionGroups(groups(layers));
+    return this.world.createCollider(desc);
   }
 
   /** True when a box turned around the vertical axis touches nothing that blocks walking. */

@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { download } from '../core/download';
+import type { Closed } from '../geo/places';
 import type { Vec3 } from '../physics/Physics';
 import data from './bounce.json';
 import { FRONT, GROCERY, HOME, KERB, PHARMACY, STAIRS, STOREY, TEO } from './district/layout';
 
 /** Light that bounced off floors, walls and furniture. `tools/bake-light.js` follows it through the finished rooms once, for each window and lamp alone. The game adds them up as they shine now. */
 
-export type LitPlace = 'home' | 'teo' | 'stairs' | 'grocery' | 'pharmacy';
+export type LitPlace = 'home' | Closed;
 /** One room, in world coordinates. Nothing is mixed across its walls. Where two overlap, the later one counts. */
 export interface BounceBox { room: string; min: Vec3; max: Vec3; }
 export const BOXES = 4;

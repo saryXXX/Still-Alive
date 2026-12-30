@@ -1,16 +1,18 @@
 import type { Passage, Place } from '../audio/hearing';
 import { AIR, CITY, EXPOSURE, SHUT_IN } from '../balance/disease';
+import { CLOSED, isOpen, type Closed } from '../geo/places';
 import type { Vec3 } from '../physics/Physics';
 import { seeded } from './random';
 import { seasonAt, type Conditions } from './Weather';
 
 /** Places whose air is kept apart. The rooms of the flat share theirs. */
-export const ROOMS = ['home', 'stairs', 'grocery', 'pharmacy', 'teo'] as const;
-export type AirRoom = (typeof ROOMS)[number];
+export type AirRoom = 'home' | Closed;
+export const ROOMS: readonly AirRoom[] = ['home', ...CLOSED];
+const VISITED = Object.keys(AIR.visits) as (keyof typeof AIR.visits)[];
 export type AirState = Record<AirRoom, number>;
 
 export const airRoom = (place: Place): AirRoom | 'street' =>
-  place === 'street' || place === 'outside' ? 'street' : (ROOMS as readonly string[]).includes(place) ? (place as AirRoom) : 'home';
+  isOpen(place) || place === 'outside' ? 'street' : (ROOMS as readonly string[]).includes(place) ? (place as AirRoom) : 'home';
 
 /** Someone who breathes out the disease, and how much. */
 export interface Source { at: Vec3; strength: number; }
@@ -69,7 +71,7 @@ export class Contagion {
       next[other] += flow / AIR.size[other];
     }
     // Nobody walks in on the player unseen.
-    for (const place of ['stairs', 'grocery', 'pharmacy'] as const) if (inside !== place) next[place] += this.visit(place, Math.floor(now / 60), sky) * hours * (1 - air[place]);
+    for (const place of VISITED) if (inside !== place) next[place] += this.visit(place, Math.floor(now / 60), sky) * hours * (1 - air[place]);
     for (const room of ROOMS) this.air[room] = clamp(next[room]);
   }
 

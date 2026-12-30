@@ -79,3 +79,6 @@ Planned systems and their order: `MILESTONE_1_PLAN.md`.
 | Camping stove, small fire, cloudy water | `core/Kitchen.ts` (`heats`), `core/Run.ts` (`aimFire`, `mealSpot`), `inventory/Belongings.ts`, `world/items/campfire.ts`, `world/flames.ts`, `world/steam.ts` | Tested and verified in browser | cooking, weather, needs, saves |
 | Recipes and food boxes | `core/Cookbook.ts`, `ui/BookScreen.ts`, `inventory/Belongings.ts` (`boxUp`), `world/district/loot.ts` (`stockPantry`) | Tested and verified in browser | cooking, saves, people |
 | Cooking | `balance/cooking.ts`, `core/Kitchen.ts`, `world/apartment/Hob.ts`, `world/items/pot.ts`, `world/items/cooking.ts`, `ui/CookScreen.ts` | Tested and verified in browser | run, inventory, needs, city power and water, saves |
+| World as data | `geo/` (areas, lines, ground, sectors, places), `balance/world.ts` | Tested | places of today use it; saves |
+| Loading while walking | `stream/Streaming.ts`, `stream/Changes.ts` | Tested, measured in browser. Not used by the game before W2 | sectors |
+| Loading test (`?test=world`) | `worldtest/` | Tested and verified in browser. Not part of the game | world, loading, physics, player |

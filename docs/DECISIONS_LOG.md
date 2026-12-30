@@ -151,3 +151,11 @@
 | 2026-12-29 | A stove or a fire is an item that holds one pot, and its fuel is what is left of the item | Saving, carrying and burning down work as they do for candles | A separate list of fires |
 | 2026-12-29 | A leftover stew needs no recipe | Otherwise nobody could find out a dish by trying | Hiding it behind a card like the others |
 | 2026-12-29 | Reading a recipe card does not use it up, and nobody else takes it | A new survivor in the same city can find it again | Cards that vanish when read |
+| 2026-12-30 | One connected world of 4.9 by 3 km with a fixed geography; the seed only decides what is in it (asked for by the user) | A real place with neighbourhoods one can know, and still another game each time | Everything generated, or everything fixed |
+| 2026-12-30 | Reaching Nadia is a goal that may be ignored, not a storyline (asked for by the user) | The game stays open | Chapters |
+| 2026-12-30 | Loading was tested with grey blocks before any new street was built | It was the largest risk. Building a place as today takes about 100 ms, and a picture may take 16 | Building the first block and measuring then |
+| 2026-12-30 | The loading test stays online behind `?test=world` | The user and friends can check their own computers | A test only for developers |
+| 2026-12-30 | Places have traits (open, cold, overlooks the street), and rules ask for the trait and not for the name | A second street needs no change in weather, disease, light or loot | Longer lists of names |
+| 2026-12-30 | A save remembers the rules that made its world | An update must never turn an old game into another place | Only the seed |
+| 2026-12-30 | Walls and furniture of a sector are grouped solids without a body | A change costs 0.1 ms instead of 10 to 15 | Fewer solids at a time, which was tried and did not help |
+| 2026-12-30 | Sectors stay at 128 m | All three sizes were smooth, and this one needs the fewest drawing calls | 64 and 96 m |

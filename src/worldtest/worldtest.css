@@ -1,0 +1,10 @@
+.world-test { position: fixed; top: 16px; left: 16px; width: min(340px, calc(100vw - 32px)); padding: 16px; border-radius: 6px; background: rgb(13 18 24 / 86%); color: #e9e4da; font-size: 14px; line-height: 1.5; pointer-events: auto; }
+.world-test h1 { margin: 0 0 4px; font-size: 18px; letter-spacing: 0; text-transform: none; }
+.world-test p { margin: 0 0 8px; }
+.world-test .choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.world-test button { padding: 8px 12px; border: 1px solid #6d7680; border-radius: 4px; background: #222b35; color: inherit; font: inherit; cursor: pointer; }
+.world-test button:hover { background: #303c49; }
+.world-test button:focus-visible { outline: 2px solid #f0a24a; outline-offset: 2px; }
+.world-test .result { font-weight: 600; white-space: pre-line; }
+.world-test .result:empty { display: none; }
+.world-test .numbers { margin: 0; font-variant-numeric: tabular-nums; white-space: pre-line; color: #b9bfc4; }

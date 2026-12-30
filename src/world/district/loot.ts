@@ -5,7 +5,7 @@ import { OTHERS } from '../../balance/district';
 import { seeded } from '../../core/random';
 import { GROUND, type Belongings } from '../../inventory/Belongings';
 import { share, type Found, type Supply } from '../apartment/supplies';
-import { districtAt } from './layout';
+import { about, districtAt } from '../../geo/places';
 
 const shelf = (n: number) => `grocery-shelf-${n}`;
 
@@ -102,8 +102,6 @@ export function stockDistrict(belongings: Belongings, values: Found, seed: numbe
   share(belongings, values, (seed ^ 0x5bd1e995) >>> 0, CERTAIN, PERHAPS, older);
 }
 
-const OUTDOORS: readonly Place[] = ['street', 'grocery', 'pharmacy'];
-
 /**
  * One hour in which other people go through the district. The same world loses the same things,
  * and nothing disappears where the player could see it.
@@ -113,7 +111,7 @@ export function takenByOthers(belongings: Belongings, lootTaken: number, seed: n
   const pass = (uid: number, draw: number) => {
     if (draw && seeded((seed ^ Math.imul(hour, 0x9e3779b1) ^ Math.imul(uid, 0x85ebca6b)) >>> 0)() < OTHERS.perHour * lootTaken * draw) gone.push(uid);
   };
-  const watched = OUTDOORS.includes(player);
+  const watched = !!about(player)?.overlooks;
   for (const [place, stacks] of belongings.byPlace()) {
     if (place === GROUND) continue;
     const kind = place.split('-')[0];
@@ -129,7 +127,7 @@ export function takenByOthers(belongings: Belongings, lootTaken: number, seed: n
     if (ITEMS[stack.kind].teaches) continue;
     const where = districtAt(at);
     if (!where) continue;
-    const seen = where === player || (watched && OUTDOORS.includes(where));
+    const seen = where === player || (watched && about(where)?.overlooks);
     pass(stack.uid, seen ? 0 : where === 'teo' ? (teoOpened ? OTHERS.draw.teo : 0) : OTHERS.draw.ground);
   }
   for (const uid of gone) belongings.lose(uid);

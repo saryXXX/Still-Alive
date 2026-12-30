@@ -1,5 +1,15 @@
 # Testing log
 
+## 0.36.0 (2026-12-30)
+
+- Loading test in Chrome: 1 km walked, driven five times, and nine minutes of standing still as a control. Numbers in `WORLD_PLAN.md`, "What W1 found". One picture of the walk took 27.5 ms, the goal was 25. Standing still had two slower ones.
+- Fixed while measuring: whole sectors taken in by the driver in one picture (50 ms), the browser tidying up large arrays (16 to 34 ms), and the physics after each change (up to 31 ms while the computer was busy).
+- The game against 0.35.0: one save of 0.35.0 opened in both, eight views compared. The same but for sentences chosen by chance. Same items, people, time and temperatures.
+- A crate taken in the loading test stays gone after going 1.3 km away and coming back, the others return.
+- New tests: the world as data, loading, grey sectors (the same each time, no house in a road, equal heights along edges, walking across edges, grouped walls).
+- 618 tests, type check and build pass.
+- Not tried: Firefox, Safari, Brave and slower computers. Running 1 km was not measured, only walking and driving. The grey blocks have no shadows and no real surfaces, so they say nothing yet about how fast real streets are drawn.
+
 ## 0.35.0 (2026-12-29)
 
 - Played in Chrome: fried potatoes on the stove, the camping stove and a fire; bean stew, pasta and a leftover stew by hand; all finished dishes; choosing what goes in; reading a card; the recipe book; boxing a meal and eating it from the box.

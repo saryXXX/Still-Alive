@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { FIXED_STEP } from '../src/core/GameLoop';
 import { NO_INPUT } from '../src/player/PlayerController';
-import { HOME, STOREY, districtAt } from '../src/world/district/layout';
+import { districtAt } from '../src/geo/places';
+import { HOME, STOREY } from '../src/world/district/layout';
 import { lookAt, run, wait, walkTo } from './apartmentHelpers';
 
 const open = (id: string) => { const one = run.thing(id)! as unknown as { open: boolean }; if (!one.open) run.thing(id)!.use(run.player); wait(1.2); };

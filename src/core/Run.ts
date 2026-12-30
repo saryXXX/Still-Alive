@@ -18,7 +18,8 @@ import { APARTMENT_ORIGIN, ARRIVAL, Apartment, START } from '../world/apartment/
 import { District } from '../world/district/District';
 import { MEAL_POT, MEAL_ROOM, MEAL_SPOT } from '../world/items/cooking';
 import type { Heat } from './Kitchen';
-import { districtAt } from '../world/district/layout';
+import { about, districtAt, isOpen } from '../geo/places';
+import { WORLD_RULES } from '../geo/sectors';
 import { SHUT_IN_DOORS } from '../world/district/Stairwell';
 import { stockArms, stockCamping, stockCars, stockCrafts, stockDistrict, stockGear, stockJugs, stockKitchen, stockLuggage, stockPantry, takenByOthers } from '../world/district/loot';
 import type { Passage, Place } from '../audio/hearing';
@@ -105,6 +106,8 @@ export class Run {
   /** What was eaten and drunk since midnight. Only for the inventory; `needs` holds the body. */
   today = { kcal: 0, ml: 0 };
 
+  /** Which rules made this world. An old run keeps its own. */
+  readonly rules: number;
   /** Names this run among the saves. */
   readonly id: string;
   /** 1 for the first person, one more for each who came after. */
@@ -113,6 +116,7 @@ export class Run {
   /** `seed` decides which supplies are found. The same seed gives the same home. */
   constructor(readonly difficulty: DifficultyProfile, materials: Materials, light: RoomLight, readonly seed = 1, saved?: RunState) {
     this.id = saved?.run ?? crypto.randomUUID();
+    this.rules = saved?.world.rules ?? WORLD_RULES;
     this.needs = new Needs(difficulty.values.needsRate, this.bus);
     this.contagion = new Contagion(seed, difficulty.values.infectedPeople, SHUT_IN_DOORS);
     this.illness = new Illness(difficulty.values, this.bus, (seed ^ 0x1f83d9ab) >>> 0);
@@ -174,7 +178,7 @@ export class Run {
     const { x, y, z } = this.player.position;
     this.moveAir();
     return structuredClone({
-      version: SAVE_VERSION, run: this.id, choices: this.difficulty.choices, seed: this.seed,
+      version: SAVE_VERSION, run: this.id, choices: this.difficulty.choices, seed: this.seed, world: { rules: this.rules },
       minutes: this.clock.totalMinutes, startedAt: this.startedAt, survivor: this.survivor, today: this.today,
       needs: { health, food, water, rest, warmth, wet, stamina, winded, upset }, sleeping: this.sleeping,
       player: { at: [x, y, z], yaw: look.yaw, pitch: look.pitch, crouch: look.crouch },
@@ -298,13 +302,13 @@ export class Run {
   /** The air where the player is. */
   get air(): Air {
     const { here, sky } = this;
-    if (here === 'street') return { degrees: sky.temperature, wind: sky.wind, rain: sky.rain, snow: sky.snow, sheltered: false, bed: false };
-    const cool = here === 'stairs' || here === 'grocery' || here === 'pharmacy' ? HOUSE.hall : 0;
+    if (isOpen(here)) return { degrees: sky.temperature, wind: sky.wind, rain: sky.rain, snow: sky.snow, sheltered: false, bed: false };
+    const cool = about(here)?.cold ? HOUSE.hall : 0;
     return { ...ROOM_AIR, degrees: this.warmth - cool, bed: this.sleeping?.quality === 1 };
   }
 
   /** The sky can be seen: outside, or through a window. */
-  get seesSky(): boolean { return !['hall', 'bathroom', 'stairs'].includes(this.here); }
+  get seesSky(): boolean { const { here } = this, place = about(here); return place ? !!place.sky : here !== 'hall' && here !== 'bathroom'; }
   /** What the sky and a barometer say about the hours ahead. */
   outlook: Outlook | null = null;
   private lookedAt = -1;
@@ -347,10 +351,10 @@ export class Run {
   /** Minutes that flames have burned and that are not counted yet. */
   private waxed = 0;
   /** An open flame would not last there: out in the wind, the rain or the snow. */
-  blows(at: Vec3): boolean { const { wind, rain, snow } = this.sky; return districtAt(at) === 'street' && (wind > FLAME.wind || rain > FLAME.rain || snow > FLAME.snow); }
+  blows(at: Vec3): boolean { const { wind, rain, snow } = this.sky; return isOpen(districtAt(at)) && (wind > FLAME.wind || rain > FLAME.rain || snow > FLAME.snow); }
 
   /** A fire of boards would not last there. */
-  douses(at: Vec3): boolean { const { wind, rain, snow } = this.sky; return districtAt(at) === 'street' && (wind > DOUSE.wind || rain > DOUSE.rain || snow > DOUSE.snow); }
+  douses(at: Vec3): boolean { const { wind, rain, snow } = this.sky; return isOpen(districtAt(at)) && (wind > DOUSE.wind || rain > DOUSE.rain || snow > DOUSE.snow); }
 
   /** Lights a candle: what is in the hand or packed away, or one that stands somewhere. */
   kindle(uid: number): Stack | FlameRefusal { const loose = this.belongings.loose.get(uid); return this.belongings.kindle(uid, loose && ITEMS[loose.stack.kind].heats ? !this.douses(loose.at) : !this.blows(loose?.at ?? this.at)); }
@@ -474,7 +478,7 @@ export class Run {
   }
 
   /** Deep snow and a storm slow the player down outside. */
-  private get going(): number { return this.here === 'street' ? (1 - TRAVEL.snow * this.sky.cover) * (1 - TRAVEL.storm * this.sky.storm) : 1; }
+  private get going(): number { return isOpen(this.here) ? (1 - TRAVEL.snow * this.sky.cover) * (1 - TRAVEL.storm * this.sky.storm) : 1; }
 
   /** Free floor for someone lying down, as close as possible to where they fell. */
   private restingPlace(): { at: Vec3; turn: number } {
@@ -535,7 +539,7 @@ export class Run {
       load: this.belongings.burden,
       airborne: player.airborne || player.climbing !== null,
     }, step);
-    const { at } = this, floor = () => (this.here === 'street' && this.sky.cover > 0.35 ? 'stepSoft' : this.district.floorAt(at) ?? this.apartment.floorAt(at[0], at[2]));
+    const { at } = this, floor = () => (isOpen(this.here) && this.sky.cover > 0.35 ? 'stepSoft' : this.district.floorAt(at) ?? this.apartment.floorAt(at[0], at[2]));
     // Pushing off, and both feet coming down.
     if (player.leapt) this.bus.emit('step', { floor: floor(), fall: { foot: 1, force: 0.45 } });
     else if (player.climbed) for (const foot of [-1, 1] as const) this.bus.emit('step', { floor: floor(), fall: { foot, force: 0.4 } });
@@ -682,12 +686,12 @@ export class Run {
     const [px, py, pz] = this.at, { near, far } = FIRE, away = Math.max(near, Math.min(far, pitch < -0.05 ? this.player.eyeHeight / Math.tan(-pitch) : far));
     const [ox, oy, oz] = APARTMENT_ORIGIN, x = px - Math.sin(yaw) * away, z = pz - Math.cos(yaw) * away, floor = this.physics.floorBelow([x + ox, py + oy + 0.6, z + oz], 1.2);
     const at: Vec3 = [x, floor === null ? py : floor - oy, z];
-    return { at, no: this.here !== 'street' ? 'notOutside' : floor === null ? 'noRoom' : this.fireFits(at) };
+    return { at, no: !isOpen(this.here) ? 'notOutside' : floor === null ? 'noRoom' : this.fireFits(at) };
   }
   /** What keeps a fire from burning there, or null. */
   fireFits(at: Vec3): NoFire | null {
     const { at: [px, py, pz], belongings } = this, [ox, oy, oz] = APARTMENT_ORIGIN, { wide, near, far } = FIRE, away = Math.hypot(px - at[0], pz - at[2]);
-    if (this.here !== 'street' || districtAt(at) !== 'street') return 'notOutside';
+    if (!isOpen(this.here) || !isOpen(districtAt(at))) return 'notOutside';
     if (this.douses(at)) return 'weather';
     if (away < near - 0.1 || away > far + 0.2 || Math.abs(py - at[1]) > 0.35) return 'noRoom';
     if (!this.physics.isClear([at[0] + ox, at[1] + oy + 0.35, at[2] + oz], [wide, 0.5, wide], 0) || !this.inTheOpen(at)) return 'noRoom';

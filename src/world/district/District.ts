@@ -10,7 +10,8 @@ import type { Hinge, Interactable, Walker } from '../apartment/interactables';
 import type { Materials } from '../apartment/materials';
 import type { Site } from '../apartment/Site';
 import { Grocery } from './Grocery';
-import { HOME, KERB, districtAt, type Outside } from './layout';
+import { CLOSED, PLACES, districtAt, isOpen, type Outside } from '../../geo/places';
+import { HOME, KERB } from './layout';
 import { lightAt, type PlaceLight } from './light';
 import { weatherAir } from '../air';
 import type { Conditions } from '../../core/Weather';
@@ -99,7 +100,7 @@ export class District {
   look(at: Vec3, frontDoor: number): boolean {
     const here = districtAt(at), high = at[1] > -3.4, low = at[1] < 3.4 - HOME[1];
     const { stairs, teo, street, grocery, pharmacy } = this.places;
-    const outdoors = here === 'street' || here === 'grocery' || here === 'pharmacy', next = this.door('teo-door').openness > 0;
+    const outdoors = !!here && !!PLACES[here].overlooks, next = this.door('teo-door').openness > 0;
     const flat = !here || (here === 'stairs' && high && frontDoor > 0) || (here === 'teo' && next && frontDoor > 0);
     stairs.visible = here === 'stairs' || (!here && frontDoor > 0) || (here === 'teo' && next) || outdoors;
     teo.visible = here === 'teo' || (next && (here === 'stairs' ? high : !here && frontDoor > 0));
@@ -128,8 +129,8 @@ export class District {
     const { outdoors, places } = this;
     weatherAir(outdoors, conditions, seconds);
     // The air inside a house is clear, but not the air in front of its windows.
-    for (const name of ['stairs', 'teo', 'grocery', 'pharmacy'] as const) {
-      const { light } = places[name], window = name === 'grocery' || name === 'pharmacy' ? here !== name : here === 'street';
+    for (const name of CLOSED) {
+      const { light } = places[name], window = PLACES[name].overlooks ? here !== name : isOpen(here);
       light.uHorizon.value.copy(outdoors.uHorizon.value);
       light.uGain.value = outdoors.uGain.value;
       light.uHaze.value = outdoors.uHaze.value;

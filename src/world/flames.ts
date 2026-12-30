@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { HOME, TEO, districtAt } from './district/layout';
+import { districtAt, isOpen } from '../geo/places';
+import { HOME, TEO } from './district/layout';
 import type { Vec3 } from '../physics/Physics';
 import type { Run } from '../core/Run';
 import { ITEMS } from '../balance/items';
@@ -101,7 +102,7 @@ export interface Way { across: 'x' | 'z'; wall: number; from: number; to: number
 /** The walls that hold the light of a flame, in the world. Null under the sky, where nothing does. */
 export function roomAround(run: Pick<Run, 'apartment' | 'district'>, at: Vec3): Box | null {
   const place = districtAt(at), box = (x0: number, x1: number, z0: number, z1: number, low = -0.3, high = 2.9): Box => ({ min: [x0 + HOME[0], low + HOME[1], z0 + HOME[2]], max: [x1 + HOME[0], high + HOME[1], z1 + HOME[2]] });
-  if (place === 'street') return null;
+  if (isOpen(place)) return null;
   if (!place) {
     const room = run.apartment.roomAt(at[0], at[2]);
     if (room === 'bedroom') return box(-0.3, 3.85, -0.3, 4.25);

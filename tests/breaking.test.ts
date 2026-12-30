@@ -8,7 +8,7 @@ import { readState } from '../src/save/RunState';
 import { createRoomLight, plainMaterials } from '../src/world/apartment/materials';
 import { CarDoor, Locked, type Alert } from '../src/world/apartment/interactables';
 import { CARS, type CarName } from '../src/world/district/cars';
-import { districtAt } from '../src/world/district/layout';
+import { districtAt } from '../src/geo/places';
 import { run } from './apartmentHelpers';
 import { canCarry } from '../src/world/meals/MealView';
 import { strikeAt } from '../src/world/meals/strike';

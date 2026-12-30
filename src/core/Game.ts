@@ -61,7 +61,7 @@ import { loadSettings } from '../ui/settings';
 import { creditsScreen } from '../ui/CreditsScreen';
 import { titleScreen } from '../ui/TitleScreen';
 import { DISTRICT_FILES } from '../world/apartment/models';
-import { districtAt } from '../world/district/layout';
+import { districtAt, isOpen } from '../geo/places';
 import { createMaterials, createRoomLight, loadLibrary, type Library, type Materials } from '../world/apartment/materials';
 import { APARTMENT_ORIGIN, ARRIVAL } from '../world/apartment/Apartment';
 import { CityBackdrop } from '../world/CityBackdrop';
@@ -419,7 +419,7 @@ export class Game {
     const { runView, run } = this;
     run.bus.on('weather:lightning', ({ near }) => { if (!this.reducedMotion.matches) this.flashes.strike(near); });
     run.bus.on('step', ({ fall }) => {
-      if (run.here !== 'street' || run.sky.cover < 0.25) return;
+      if (!isOpen(run.here) || run.sky.cover < 0.25) return;
       const { x, y, z } = run.player.position;
       falling.print(x, y, z, this.input.yaw, fall.foot);
     });
@@ -1479,16 +1479,16 @@ export class Game {
     if (this.opening) this.lookFromBed();
     this.audio.listen(eyes.position.toArray(), eyes.rotation.y, eyes.rotation.x);
     backdrop.follow(eyes, seconds);
-    this.falling?.update(run.sky, eyes.position, passed, run.here === 'street', this.reducedMotion.matches);
+    this.falling?.update(run.sky, eyes.position, passed, isOpen(run.here), this.reducedMotion.matches);
     const quality = QUALITY[this.level], still = this.reducedMotion.matches, { streetSeen } = run.district, beam = beamAt(run.clock.hours, daylightAt(run.clock.totalMinutes));
     this.airborne?.update(run.sky, eyes.position, { days: run.clock.totalMinutes / 1440 + 1, night: Math.max(0, 1 - day.ambient[1] / 0.09), streetSeen, home: !run.here, daylight: this.sunlit.set(...day.horizon).multiplyScalar(0.8) }, passed, still);
     if (streetSeen) run.district.lookAt(eyes);
     if (streetSeen) this.sunShadows.update(renderer, backdrop.scene, beam, seconds, quality.peopleShadows);
     if (this.warmer && this.crowd?.fresh.length) this.warmer.add(this.crowd.fresh.splice(0));
     if (!this.paused && this.warmer && !this.warmer.done) this.warmer.step(renderer, backdrop.scene, this.finish?.picture ?? null);
-    if (this.finish) this.finish.render(renderer, backdrop.scene, eyes, gradeFor(day, run.sky, run.here !== 'street'), {
-      fog: run.here === 'street' ? Math.min(1, run.sky.fog + run.sky.snow * 0.5) : 0,
-      beams: run.here === 'street' ? beamsIn(run.sky, beam.to[1], beam.strength) : 0, beamColour: day.sun,
+    if (this.finish) this.finish.render(renderer, backdrop.scene, eyes, gradeFor(day, run.sky, !isOpen(run.here)), {
+      fog: isOpen(run.here) ? Math.min(1, run.sky.fog + run.sky.snow * 0.5) : 0,
+      beams: isOpen(run.here) ? beamsIn(run.sky, beam.to[1], beam.strength) : 0, beamColour: day.sun,
       blur: this.settings.motionBlur && !still && !this.paused ? blurFor(seconds) : 0,
     });
     else drawWorld(renderer, backdrop.scene, eyes);
