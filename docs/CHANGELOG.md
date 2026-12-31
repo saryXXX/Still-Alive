@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.37.1 (2026-12-31)
+
+- Fixed: online, the new street behind the barrier did not load.
+
 ## 0.37.0 (2026-12-31)
 
 - The barrier at the west end of the street can be passed. Two ways: bolt cutters at night, or waiting until day 7, when the soldiers give the checkpoint up.

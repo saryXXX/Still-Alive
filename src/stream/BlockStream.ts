@@ -41,7 +41,7 @@ export class BlockStream {
     // After a connection that broke, not at once again.
     const wait = this.again - performance.now();
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
-    try { return await new Promise<Shape[]>((done, failed) => { const id = ++this.asked; this.waiting.set(id, { done, failed }); this.worker.postMessage({ id, sector }); }); } catch (error) { this.again = performance.now() + 5000; throw error; }
+    try { return await new Promise<Shape[]>((done, failed) => { const id = ++this.asked; this.waiting.set(id, { done, failed }); this.worker.postMessage({ id, sector, root: new URL(import.meta.env.BASE_URL, document.baseURI).href }); }); } catch (error) { this.again = performance.now() + 5000; throw error; }
   }
 
   update(x: number, z: number, vx: number, vz: number): void { this.streaming.update(x, z, vx, vz); }

@@ -1,5 +1,11 @@
 # Testing log
 
+## 0.37.1 (2026-12-31)
+
+- Found by the check of the online version: the second thread looked for the street beside its own file. It worked in development, where both are in the same place.
+- From now on the built game is tried in a folder of its own, `/Still-Alive/`, before publishing. Done for this version: a save in the new street opens without errors.
+- One new test for it, 649 in all.
+
 ## 0.37.0 (2026-12-31)
 
 - Played in Chrome: cutting the wire at night, climbing through, the gap on day 9, the new street by day and night, in rain and fog, and the view from the flat.

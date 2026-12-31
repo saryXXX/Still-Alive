@@ -57,6 +57,17 @@ it('reports a file that arrives empty, cut, too long or missing', async () => {
   expect(progressOf([HAND]).done).toBe(0);
 });
 
+it('looks for the street where the game lies, also from the second thread', async () => {
+  // Online that thread lies in a folder of its own, so a path without a beginning led nowhere.
+  const second: { onmessage?: (event: unknown) => Promise<void> } = {}, told = vi.fn();
+  vi.stubGlobal('self', second); vi.stubGlobal('postMessage', told);
+  await import('../src/stream/packed.worker');
+  const fetch = answers(() => new Response(new Uint8Array(readFileSync('public/world/blocks_0_0.mesh'))));
+  await second.onmessage!({ data: { id: 1, sector: 's:0:0', root: 'https://somewhere.test/Still-Alive/' } });
+  expect((fetch.mock.calls as unknown as string[][])[0]![0]).toMatch(/^https:\/\/somewhere\.test\/Still-Alive\/world\/blocks_0_0\.mesh\?v=/);
+  expect(told.mock.calls[0]![0].shapes.length).toBeGreaterThan(0);
+});
+
 it.each(['models', 'district'])('unpacks every model completely: %s', async (file) => {
   const bytes = await unzip(new Uint8Array(readFileSync(`public/world/${file}.mesh`)));
   const read = reader(bytes);

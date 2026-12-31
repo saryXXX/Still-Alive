@@ -15,9 +15,9 @@ export function progressOf(files: readonly string[]): { done: number; total: num
   return { done, total };
 }
 
-async function attempt(file: string): Promise<Uint8Array<ArrayBuffer>> {
+async function attempt(file: string, root: string): Promise<Uint8Array<ArrayBuffer>> {
   received.set(file, 0);
-  const answer = await fetch(`${import.meta.env.BASE_URL}${file}?v=${MARKS[file] ?? 0}`);
+  const answer = await fetch(`${root}${file}?v=${MARKS[file] ?? 0}`);
   if (!answer.ok) throw new Error(`${file}: status ${answer.status}`);
   const size = FILES[file];
   if (size === undefined) throw new Error(`${file} is not part of the game`);
@@ -34,9 +34,9 @@ async function attempt(file: string): Promise<Uint8Array<ArrayBuffer>> {
 }
 
 /** Fetches one file completely. A connection that breaks gets two more chances. */
-export async function download(file: string, wait = 800): Promise<Uint8Array<ArrayBuffer>> {
+export async function download(file: string, wait = 800, root: string = import.meta.env.BASE_URL): Promise<Uint8Array<ArrayBuffer>> {
   for (let left = 2; ; left--) {
-    try { return await attempt(file); } catch (error) {
+    try { return await attempt(file, root); } catch (error) {
       received.set(file, 0);
       if (left === 0) throw error;
       await pause(wait);
