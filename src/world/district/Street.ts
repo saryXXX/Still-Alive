@@ -1,34 +1,24 @@
 import * as THREE from 'three';
+import { CUTTING } from '../../balance/barrier';
 import { CAR_LOCKS } from '../../balance/weapons';
 import { seeded } from '../../core/random';
 import { en } from '../../i18n/en';
 import { LAYER, type Vec3 } from '../../physics/Physics';
-import type { DayLight } from '../dayLight';
-import { CASTS } from '../sun';
-import type { Colour } from '../apartment/Builder';
-import { boundsOf } from '../apartment/models';
-import { Boot, CarDoor, Reply, type CarLock, UPRIGHT, type Walker } from '../apartment/interactables';
-import { Store } from '../../inventory/Store';
-import { CARS, CAR_TOPS, carMaterials, hingeOf, lipOf, makeCar, Shards, type CarBody, type CarName, type CarOptions } from './cars';
-import { CARGO, piecesFor, type Packed } from './cargo';
-import { CORNER, FRONT, GROCERY, HOME, KERB, PHARMACY, STAIRS, STREET, WEST_HOUSE } from './layout';
+import { Reply, Wire, type Walker } from '../apartment/interactables';
+import { CAR_TOPS } from './cars';
+import { BLOCK, CORNER, FRONT, GAP, GROCERY, HOME, KERB, PHARMACY, STAIRS, STREET, WEST_HOUSE } from './layout';
 import { createPlaceLight } from './light';
-import { FrontBuilder, type FrontLook } from './fronts';
+import { COIL, WIRES, across, blocksOf, coil, wires } from './barrier';
+import { CEIL, FrontBuilder, groundFloors, row, type FrontLook } from './fronts';
 import { HOUSE_TOP } from './Stairwell';
-import { DistrictPlace, letters, weather, type PlaceParts } from './Place';
+import { OpenPlace } from './OpenPlace';
+import { letters, weather, type PlaceParts } from './Place';
 
-/** Columns and rows of the boots. */
-const BOOT_SIZE: Partial<Record<CarName, [number, number]>> = { estate: [7, 5], van: [8, 6], limousine: [7, 5] };
 const LAMPS: readonly Vec3[] = [[-10.5, KERB, -4.9], [8.4, KERB, -4.9], [-15.2, KERB, -25.4], [10.6, KERB, -25.0]];
-const CEIL = 3.55;
-type Front = { from: number; to: number; kind: 'wall' | 'door' | 'door-painted' | 'window' | 'window-painted' | 'open' };
 const PLASTER = '#a79d8a', STONE = '#7f786b';
 
 /** The block below the windows: one street, the mouth of the avenue, and barriers all around. */
-export class Street extends DistrictPlace {
-  private readonly lantern = this.shining('#ffd6a0', 6);
-  private readonly near: THREE.LOD[] = [];
-
+export class Street extends OpenPlace {
   constructor(parts: PlaceParts) {
     super(parts, createPlaceLight([STREET.west - 9, KERB, STREET.north - 9], [STREET.east + 9, 40, FRONT], { outdoor: true }), [0, 0, 0]);
     this.ground();
@@ -38,7 +28,6 @@ export class Street extends DistrictPlace {
     this.cars();
     this.settle([STREET.west - 9, STREET.north - 9, STREET.east + 9, FRONT + 0.05], 20);
     this.castShadows();
-    LAMPS.forEach(([x, , z], i) => this.light.uLampAt.value[i]!.set(x, 3.45, z));
   }
 
   private ground(): void {
@@ -80,33 +69,10 @@ export class Street extends DistrictPlace {
     }
   }
 
-  /** Ground floors that can be walked past closely. `face` is the height of the wall in Z, and `out` the way it looks. */
-  private shops(face: number, out: 1 | -1, fronts: readonly Front[], colour: Colour, material: 'concrete' | 'brick'): void {
-    const { b } = this, z = (d: number) => face + out * d;
-    const box = (m: 'concrete' | 'brick' | 'matte' | 'paint', c: Colour, x0: number, y0: number, d0: number, x1: number, y1: number, d1: number, touch = true) =>
-      b.box(m, c, [x0, y0, Math.min(z(d0), z(d1))], [x1, y1, Math.max(z(d0), z(d1))], { touch, grain: 0 });
-    for (const { from, to, kind } of fronts) {
-      if (kind === 'open') { box(material, colour, from, KERB + 3.02, -0.1, to, CEIL, 0.06); continue; }
-      b.solid([from, KERB, Math.min(z(-0.1), z(0.07))], [to, CEIL, Math.max(z(-0.1), z(0.07))]);
-      if (kind === 'wall') { box(material, colour, from, KERB, -0.1, to, CEIL, 0.06); continue; }
-      const door = kind.startsWith('door'), w = door ? 1.08 : 2.1, h = door ? 2.4 : 1.85, base = door ? KERB : KERB + 0.72, x = (from + to) / 2;
-      box(material, colour, from, KERB, -0.1, x - w / 2 + 0.03, CEIL, 0.06); box(material, colour, x + w / 2 - 0.03, KERB, -0.1, to, CEIL, 0.06);
-      box(material, colour, x - w / 2, base + h - 0.05, -0.1, x + w / 2, CEIL, 0.06);
-      if (!door) box(material, colour, x - w / 2, KERB, -0.1, x + w / 2, base, 0.06);
-      b.model(`shutter-${kind}` as 'shutter-door', [x, base, z(0.06)], out > 0 ? 0 : Math.PI);
-      box('matte', '#15130f', x - w / 2, base, -0.12, x + w / 2, base + h, -0.09, false);
-    }
-    const x0 = fronts[0]!.from, x1 = fronts.at(-1)!.to;
-    box('concrete', STONE, x0, CEIL - 0.02, -0.05, x1, CEIL + 0.2, 0.2);
-    box('concrete', STONE, x0, CEIL + 0.2, -0.05, x1, CEIL + 0.27, 0.27);
-    // A stone foot along the walls, except where people walk in.
-    for (const { from, to, kind } of fronts) if (kind === 'wall' || kind.startsWith('window')) box('concrete', STONE, from, KERB, 0.05, to, KERB + 0.42, 0.1);
-  }
-
   private houses(): void {
     const { b } = this, [g0, g1] = GROCERY.door, [p0, p1] = PHARMACY.door, door = [HOME[0] + 11.05, HOME[0] + 12.13] as const, [s0, s1] = [HOME[0] + STAIRS.x[0] - 0.1, HOME[0] + STAIRS.landing + 0.1];
     const kit = { b, board: this.board.bind(this), bulb: this.lantern }, south = new FrontBuilder(kit, FRONT, -1), corner = new FrontBuilder(kit, CORNER.front, 1), west = new FrontBuilder(kit, WEST_HOUSE.front, 1);
-    this.shops(FRONT, -1, [
+    groundFloors(b, FRONT, -1, [
       { from: -14, to: -13.2, kind: 'wall' }, { from: -13.2, to: -7.1, kind: 'open' }, { from: -7.1, to: g0, kind: 'wall' }, { from: g0, to: g1, kind: 'open' }, { from: g1, to: -4.3, kind: 'wall' }, { from: -4.3, to: -2.4, kind: 'open' }, { from: -2.4, to: -1.4, kind: 'wall' },
       { from: -1.4, to: 1.6, kind: 'window-painted' }, { from: 1.6, to: 3.4, kind: 'door' }, { from: 3.4, to: s0, kind: 'wall' },
       { from: s0, to: door[0], kind: 'wall' }, { from: door[0], to: door[1], kind: 'open' }, { from: door[1], to: s1, kind: 'wall' }, { from: s1, to: 10.6, kind: 'window' }, { from: 10.6, to: 13, kind: 'wall' },
@@ -116,14 +82,13 @@ export class Street extends DistrictPlace {
     south.portal(door[0], door[1], '19');
     for (const x of [door[0] - 1.32, door[1] + 0.86]) { b.model('plant-large', [x, KERB, FRONT - 0.5], x, { scale: 0.8 }); b.solid(...b.boxOf('plant-large', [x, KERB, FRONT - 0.5], x, 0.8)); }
     // Neighbours on both sides, closed.
-    const row = (x0: number, x1: number, kinds: readonly Front['kind'][]): Front[] => kinds.map((kind, i) => ({ from: x0 + ((x1 - x0) * i) / kinds.length, to: x0 + ((x1 - x0) * (i + 1)) / kinds.length, kind }));
-    this.shops(FRONT, -1, row(-31, -14.05, ['window', 'wall', 'door-painted', 'window', 'wall', 'window-painted', 'door']), '#947f78', 'brick');
-    this.shops(FRONT, -1, row(13, 32, ['wall', 'door', 'window', 'wall', 'window-painted', 'door-painted', 'wall']), '#b8b09c', 'concrete');
-    this.shops(CORNER.front, 1, [
+    groundFloors(b, FRONT, -1, row(-31, -14.05, ['window', 'wall', 'door-painted', 'window', 'wall', 'window-painted', 'door']), '#947f78', 'brick');
+    groundFloors(b, FRONT, -1, row(13, 32, ['wall', 'door', 'window', 'wall', 'window-painted', 'door-painted', 'wall']), '#b8b09c', 'concrete');
+    groundFloors(b, CORNER.front, 1, [
       { from: CORNER.x[0], to: 13.2, kind: 'wall' }, { from: 13.2, to: 15.8, kind: 'open' }, { from: 15.8, to: p0, kind: 'wall' }, { from: p0, to: p1, kind: 'open' }, { from: p1, to: 18.2, kind: 'wall' }, { from: 18.2, to: 20.9, kind: 'open' }, { from: 20.9, to: 21.6, kind: 'wall' },
       { from: 21.6, to: 24.6, kind: 'window-painted' }, { from: 24.6, to: 26.6, kind: 'door' }, { from: 26.6, to: CORNER.x[1], kind: 'window' },
     ], '#8d7f7a', 'brick');
-    this.shops(WEST_HOUSE.front, 1, row(WEST_HOUSE.x[0], WEST_HOUSE.x[1], ['window', 'door-painted', 'wall', 'window-painted']), '#a39a8c', 'brick');
+    groundFloors(b, WEST_HOUSE.front, 1, row(WEST_HOUSE.x[0], WEST_HOUSE.x[1], ['window', 'door-painted', 'wall', 'window-painted']), '#a39a8c', 'brick');
     // Side walls along the avenue.
     for (const [x, side] of [[CORNER.x[0], -1], [WEST_HOUSE.x[1], 1]] as const) {
       const front = side < 0 ? CORNER.front : WEST_HOUSE.front, a = Math.min(x, x + 0.07 * side), c = Math.max(x, x + 0.07 * side);
@@ -172,37 +137,28 @@ export class Street extends DistrictPlace {
     b.box('wood', '#8b7a60', [6.1, 1.28, -4.822], [6.6, 1.92, -4.8]); b.solid([6.1, KERB, -4.85], [6.6, 1.95, -4.75]);
   }
 
+  /** The part of the west barrier that somebody can get through. */
+  wire!: Wire;
   private barriers(): void {
-    const { b } = this, places: { at: Vec3; turn: number }[] = [], wobble = (i: number, k: number) => Math.sin(i * 7.3 + k) * 0.05;
-    const line = (from: Vec3, to: Vec3, turn: number) => {
-      const long = Math.hypot(to[0] - from[0], to[2] - from[2]), n = Math.ceil(long / 1.6);
-      for (let i = 0; i < n; i++) {
-        const t = (i + 0.5) / n, x = from[0] + (to[0] - from[0]) * t, z = from[2] + (to[2] - from[2]) * t;
-        // Stands on the pavement where there is one.
-        const raised = z > STREET.road[0] || (x > 9.6 && z < STREET.road[1]) || (x < -12.1 && z < STREET.road[1] - 1.9);
-        places.push({ at: [x + wobble(i, 1), raised ? KERB : 0, z + wobble(i, 2)], turn: turn + wobble(i, 3) });
-      }
-    };
-    line([STREET.west, 0, FRONT - 0.3], [STREET.west, 0, WEST_HOUSE.front], Math.PI / 2);
-    line([STREET.east, 0, FRONT - 0.3], [STREET.east, 0, CORNER.front], Math.PI / 2);
-    line([WEST_HOUSE.x[1], 0, STREET.north], [CORNER.x[0], 0, STREET.north], 0);
-    b.many('barrier', places);
+    const { b } = this, height = (x: number, z: number) => (z > STREET.road[0] || (x > 9.6 && z < STREET.road[1]) || (x < -12.1 && z < STREET.road[1] - 1.9) ? KERB : 0);
+    const west = blocksOf([STREET.west, 0, FRONT - 0.3], [STREET.west, 0, WEST_HOUSE.front], Math.PI / 2, height), inGap = ({ at }: { at: Vec3 }) => at[2] > GAP.z[0] - 0.8 && at[2] < GAP.z[1] + 0.8;
+    b.many('barrier', [...west.filter((one) => !inGap(one)),
+      ...blocksOf([STREET.east, 0, FRONT - 0.3], [STREET.east, 0, CORNER.front], Math.PI / 2, height), ...blocksOf([WEST_HOUSE.x[1], 0, STREET.north], [CORNER.x[0], 0, STREET.north], 0, height)]);
     // Posts and wire above the concrete.
     const thing = this.add(new Reply('barrier', 'barrier', en.barrier));
     thing.at = [0, 1, STREET.north];
-    const fence = (along: 'x' | 'z', at: number, from: number, to: number, turn: number) => {
-      const place = (u: number, y: number, d: number): Vec3 => (along === 'x' ? [u, y, at + d] : [at + d, y, u]);
-      for (let u = from; u <= to + 0.01; u += (to - from) / Math.round((to - from) / 2.4)) b.box('metal', '#5b5a55', place(u - 0.025, 0, 0.32), place(u + 0.025, 2.3, 0.37), { touch: false });
-      for (let i = 0; i < 9; i++) b.box('metal', '#6c6a63', place(from, 0.7 + i * 0.19, 0.34), place(to, 0.706 + i * 0.19, 0.346), { touch: false });
-      const n = Math.round((to - from) / 0.42);
-      const coil = new THREE.CatmullRomCurve3(Array.from({ length: n * 6 + 1 }, (_, i) => new THREE.Vector3(((i / (n * 6)) - 0.5) * (to - from), Math.sin((i * Math.PI) / 3) * 0.2, Math.cos((i * Math.PI) / 3) * 0.2)));
-      b.shape('metal', '#8a887f', new THREE.TubeGeometry(coil, n * 12, 0.007, 3), place((from + to) / 2, 2.4, 0.34), [0, turn, 0]);
-      b.solid(place(from, 0, -0.3), place(to, 4, 0.4));
-      b.owned({ thing }, () => { b.touch(place(from, 0, -0.3), place(to, 2.3, 0.4)); });
+    const fence = (along: 'x' | 'z', at: number, from: number, to: number, gap?: readonly [number, number]) => {
+      const place = across(along, at);
+      wires(b, along, at, from, to, gap);
+      for (const [a, c] of gap ? [[from, gap[0]], [gap[1], to]] as const : [[from, to]] as const) {
+        b.solid(place(a, 0, -0.3), place(c, 4, 0.4));
+        b.owned({ thing }, () => { b.touch(place(a, 0, -0.3), place(c, 2.3, 0.4)); });
+      }
     };
-    fence('z', STREET.west, WEST_HOUSE.front, FRONT, Math.PI / 2);
-    fence('z', STREET.east, CORNER.front, FRONT, Math.PI / 2);
-    fence('x', STREET.north, WEST_HOUSE.x[1], CORNER.x[0], 0);
+    fence('z', STREET.west, WEST_HOUSE.front, FRONT, GAP.z);
+    fence('z', STREET.east, CORNER.front, FRONT);
+    fence('x', STREET.north, WEST_HOUSE.x[1], CORNER.x[0]);
+    this.gap(west.filter(inGap));
     // Orders hang on the wire, readable from inside.
     const order = (at: Vec3, turn: number) => this.board(at, turn, 1.5, 0.75, (c, w, h) => {
       c.fillStyle = '#c9b23c'; c.fillRect(0, 0, w, h);
@@ -212,16 +168,70 @@ export class Street extends DistrictPlace {
     order([-1.2, 1.55, STREET.north + 0.4], 0); order([STREET.west + 0.42, 1.55, -14], Math.PI / 2); order([STREET.east - 0.36, 1.55, -14], -Math.PI / 2);
   }
 
+  /** Wire that can be cut, concrete that one day stands aside, and the notice about it. */
+  private gap(blocks: readonly { at: Vec3; turn: number }[]): void {
+    const { b } = this, [z0, z1] = GAP.z, long = z1 - z0, x = GAP.wire, still = new THREE.Group(), aside = new THREE.Group(), { physics } = b, both = LAYER.walk | LAYER.touch;
+    const whole: THREE.Object3D[] = [], halves: [THREE.Group, THREE.Group][] = [], swings: { group: THREE.Group; to: number; low: number; time: number }[] = [];
+    for (let i = 0; i < CUTTING.strands; i++) {
+      const top = i === WIRES.length, y = top ? COIL : WIRES[i]! + 0.003;
+      whole.push(b.detached(() => { if (top) coil(b, 'z', [x, y, (z0 + z1) / 2], long); else b.box('metal', '#6c6a63', [x - 0.003, y - 0.003, z0], [x + 0.003, y + 0.003, z1], { touch: false }); }));
+      // What is left on each side: cut a little past the middle, bent back, and hanging.
+      halves.push(([1, -1] as const).map((side) => {
+        const share = 0.5 + 0.06 * Math.sin(i * 5.1) * side, reach = long * share, group = b.detached(() => {
+          if (top) return coil(b, 'z', [0, 0, side * reach * 0.42], reach * 0.8);
+          const line = new THREE.CatmullRomCurve3([0, 0.3, 0.6, 0.85, 1].map((t) => new THREE.Vector3(0.1 * t * t * Math.sin(i * 3.3), -0.1 * t * t * (1 + Math.sin(i * 2.1)), side * reach * (t - 0.12 * t ** 4))));
+          b.shape('metal', '#6c6a63', new THREE.TubeGeometry(line, 14, 0.0035, 4), [0, 0, 0]);
+        });
+        group.position.set(x, y, side > 0 ? z0 : z1);
+        group.visible = false;
+        return group;
+      }) as [THREE.Group, THREE.Group]);
+    }
+    this.root.add(...whole, ...halves.flat(), still, aside);
+    const put = (into: THREE.Group, places: readonly { at: Vec3; turn: number }[]) => into.add(b.detached(() => b.many('barrier', places)));
+    const shoved = blocks.map(({ turn }, i) => ({ at: [STREET.west - 0.9 - 0.35 * (i % 2), 0, i * 2 < blocks.length ? z0 - 0.7 - 0.4 * i : z1 + 0.75 + 0.35 * (blocks.length - 1 - i)] as Vec3, turn: turn + (i * 2 < blocks.length ? 0.45 : -0.5) + 0.2 * i }));
+    put(still, blocks); put(aside, shoved);
+    const [high] = physics.gather(() => physics.addBox([STREET.west - 0.3, 0, z0], [STREET.west + 0.4, 4, z1], LAYER.walk)), [low] = physics.gather(() => physics.addBox([STREET.west - 0.3, 0, z0], [STREET.west + 0.3, GAP.high, z1], both));
+    const away = physics.gather(() => { for (const { at, turn } of shoved) b.block(at, [1.54, GAP.high, 0.6], turn, undefined, undefined, false); });
+    // Nobody walks onto ground that is not there yet.
+    const guard = physics.gather(() => physics.addBox([BLOCK.seam - 0.4, 0, STREET.north - 9], [BLOCK.seam, 5, FRONT], LAYER.walk));
+    for (const one of guard) one.setEnabled(false);
+    this.groundBeyond = (there) => { for (const one of guard) one.setEnabled(!there); };
+    const wire = this.wire = this.add(new Wire('wire-west', (cut, left, now) => {
+      whole.forEach((one, i) => { one.visible = !left && i >= cut; });
+      halves.forEach((pair, i) => pair.forEach((half, k) => {
+        half.visible = left || i < cut;
+        const swing = swings[i * 2 + k]!, last = now && i === cut - 1;
+        swing.time = last ? 0 : 9;
+        pose(swing);
+      }));
+      still.visible = !left; aside.visible = left;
+      const open = left || cut >= CUTTING.strands;
+      high!.setEnabled(!open); low!.setEnabled(!left); area.setEnabled(!open);
+      for (const one of away) one.setEnabled(left);
+      sheet.group.visible = left;
+      sheet.body.setTranslation({ x: b.origin[0] + sheet.pivot[0], y: b.origin[1] + sheet.pivot[1] - (left ? 0 : 60), z: b.origin[2] + sheet.pivot[2] }, true);
+    }));
+    wire.at = [x, 1.3, (z0 + z1) / 2];
+    let area!: ReturnType<typeof b.touch>;
+    b.owned({ thing: wire }, () => { area = b.touch([STREET.west - 0.3, GAP.high, z0], [STREET.west + 0.4, 2.6, z1]); });
+    halves.forEach((pair, i) => pair.forEach((group, k) => swings.push({ group, to: (k ? -1 : 1) * (1.05 + 0.35 * Math.sin(i * 4.7 + k)), low: 0.12 + 0.1 * Math.sin(i * 2.9), time: 9 })));
+    // It whips back, and swings until it hangs still.
+    const pose = ({ group, to, low: down, time }: (typeof swings)[number]) => { const k = 1 - Math.exp(-time * 7) * Math.cos(time * 24); group.rotation.set((to > 0 ? 1 : -1) * down * k, -to * k, 0); };
+    this.whips = (seconds) => { for (const swing of swings) if (swing.time < 1.5) { swing.time += seconds; pose(swing); } };
+    const sheet = b.part([x + 0.07, 1.5, z0 - 0.95], undefined, () => this.paper('withdrawn', 'sign', 'withdrawn', [x + 0.07, 1.5, z0 - 0.95], [0, Math.PI / 2, 0], 0.42, 0.56, '#e4dfcf'));
+    wire.state = 0;
+  }
+  private whips: (seconds: number) => void = () => {};
+  /** The ground of the next street has come, or gone. */
+  groundBeyond: (there: boolean) => void = () => {};
+
   private furniture(): void {
     const { b } = this;
     const put = (name: 'trash-can' | 'trash-can-rusted' | 'utility-box' | 'hydrant' | 'tyre' | 'trashbag' | 'wheelchair', at: Vec3, turn = 0, scale = 1, solid = true) => {
       b.model(name, at, turn, { scale }); if (solid) b.solid(...b.boxOf(name, at, turn, scale));
     };
-    LAMPS.forEach((at) => {
-      b.model('street-lamp', at, 0, { touch: false });
-      b.mesh(new THREE.SphereGeometry(0.05, 12, 8), this.lantern, [at[0], KERB + 3.36, at[2]]);
-      b.touch([at[0] - 0.08, at[1], at[2] - 0.08], [at[0] + 0.08, 3, at[2] + 0.08]); b.solid([at[0] - 0.12, at[1], at[2] - 0.12], [at[0] + 0.12, 3, at[2] + 0.12]);
-    });
+    this.lamps(LAMPS);
     put('trash-can', [4.1, KERB, FRONT - 0.42], 0.2); put('trash-can-rusted', [-1.75, KERB, FRONT - 0.42], 2.6); put('trash-can', [CORNER.x[1] - 8.7, KERB, CORNER.front + 0.45], 1.1);
     put('trashbag', [4.72, KERB, FRONT - 0.45], 0.4); put('trashbag', [4.45, KERB, FRONT - 0.9], 1.7, 0.9); put('trashbag', [5.05, KERB, FRONT - 0.85], 3.1, 0.8, false); put('trashbag', [-1.2, KERB, FRONT - 0.5], 2.2);
     put('utility-box', [9.6, KERB, FRONT - 0.35], Math.PI); put('utility-box', [-13.6, KERB, -27.8 - 0.6], 0);
@@ -235,86 +245,8 @@ export class Street extends DistrictPlace {
     ] as const) { this.luggage(id, name, at, turn, scale); if (id !== 'luggage-4') b.solid(...b.boxOf(name, at, turn, scale)); }
   }
 
-  /** Chooses how finely each car is drawn, the same for every step of one picture. */
-  look(eyes: THREE.Camera): void { for (const car of this.near) car.update(eyes); }
-
-  /** Glass on its way down, and the cars that can be opened. */
-  private readonly falling: Shards[] = [];
-  readonly parked: { lock: CarLock; boot: Boot; doors: CarDoor[]; at: Vec3 }[] = [];
-  /** Which cars somebody locked. The first ones never are, because their seats could always be searched. */
-  lockCars(seed: number): void {
-    const random = seeded((seed ^ 0x2545f491) >>> 0);
-    for (const { lock, boot } of this.parked) {
-      const [held, shut, armed] = [random(), random(), random()], easy = ['boot-hatch', 'boot-van', 'boot-saloon'].includes(boot.id);
-      lock.held = !easy && held < CAR_LOCKS.locked;
-      lock.armed = lock.held && armed < CAR_LOCKS.alarm;
-      boot.locked = boot.id === 'boot-estate' || shut < CAR_LOCKS.bootLocked;
-    }
-  }
-  override update(seconds: number, player: Walker): void {
-    super.update(seconds, player);
-    for (let i = this.falling.length; i--;) if (!this.falling[i]!.update(seconds)) this.falling.splice(i, 1);
-    for (const { lock, at } of this.parked) {
-      if (!lock.alarm) continue;
-      const before = Math.floor(lock.alarm / 0.8);
-      lock.alarm = Math.max(0, lock.alarm - seconds);
-      if (Math.floor(lock.alarm / 0.8) !== before) this.onNoise('horn', this.toFlat(at));
-    }
-  }
-
-  /** Boxes and cases tell from outside whether there is anything to find in this place. They go when it is empty. */
-  private load(body: CarBody, place: string, packed: readonly Packed[], first = 1): void {
-    const { b } = this, pieces = packed.map(({ name, at, turn = 0, scale = 1, flat }) => {
-      // Lying down, half its thickness is under its middle, and its handle points to the back of the car.
-      const long = (boundsOf(name).max[1]! * scale) / 2, thick = boundsOf(name).max[2]! * scale;
-      const piece = b.detached(() => { b.model(name, flat ? [0, thick, long] : [0, 0, 0], 0, { scale, touch: false, tilt: flat ? [-Math.PI / 2, 0, 0] : undefined });
-        // An open crate with nothing in it would say the opposite.
-        if (name === 'crate') b.model('box', [0, 0.02 * scale, 0], Math.PI / 2 + 0.05, { scale: scale * 0.74, touch: false });
-      });
-      piece.position.set(...at); piece.rotation.y = turn; piece.name = `cargo-${place}`; piece.visible = false;
-      body.carry(piece);
-      return piece;
-    });
-    const show = () => { const n = piecesFor(this.belongings.store(place).stacks.length, pieces.length, first); pieces.forEach((piece, i) => { piece.visible = i < n; }); };
-    this.belongings.listen((changed) => { if (!changed || changed === place) show(); });
-    show();
-  }
-
   private cars(): void {
-    const { b } = this, materials = carMaterials(this.light);
-    const park = (name: CarName, at: Vec3, turn: number, options: CarOptions, opens = true) => {
-      const { width, height, length } = CARS[name], group = makeCar(name, options, materials), size: Vec3 = [width, height, length], tops = CAR_TOPS[name];
-      group.position.set(...at); group.rotation.y = turn; b.root.add(group);
-      group.traverse((one) => { if (one instanceof THREE.LOD) { one.autoUpdate = false; this.near.push(one); } });
-      if (!opens) return b.block(at, size, turn, undefined, tops);
-      const body = group.userData.body as CarBody, lock: CarLock = { held: true, alarm: 0, armed: false }, sin = Math.sin(turn), cos = Math.cos(turn);
-      const put = (x: number, y: number, z: number): Vec3 => [at[0] + x * cos + z * sin, y, at[2] - x * sin + z * cos];
-      const lip = lipOf(name), boot = this.add(new Boot(`boot-${name}`, (angle) => body.turn('boot', angle), { at, turn, lip }));
-      boot.at = put(0, 0.9, lip[2]);
-      this.belongings.addStore(new Store(boot.id, ...BOOT_SIZE[name] ?? [7, 4]));
-      const seats = `car-${name}`, doors = (['left', 'right'] as const).map((side) => {
-        const [x, y, z] = lipOf(name, side), out = side === 'left' ? 1 : -1, hinge = hingeOf(name, side), long = hinge[2] - z;
-        // The window lies above the middle of the door, a little further in.
-        const shards = new Shards([x * 0.93, y + 0.24, z + long * 0.42], out, long * 0.6, materials.crumbs);
-        const door = this.add(new CarDoor(`${seats}-${side}`, seats, lock, (angle) => body.turn(side, angle), (gone, now) => {
-          body.shatter(side, gone);
-          if (!gone) return void shards.mesh.removeFromParent();
-          group.add(shards.mesh);
-          if (now) this.falling.push(shards); else shards.settle();
-        }, { at, turn: turn - out * (Math.PI / 2), lip: [out * z, y, -out * x], roll: UPRIGHT }));
-        door.at = put(x, 0.9, z + long / 2);
-        // Wider than the car itself, so that hands meet it first.
-        const half = long / 2 + 0.04, [cx, , cz] = b.world(put(out * (width / 2), 0, z + long / 2)), q = { x: 0, y: Math.sin(turn / 2), z: 0, w: Math.cos(turn / 2) };
-        b.physics.addBox([cx - 0.03, 0.3, cz - half], [cx + 0.03, height - 0.06, cz + half], LAYER.touch, { thing: door }, undefined, q);
-        return door;
-      });
-      this.belongings.addStore(new Store(seats, 6, 3));
-      this.load(body, boot.id, CARGO[name].boot); this.load(body, seats, CARGO[name].seats, 2);
-      this.parked.push({ lock, boot, doors, at: put(0, 0.8, length * 0.4) });
-      // Only the back of the car leads into its boot.
-      const n = Math.max(1, tops.filter(([, to]) => to! <= hingeOf(name, 'boot')[2] + 0.12).length);
-      b.block(at, size, turn, { thing: boot }, tops.slice(0, n)); b.block(at, size, turn, undefined, tops.slice(n), false);
-    };
+    const { b } = this, park = this.park;
     const S = Math.PI / 2;
     park('estate', [-14.2, 0, -5.9], S + 0.03, { colour: '#6a2c22' });
     park('hatch', [-6.9, 0, -6.6], S - 0.16, { colour: '#a3aaa4', flat: [1] });
@@ -327,19 +259,15 @@ export class Street extends DistrictPlace {
     for (const [x, z, turn] of [[17.4, -6.0, S], [-16.6, -22.9, S + 0.05]] as const) { b.model('covered-car', [x, 0, z], turn, { touch: false }); b.block([x, 0, z], [1.78, 1.4, 4.36], turn, undefined, CAR_TOPS['covered-car']); }
   }
 
-  /** Everything solid that stands in the street throws a shadow. */
-  private castShadows(): void {
-    this.root.traverse((object) => {
-      if (object instanceof THREE.Mesh && !(object.material as THREE.Material).transparent) object.layers.enable(CASTS);
-    });
+  /** Which cars somebody locked. The first ones never are, because their seats could always be searched. */
+  lockCars(seed: number): void {
+    const random = seeded((seed ^ 0x2545f491) >>> 0);
+    for (const { lock, boot } of this.parked) {
+      const [held, shut, armed] = [random(), random(), random()], easy = ['boot-hatch', 'boot-van', 'boot-saloon'].includes(boot.id);
+      lock.held = !easy && held < CAR_LOCKS.locked;
+      lock.armed = lock.held && armed < CAR_LOCKS.alarm;
+      boot.locked = boot.id === 'boot-estate' || shut < CAR_LOCKS.bootLocked;
+    }
   }
-
-  override relight(day: DayLight): void {
-    super.relight(day);
-    const { light } = this, dark = 1 - Math.min(1, day.ambient[1] / 0.12);
-    light.uHorizon.value.set(...day.horizon); light.uZenith.value.set(...day.zenith); light.uSun.value.set(...day.sun); light.uAmbient.value.set(...day.ambient);
-    const on = this.power && dark > 0.05;
-    this.lantern.emissiveIntensity = on ? 5 : 0;
-    for (const lamp of light.uLampLight.value) lamp.set(9, 6.4, 3.6).multiplyScalar(on ? 0.4 + 0.6 * dark : 0);
-  }
+  override update(seconds: number, player: Walker): void { super.update(seconds, player); this.whips(seconds); }
 }

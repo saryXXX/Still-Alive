@@ -237,7 +237,7 @@ describe('the world', () => {
   it('gives a run from version 14 its materials once, and new tools', () => {
     const now = run.save(LOOK), old = JSON.parse(JSON.stringify(now)) as Record<string, unknown> & { belongings: RunState['belongings'] };
     old.version = 14; delete old.crafts; delete old.work;
-    const fresh = new Set(['planks', 'nails', 'cloth', 'tape', 'thread', 'saw']);
+    const fresh = new Set(['planks', 'nails', 'cloth', 'tape', 'thread', 'saw', 'boltCutters']);
     for (const [id, stacks] of Object.entries(old.belongings.stores)) old.belongings.stores[id] = stacks.filter(({ kind }) => !fresh.has(kind)).map((stack) => { const one = { ...stack }; if (ITEMS[one.kind].wears) delete one.left; return one; });
     const back = load(old), all = census(back.belongings);
     expect(all.planks).toBeGreaterThan(0);

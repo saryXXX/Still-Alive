@@ -10,7 +10,7 @@ import { COVERED, HEM, PART_OF } from './Outfit';
 import { applyPose, makePose, groundOf, poseOf, stand, undoOf, type Motion } from './pose';
 import { lit as lightBy, type AnyLight } from '../world/apartment/materials';
 import { CASTS_LIVING, OUTLINE } from '../world/sun';
-import type { Floor } from './Ways';
+import { quarterOf, type Floor } from './Ways';
 
 const ease = (from: number, to: number, seconds: number, quickness: number) => from + (to - from) * (1 - Math.exp(-quickness * seconds));
 /** Metres from which on the simpler shape is enough. */
@@ -185,7 +185,7 @@ export class Crowd {
 
   private prepare(): THREE.Group {
     const models = new THREE.Group(), none = { value: JOINTS.map(() => new THREE.Matrix4()) }, body = BODIES[0]!;
-    for (const floor of ['street', 'grocery'] as const) for (const part of PARTS) models.add(new THREE.Mesh(shapes[body][1]![part], dress(body, part, MASKS[0], this.run.district.lightOf(floor), none)));
+    for (const floor of ['street', 'block', 'grocery'] as const) for (const part of PARTS) models.add(new THREE.Mesh(shapes[body][1]![part], dress(body, part, MASKS[0], this.run.district.lightOf(floor), none)));
     const outline = new THREE.Mesh(shapes[body][1]!.body, silhouette(none));
     models.add(outline);
     models.visible = false;
@@ -224,7 +224,7 @@ export class Crowd {
       // Not drawn before the graphics card has got to know them. They appear far away or out of sight anyway.
       view.object.visible = !!site?.visible && ++view.known > 12;
       if (!site?.visible) continue;
-      view.refresh(seconds, run.eye, person.life.doing === 'sit' ? people.ways.behind(person.spot) : 0);
+      view.refresh(seconds, run.eye, person.life.doing === 'sit' ? people.waysIn(quarterOf(person.on)).behind(person.spot) : 0);
     }
   }
 

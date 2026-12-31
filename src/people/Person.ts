@@ -6,8 +6,7 @@ import { seeded } from '../core/random';
 import type { Vec3 } from '../physics/Physics';
 import { lineSeconds, type Spoken } from '../story/broadcast';
 import { Interactable, type Openable, type Touch, type UseResult } from '../world/apartment/interactables';
-import { STREET } from '../world/district/layout';
-import { floorOf, type Floor, type Gate, type Spot, type Step, type Ways } from './Ways';
+import { AREAS, floorOf, quarterOf, type Floor, type Gate, type Spot, type Step, type Ways } from './Ways';
 
 export type Mood = 'asks' | 'wary' | 'lost';
 export type Wish = 'water' | 'food' | 'medicine';
@@ -65,9 +64,6 @@ export interface Surroundings {
   /** What they say about the district, if it is true. */
   hint(): LineName;
 }
-
-/** Ends of the district, behind which the city goes on. */
-export const EXITS: readonly Spot[] = [[STREET.west + 1.2, -2.4], [STREET.west + 1.2, -13], [STREET.east - 1.2, -2.6], [STREET.east - 1.2, -13], [-3, STREET.north + 1.4], [5, STREET.north + 1.4]];
 
 const turnTo = (from: number, to: number, most: number): number => {
   const d = Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -270,19 +266,19 @@ export class Person extends Interactable {
       // Arrived: something to do here.
       const rest = ways.rests.find(({ at }) => apart(at, this.spot) < 0.3);
       if (rest) { s.yaw = rest.yaw; Object.assign(s, { doing: 'sit', left: 40 + random() * 80 }); return; }
-      Object.assign(s, this.on === 'street' ? { doing: 'stand', left: 4 + random() * 10 } : { doing: 'search', left: 14 + random() * 26 });
+      Object.assign(s, quarterOf(this.on) === this.on ? { doing: 'stand', left: 4 + random() * 10 } : { doing: 'search', left: 14 + random() * 26 });
       return;
     }
     // Whoever has just asked stays a while, so that there is time to fetch it.
     if ((!this.needy || s.asked <= 0) && --s.errands < 0) {
-      const exit = [...EXITS].sort((a, b) => apart(a, this.spot) - apart(b, this.spot))[Math.floor(random() * 2)]!;
+      const exit = [...AREAS[quarterOf(this.on)].exits].sort((a, b) => apart(a, this.spot) - apart(b, this.spot))[Math.floor(random() * 2)]!;
       return this.go(world, exit, 'leave');
     }
     if (random() < 0.12 + traits.weak * 0.45 && ways.rests.length) {
       const near = ways.rests.filter(({ at }) => apart(at, this.spot) < 16 && !(world.player && apart(at, flat(world.player)) < 2));
       if (near.length) return this.go(world, pick(near).at, 'walk');
     }
-    const floor: Floor = this.on !== 'street' ? 'street' : random() < world.indoors ? pick(['grocery', 'grocery', 'pharmacy']) : 'street';
+    const floor: Floor = this.on === 'block' ? 'block' : this.on !== 'street' ? 'street' : random() < world.indoors ? pick(['grocery', 'grocery', 'pharmacy']) : 'street';
     this.go(world, pick(ways.spots[floor]), 'walk');
   }
 

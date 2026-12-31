@@ -21,12 +21,13 @@ import type { Heat } from './Kitchen';
 import { about, districtAt, isOpen } from '../geo/places';
 import { WORLD_RULES } from '../geo/sectors';
 import { SHUT_IN_DOORS } from '../world/district/Stairwell';
-import { stockArms, stockCamping, stockCars, stockCrafts, stockDistrict, stockGear, stockJugs, stockKitchen, stockLuggage, stockPantry, takenByOthers } from '../world/district/loot';
+import { underShelter } from '../world/district/layout';
+import { stockArms, stockBlock, stockCamping, stockCars, stockCrafts, stockDistrict, stockGear, stockJugs, stockKitchen, stockLuggage, stockPantry, takenByOthers } from '../world/district/loot';
 import type { Passage, Place } from '../audio/hearing';
 import type { SoundName } from '../audio/synth';
 import { DOUSE, FLAME, ITEMS } from '../balance/items';
 import { damageOf, WEAPONS } from '../balance/weapons';
-import { Bed, Curtains, type Hinge, isForced, Openable, Tap, type Interactable, type UseResult } from '../world/apartment/interactables';
+import { Bed, Curtains, type Hinge, isForced, Openable, Tap, type Wire, type Interactable, type UseResult } from '../world/apartment/interactables';
 import type { Site } from '../world/apartment/Site';
 import type { Materials, RoomLight } from '../world/apartment/materials';
 import { supply } from '../world/apartment/supplies';
@@ -36,6 +37,7 @@ import { Story } from '../story/Story';
 import { HOUSE, LIGHTNING, TRAVEL } from '../balance/climate';
 import { AIR, ILLNESS } from '../balance/disease';
 import { CLOUDY, FIRE } from '../balance/cooking';
+import { CHECKPOINT, CUTTING, unwatched } from '../balance/barrier';
 import { BENCH_SPOT, WEAR, WORN_OUT } from '../balance/crafting';
 import { Cookbook } from './Cookbook';
 import { Kitchen, type CookEnd } from './Kitchen';
@@ -125,7 +127,7 @@ export class Run {
     this.apartment = new Apartment(this.physics, materials, light, this.belongings, (at) => (districtAt(at) ? null : at));
     this.district = new District(this.physics, materials, this.belongings);
     this.district.share(this.thing('front-door') as Hinge);
-    if (!saved) { supply(this.belongings, difficulty.values, seed); stockDistrict(this.belongings, difficulty.values, seed); stockLuggage(this.belongings, difficulty.values, seed); stockGear(this.belongings, difficulty.values, seed); stockArms(this.belongings, difficulty.values, seed); stockCrafts(this.belongings, difficulty.values, seed); stockKitchen(this.belongings, difficulty.values, seed); stockCamping(this.belongings, difficulty.values, seed); stockPantry(this.belongings, difficulty.values, seed); stockCars(this.belongings, difficulty.values, seed); stockJugs(this.belongings); }
+    if (!saved) { supply(this.belongings, difficulty.values, seed); stockDistrict(this.belongings, difficulty.values, seed); stockLuggage(this.belongings, difficulty.values, seed); stockGear(this.belongings, difficulty.values, seed); stockArms(this.belongings, difficulty.values, seed); stockCrafts(this.belongings, difficulty.values, seed); stockKitchen(this.belongings, difficulty.values, seed); stockCamping(this.belongings, difficulty.values, seed); stockPantry(this.belongings, difficulty.values, seed); stockCars(this.belongings, difficulty.values, seed); stockJugs(this.belongings); stockBlock(this.belongings, difficulty.values, seed); }
     this.story = new Story(this.clock, this.bus, this.belongings);
     this.call = new Call(this.story, this.bus);
     const pries = () => { const tool = this.belongings.inHand; return !!tool && !!ITEMS[tool.kind].pries && tool.left !== 0; };
@@ -136,6 +138,7 @@ export class Run {
         this.bus.emit('broken', { at: thing.at.map((v, i) => v + site.origin[i]!) as unknown as Vec3, how });
       };
     }
+    this.district.wire.refusal = () => this.noCutting(this.district.wire);
     this.district.lockCars(seed);
     const noise = (name: SoundName, at: Vec3, seconds?: number) => this.bus.emit('sound', { name, at, ...(seconds ? { seconds } : {}) });
     this.apartment.onNoise = noise;
@@ -151,6 +154,7 @@ export class Run {
       this.belongings.cutPower();
     });
     this.bus.on('clock:hour', () => { this.belongings.spoiling = spoiling(this.indoors); this.belongings.pass(1); takenByOthers(this.belongings, difficulty.values.lootTaken, seed, Math.floor(this.clock.totalMinutes / 60), this.here, this.district.teoOpened); });
+    this.bus.on('clock:hour', () => this.withdraw());
     this.bus.on('clock:day', () => { this.today = { kcal: 0, ml: 0 }; });
     for (const thing of [this.apartment, ...this.district.sites].flatMap(({ things }) => things)) if (thing instanceof Tap) thing.cloudy = () => this.utilities.cloudy;
     this.people = new People(this);
@@ -183,11 +187,49 @@ export class Run {
       needs: { health, food, water, rest, warmth, wet, stamina, winded, upset }, sleeping: this.sleeping,
       player: { at: [x, y, z], yaw: look.yaw, pitch: look.pitch, crouch: look.crouch },
       city: { power: this.utilities.power, water: this.utilities.water, since: this.utilities.since },
-      belongings: this.belongings.save(), things: { ...this.apartment.save(), ...this.district.save() }, stocked: true, luggage: true, gear: true, jugs: true, cars: true, arms: true, crafts: true, kitchen: true, camping: true, pantry: true, recipes: this.cookbook.save(), work: this.workshop.save(),
+      belongings: this.belongings.save(), things: { ...this.apartment.save(), ...this.district.save() }, stocked: true, luggage: true, gear: true, jugs: true, cars: true, arms: true, crafts: true, kitchen: true, camping: true, pantry: true, block: true, recipes: this.cookbook.save(), work: this.workshop.save(),
       story: this.story.state, weather: { ...this.noticed }, illness: this.illness.state, air: this.contagion.air, people: this.people.save(),
       bodies: this.bodies.map(({ thing, store, at, turn }) => ({ id: thing.id, rows: store.height, at, turn })),
     } satisfies RunState);
   }
+
+  // ---------------------------------------------------------------- the barrier in the west
+
+  /** Wire that is being cut, and the seconds at this strand. `first` until the tool is up. */
+  cutting: { wire: Wire; time: number; first: boolean } | null = null;
+  /** Why the wire cannot be cut now, or null. */
+  private noCutting(wire: Wire): string | null {
+    const { inHand } = this.belongings, tool = inHand && ITEMS[inHand.kind].cuts ? inHand : null;
+    if (wire.open) return en.barrier;
+    if (!unwatched(this.clock.hours)) return en.wire.day;
+    if (!tool) return this.belongings.within([]).some(({ kind }) => ITEMS[kind].cuts) ? en.wire.hand : en.wire.tool;
+    return tool.left === 0 ? en.wire.worn : null;
+  }
+  startCutting(wire: Wire): void { this.cutting ??= { wire, time: 0, first: true }; }
+  stopCutting(): void { this.cutting = null; }
+  /** Goes through one strand after the other, for as long as the player stands still. */
+  private cut(step: number, { forward, side, jump }: MoveInput): void {
+    const { cutting } = this;
+    if (!cutting) return;
+    const { wire } = cutting, before = cutting.time;
+    // Whoever has begun a strand finishes it, also when it gets light meanwhile.
+    if (forward || side || jump || Math.hypot(wire.at[0] - APARTMENT_ORIGIN[0] - this.at[0], wire.at[2] - APARTMENT_ORIGIN[2] - this.at[2]) > MOVEMENT.reach || (before < step && this.noCutting(wire))) return this.stopCutting();
+    cutting.time += step;
+    if (before < CUTTING.snap && cutting.time >= CUTTING.snap) {
+      const tool = this.belongings.inHand;
+      if (!tool || !ITEMS[tool.kind].cuts || !tool.left) return this.stopCutting();
+      this.wearHand(CUTTING.wear);
+      wire.snip();
+      // It rings through the whole street. Whoever hears it remembers.
+      this.bus.emit('broken', { at: wire.at, how: 'force' });
+      this.needs.strain(0.05);
+    }
+    if (cutting.time < CUTTING.seconds) return;
+    Object.assign(cutting, { time: 0, first: false });
+    if (wire.open || this.noCutting(wire)) this.stopCutting();
+  }
+  /** From some day on nobody guards the line. That happens while the player is indoors, or was done before they came back. */
+  private withdraw(): void { const { wire } = this.district; if (!wire.left && this.clock.day >= CHECKPOINT.leaves && !isOpen(this.here)) { this.stopCutting(); wire.giveUp(); } }
 
   private restore(saved: RunState): void {
     this.clock.restore(saved.minutes);
@@ -208,6 +250,8 @@ export class Run {
     this.workshop.restore(saved.work);
     if (!saved.camping) stockCamping(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
     if (!saved.pantry) stockPantry(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
+    // A run from before there was a way out in the west finds it as it is on its day.
+    if (!saved.block) { stockBlock(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60)); if (this.clock.day >= CHECKPOINT.leaves) this.district.wire.giveUp(); }
     this.cookbook.restore(saved.recipes);
     if (!saved.cars) stockCars(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
     Object.assign(this.utilities, saved.city);
@@ -302,7 +346,8 @@ export class Run {
   /** The air where the player is. */
   get air(): Air {
     const { here, sky } = this;
-    if (isOpen(here)) return { degrees: sky.temperature, wind: sky.wind, rain: sky.rain, snow: sky.snow, sheltered: false, bed: false };
+    // The roof at the bus stop keeps rain and snow off, but not the wind.
+    if (isOpen(here)) return { degrees: sky.temperature, wind: sky.wind, ...(here === 'block' && underShelter(this.at[0] + APARTMENT_ORIGIN[0], this.at[2] + APARTMENT_ORIGIN[2]) ? { rain: 0, snow: 0 } : { rain: sky.rain, snow: sky.snow }), sheltered: false, bed: false };
     const cool = about(here)?.cold ? HOUSE.hall : 0;
     return { ...ROOM_AIR, degrees: this.warmth - cool, bed: this.sleeping?.quality === 1 };
   }
@@ -513,6 +558,7 @@ export class Run {
     this.kitchen.pass(passed);
     needs.pass(passed, activity);
     needs.breathe(step, running, this.belongings.effort);
+    this.cut(step, input);
     this.physics.step(step);
     this.apartment.update(step, player);
     this.district.update(step, player);

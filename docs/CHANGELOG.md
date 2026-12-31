@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.37.0 (2026-12-31)
+
+- The barrier at the west end of the street can be passed. Two ways: bolt cutters at night, or waiting until day 7, when the soldiers give the checkpoint up.
+- Cutting: ten strands, about 20 seconds, between 22:00 and 05:00. By day the soldiers are too close. Stopping keeps what is cut. It is loud, and whoever hears it minds.
+- Bolt cutters are in the caretaker's room in every game.
+- 67 metres of new street behind it: five houses from outside, a courtyard behind a fence, a bus stop with a roof against rain, trees, lamps, four cars and a van to search, luggage, and people who live there. All houses are locked for now.
+- The new street has less to eat than the market, by difficulty. What is taken stays taken.
+- It loads by itself while walking. There is no loading screen.
+- Older saves get the new street as it would be on their day.
+- Faster in the old street too: doors on the upper landings are not drawn from outside any more, and the physics skips work that nothing here needs.
+
 ## 0.36.0 (2026-12-30)
 
 - Nothing new to see in the game yet: this is the foundation of the larger world (step W1 of `WORLD_PLAN.md`).

@@ -22,6 +22,8 @@ SURFACES = {
     'cloth': ('rough_linen', 1.2), 'wool': ('poly_wool_herringbone', 1), 'wood': ('dark_wood', 0.42), 'carpet': ('dirty_carpet', 0.6),
     # Outside the flat.
     'asphalt': ('asphalt_02', None), 'pavement': ('concrete_pavement', None), 'terrazzo': ('terrazzo_tiles', 1), 'brick': ('brick_wall_006', 0.8), 'concrete': ('painted_concrete', 0.7),
+    # The street behind the west barrier.
+    'oldBrick': ('brick_wall_04', 1), 'plaster': ('blue_plaster_weathered', 1.5), 'cobbles': ('cobblestone_04', None),
 }
 
 # These repeat every 30 to 60 cm, so 512 pixels are already finer than the screen.

@@ -2,12 +2,12 @@
  * Turns the original models in assets-source/ into the small files the game loads.
  * Run: node tools/pack-models.mjs, then python tools/pack-textures.py
  */
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import * as THREE from 'three';
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
 
-/** name: [source, triangles to keep, texture size, node filter]. Each becomes one model, standing on y = 0 at its middle. */
+/** name: [source, triangles to keep, texture size, node filter, materials to leave out]. Each becomes one model, standing on y = 0 at its middle. */
 const MODELS = {
   armchair: ['modern_arm_chair_01', 6000, 1024],
   'coffee-table': ['modern_coffee_table_01', 3000, 1024],
@@ -67,6 +67,9 @@ const DISTRICT = {
   'shutter-window-painted': ['rollershutter_window_01', 552, 512, /graffiti$/],
   'medical-box': ['medical_box', 1500, 256],
   wheelchair: ['wheelchair_01', 7000, 512],
+  // The wire between the posts is drawn by the game: its picture has no holes.
+  'fence-panel': ['modular_chainlink_fence', 700, 512, /^modular_chainlink_fence$/, /wire/],
+  'fence-post': ['modular_chainlink_fence', 260, 512, /^modular_chainlink_fence_post$/, /wire/],
 };
 
 const TYPES = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
@@ -75,7 +78,7 @@ const sources = new Map();
 function source(name) {
   if (sources.has(name)) return sources.get(name);
   const folder = `assets-source/${name}/`;
-  const json = JSON.parse(readFileSync(`${folder}${name}.gltf`, 'utf8'));
+  const json = JSON.parse(readFileSync(folder + readdirSync(folder).find((file) => file.endsWith('.gltf')), 'utf8'));
   const buffers = json.buffers.map((b) => { const f = readFileSync(folder + b.uri); return f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength); });
   const read = (index) => {
     const a = json.accessors[index], view = json.bufferViews[a.bufferView], T = TYPES[a.componentType], n = WIDTH[a.type];
@@ -118,7 +121,7 @@ const round = (v) => Math.round(v * 1e4) / 1e4;
 const files = {};
 for (const [file, list] of [['models', MODELS], ['district', DISTRICT]]) {
 chunks = [];
-for (const [name, [src, budget, size, filter]] of Object.entries(list)) {
+for (const [name, [src, budget, size, filter, without]] of Object.entries(list)) {
   const { json, read, world, folder } = source(src);
   /** One bucket per material. */
   const buckets = new Map();
@@ -127,6 +130,7 @@ for (const [name, [src, budget, size, filter]] of Object.entries(list)) {
     const matrix = world.get(index), turn = new THREE.Matrix3().getNormalMatrix(matrix);
     for (const p of json.meshes[node.mesh].primitives) {
       const key = json.materials[p.material].name;
+      if (without?.test(key)) continue;
       const bucket = buckets.get(key) ?? { material: json.materials[p.material], position: [], normal: [], uv: [], index: [] };
       const base = bucket.position.length / 3, v = new THREE.Vector3();
       const position = read(p.attributes.POSITION), normal = read(p.attributes.NORMAL), uv = read(p.attributes.TEXCOORD_0);

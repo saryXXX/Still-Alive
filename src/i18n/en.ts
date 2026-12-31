@@ -111,10 +111,10 @@ export const en = {
     steps: {
       street: 'Fetching the street outside', signal: 'Tuning in', rooms: 'Building the rooms', light: 'Setting the light', hands: 'Laying out your things' },
   },
-  verbs: { open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', read: 'Read', try: 'Open', take: 'Take', drinkFrom: 'Drink from', sleepIn: 'Sleep in', search: 'Search', lookAt: 'Look at', reachInto: 'Reach into', talkTo: 'Talk to', pry: 'Force open', call: 'Press', cookAt: 'Cook at', cookIn: 'Cook in' },
+  verbs: { open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', read: 'Read', try: 'Open', take: 'Take', drinkFrom: 'Drink from', sleepIn: 'Sleep in', search: 'Search', lookAt: 'Look at', reachInto: 'Reach into', talkTo: 'Talk to', cut: 'Cut through', pry: 'Force open', call: 'Press', cookAt: 'Cook at', cookIn: 'Cook in' },
   things: {
     stranger: 'stranger', boot: 'boot of the car', carDoor: 'car door', storeDoor: 'door', door: 'door', drawer: 'drawer', cupboard: 'cupboard', fridge: 'fridge', freezer: 'freezer', wardrobe: 'wardrobe',
-    curtains: 'curtains', light: 'light', lamp: 'lamp', oven: 'oven', stove: 'stove', washer: 'washing machine', frontDoor: 'front door',
+    fence: 'fence', curtains: 'curtains', light: 'light', lamp: 'lamp', oven: 'oven', stove: 'stove', washer: 'washing machine', frontDoor: 'front door',
     postcard: 'postcard', list: 'shopping list', notice: 'notice', leaflet: 'leaflet', neighbour: 'folded note', backpack: 'backpack', item: 'item', tap: 'tap', bed: 'bed', body: 'body', tv: 'television',
     houseDoor: 'house door', shopDoor: 'shop door', neighbourDoor: 'neighbour\u2019s door', letterbox: 'letterbox', shelf: 'shelves', workbench: 'workbench', counter: 'counter', cooler: 'cooler', medicine: 'medicine drawers', car: 'car', crate: 'crate', suitcase: 'suitcase', box: 'box', firstAid: 'first-aid box', barrier: 'barrier', sign: 'sign', letter: 'letter', lift: 'lift button', display: 'window display', barometer: 'barometer',
   },
@@ -460,7 +460,7 @@ export const en = {
       classes: { blade: 'Blade: quick stabs and cuts', blunt: 'Blunt: quick swings', heavy: 'Heavy: slow, hard blows' }, damage: (n: number) => `Damage ${n}`, tires: (n: number) => `A blow takes ${n}% of your breath`,
       window: (n: number) => (n === 1 ? 'Breaks a car window in one blow' : `Breaks a car window in ${n} blows`), door: (n: number) => `Breaks a locked door in ${n} blows`,
     },
-    does: { shines: 'Lights the way in your hand', pries: 'Forces open what is locked', opensTins: 'Opens tins', weapon: 'People are afraid of it' },
+    does: { shines: 'Lights the way in your hand', pries: 'Forces open what is locked', cuts: 'Cuts through wire', opensTins: 'Opens tins', weapon: 'People are afraid of it' },
     burns: (minutes: number) => (minutes < 60 ? `Burns for ${minutes} more minutes` : `Burns for ${Math.round(minutes / 60)} more ${Math.round(minutes / 60) === 1 ? 'hour' : 'hours'}`),
     matches: (n: number) => (n === 1 ? '1 match' : `${n} matches`),
     charge: (left: number, all: number) => (left ? `Batteries for ${Math.max(1, Math.round((left / all) * 12))} of 12 hours` : 'Batteries empty'),
@@ -552,6 +552,7 @@ export const en = {
     matches: { name: 'matches', about: 'A small box that rattles. One match for one flame.' },
     torch: { name: 'torch', about: 'Metal, with a dent from the last power cut. Batteries last about twelve hours.' },
     crowbar: { name: 'crowbar', about: 'Red paint worn off where hands have been. Locked is a matter of opinion.' },
+    boltCutters: { name: 'bolt cutters', about: 'Two long arms and a short bite. The caretaker used them on forgotten bicycles.' },
     wrench: { name: 'wrench', about: 'Long, cold and honest. It was made for nuts.' },
     hammer: { name: 'hammer', about: 'Ash handle, dark where a hand has held it for twenty years.' },
     cleaver: { name: 'cleaver', about: 'From a kitchen that fed a whole street.' },
@@ -594,7 +595,7 @@ export const en = {
   /** Painted and printed words of the district. */
   signs: {
     market: ['Corner Market', 'fruit  \u00b7  bread  \u00b7  wine'], pharmacy: ['Linden Pharmacy', 'open all night'],
-    names: { cafe: 'Café Alma', books: 'Books & Paper', tailor: 'Tailor Moreau', florist: 'Fleur', records: 'NIGHT RECORDS', barber: 'BARBER' },
+    names: { cafe: 'Café Alma', books: 'Books & Paper', tailor: 'Tailor Moreau', florist: 'Fleur', records: 'NIGHT RECORDS', barber: 'BARBER', wash: 'Linden Wash', baker: 'Boulangerie Petit', clocks: 'Horloger', toys: 'TOYS', shoes: 'Cordonnier' },
     glass: { grocery: ['Fresh every morning', 'since 1954'], pharmacy: ['Prescriptions', 'perfume  \u00b7  remedies'] }, posters: { grocery: ['Sun in', 'every crate'], pharmacy: ['Eau de', 'Tilleul'] }, push: 'PUSH',
     line: ['QUARANTINE LINE', 'NO ENTRY  \u00b7  NO EXIT'], sprayed: ['WE ARE', 'STILL HERE'], stayIn: ['ATTENTION', 'STAY IN', 'STAY APART', 'WASH YOUR HANDS', 'REPORT A COUGH'],
     limit: ['ONE', 'PER HOUSEHOLD'], soldOut: ['NO MASKS', 'NO GLOVES', 'NO SYRUP'], fresh: 'FRESH EVERY DAY', cash: 'CASH ONLY',
@@ -611,6 +612,17 @@ export const en = {
   errands: { key: 'Teo\u2019s spare key fell behind the letterbox of 9A. Reach through the brass slot in that door.', door: 'You have Teo\u2019s key. Open the door of 9B.' },
   letterboxEmpty: 'Dark, and a smell you do not want to know. Nothing else is in reach.',
   barrier: 'Concrete, wire, and floodlights further on. Nobody gets through here on foot.',
+  wire: {
+    day: 'The checkpoint watches this line by day. The notice says nobody is there at night, so from ten in the evening.',
+    tool: 'Ten strands of wire. Bolt cutters would go through them, and the caretaker had a pair.',
+    hand: 'Take the bolt cutters into your hand first.',
+    worn: 'The jaws are blunt. They have to be repaired before they cut anything.',
+    through: 'The last strand jumps aside. Now you can climb over the concrete.',
+    stopped: (left: number) => (left === 1 ? 'One strand is left.' : `${left} strands are left.`),
+  },
+  farBarrier: 'The next line. More concrete, more wire, and the road to the coast behind it.',
+  courtyard: 'The gate to the courtyard is shut, with a padlock on the inside.',
+  shelter: 'The timetable still promises a bus every eight minutes.',
   notes: {
     postcard: {
       heading: 'Postcard from the coast',
@@ -645,6 +657,11 @@ export const en = {
     quarantine: {
       heading: 'Quarantine line',
       body: 'This street and the avenue are closed in both directions until further notice.\n\nResidents stay inside the line. Vehicles left on the road will not be collected.\n\nThe checkpoint is not staffed at night.',
+      signature: 'City health service',
+    },
+    withdrawn: {
+      heading: 'Checkpoint West withdrawn',
+      body: 'The posts on this street were given up on day 7. There are not enough of us left to stand here.\n\nThe concrete was pushed aside so that ambulances can pass. None have been promised.\n\nThe lines in the east, in the north and further west remain closed. Please stay at home if you can.',
       signature: 'City health service',
     },
     market: {

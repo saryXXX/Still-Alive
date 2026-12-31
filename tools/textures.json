@@ -1000,5 +1000,23 @@
   "to": "lambert1_r.webp",
   "size": 512,
   "kind": "r"
+ },
+ {
+  "from": "assets-source/modular_chainlink_fence/textures/modular_chainlink_fence_posts_diff_1k.jpg",
+  "to": "modular_chainlink_fence_posts_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/modular_chainlink_fence/textures/modular_chainlink_fence_posts_nor_gl_1k.jpg",
+  "to": "modular_chainlink_fence_posts_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/modular_chainlink_fence/textures/modular_chainlink_fence_posts_arm_1k.jpg",
+  "to": "modular_chainlink_fence_posts_r.webp",
+  "size": 512,
+  "kind": "r"
  }
 ]

@@ -15,6 +15,8 @@ import { Hand, grasp, type HandShape } from './Hand';
 import { PhoneModel, type Card, type PhoneFace } from './phone';
 import { PHONE } from './phoneSize';
 import { SWINGS, type WeaponClass } from '../../balance/weapons';
+import { CUTTER_GRIP, CUTTER_WIDE, cutterHalf } from '../items/cutters';
+import type { Clip } from './clip';
 import { PRY, pryAt, type Pry } from './pry';
 import { joltAt, strikeAt } from './strike';
 import type { Shapes } from './shapes';
@@ -112,6 +114,7 @@ const EDGE = Math.PI / 2;
 const CARRIED: Partial<Record<ItemKind, Carried>> = {
   torch: { radius: 0.0165, grip: [0, 0.025, 0.035], at: [0.185, -0.17, -0.36], turn: [-1.42, 0.06, 0.05] },
   crowbar: { radius: 0.0095, grip: [-0.007, 0.012, 0.13], at: [0.2, -0.2, -0.38], turn: [-0.62, 0.15, 0.2] },
+  boltCutters: { radius: 0.0125, grip: [CUTTER_WIDE, 0.0145, CUTTER_GRIP - 0.25], at: [0.2, -0.2, -0.38], turn: [-0.55, 0.15, 0.2] },
   knife: { radius: 0.0095, grip: [0.0005, 0.008, 0.088], at: [0.19, -0.18, -0.36], turn: [-0.85, 0.1, 0.22] },
   pan: { radius: 0.0095, grip: [0, 0.04, 0.13], at: [0.2, -0.2, -0.38], turn: [-0.95, 0.25, 0.3], back: true },
   wrench: { radius: 0.0095, grip: [0, 0.0075, 0.08], at: [0.195, -0.19, -0.37], turn: [-0.7, 0.12, 0.18], roll: EDGE },
@@ -158,6 +161,11 @@ export class MealView {
   private prying: { time: number; heard: (what: 'wedge' | 'strain') => void; burst: (() => void) | null; done: () => void } | null = null;
   /** The gap as the eyes see it, and which way the car faces. */
   private gap: { at: THREE.Vector3; turn: THREE.Quaternion; roll: number } | null = null;
+  /** Both hands on the bolt cutters while they go through wire. */
+  private readonly shears = new THREE.Group();
+  private readonly halves = [new THREE.Group(), new THREE.Group()] as const;
+  private cutters: Rigged[] = [];
+  private clipping: { at: THREE.Vector3; now: Clip } | null = null;
   /** Both hands on something that is folded, tied or nailed together. */
   private readonly bench = new THREE.Group();
   private workers: Rigged[] = [];
@@ -195,8 +203,8 @@ export class MealView {
   ) {
     this.rig.visible = false;
     this.rig.matrixAutoUpdate = false;
-    this.rig.add(this.held, this.fists, this.tool, this.ledge, this.lever, this.bench);
-    this.fists.visible = this.tool.visible = this.ledge.visible = this.lever.visible = this.bench.visible = false;
+    this.rig.add(this.held, this.fists, this.tool, this.ledge, this.lever, this.shears, this.bench);
+    this.fists.visible = this.tool.visible = this.ledge.visible = this.lever.visible = this.shears.visible = this.bench.visible = false;
     scene.add(this.rig);
   }
 
@@ -204,11 +212,11 @@ export class MealView {
   onMouthful: (drink: boolean) => void = () => {};
 
   /** Anything at all to draw. */
-  private get shown(): boolean { return this.fists.visible || this.tool.visible || this.ledge.visible || this.lever.visible || this.bench.visible || this.act !== null; }
+  private get shown(): boolean { return this.fists.visible || this.tool.visible || this.ledge.visible || this.lever.visible || this.shears.visible || this.bench.visible || this.act !== null; }
 
   /** Which hands are in front of the eyes. */
   get handsSeen(): { left: boolean; right: boolean } {
-    const arms = this.act?.arms ?? [], fists = this.fists.visible || this.ledge.visible || this.lever.visible || this.bench.visible;
+    const arms = this.act?.arms ?? [], fists = this.fists.visible || this.ledge.visible || this.lever.visible || this.shears.visible || this.bench.visible;
     return { left: fists || arms.some(({ left }) => left) || (this.tool.visible && !!this.carried?.other && this.second > 0.05), right: fists || this.tool.visible || arms.some(({ left }) => !left) };
   }
   /** The tool is up and pointing ahead. */
@@ -360,6 +368,40 @@ export class MealView {
     this.lever.visible = false;
     prying?.done();
   }
+  /** Every picture while wire is cut: where it is for the eyes, and what the tool does. Null when it is over. */
+  clip(at: THREE.Vector3 | null, now: Clip | null): void {
+    if (!at || !now) { if (this.clipping) { this.clipping = null; this.shears.visible = false; this.rig.visible = this.shown; } return; }
+    if (this.act) this.stop();
+    if (!this.cutters.length) {
+      ([1, -1] as const).forEach((side, i) => { this.halves[i]!.add(this.items.special(`held cutter ${side}`, (b) => cutterHalf(b, side))); this.shears.add(this.halves[i]!); });
+      this.cutters = [false, true].map((left) => this.build({ left, hold: grasp('haft', 0.0125), elbow: [0.46, -0.8, -0.12], props: [], keys: [] }, this.shears));
+      this.shears.traverse((child) => child.layers.set(LAYER));
+    }
+    this.clipping = { at, now };
+    this.shears.visible = this.rig.visible = true;
+    this.fists.visible = false;
+  }
+  private poseShears({ at, now }: { at: THREE.Vector3; now: Clip }): void {
+    const shake = now.effort * 0.004 * Math.sin(this.alive * 43), body = new THREE.Vector3(0.02, -0.5, -0.1);
+    const ahead = at.clone().sub(body).normalize(), right = ahead.clone().cross(new THREE.Vector3(0, 1, 0)).normalize(), up = right.clone().cross(ahead);
+    const whole = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, ahead.clone().negate()));
+    // The jaws close around the wire, a little before the bolt.
+    const bolt = at.clone().addScaledVector(ahead, -0.045 - now.away).add(new THREE.Vector3(shake, shake * 0.7, 0));
+    bolt.y -= 0.5 * (1 - now.shown);
+    this.halves.forEach((half, i) => {
+      const side = i ? -1 : 1;
+      half.position.copy(bolt);
+      half.quaternion.copy(whole).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), side * now.open));
+      const { group, arm } = this.cutters[i]!;
+      group.position.set(side * CUTTER_WIDE, 0, CUTTER_GRIP).applyQuaternion(half.quaternion).add(bolt);
+      const along = new THREE.Vector3(0, 0, 1).applyQuaternion(half.quaternion), back = new THREE.Vector3(side * 0.46, -0.8, -0.12).sub(group.position);
+      back.addScaledVector(along, -back.dot(along)).normalize();
+      group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along.clone().cross(back), along, back));
+      arm.play = { slack: 0.45 * (1 - now.effort) };
+      this.bend(this.cutters[i]!);
+    });
+  }
+
   /** Puts weight behind the tool, as for a lock that will not give. */
   heave(): void { if (this.carried && !this.calm()) this.heaving = 0; }
 
@@ -414,7 +456,7 @@ export class MealView {
     this.carried = { kind, rigged: this.build({ hold: grasp('haft', radius), props: [{ object: held }], keys: [] }, this.tool), other: left ? this.build({ left: true, hold: grasp('haft', radius), props: [], keys: [] }, this.tool) : null };
     this.tool.traverse((child) => child.layers.set(LAYER));
   }
-  get busy(): boolean { return (this.act !== null && !this.act.brief) || this.prying !== null || this.working; }
+  get busy(): boolean { return (this.act !== null && !this.act.brief) || this.prying !== null || this.clipping !== null || this.working; }
 
   /** Sends every shape to the graphics card ahead of time, so the first bite never causes a stutter. */
   prepare(renderer: THREE.WebGLRenderer, eyes: THREE.PerspectiveCamera): void {
@@ -516,7 +558,7 @@ export class MealView {
     const free = !this.act && !this.calm();
     this.pump = { steps, amount: free ? amount : 0, stroll: free ? stroll : 0 };
     // With a tool in the hand the arms stay where they are.
-    const seen = Math.max(this.pump.amount, this.pump.stroll - 0.25) > 0.03 && !this.wanted && !this.carried && !this.ledge.visible && !this.lever.visible;
+    const seen = Math.max(this.pump.amount, this.pump.stroll - 0.25) > 0.03 && !this.wanted && !this.carried && !this.ledge.visible && !this.lever.visible && !this.shears.visible;
     if (seen && !this.runners.length) {
       this.runners = [false, true].map((left) => this.build({ left, hold: grasp('fist'), props: [], keys: [] }, this.fists));
       this.fists.traverse((child) => child.layers.set(LAYER));
@@ -698,6 +740,7 @@ export class MealView {
       this.bend(puller);
     }
     if (this.bench.visible && this.task) this.poseWork(this.task);
+    if (this.clipping) this.poseShears(this.clipping);
     if (this.lever.visible && this.gap && this.prying) this.poseLever(this.gap, pryAt(this.prying.time));
     if (this.carried && this.tool.visible) {
       const { kind, rigged } = this.carried, { at, turn } = CARRIED[kind]!, down = 1 - smooth(this.raised), sway = Math.sin(steps * Math.PI) * (0.006 + 0.02 * amount);

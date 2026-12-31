@@ -106,14 +106,14 @@ export function stockDistrict(belongings: Belongings, values: Found, seed: numbe
  * One hour in which other people go through the district. The same world loses the same things,
  * and nothing disappears where the player could see it.
  */
-export function takenByOthers(belongings: Belongings, lootTaken: number, seed: number, hour: number, player: Place, teoOpened: boolean): void {
+export function takenByOthers(belongings: Belongings, lootTaken: number, seed: number, hour: number, player: Place, teoOpened: boolean, only?: (place: string) => boolean): void {
   const gone: number[] = [];
   const pass = (uid: number, draw: number) => {
     if (draw && seeded((seed ^ Math.imul(hour, 0x9e3779b1) ^ Math.imul(uid, 0x85ebca6b)) >>> 0)() < OTHERS.perHour * lootTaken * draw) gone.push(uid);
   };
   const watched = !!about(player)?.overlooks;
   for (const [place, stacks] of belongings.byPlace()) {
-    if (place === GROUND) continue;
+    if (place === GROUND || (only && !only(place))) continue;
     const kind = place.split('-')[0];
     const stairs = place.startsWith('luggage-stairs');
     // Nobody else gets behind the locked doors.
@@ -123,7 +123,7 @@ export function takenByOthers(belongings: Belongings, lootTaken: number, seed: n
     // Nobody takes a recipe with them.
     for (const { uid, kind: what } of stacks) if (!ITEMS[what].teaches) pass(uid, draw);
   }
-  for (const { stack, at } of belongings.loose.values()) {
+  if (!only) for (const { stack, at } of belongings.loose.values()) {
     if (ITEMS[stack.kind].teaches) continue;
     const where = districtAt(at);
     if (!where) continue;
@@ -181,4 +181,24 @@ export function stockCrafts(belongings: Belongings, values: Found, seed: number,
 const EMPTIES = [['sink-cupboard', 'jug'], ['basin-cupboard-1', 'jug'], ['sink-cupboard', 'water'], ['kitchen-cupboard-2', 'water']] as const;
 export function stockJugs(belongings: Belongings): void {
   for (const [place, kind] of EMPTIES) if (belongings.stock(place, kind)) belongings.store(place).stacks.at(-1)!.left = 0;
+}
+
+/** Behind the west barrier. Less to eat than the market held: those who lived here took most of it along. */
+const BEYOND: readonly Supply[] = [
+  { kind: 'water', in: 'boot-w-saloon' }, { kind: 'sardines', in: 'luggage-w-2' }, { kind: 'bandage', in: 'luggage-w-1' }, { kind: 'planks', count: 3, in: 'boot-w-van' }, { kind: 'jeans', in: 'luggage-w-3' }, { kind: 'cloth', count: 2, in: 'luggage-w-5' },
+];
+const PERHAPS_BEYOND: readonly Supply[] = [
+  { kind: 'painkillers', in: 'car-w-saloon' }, { kind: 'chocolate', in: 'car-w-saloon' }, { kind: 'beans', count: 2, in: 'boot-w-saloon' }, { kind: 'towel', in: 'boot-w-saloon' },
+  { kind: 'matches', in: 'car-w-estate' }, { kind: 'crackers', in: 'car-w-estate' }, { kind: 'gas', in: 'boot-w-estate' }, { kind: 'pasta', in: 'boot-w-estate' }, { kind: 'hikingBoots', in: 'boot-w-estate' },
+  { kind: 'mask', in: 'car-w-coupe' }, { kind: 'batteries', count: 2, in: 'car-w-coupe' }, { kind: 'cityPack', in: 'boot-w-coupe' }, { kind: 'soap', in: 'boot-w-coupe' },
+  { kind: 'jerky', in: 'car-w-hatch' }, { kind: 'leatherGloves', in: 'car-w-hatch' }, { kind: 'canister', in: 'boot-w-hatch' }, { kind: 'wrench', in: 'boot-w-hatch' }, { kind: 'tomatoes', in: 'boot-w-hatch' },
+  { kind: 'tape', in: 'car-w-van' }, { kind: 'torch', in: 'car-w-van' }, { kind: 'nails', in: 'boot-w-van' }, { kind: 'planks', count: 2, in: 'boot-w-van' }, { kind: 'utilityVest', in: 'boot-w-van' },
+  { kind: 'rice', in: 'luggage-w-2' }, { kind: 'candle', count: 2, in: 'luggage-w-2' }, { kind: 'thread', in: 'luggage-w-3' }, { kind: 'scarf', in: 'luggage-w-3' }, { kind: 'toiletRoll', in: 'luggage-w-4' }, { kind: 'bleach', in: 'luggage-w-4' }, { kind: 'jam', in: 'luggage-w-5' },
+];
+/** The bolt cutters of the caretaker are there on every level, or in the next place that has room. */
+export function stockBlock(belongings: Belongings, values: Found & { lootTaken: number }, seed: number, older = 0): void {
+  for (const place of ['lobby-store-1', 'grocery-store-2', 'boot-van', 'boot-estate', 'boot-limousine', 'boot-hatch']) if (belongings.stock(place, 'boltCutters')) break;
+  share(belongings, values, (seed ^ 0x2f0b4c47) >>> 0, BEYOND, PERHAPS_BEYOND, older, true);
+  // In a run from before there was this street, others have been here as well.
+  for (let hour = 1; hour <= older; hour++) takenByOthers(belongings, values.lootTaken, seed, hour, 'bedroom', false, (place) => place.includes('-w-'));
 }

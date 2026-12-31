@@ -44,6 +44,11 @@ export class Stairwell extends DistrictPlace {
   private readonly frosted = this.shining('#dfe8ea', 0);
   private tiled: THREE.MeshStandardMaterial | null = null;
 
+  /** Everything that stands on its own above the ground floor: the doors, and what hangs beside them. */
+  landings(each: (mesh: THREE.Mesh) => void): void {
+    for (const group of this.root.children) if (group instanceof THREE.Group && group.position.y + HOME[1] > 3) group.traverse((thing) => { if (thing instanceof THREE.Mesh) each(thing); });
+  }
+
   constructor(parts: PlaceParts) {
     super(parts, createPlaceLight([HOME[0] + WEST, KERB, NORTH], [HOME[0] + EAST, HOME[1] + 3, SOUTH], { repeat: STOREY, place: 'stairs' }), HOME);
     const { b } = this;

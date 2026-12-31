@@ -80,5 +80,8 @@ Planned systems and their order: `MILESTONE_1_PLAN.md`.
 | Recipes and food boxes | `core/Cookbook.ts`, `ui/BookScreen.ts`, `inventory/Belongings.ts` (`boxUp`), `world/district/loot.ts` (`stockPantry`) | Tested and verified in browser | cooking, saves, people |
 | Cooking | `balance/cooking.ts`, `core/Kitchen.ts`, `world/apartment/Hob.ts`, `world/items/pot.ts`, `world/items/cooking.ts`, `ui/CookScreen.ts` | Tested and verified in browser | run, inventory, needs, city power and water, saves |
 | World as data | `geo/` (areas, lines, ground, sectors, places), `balance/world.ts` | Tested | places of today use it; saves |
-| Loading while walking | `stream/Streaming.ts`, `stream/Changes.ts` | Tested, measured in browser. Not used by the game before W2 | sectors |
+| Loading while walking | `stream/Streaming.ts`, `stream/Changes.ts` | Tested, measured in browser | sectors |
 | Loading test (`?test=world`) | `worldtest/` | Tested and verified in browser. Not part of the game | world, loading, physics, player |
+| West barrier and cutting | `balance/barrier.ts`, `world/district/barrier.ts`, `world/apartment/interactables.ts` (`Wire`), `core/Run.ts`, `world/meals/clip.ts` | Tested and verified in browser | run, people, saves |
+| New street | `world/district/Block.ts`, `blockShell.ts`, `fronts.ts`, `stream/BlockStream.ts`, `tools/pack-block.mjs` | Tested and verified in browser | district, loading, loot, people |
+| Leaving out what is too far away | `world/distant.ts`, `balance/world.ts` (`FAR_AWAY`) | Tested, measured in browser | district |

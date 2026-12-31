@@ -45,6 +45,8 @@ export class Streaming<Shape> {
 
   /** Whether somebody can stand here. */
   isHere(x: number, z: number): boolean { const sector = this.sectors.at(x, z); return !!sector && this.entries.get(`near ${sector.id}`)?.state === 'here'; }
+  /** Everything that was asked for is there. */
+  get settled(): boolean { return [...this.entries.values()].every(({ state }) => state === 'here'); }
   get count(): { near: number; mid: number; waiting: number } {
     const all = [...this.entries.values()], here = (detail: Detail) => all.filter((one) => one.detail === detail && one.state === 'here').length;
     return { near: here('near'), mid: here('mid'), waiting: all.filter((one) => one.state !== 'here').length + this.leaving.length };

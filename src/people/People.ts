@@ -7,8 +7,8 @@ import { seeded } from '../core/random';
 import { LAYER, type Vec3 } from '../physics/Physics';
 import type { Alert, Openable } from '../world/apartment/interactables';
 import { APARTMENT_ORIGIN as O } from '../world/apartment/Apartment';
-import { EXITS, Person, traitsOf, type LineName, type PersonState, type Surroundings, type Traits, type Wish } from './Person';
-import { Ways, floorOf, type Spot } from './Ways';
+import { Person, traitsOf, type LineName, type PersonState, type Surroundings, type Traits, type Wish } from './Person';
+import { AREAS, Ways, floorOf, quarterOf, type Quarter, type Spot } from './Ways';
 
 /** Somebody the player has met: what they think of the player, when that last changed in clock minutes, and the day of their last present. */
 export interface Acquaintance { id: number; trust: number; met: number; gift: number; }
@@ -24,7 +24,8 @@ const HELPS: Record<Wish, readonly ItemKind[]> = {
 };
 
 /** The same streets for every run, so they are explored once. */
-let explored: Ways | null = null;
+const explored: Partial<Record<Quarter, Ways>> = {};
+const QUARTERS: readonly Quarter[] = ['street', 'block'];
 
 /** Everybody who is in the district now. They come and go at its ends, never where the player sees it. */
 export class People {
@@ -33,6 +34,8 @@ export class People {
   private dice: number;
   /** Clock minutes until the next one may come. */
   private until = 0;
+  /** The same behind the barrier. */
+  private untilThere = 0;
   private seen = -1;
   private readonly bodies = new Map<Person, ReturnType<Run['physics']['addMovingBody']>>();
   private rest = 0;
@@ -94,8 +97,14 @@ export class People {
 
   private readonly random = (): number => { this.dice = (this.dice + 0x6d2b79f5) >>> 0; return seeded(this.dice)(); };
 
-  get ways(): Ways { return explored ??= new Ways(this.run.physics); }
-  prepare(): void { explored ??= this.ways; }
+  waysIn(quarter: Quarter): Ways { return explored[quarter] ??= new Ways(this.run.physics, quarter); }
+  get ways(): Ways { return this.waysIn('street'); }
+  prepare(): void { for (const quarter of QUARTERS) this.waysIn(quarter); }
+  /** Everybody who lives in one part. */
+  private of(quarter: Quarter): Person[] { return this.all.filter((one) => quarterOf(one.on) === quarter); }
+
+  /** How many should be about behind the barrier. Fewer than here, and by day hardly ever nobody. */
+  get wantedThere(): number { const { most, share, least } = P.beyond, { wanted } = this; return Math.min(most, Math.max(wanted >= P.least ? least : 0, wanted * share)); }
 
   /** How many should be about at this hour. */
   get wanted(): number {
@@ -112,7 +121,7 @@ export class People {
     for (const one of saved.known) this.known.set(one.id, { ...one });
     for (const state of saved.here) this.add({ ...state });
     this.seen = this.run.clock.totalMinutes;
-    if (this.all.length) { const world = this.surroundings(); for (const one of this.all) one.resume(world); }
+    for (const quarter of QUARTERS) { const here = this.of(quarter); if (here.length) { const world = this.surroundings(quarter); for (const one of here) one.resume(world); } }
   }
 
   private add(state: PersonState): Person {
@@ -139,17 +148,17 @@ export class People {
   }
 
   /** Number of whoever comes next. Now and then the ones in between stay away, so that there is somebody who needs medicine. */
-  private nextId(): number {
+  private nextId(quarter: Quarter): number {
     // Somebody the player knows comes by again.
     const now = this.run.clock.totalMinutes, back = [...this.known.values()].filter(({ id, met }) => now - met > TRUST.needsAgain * 60 && !this.all.some(({ life }) => life.id === id));
     if (back.length && this.random() < TRUST.returns) return back[Math.floor(this.random() * back.length)]!.id;
     const { seed } = this.run, sick = ({ mood, wish }: Traits) => mood === 'asks' && wish === 'medicine';
-    if (!this.all.some((one) => one.needy && sick(one.traits)) && (this.next === 0 || this.random() < P.sick)) while (!sick(traitsOf(seed, this.next))) this.next++;
+    if (!this.of(quarter).some((one) => one.needy && sick(one.traits)) && (this.next === 0 || this.random() < P.sick)) while (!sick(traitsOf(seed, this.next))) this.next++;
     return this.next++;
   }
 
   private newcomer(spot: Spot): Person {
-    const id = this.nextId(), at: Vec3 = [spot[0], this.floor(spot, 0.2), spot[1]];
+    const id = this.nextId(quarterOf(floorOf(spot))), at: Vec3 = [spot[0], this.floor(spot, 0.2), spot[1]];
     const person = this.add({ id, at, yaw: this.random() * 6.28, doing: 'stand', left: 0, goal: null, errands: 0, given: false, asked: 0, cough: 3 + this.random() * 20 });
     person.life.errands = person.traits.errands;
     return person;
@@ -170,11 +179,11 @@ export class People {
     return far < P.unseen && physics.isOpen(eye, [at[0], at[1] + 1.3, at[2]]);
   }
 
-  private surroundings(): Surroundings {
+  private surroundings(quarter: Quarter): Surroundings {
     const { run } = this, { sky, clock } = run, dark = Math.min(1, Math.max(0, Math.abs(clock.hours - 13) - 6.5));
     const fog = sky.name === 'fog' ? 1 : 0;
     return {
-      ways: this.ways, player: this.down, armed: !!run.belongings.inHand && !!ITEMS[run.belongings.inHand.kind].weapon, random: this.random, sees: (from, to) => run.physics.isOpen(from, to),
+      ways: this.waysIn(quarter), player: this.down, armed: !!run.belongings.inHand && !!ITEMS[run.belongings.inHand.kind].weapon, random: this.random, sees: (from, to) => run.physics.isOpen(from, to),
       sight: (P.sees + (P.night - P.sees) * dark) * (1 - fog) + P.fog * fog,
       door: (id) => run.district.thing(id) as Openable,
       clear: ({ outside, inside }, who) => {
@@ -190,14 +199,18 @@ export class People {
         run.bus.emit('sound', { name, at: place, gain });
         if (name === 'cough') run.bus.emit('person:cough', { at: place });
       },
-      hint: () => this.hint(),
+      hint: () => this.hint(quarter),
     };
   }
 
   /** Something true about what is left. */
-  private hint(): LineName {
+  private hint(quarter: Quarter): LineName {
     const left = { grocery: 0, pharmacy: 0, car: 0 };
-    for (const [id, stacks] of this.run.belongings.byPlace()) { const kind = id.split('-')[0] as keyof typeof left; if (kind in left) left[kind] += stacks.length; }
+    for (const [id, stacks] of this.run.belongings.byPlace()) {
+      // Nobody in the street knows what is behind the barrier.
+      const kind = id.split('-')[0] as keyof typeof left;
+      if (kind in left && (quarter === 'block' || !id.includes('-w-'))) left[kind] += stacks.length;
+    }
     const best = (Object.entries(left) as [keyof typeof left, number][]).sort((a, b) => b[1] - a[1])[0]!;
     return best[1] < 2 ? 'hintNone' : best[0] === 'grocery' ? 'hintMarket' : best[0] === 'pharmacy' ? 'hintPharmacy' : 'hintCars';
   }
@@ -229,12 +242,16 @@ export class People {
     this.rest = 0;
     this.comeAndGo(now);
     if (!this.all.length) return;
-    const world = this.surroundings();
-    for (const person of this.all) {
-      person.live(step, world);
-      person.offer = person.needy && this.offerFor(person.traits.wish) !== null ? 'water' : null;
+    for (const quarter of QUARTERS) {
+      const here = this.of(quarter);
+      if (!here.length) continue;
+      const world = this.surroundings(quarter);
+      for (const person of here) {
+        person.live(step, world);
+        person.offer = person.needy && this.offerFor(person.traits.wish) !== null ? 'water' : null;
+      }
+      this.keepApart(here, world);
     }
-    this.keepApart(world);
     this.breathe(step);
     for (const person of this.all) this.place(person);
   }
@@ -242,10 +259,13 @@ export class People {
   /** A fresh set of people, spread over the district. */
   private scatter(): void {
     for (const person of [...this.all]) this.remove(person);
-    this.until = 0;
-    const { spots } = this.ways, n = Math.floor(this.wanted + this.random());
+    this.until = this.untilThere = 0;
+    for (const quarter of QUARTERS) this.spread(quarter);
+  }
+  private spread(quarter: Quarter): void {
+    const { spots } = this.waysIn(quarter), n = Math.floor((quarter === 'block' ? this.wantedThere : this.wanted) + this.random());
     for (let i = 0; i < n; i++) for (let tries = 0; tries < 20; tries++) {
-      const from = this.random() < 0.75 ? spots.street : this.random() < 0.6 ? spots.grocery : spots.pharmacy, spot = from[Math.floor(this.random() * from.length)]!;
+      const from = quarter === 'block' ? spots.block : this.random() < 0.75 ? spots.street : this.random() < 0.6 ? spots.grocery : spots.pharmacy, spot = from[Math.floor(this.random() * from.length)]!;
       const { x, z } = this.run.player.position;
       if (this.watched([spot[0], 0.2, spot[1]]) || (this.down && Math.hypot(x - spot[0], z - spot[1]) < 10)) continue;
       this.newcomer(spot);
@@ -257,14 +277,16 @@ export class People {
     for (const person of [...this.all]) if (person.life.doing === 'leave' && !person.way.length && !person.speaking) {
       if (!this.watched(person.life.at)) this.remove(person); else { person.life.doing = 'stand'; person.life.left = 6; person.life.errands = 1; }
     }
-    if (now < this.until || this.all.length >= Math.round(this.wanted)) return;
-    this.until = now + 8 + this.random() * 30;
-    const exit = EXITS[Math.floor(this.random() * EXITS.length)]!, spot = this.ways.find([0, -8], exit)?.at(-1)?.at;
+    if (now >= this.until && this.of('street').length < Math.round(this.wanted)) { this.until = now + 8 + this.random() * 30; this.come('street'); }
+    if (now >= this.untilThere && this.of('block').length < Math.round(this.wantedThere)) { this.untilThere = now + 10 + this.random() * 40; this.come('block'); }
+  }
+  private come(quarter: Quarter): void {
+    const { exits, from } = AREAS[quarter], exit = exits[Math.floor(this.random() * exits.length)]!, spot = this.waysIn(quarter).find(from, exit)?.at(-1)?.at;
     if (spot && !this.watched([spot[0], 0.2, spot[1]])) this.newcomer(spot);
   }
 
-  private keepApart({ ways }: Surroundings): void {
-    const { all, run } = this;
+  private keepApart(all: readonly Person[], { ways }: Surroundings): void {
+    const { run } = this;
     for (let i = 0; i < all.length; i++) for (let k = i + 1; k < all.length; k++) {
       const a = all[i]!, b = all[k]!, x = a.life.at[0] - b.life.at[0], z = a.life.at[2] - b.life.at[2], far = Math.hypot(x, z) || 0.01;
       if (far > 0.65) continue;
@@ -286,7 +308,7 @@ export class People {
   /** The ill leave some of it in the air of a room. */
   private breathe(seconds: number): void {
     const hours = (seconds * this.run.clock.minutesPerSecond) / 60;
-    for (const { traits, on, sinceCough } of this.all) if (traits.ill && on !== 'street') {
+    for (const { traits, on, sinceCough } of this.all) if (traits.ill && on !== 'street' && on !== 'block') {
       this.run.contagion.breatheOut(on, traits.ill * (P.leaves.perHour * hours + (sinceCough < seconds ? P.leaves.cough : 0)));
     }
   }

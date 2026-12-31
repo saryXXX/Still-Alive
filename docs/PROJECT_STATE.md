@@ -1,12 +1,12 @@
 # Project state
-Updated 2026-12-30
+Updated 2026-12-31
 
-- **Online:** 0.36.0 (`main`) at https://saryxxx.github.io/Still-Alive/, published 2026-12-30
+- **Online:** 0.37.0 (`main`) at https://saryxxx.github.io/Still-Alive/, published 2026-12-31
 - **Milestone 1, playable survival prototype: built.** Phases done: 1 foundation, 2 difficulty core, 3 movement, 4 apartment and look rework, 5 items and inventory, plus eating animations, taps, power and water cuts, expiry dates, 6 needs, sleep and death, 7 saving and death rules, 8 opening and sound, 9 city district, 10 weather and seasons, 11 disease, 12 people, 13 balance and full test
 - **Milestone 2, a safe base:** phases 14 to 16 done (light, crafting, cooking). Phases 17 to 22 are woven into `WORLD_PLAN.md`
-- **The larger world:** approved on 2026-12-30, W1 (foundation and loading test) built
+- **The larger world:** approved on 2026-12-30, W1 (foundation and loading test) and W2a (barrier and new street) built
 - **Now:** playtest C by the user and a friend is still open (`CURRENT_TASK.md`). What works and what does not: `MILESTONE_1_STATUS.md`
-- **Next:** W2, the first new block past the barrier, on the user's word. Then W3 to W9 in `WORLD_PLAN.md`. The rest of the graphics techniques (`GRAPHICS_PLAN.md`) need downloads: list and sizes first
+- **Next:** W2b (house No. 17 with two flats), then W2c (launderette, courtyard, shed), each on the user's word. Then W3 to W9 in `WORLD_PLAN.md`. The rest of the graphics techniques (`GRAPHICS_PLAN.md`) need downloads: list and sizes first
 - **Tools for Claude** (skill packs, Unity MCP): `TOOLS.md`
 
 ## Works

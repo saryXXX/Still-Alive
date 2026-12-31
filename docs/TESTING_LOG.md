@@ -1,5 +1,17 @@
 # Testing log
 
+## 0.37.0 (2026-12-31)
+
+- Played in Chrome: cutting the wire at night, climbing through, the gap on day 9, the new street by day and night, in rain and fog, and the view from the flat.
+- Walk from the house to the far end and back: no hole, nothing stuck. Speeds in `W2_PLAN.md`, "What W2a found".
+- Loading tested with a radius of 12 metres, so that both halves come and go: no hole.
+- One save of an older version in 0.36.0 and here, nine views of the old street, shops and rooms: the same but for a sentence chosen by chance.
+- Leaving out the doors upstairs: no pixel differs in seven views by day and by night. Leaving out tiny things: up to 39 pixels differ in the whole picture.
+- On battery the computer is far slower, in this version and in the one before. One of today's walks, right after starting, ran at 37 pictures a second. The later ones did not.
+- New tests: the barrier, the new street, what is left out from afar, walking through the gap to the far end, older saves.
+- 648 tests, type check and build pass. The full run found five failures: one sound a hair too loud, and four tests that did not know the new street yet.
+- Not tried: slower computers, Firefox, Safari, Brave.
+
 ## 0.36.0 (2026-12-30)
 
 - Loading test in Chrome: 1 km walked, driven five times, and nine minutes of standing still as a control. Numbers in `WORLD_PLAN.md`, "What W1 found". One picture of the walk took 27.5 ms, the goal was 25. Standing still had two slower ones.

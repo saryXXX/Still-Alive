@@ -1,6 +1,7 @@
 import { packed, standing } from './folding';
 import { CAMP, FIREWOOD, campStoveShape, cartridge, firewood } from './campfire';
 import { BOX, POT, boxShape, potShape } from './pot';
+import { cutterHalf } from './cutters';
 import * as THREE from 'three';
 import type { ItemKind } from '../../balance/items';
 import type { Vec3 } from '../../physics/Physics';
@@ -386,6 +387,10 @@ export const LOOKS: Record<ItemKind, Look> = {
       bar(b, 'metal', '#a9aaa6', [0.047, 0.004, -0.203], [0.072, 0.02, -0.172], 0.004);
       b.box('metal', '#a9aaa6', [-0.006, 0.012, 0.222], [0.022, 0.021, 0.25], { round: 0.003, turn: [-0.2, 0, 0], touch: false });
     },
+  },
+  boltCutters: {
+    size: [0.13, 0.03, 0.66], above: true,
+    build: (b) => { b.shifted([0, 0.0145, -0.25], () => { cutterHalf(b, 1); cutterHalf(b, -1); }); },
   },
   wrench: {
     size: [0.062, 0.016, 0.3], above: true,

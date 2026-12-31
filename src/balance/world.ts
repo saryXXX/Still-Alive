@@ -18,3 +18,6 @@ export const STREAM = {
 
 /** How the ground is shaped: height of the hills, and how wide and deep the river cuts. */
 export const GROUND = { hills: 46, river: 5, bank: 34 } as const;
+
+/** What is left out of the picture of a street seen from the next one: size divided by distance. The gap between both keeps things from coming and going. */
+export const FAR_AWAY = { hide: 0.0045, show: 0.0053, perPicture: 60, /** Metres west from where the stairs of the house cannot be made out any more. */ stairs: -45 } as const;

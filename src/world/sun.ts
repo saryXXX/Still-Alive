@@ -67,7 +67,11 @@ export const SUN_SHADE = /* glsl */ `
     float inside = smoothstep(0.0, 0.03, min(edge.x, edge.y));
     if (inside <= 0.0 || at.z > 1.0) return sunKnown = 1.0;
     float lit = sunSoftly(uSunMap, at);
-    if (uSunFade < 1.0) lit = mix(sunSoftly(uSunPast, (uSunPastMatrix * vec4(vWorld + uSunTo * 0.02, 1.0)).xyz), lit, uSunFade);
+    if (uSunFade < 1.0) {
+      vec3 was = (uSunPastMatrix * vec4(vWorld + uSunTo * 0.02, 1.0)).xyz;
+      vec2 rim = min(was.xy, 1.0 - was.xy);
+      lit = mix(min(rim.x, rim.y) <= 0.0 ? 1.0 : sunSoftly(uSunPast, was), lit, uSunFade);
+    }
     if (uSunPeople > 0.0 && lit > 0.0) lit *= sunSoftly(uSunLiving, at);
     return sunKnown = mix(1.0, lit, inside * uSunShade);
   }
@@ -79,6 +83,14 @@ export const CASTS = LAYERS.casts, CASTS_LIVING = LAYERS.castsLiving;
 export const OUTLINE = { side: THREE.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 2.6, polygonOffsetUnits: 4 } as const;
 /** The street with the houses around it. World coordinates. */
 const AREA = { at: new THREE.Vector3(1, 6, -14), half: 38, tall: 32 } as const;
+/** Where its middle can be. It follows whoever walks west in large steps, one drawing fading into the next. */
+const MIDDLES = [1, -28, -58] as const, SLACK = 3;
+/** Which middle belongs to this place, if `now` is the one in use. It only changes well past the half way. */
+export function middleFor(x: number, now: number): number {
+  let best = now;
+  for (const middle of MIDDLES) if (Math.abs(x - middle) + SLACK * 2 < Math.abs(x - best)) best = middle;
+  return best;
+}
 
 /** Real seconds from one drawing of the still shadows to the next. The sun turns by a fifth of a degree in that time. */
 const EVERY = 2;
@@ -94,6 +106,7 @@ export class SunShadows {
   private readonly plain = new THREE.MeshBasicMaterial(OUTLINE);
   private readonly seen = new THREE.Vector3();
   private since = Infinity;
+  private middle: number = MIDDLES[0];
 
   /** `size` is the width of the map in pixels. */
   resize(size: number, soft: boolean): void {
@@ -106,7 +119,7 @@ export class SunShadows {
   }
 
   /** Lets the sun move on. `people` are drawn in every picture, where the computer is quick. */
-  update(renderer: THREE.WebGLRenderer, scene: THREE.Scene, beam: Beam, seconds: number, people: boolean): void {
+  update(renderer: THREE.WebGLRenderer, scene: THREE.Scene, beam: Beam, seconds: number, people: boolean, x: number = MIDDLES[0]): void {
     const { still, seen } = this;
     if (!still) return;
     this.since += seconds;
@@ -114,6 +127,7 @@ export class SunShadows {
     SUN.uSunTo.value.copy(to);
     SUN.uSunOn.value = beam.strength;
     if (jumped || this.since >= EVERY) {
+      this.middle = middleFor(x, this.middle);
       still.reverse();
       const [now, past] = still;
       SUN.uSunPastMatrix.value.copy(SUN.uSunMatrix.value);
@@ -137,9 +151,10 @@ export class SunShadows {
 
   private look(to: THREE.Vector3): void {
     const { camera } = this;
-    camera.position.copy(AREA.at).addScaledVector(to, 230);
+    const at = AREA.at.clone().setX(this.middle);
+    camera.position.copy(at).addScaledVector(to, 230);
     camera.up.set(0, 1, 0);
-    camera.lookAt(AREA.at);
+    camera.lookAt(at);
     camera.updateMatrixWorld();
     SUN.uSunMatrix.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.49998, 0, 0, 0, 1).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
   }

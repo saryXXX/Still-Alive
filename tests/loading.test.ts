@@ -82,7 +82,7 @@ it.each(['models', 'district'])('unpacks every model completely: %s', async (fil
 it('finds every picture the models name, and packs none that is not used', () => {
   const named = new Set(Object.values(data.materials).flatMap((m) => ['colour', 'normal', 'rough'].flatMap((key) => (m as Record<string, unknown>)[key] as string ?? [])));
   for (const file of named) expect(existsSync(`public/world/${file}.webp`), file).toBe(true);
-  const other = /^world\/(boards|wall|slate|wood|cloth|wool|carpet|city|asphalt|pavement|terrazzo|brick|concrete)_[cnmr]\.webp$|^world\/skies\.webp$/;
+  const other = /^world\/(boards|wall|slate|wood|cloth|wool|carpet|city|asphalt|pavement|terrazzo|brick|concrete|oldBrick|plaster|cobbles)_[cnmr]\.webp$|^world\/skies\.webp$/;
   const spare = Object.keys(FILES).filter((file) => file.endsWith('.webp') && file.startsWith('world/') && !other.test(file) && !/^world\/people_[fm]\d_[cnh]\.webp$/.test(file) && !named.has(file.slice(6, -5)));
   expect(spare).toEqual([]);
 });

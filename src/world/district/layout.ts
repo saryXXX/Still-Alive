@@ -10,7 +10,7 @@ export const KERB = 0.16;
 export const FLOORS = 9;
 /** Height from one floor of the house to the next. */
 export const STOREY = (HOME[1] - KERB) / FLOORS;
-/** What the player can walk between: barriers at both ends of the street and across the avenue. */
+/** The first street: barriers at both ends and across the avenue. */
 export const STREET = { west: -20, east: 22, north: -31, road: [-4.6, -24.4] } as const;
 /** The corner house north of the street, whose ground floor is the pharmacy. Its front is at `front`. */
 export const CORNER = { x: [12.1, 30.1], front: -27 } as const;
@@ -22,6 +22,18 @@ export const PHARMACY = { x: [13, 21.4], z: [-35.2, -27.2], top: 3.4, door: [16.
 export const STAIRS = { x: [10.6, 16.7], z: [4.4, 7.8], landing: 12.6, turn: 15.12, well: [5.9, 6.3] } as const;
 export const TEO = { x: [10.7, 18], z: [0, 4.3] } as const;
 
+/** The street behind the west barrier. `seam` is where its own ground begins, `end` its last barrier, and beyond `west` the painted city goes on. */
+export const BLOCK = { seam: STREET.west - 9, end: -87.5, west: -97 } as const;
+/** Its houses stand where the painted ones always stood. X from and to, and the front in Z. */
+export const HOUSES = {
+  17: { x: [-35.1, -14.1], front: FRONT }, 15: { x: [-61, -37], front: FRONT }, 13: { x: [-86, -62], front: FRONT },
+  22: { x: [-53.51, -41.51], front: -28.85 }, 24: { x: [-81.36, -63.36], front: -25.32 },
+} as const;
+/** The pavement before number 24 reaches further into the road, because the house does. */
+export const BULGE = { x: [-84.4, -60.3], z: -22.3 } as const;
+/** The part of the west barrier whose wire can be cut, between two of its posts. Its last solid part is the row of concrete below. */
+export const GAP = { z: [-9.767, -7.388], high: 0.83, wire: STREET.west + 0.343 } as const;
+
 /** Boxes in which the painted city makes way for what is built here. */
 export const HOLES: readonly (readonly [Vec3, Vec3])[] = [
   [[STREET.west - 9, -1, STREET.north - 9], [STREET.east + 9, 0.12, FRONT + 0.1]],
@@ -29,3 +41,17 @@ export const HOLES: readonly (readonly [Vec3, Vec3])[] = [
   [[CORNER.x[0] - 0.1, -1, CORNER.front - 0.1], [CORNER.x[1] + 0.1, 3.55, CORNER.front + 0.1]],
   [[STREET.west - 9, 0.1, STREET.north - 9], [STREET.east + 12, 0.3, CORNER.front + 3]],
 ];
+/** The same for what is loaded later, by sector. */
+export const LATER_HOLES: Readonly<Record<string, readonly [Vec3, Vec3]>> = {
+  's:0:0': [[-64, -1, STREET.north - 9], [BLOCK.seam, 3.55, FRONT + 0.1]],
+  's:-1:0': [[BLOCK.west, -1, STREET.north - 9], [-64, 3.55, FRONT + 0.1]],
+};
+export type BlockSector = 's:0:0' | 's:-1:0';
+export const BLOCK_SECTORS: readonly BlockSector[] = ['s:0:0', 's:-1:0'];
+/** Where one of the two ends and the other begins. */
+export const BLOCK_EDGE = -64;
+
+/** The bus stop. */
+export const SHELTER = { x: [-52.6, -48.8], z: [-2.9, -4.3] } as const;
+/** Under its roof, at a point of the world. */
+export const underShelter = (x: number, z: number): boolean => x > SHELTER.x[0] && x < SHELTER.x[1] && z > SHELTER.z[1] - 0.1 && z < SHELTER.z[0];

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import type { Conditions } from '../core/Weather';
 import { seeded } from '../core/random';
-import { CORNER, FRONT, KERB, STREET, WEST_HOUSE } from './district/layout';
-import type { PlaceLight } from './district/light';
+import { BULGE, CORNER, FRONT, HOUSES, KERB, SHELTER, STREET, WEST_HOUSE } from './district/layout';
+import type { NearLamps, PlaceLight } from './district/light';
 
 const DROPS = 5200, FLAKES = 9000, SPLASHES = 420, PRINTS = 220;
 const f = (n: number) => n.toFixed(3);
@@ -10,10 +10,19 @@ const f = (n: number) => n.toFixed(3);
 /** Where houses keep the sky off. Everything falls outside of them, also when it is watched from inside. */
 export const OPEN_SKY = /* glsl */ `
   bool covered(vec3 p) {
-    return p.z > ${f(FRONT - 0.12)} || (p.x > ${f(CORNER.x[0])} && p.z < ${f(CORNER.front)}) || (p.x < ${f(WEST_HOUSE.x[1])} && p.z < ${f(WEST_HOUSE.front)});
+    bool here = p.z > ${f(FRONT - 0.12)};
+    if (p.x >= ${f(STREET.west)}) here = here || (p.x > ${f(CORNER.x[0])} && p.z < ${f(CORNER.front)}) || (p.x < ${f(WEST_HOUSE.x[1])} && p.z < ${f(WEST_HOUSE.front)});
+    // Behind the barrier: two houses, the first street's own corner, and the roof of the bus stop.
+    else here = here || (p.z < ${f(HOUSES[24].front)} && p.x > ${f(HOUSES[24].x[0])} && p.x < ${f(HOUSES[24].x[1])})
+      || (p.z < ${f(WEST_HOUSE.front)} && ((p.x > ${f(HOUSES[22].x[0])} && p.x < ${f(HOUSES[22].x[1])}) || p.x > ${f(WEST_HOUSE.x[0])}))
+      || (p.y < ${f(KERB + 2.36)} && p.x > ${f(SHELTER.x[0] - 0.12)} && p.x < ${f(SHELTER.x[1] + 0.12)} && p.z > ${f(SHELTER.z[1] - 0.15)} && p.z < ${f(SHELTER.z[0] + 0.15)});
+    return here;
   }
   float groundAt(vec3 p) {
-    return p.z > ${f(STREET.road[0])} || (p.x > 9.6 && p.z < ${f(STREET.road[1])}) || (p.x < -12.1 && p.z < ${f(STREET.road[1] - 1.9)}) ? ${f(KERB)} : 0.0;
+    bool high = p.z > ${f(STREET.road[0])};
+    if (p.x < ${f(BULGE.x[1])}) high = high || p.z < (p.x > ${f(BULGE.x[0])} ? ${f(BULGE.z)} : -26.3);
+    else high = high || (p.x > 9.6 && p.z < ${f(STREET.road[1])}) || (p.x < -12.1 && p.z < ${f(STREET.road[1] - 1.9)});
+    return high ? ${f(KERB)} : 0.0;
   }
 `;
 export const COLOUR = /* glsl */ `
@@ -156,8 +165,8 @@ export class Precipitation {
   private printed = 0;
 
   /** `street` gives the light of the lamps. */
-  constructor(street: PlaceLight) {
-    const { uLampAt, uLampLight, uGain, uHorizon, uAmbient } = street, v = () => ({ value: new THREE.Vector3() });
+  constructor(street: PlaceLight, { uLampAt, uLampLight }: Pick<NearLamps, 'uLampAt' | 'uLampLight'> = street) {
+    const { uGain, uHorizon, uAmbient } = street, v = () => ({ value: new THREE.Vector3() });
     const shared = this.uniforms = { uLampAt, uLampLight, uGain, uHorizon, uAmbient, uEyes: v(), uTime: { value: 0 }, rain: { uMoved: v(), uWay: v() }, snow: { uMoved: v(), uWay: v() }, uDeep: { value: 0 } };
     const { rain, snow, uDeep, ...all } = shared;
     const make = (count: number, seed: number, vertexShader: string, fragmentShader: string, own: object, defines = {}) => {

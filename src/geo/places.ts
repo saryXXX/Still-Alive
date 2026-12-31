@@ -1,4 +1,4 @@
-import { FRONT, GROCERY, HOME, KERB, PHARMACY, STAIRS, STREET, TEO } from '../world/district/layout';
+import { BLOCK, FRONT, GROCERY, HOME, KERB, PHARMACY, STAIRS, STREET, TEO } from '../world/district/layout';
 import type { Vec3 } from '../physics/Physics';
 
 /** World coordinates. */
@@ -34,7 +34,8 @@ const DATA = {
   teo: { id: 'city.linden.house-19.flat-9b', sky: true, city: 0.2, rooms: [room(10.55 + hx, UP, -4, TEO.x[1] + 1 + hx, 40, 4.35 + hz)] },
   grocery: { id: 'city.linden.corner-market', cold: true, sky: true, overlooks: true, rooms: [room(GROCERY.x[0], LOW, FRONT + 0.1, GROCERY.x[1], 5, 12)] },
   pharmacy: { id: 'city.linden.pharmacy', cold: true, sky: true, overlooks: true, rooms: [room(PHARMACY.x[0], LOW, PHARMACY.z[0] - 6, PHARMACY.x[1], 5, PHARMACY.z[1])] },
-  street: { id: 'city.linden.street', open: true, sky: true, overlooks: true, city: 1, rooms: [room(STREET.west - 9, KERB - 1, STREET.north - 9, STREET.east + 9, 40, FRONT)] },
+  street: { id: 'city.linden.street', open: true, sky: true, overlooks: true, city: 1, rooms: [room(STREET.west, KERB - 1, STREET.north - 9, STREET.east + 9, 40, FRONT)] },
+  block: { id: 'city.linden.west-street', open: true, sky: true, overlooks: true, city: 1, rooms: [room(BLOCK.west, LOW, STREET.north - 9, STREET.west, 40, FRONT)] },
 } as const satisfies Record<string, PlaceInfo>;
 export type Outside = keyof typeof DATA;
 export const PLACES: Readonly<Record<Outside, PlaceInfo>> = DATA;
@@ -51,6 +52,6 @@ const holds = ({ min, max }: Room, x: number, y: number, z: number): boolean => 
 export function districtAt([x, y, z]: Vec3): Outside | null {
   const X = x + hx, Y = y + hy, Z = z + hz;
   if (holds(FLAT, X, Y, Z)) return null;
-  // Under the sky everything is the street, until there are more streets.
-  return OUTSIDE.find((name) => !PLACES[name].open && PLACES[name].rooms.some((one) => holds(one, X, Y, Z))) ?? 'street';
+  // Under the sky the barrier divides the two streets, and there are no others yet.
+  return OUTSIDE.find((name) => !PLACES[name].open && PLACES[name].rooms.some((one) => holds(one, X, Y, Z))) ?? (X < STREET.west ? 'block' : 'street');
 }

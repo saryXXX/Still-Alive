@@ -7,7 +7,8 @@ import { AIR, airUniforms, weatherAir } from './air';
 import type { DayLight, Rgb } from './dayLight';
 import { CASTS, SUN_GLOW } from './sun';
 import { PHOTOS, setSky, sharesOf, SKY, SKY_FILE, SKY_LOOK } from './skies';
-import { FRONT, HOLES } from './district/layout';
+import { FRONT, HOLES, LATER_HOLES } from './district/layout';
+import type { Vec3 } from '../physics/Physics';
 import { FACADES, HOUSE, HOUSE_KINDS, ORNAMENTS, ornamentsOf, type House } from './facades';
 
 /** Small repeatable random generator: the same seed always builds the same city. */
@@ -83,6 +84,8 @@ function building({ x, z, w, h, d, house, seed, out }: House): Block[] {
 /** The house of the player and its neighbours on the south side of the street. */
 const HOME_HOUSES: House[] = ([
   [-0.5, 27, 36, 201, HOUSE.stone], [-24.6, 21, 24, 57, HOUSE.brick], [-49, 24, 30, 63, HOUSE.works], [-74, 24, 21, 47, HOUSE.concrete], [23.6, 21, 30, 52, HOUSE.deco], [48, 24, 21, 185, HOUSE.flats], [73, 24, 27, 191, HOUSE.stone],
+  // Beyond the last barrier in the west.
+  [-99, 24, 27, 88, HOUSE.brick], [-124.5, 24, 24, 131, HOUSE.flats], [-150, 24, 33, 74, HOUSE.stone], [-175.5, 24, 21, 160, HOUSE.works],
 ] as const).map(([x, w, h, seed, house]) => ({ x, z: FRONT + 7.5, w, h, d: 15, seed, house, out: -1 }));
 const HOME_ROW: Block[] = HOME_HOUSES.flatMap(building);
 
@@ -117,6 +120,7 @@ const VERTEX = /* glsl */ `
   }
 `;
 
+const LATER = Object.keys(LATER_HOLES), ALL_HOLES = HOLES.length + LATER.length;
 const FRAGMENT = /* glsl */ `
   ${AIR}
   uniform float uPower, uDark;
@@ -157,10 +161,10 @@ const FRAGMENT = /* glsl */ `
   }
 
   /** Places that are built in detail are left out here. */
-  uniform vec3 uHoleMin[4], uHoleMax[4];
+  uniform vec3 uHoleMin[${ALL_HOLES}], uHoleMax[${ALL_HOLES}];
 
   void main() {
-    if (vWorld.y < 5.0) for (int i = 0; i < 4; i++) if (all(greaterThan(vWorld, uHoleMin[i])) && all(lessThan(vWorld, uHoleMax[i]))) discard;
+    if (vWorld.y < 5.0) for (int i = 0; i < ${ALL_HOLES}; i++) if (all(greaterThan(vWorld, uHoleMin[i])) && all(lessThan(vWorld, uHoleMax[i]))) discard;
     float seed = vInfo.x, kind = vInfo.y, house = vInfo.z;
     bool wall = kind == 1.0 && abs(vNormalW.y) < 0.5;
     vec3 color = paint(seed, house);
@@ -350,7 +354,7 @@ export class CityBackdrop {
   private readonly uniforms = {
     uHorizon: colour(), uZenith: colour(), uSun: colour(), uAmbient: colour(),
     uReady: { value: 0 }, uColour: { value: null as THREE.Texture | null }, uRelief: { value: null as THREE.Texture | null }, uMask: { value: null as THREE.Texture | null },
-    uHoleMin: { value: HOLES.map(() => new THREE.Vector3()) }, uHoleMax: { value: HOLES.map(() => new THREE.Vector3()) },
+    uHoleMin: { value: Array.from({ length: ALL_HOLES }, () => new THREE.Vector3()) }, uHoleMax: { value: Array.from({ length: ALL_HOLES }, () => new THREE.Vector3()) },
     uPower: { value: 0.3 }, uDark: { value: 1 }, uGain: { value: 1 }, uClouds: { value: 0 }, uTime: { value: 0 }, uDusk: { value: 1 },
     ...airUniforms(),
   };
@@ -372,8 +376,12 @@ export class CityBackdrop {
   /** Makes room for the streets a player can walk, and adds the buildings on their side. */
   open(on: boolean): void {
     this.home.visible = on;
-    HOLES.forEach(([min, max], i) => { this.uniforms.uHoleMin.value[i]!.set(...(on ? min : [0, 0, 0] as const)); this.uniforms.uHoleMax.value[i]!.set(...(on ? max : [0, 0, 0] as const)); });
+    HOLES.forEach((hole, i) => this.hole(i, on ? hole : null));
+    if (!on) LATER.forEach((sector) => this.cover(sector, false));
   }
+  private hole(i: number, hole: readonly [Vec3, Vec3] | null): void { this.uniforms.uHoleMin.value[i]!.set(...hole?.[0] ?? [0, 0, 0]); this.uniforms.uHoleMax.value[i]!.set(...hole?.[1] ?? [0, 0, 0]); }
+  /** Makes room for the streets of a sector as soon as they are there. */
+  cover(sector: string, on: boolean): void { const i = LATER.indexOf(sector); if (i >= 0) this.hole(HOLES.length + i, on ? LATER_HOLES[sector]! : null); }
 
   constructor() {
     const material = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: this.uniforms });
@@ -384,7 +392,7 @@ export class CityBackdrop {
     const matrix = new THREE.Matrix4();
     const plain = new THREE.ShaderMaterial({ vertexShader: ORNAMENT_VERTEX, fragmentShader: ORNAMENT_FRAGMENT, uniforms: this.uniforms }), random = seeded(515);
     const near = this.blocks.filter((b) => b.kind === WINDOWS && b.y === b.h / 2 && b.z > -100 && Math.abs(b.x) < 75).map((b): House => ({ ...b, house: b.house ?? 0, out: 1 }));
-    for (const [houses, into] of [[near, city], [HOME_HOUSES, this.home]] as const) for (const [name, places] of Object.entries(ornamentsOf(houses, random))) {
+    for (const [houses, into] of [[near, city], [HOME_HOUSES.slice(0, 7), this.home], [HOME_HOUSES.slice(7), this.home]] as const) for (const [name, places] of Object.entries(ornamentsOf(houses, random))) {
       if (!places.length) continue;
       const mesh = new THREE.InstancedMesh(ORNAMENTS[name as keyof typeof ORNAMENTS](), plain, places.length);
       places.forEach((place, i) => mesh.setMatrixAt(i, place));

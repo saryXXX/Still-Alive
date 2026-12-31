@@ -5,6 +5,7 @@ import type { SoundName } from '../../audio/synth';
 import { lineAt, programmeOn, type Spoken } from '../../story/broadcast';
 import { MOVEMENT } from '../../balance/movement';
 import type { Vec3 } from '../../physics/Physics';
+import { CUTTING } from '../../balance/barrier';
 import { CAR_LOCKS, STRENGTH, type Target } from '../../balance/weapons';
 import { en } from '../../i18n/en';
 import type { Part } from './Builder';
@@ -21,7 +22,7 @@ export interface Walker {
 }
 
 /** What using something asks the interface to do. */
-export type UseResult = { note: NoteName } | { say: string } | { sip: Tap } | { sleep: true } | { search: true } | { /** The place of the pot. */ cook: string } | null;
+export type UseResult = { note: NoteName } | { say: string } | { sip: Tap } | { sleep: true } | { search: true } | { /** The place of the pot. */ cook: string } | { cut: Wire } | null;
 
 export type Touch = 'hold' | 'press' | 'pick';
 
@@ -306,6 +307,33 @@ export class Reply extends Interactable {
   constructor(id: string, name: ThingName, private readonly text: string) { super(id, name); }
   get verb(): string { return en.verbs.try; }
   use(): UseResult { this.noise('locked'); return { say: this.text }; }
+}
+
+/** The wire on a part of the west barrier. It can be cut strand by strand, and one day the whole line is given up. */
+export class Wire extends Interactable {
+  /** How many strands are through. */
+  private gone = 0;
+  /** Nobody guards it any more, and the concrete stands aside. */
+  left = false;
+  /** Why it cannot be cut now, or null. */
+  refusal: () => string | null = () => en.barrier;
+  constructor(id: string, private readonly show: (strands: number, left: boolean, now: boolean) => void) { super(id, 'barrier'); }
+  get strands(): number { return CUTTING.strands - this.gone; }
+  /** Somebody can get through. */
+  get open(): boolean { return this.left || this.strands === 0; }
+  get verb(): string { return this.refusal() === null ? en.verbs.cut : en.verbs.try; }
+  use(): UseResult {
+    const no = this.refusal();
+    if (no === null) return { cut: this };
+    this.noise('wedge');
+    return { say: no };
+  }
+  /** One strand jumps aside. */
+  snip(): void { this.gone++; this.noise('twang'); this.show(this.gone, this.left, true); }
+  giveUp(): void { this.left = true; this.show(this.gone, true, false); }
+  override get touch(): Touch | null { return null; }
+  override get state(): number { return this.left ? CUTTING.strands + 1 : this.gone; }
+  override set state(value: number) { this.left = value > CUTTING.strands; this.gone = Math.min(value, CUTTING.strands); this.show(this.gone, this.left, false); }
 }
 
 /** Hangs in the hall and needs no electricity. It says what the air is up to, as far as a needle can know. */

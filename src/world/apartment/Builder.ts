@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type RAPIER from '@dimforge/rapier3d-compat';
+import { STREAM } from '../../balance/world';
 import { LAYER, type Physics, type Vec3 } from '../../physics/Physics';
 import type { MaterialName, Materials } from './materials';
 import { boundsOf, type ModelName } from './models';
@@ -26,9 +27,12 @@ export interface Part { group: THREE.Group; body: RAPIER.RigidBody; pivot: Vec3;
 
 interface Target { group: THREE.Group; buckets: Map<MaterialName, THREE.BufferGeometry[]>; part: Part | null; owner: unknown; }
 
-/** Directions and corner signs of a box with rounded edges. They are the same for every size, so they are worked out once. */
-const ROUND = (() => {
-  const segments = 7, sphere = new THREE.BoxGeometry(1, 1, 1, segments, segments, segments).toNonIndexed(), position = sphere.getAttribute('position').array;
+/** Directions and corner signs of a box with rounded edges. They are the same for every size, so they are worked out once for each fineness. */
+const rounds = new Map<number, { normal: Float32Array; sign: Float32Array }>();
+function roundOf(segments: number): { normal: Float32Array; sign: Float32Array } {
+  const known = rounds.get(segments);
+  if (known) return known;
+  const sphere = new THREE.BoxGeometry(1, 1, 1, segments, segments, segments).toNonIndexed(), position = sphere.getAttribute('position').array;
   const normal = new Float32Array(position.length), sign = new Float32Array(position.length), n = new THREE.Vector3();
   for (let i = 0; i < position.length; i += 3) {
     n.fromArray(position, i);
@@ -36,11 +40,13 @@ const ROUND = (() => {
     n.normalize().toArray(normal, i);
     for (let k = 0; k < 3; k++) sign[i + k] = Math.sign(position[i + k]!);
   }
-  return { normal, sign };
-})();
+  const made = { normal, sign };
+  rounds.set(segments, made);
+  return made;
+}
 
-function roundedBox(size: readonly [number, number, number], radius: number): THREE.BufferGeometry {
-  const { normal, sign } = ROUND, position = new Float32Array(normal.length), flat = size.map((s) => s / 2 - radius);
+function roundedBox(size: readonly [number, number, number], radius: number, segments: number): THREE.BufferGeometry {
+  const { normal, sign } = roundOf(segments), position = new Float32Array(normal.length), flat = size.map((s) => s / 2 - radius);
   for (let i = 0; i < position.length; i++) position[i] = flat[i % 3]! * sign[i]! + normal[i]! * radius;
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
@@ -83,46 +89,58 @@ export class Builder {
   readonly footprints: { min: Vec3; max: Vec3 }[] = [];
   private target: Target = { group: this.root, buckets: new Map(), part: null, owner: undefined };
   private count = 0;
+  /** How finely rounded edges are drawn: an odd number. */
+  edges = 7;
+  /** False where the shapes come from a file: boxes, tubes and the like then only stop people and hands. */
+  drawn = true;
+  /** Walls and furniture that belong to nobody and never move are one thing for the physics, until `finish`. Single ones made every step slower. */
+  grouped = false;
+  private readonly boxes: { walk: number[]; touch: number[] } = { walk: [], touch: [] };
+  private group(kind: 'walk' | 'touch', min: Vec3, max: Vec3): void {
+    const [a, b] = [this.world(min), this.world(max)];
+    this.boxes[kind].push(...[0, 1, 2].map((i) => (a[i]! + b[i]!) / 2), ...[0, 1, 2].map((i) => Math.max((b[i]! - a[i]!) / 2, 0.002)));
+  }
 
   constructor(readonly physics: Physics, private readonly materials: Materials, readonly origin: Vec3) {
     this.root.position.set(...origin);
   }
 
   box(material: MaterialName, colour: Colour, min: Vec3, max: Vec3, options: BoxOptions = {}): void {
+    if (options.touch !== false) this.reach(min, max);
+    if (!this.drawn) return;
     const size = [0, 1, 2].map((i) => max[i]! - min[i]!) as [number, number, number];
     const centre = [0, 1, 2].map((i) => (max[i]! + min[i]!) / 2) as [number, number, number];
     const geometry = options.round
-      ? roundedBox(size, Math.min(options.round, ...size.map((s) => s / 2.01)))
+      ? roundedBox(size, Math.min(options.round, ...size.map((s) => s / 2.01)), this.edges)
       : new THREE.BoxGeometry(...size);
     const longest = size.indexOf(Math.max(...size)) as Axis;
     this.add(material, colour, geometry, centre, options.turn, options.grain ?? longest, options.sides);
-    if (options.touch !== false) this.touch(min, max);
   }
 
   /** Round post, plate, cup or shade. `top` and `bottom` are radii. */
   tube(material: MaterialName, colour: Colour, centre: Vec3, height: number, top: number, bottom = top, options: { turn?: Vec3; touch?: boolean; open?: boolean; segments?: number } = {}): void {
     const segments = options.segments ?? 20;
-    const geometry = options.open ? hollow(top, bottom, height, segments) : new THREE.CylinderGeometry(top, bottom, height, segments);
-    this.add(material, colour, geometry, centre, options.turn, 1);
+    if (this.drawn) this.add(material, colour, options.open ? hollow(top, bottom, height, segments) : new THREE.CylinderGeometry(top, bottom, height, segments), centre, options.turn, 1);
     const r = Math.max(top, bottom);
     if (options.touch !== false && !options.turn) {
-      this.touch([centre[0] - r, centre[1] - height / 2, centre[2] - r], [centre[0] + r, centre[1] + height / 2, centre[2] + r]);
+      this.reach([centre[0] - r, centre[1] - height / 2, centre[2] - r], [centre[0] + r, centre[1] + height / 2, centre[2] + r]);
     }
   }
 
   ball(material: MaterialName, colour: Colour, centre: Vec3, radii: Vec3, turn?: Vec3): void {
+    if (!this.drawn) return;
     const geometry = new THREE.SphereGeometry(1, 16, 10).scale(...radii);
     this.add(material, colour, geometry, centre, turn, 1);
   }
 
   /** Any other shape, already placed around its own origin. */
   shape(material: MaterialName, colour: Colour, geometry: THREE.BufferGeometry, centre: Vec3, turn?: Vec3): void {
-    this.add(material, colour, geometry, centre, turn, 1);
+    if (this.drawn) this.add(material, colour, geometry, centre, turn, 1);
   }
 
   /** Invisible box that stops the player walking. */
   solid(min: Vec3, max: Vec3): void {
-    this.physics.addBox(this.world(min), this.world(max), LAYER.walk);
+    if (this.grouped) this.group('walk', min, max); else this.physics.addBox(this.world(min), this.world(max), LAYER.walk);
     if (min[1] < 0.5) this.footprints.push({ min, max });
   }
 
@@ -156,6 +174,9 @@ export class Builder {
     }
   }
 
+  private reach(min: Vec3, max: Vec3): void {
+    if (this.grouped && !this.target.part && this.target.owner === undefined) this.group('touch', min, max); else this.touch(min, max);
+  }
   /** Area hands can reach, for things without a box of their own. */
   touch(min: Vec3, max: Vec3): RAPIER.Collider {
     const { part, owner } = this.target;
@@ -190,7 +211,7 @@ export class Builder {
       mesh.userData.shared = true;
       this.target.group.add(mesh);
     }
-    if (touch) this.touch(...this.boxOf(name, at, turn, scale));
+    if (touch) this.reach(...this.boxOf(name, at, turn, scale));
   }
 
   /** Space a turned model takes up. */
@@ -238,8 +259,18 @@ export class Builder {
     return group;
   }
 
+  private moved: Vec3 = [0, 0, 0];
+  /** Everything drawn inside `build` stands this much further along. */
+  shifted(by: Vec3, build: () => void): void { const before = this.moved; this.moved = by; build(); this.moved = before; }
+
   finish(): THREE.Group {
     this.flush();
+    for (const kind of ['walk', 'touch'] as const) {
+      const all = this.boxes[kind];
+      for (let i = 0; i < all.length; i += STREAM.solids * 6) this.physics.addBoxes(Float32Array.from(all.slice(i, i + STREAM.solids * 6)), LAYER[kind]);
+      all.length = 0;
+    }
+    this.grouped = false;
     return this.root;
   }
 
@@ -264,7 +295,8 @@ export class Builder {
     geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
 
     const pivot = this.target.part?.pivot ?? [0, 0, 0];
-    geometry.translate(centre[0] - pivot[0], centre[1] - pivot[1], centre[2] - pivot[2]);
+    const { moved } = this;
+    geometry.translate(centre[0] - pivot[0] + moved[0], centre[1] - pivot[1] + moved[1], centre[2] - pivot[2] + moved[2]);
     const bucket = this.target.buckets.get(material) ?? [];
     bucket.push(geometry);
     this.target.buckets.set(material, bucket);
@@ -287,7 +319,7 @@ export class Builder {
     }
   }
 
-  private flush(): void {
+  protected flush(): void {
     for (const [name, geometries] of this.target.buckets) {
       const mesh = new THREE.Mesh(mergeGeometries(geometries), this.materials[name]);
       geometries.forEach((geometry) => geometry.dispose());

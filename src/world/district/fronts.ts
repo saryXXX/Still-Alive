@@ -177,3 +177,97 @@ export class FrontBuilder {
     for (const x of [x0 + 0.1, x1 - 0.13]) this.box('carpet', '#a98645', [x, 0.034, 0.2], [x + 0.03, 0.0355, 1.48]);
   }
 }
+
+/** Height of the ground floors. The painted houses begin above. */
+export const CEIL = 3.55;
+const STONE = '#7f786b';
+export type Wall = 'concrete' | 'brick' | 'oldBrick' | 'plaster';
+export type Front = { from: number; to: number; kind: 'wall' | 'door' | 'door-painted' | 'window' | 'window-painted' | 'open' | keyof typeof CLOSED };
+/** Other ways to be closed: width, height, and height above the pavement. */
+const CLOSED = { barred: [1.5, 1.7, 0.85], factory: [2.7, 2.15, 0.8], planks: [1.5, 1.7, 0.85], hatch: [2.7, 2.15, 0.8], entrance: [1.7, 2.55, 0], nailed: [1.7, 2.55, 0], gate: [3.1, 2.85, 0] } as const satisfies Record<string, Vec3>;
+/** Fronts of the same width beside each other. */
+export const row = (x0: number, x1: number, kinds: readonly Front['kind'][]): Front[] => kinds.map((kind, i) => ({ from: x0 + ((x1 - x0) * i) / kinds.length, to: x0 + ((x1 - x0) * (i + 1)) / kinds.length, kind }));
+/** Ground floors that can be walked past closely. `face` is the height of the wall in Z, and `out` the way it looks. */
+export function groundFloors(b: Builder, face: number, out: 1 | -1, fronts: readonly Front[], colour: Colour, material: Wall): void {
+  const z = (d: number) => face + out * d;
+  const box = (m: MaterialName, c: Colour, x0: number, y0: number, d0: number, x1: number, y1: number, d1: number, touch = true) =>
+    b.box(m, c, [x0, y0, Math.min(z(d0), z(d1))], [x1, y1, Math.max(z(d0), z(d1))], { touch, grain: 0 });
+  for (const { from, to, kind } of fronts) {
+    if (kind === 'open') { box(material, colour, from, KERB + 3.02, -0.1, to, CEIL, 0.06); continue; }
+    b.solid([from, KERB, Math.min(z(-0.1), z(0.07))], [to, CEIL, Math.max(z(-0.1), z(0.07))]);
+    if (kind === 'wall') { box(material, colour, from, KERB, -0.1, to, CEIL, 0.06); continue; }
+    const shut = kind in CLOSED ? CLOSED[kind as keyof typeof CLOSED] : null, door = shut ? shut[2] === 0 : kind.startsWith('door'), w = shut?.[0] ?? (door ? 1.08 : 2.1), h = shut?.[1] ?? (door ? 2.4 : 1.85), base = shut ? KERB + shut[2] : door ? KERB : KERB + 0.72, x = (from + to) / 2;
+    box(material, colour, from, KERB, -0.1, x - w / 2 + 0.03, CEIL, 0.06); box(material, colour, x + w / 2 - 0.03, KERB, -0.1, to, CEIL, 0.06);
+    box(material, colour, x - w / 2, base + h - 0.05, -0.1, x + w / 2, CEIL, 0.06);
+    if (!door) box(material, colour, x - w / 2, KERB, -0.1, x + w / 2, base, 0.06);
+    if (shut) { closing(b, kind as keyof typeof CLOSED, [x, base, face], out, w, h); continue; }
+    b.model(`shutter-${kind}` as 'shutter-door', [x, base, z(0.06)], out > 0 ? 0 : Math.PI);
+    box('matte', '#15130f', x - w / 2, base, -0.12, x + w / 2, base + h, -0.09, false);
+  }
+  const x0 = fronts[0]!.from, x1 = fronts.at(-1)!.to;
+  box('concrete', STONE, x0, CEIL - 0.02, -0.05, x1, CEIL + 0.2, 0.2);
+  box('concrete', STONE, x0, CEIL + 0.2, -0.05, x1, CEIL + 0.27, 0.27);
+  // A stone foot along the walls, except where people walk in.
+  for (const { from, to, kind } of fronts) if (kind === 'wall' || kind.startsWith('window') || (kind in CLOSED && CLOSED[kind as keyof typeof CLOSED][2] > 0)) box('concrete', STONE, from, KERB, 0.05, to, KERB + 0.42, 0.1);
+}
+
+/** What fills an opening that nobody can go through. `at` is the middle of its lower edge on the wall. */
+function closing(b: Builder, kind: keyof typeof CLOSED, [x, y, face]: Vec3, out: 1 | -1, w: number, h: number): void {
+  const box = (m: MaterialName, c: Colour, x0: number, y0: number, d0: number, x1: number, y1: number, d1: number, round = 0) =>
+    b.box(m, c, [x + x0, y + y0, Math.min(face + out * d0, face + out * d1)], [x + x1, y + y1, Math.max(face + out * d0, face + out * d1)], { touch: false, ...(round ? { round } : {}), grain: x1 - x0 > y1 - y0 ? 0 : 1 });
+  const r = w / 2, chance = (k: number) => Math.abs(Math.sin((x + k * 3.7) * 12.9898) * 43758.5453) % 1;
+  const board = (cx: number, cy: number, long: number, wide: number, lean: number, d: number, c: Colour) => b.box('wood', c, [x + cx - long / 2, y + cy - wide / 2, face + out * d - 0.012], [x + cx + long / 2, y + cy + wide / 2, face + out * d + 0.012], { touch: false, turn: [0, 0, lean], grain: 0 });
+  // Behind it nobody has a lamp on.
+  box('matte', '#14130f', -r, 0, -0.14, r, h, -0.12);
+  if (kind === 'barred' || kind === 'planks') {
+    const paint = '#cfc8b8', t = 0.07;
+    // Curtains that somebody drew before leaving.
+    for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const a = s * (r - 0.06 - i * 0.085 * (0.7 + 0.5 * chance(3))); box('cloth', i % 2 ? '#8f8168' : '#a3957a', Math.min(a, a - s * 0.085), 0.05, -0.115 - (i % 2) * 0.004, Math.max(a, a - s * 0.085), h - 0.05, -0.105 + (i % 2) * 0.006); }
+    box('gloss', '#1b2122', -r + t, t, -0.1, -0.03, h - t, -0.097); box('gloss', '#1b2122', 0.03, t, -0.1, r - t, h - t, -0.097);
+    for (const [a, p, c, q] of [[-r, 0, -r + t, h], [r - t, 0, r, h], [-r + t, h - t, r - t, h], [-r + t, 0, r - t, t], [-0.03, t, 0.03, h - t], [-r + t, h * 0.68, r - t, h * 0.68 + 0.045]] as const) box('gloss', paint, a, p, -0.1, c, q, -0.05);
+    box('concrete', '#8c8578', -r - 0.1, -0.07, -0.1, r + 0.1, 0, 0.13, 0.012); box('concrete', '#8c8578', -r - 0.08, h, 0.04, r + 0.08, h + 0.2, 0.09);
+    if (kind === 'barred') { for (const q of [0.12, h / 2, h - 0.12]) box('metal', IRON, -r - 0.05, q - 0.012, 0.075, r + 0.05, q + 0.012, 0.087); for (let i = 0; i <= 10; i++) b.tube('metal', IRON, [x - r + (w * i) / 10, y + h / 2, face + out * 0.081], h - 0.06, 0.008, 0.008, { touch: false, segments: 6 }); }
+    else for (let i = 0; i < 6; i++) board((chance(i) - 0.5) * 0.08, 0.16 + i * 0.28, w + 0.28, 0.2, (chance(i + 9) - 0.5) * 0.09, 0.075 + (i % 2) * 0.012, ['#9b8260', '#8a7252', '#a58d6b'][i % 3]!);
+  } else if (kind === 'factory' || kind === 'hatch') {
+    const steel = '#3e4a48', columns = 6, rows = 5;
+    for (let i = 0; i < columns; i++) for (let k = 0; k < rows; k++) {
+      // Old panes: some clouded, some painted over, a few gone.
+      const q = chance(i * 7 + k), a = -r + (w * i) / columns, p = (h * k) / rows;
+      if (q > 0.07) box('gloss', q < 0.2 ? '#59605a' : q < 0.45 ? '#2a3230' : '#1a2020', a, p, -0.09, a + w / columns, p + h / rows, -0.086);
+    }
+    for (let i = 0; i <= columns; i++) { const a = -r + (w * i) / columns, t = i % 3 ? 0.012 : 0.028; box('gloss', steel, a - t, 0, -0.1, a + t, h, i % 3 ? -0.07 : -0.05); }
+    for (let k = 0; k <= rows; k++) { const p = (h * k) / rows, t = k % rows ? 0.012 : 0.03; box('gloss', steel, -r, Math.max(0, p - t), -0.1, r, Math.min(h, p + t), k % rows ? -0.07 : -0.05); }
+    box('concrete', '#7d766a', -r - 0.12, -0.12, -0.1, r + 0.12, 0, 0.15, 0.015);
+    // Bricks on end above the window.
+    for (let i = 0, n = Math.round((w + 0.3) / 0.085); i < n; i++) box('oldBrick', i % 3 ? '#b7a8a0' : '#9b8a82', -r - 0.15 + ((w + 0.3) * i) / n + 0.005, h, 0.05, -r - 0.15 + ((w + 0.3) * (i + 1)) / n - 0.005, h + 0.24, 0.085);
+    if (kind === 'hatch') { box('wood', '#a08660', -r + 0.02, 0.02, 0.055, -0.01, h - 0.05, 0.075); box('wood', '#94795a', 0.01, 0.02, 0.055, r - 0.02, h - 0.05, 0.075); for (const q of [0.35, h - 0.4]) box('wood', '#7d6547', -r - 0.05, q, 0.075, r + 0.05, q + 0.1, 0.1); }
+  } else if (kind === 'entrance' || kind === 'nailed') {
+    const oak = '#4a3526', dark = '#33241a', top = h - 0.42;
+    box('concrete', '#8c8578', -r - 0.2, 0, 0.04, -r, h + 0.2, 0.13, 0.015); box('concrete', '#8c8578', r, 0, 0.04, r + 0.2, h + 0.2, 0.13, 0.015); box('concrete', '#99917f', -r - 0.28, h + 0.2, 0.04, r + 0.28, h + 0.36, 0.24, 0.02);
+    box('concrete', '#8c8578', -r, 0, -0.1, r, 0.03, 0.2);
+    box('wood', oak, -r, top, -0.1, r, top + 0.07, -0.03); box('gloss', '#1a2020', -r, top + 0.07, -0.09, r, h, -0.085);
+    for (const s of [-1, 1]) {
+      const a = s > 0 ? 0.005 : -r, c = s > 0 ? r : -0.005, low = 0.95;
+      for (const [p, q, u, v] of [[a, 0.03, a + 0.12, top], [c - 0.12, 0.03, c, top], [a + 0.12, 0.03, c - 0.12, 0.26], [a + 0.12, low - 0.1, c - 0.12, low + 0.02], [a + 0.12, top - 0.13, c - 0.12, top]] as const) box('wood', oak, p, q, -0.1, u, v, -0.055, 0.004);
+      box('wood', dark, a + 0.12, 0.26, -0.1, c - 0.12, low - 0.1, -0.082); box('gloss', '#1a2020', a + 0.12, low + 0.02, -0.09, c - 0.12, top - 0.13, -0.085);
+      for (let i = 0; i < 4; i++) { const u = a + 0.12 + ((c - a - 0.24) * (i + 0.5)) / 4; b.tube('metal', IRON, [x + u, y + (low + top - 0.11) / 2, face - out * 0.075], top - low - 0.15, 0.007, 0.007, { touch: false, segments: 6 }); }
+      box('metal', '#8d7a4c', s * 0.05 - 0.018, 0.98, -0.055, s * 0.05 + 0.018, 1.2, -0.048);
+      b.tube('metal', '#8d7a4c', [x + s * 0.05, y + 1.08, face - out * 0.02], 0.12, 0.009, 0.009, { touch: false, segments: 8 });
+    }
+    if (kind === 'entrance') { box('metal', '#8d7a4c', r + 0.05, 1.2, 0.13, r + 0.16, 1.6, 0.142, 0.004); for (let i = 0; i < 6; i++) for (let k = 0; k < 2; k++) b.tube('metal', '#d6d0bd', [x + r + 0.082 + k * 0.045, y + 1.25 + i * 0.055, face + out * 0.145], 0.008, 0.01, 0.01, { touch: false, turn: [Math.PI / 2, 0, 0], segments: 8 }); }
+    else for (const [cy, lean] of [[0.42, 0.05], [0.8, -0.04], [1.2, 0.12], [1.62, -0.09], [2.05, 0.03]] as const) board(0, cy, w + 0.34, 0.19, lean, 0.15 + Math.abs(lean) * 0.1, lean > 0 ? '#97805e' : '#a58d6b');
+  } else {
+    // Two leaves of steel on rails, with ribs, rust below and a chain around the handles.
+    const green = '#3d4a41';
+    box('metal', '#4b4a45', -r - 0.15, h - 0.02, 0.03, r + 0.15, h + 0.1, 0.12);
+    for (const s of [-1, 1]) {
+      const a = s > 0 ? 0.01 : -r, c = s > 0 ? r : -0.01, n = 9;
+      box('gloss', green, a, 0.03, -0.09, c, h - 0.02, -0.06);
+      for (let i = 0; i <= n; i++) { const u = a + ((c - a) * i) / n; box('gloss', green, Math.max(a, u - 0.03), 0.03, -0.06, Math.min(c, u + 0.03), h - 0.02, -0.035); }
+      box('gloss', '#33302a', a, 0.03, -0.035, c, 0.2, -0.028); box('gloss', green, a, 1.0, -0.035, c, 1.1, -0.02); box('gloss', green, a, h - 0.2, -0.035, c, h - 0.1, -0.02);
+      box('metal', '#77756c', s * 0.13 - 0.015, 0.98, -0.02, s * 0.13 + 0.015, 1.4, 0.03, 0.006);
+    }
+    for (let i = 0; i < 7; i++) b.shape('metal', '#8a877c', new THREE.TorusGeometry(0.026, 0.006, 6, 10), [x - 0.13 + i * 0.043, y + 1.22 - Math.sin((i / 6) * Math.PI) * 0.05, face + out * 0.035], [i % 2 ? 0 : Math.PI / 2, 0, 0]);
+    box('metal', '#6f6a58', -0.035, 1.05, 0.03, 0.035, 1.13, 0.06, 0.006);
+  }
+}

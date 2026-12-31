@@ -3,8 +3,8 @@ import type { Conditions } from '../core/Weather';
 import { seeded } from '../core/random';
 import { FIRES } from '../balance/outbreak';
 import { AIR } from './air';
-import { CORNER, FRONT, HOME, STREET, WEST_HOUSE } from './district/layout';
-import type { PlaceLight } from './district/light';
+import { CORNER, FRONT, GAP, HOME, STREET, WEST_HOUSE } from './district/layout';
+import type { NearLamps, PlaceLight } from './district/light';
 import { COLOUR, OPEN_SKY } from './Precipitation';
 
 /** Where smoke rises over the city: middle of its foot, height, width. World coordinates. One place for each line of `FIRES`. */
@@ -277,7 +277,8 @@ export class Airborne {
   private readonly specks: THREE.Mesh;
   private readonly street: THREE.Mesh[] = [];
 
-  constructor(light: PlaceLight) {
+  /** `lamps` are those close to the eyes, and `more` the lights of other streets. */
+  constructor(light: PlaceLight, close: Pick<NearLamps, 'uLampAt' | 'uLampLight'> = light, more: readonly PlaceLight[] = []) {
     const { outdoor: _, bounce: _none, ...outside } = light, all: Uniforms = { ...outside, uTime: this.time, uWind: this.wind, uBlown: this.blown, uEyes: this.eyes, uNight: this.night };
     const make = <G extends THREE.BufferGeometry>(geometry: G, vertexShader: string, fragmentShader: string, own: Uniforms = {}, options: THREE.ShaderMaterialParameters = {}): THREE.Mesh<G> => {
       const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...all, ...own }, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...options }));
@@ -297,11 +298,19 @@ export class Airborne {
     this.steam = make(puffs, STEAM, STEAM_FRAGMENT, { uPower: this.steaming });
     const lamps = cards(light.uLampAt.value.length, 1);
     lamps.setAttribute('aLamp', new THREE.InstancedBufferAttribute(Float32Array.from(light.uLampAt.value, (_lamp, i) => i), 1));
-    const halo = make(lamps, HALO, HALO_FRAGMENT, {}, { blending: THREE.AdditiveBlending });
-    this.loose = make(cards(LEAVES, 42), BLOWN, BLOWN_FRAGMENT);
+    for (const { uLampAt, uLampLight } of [light, ...more]) this.street.push(make(lamps, HALO, HALO_FRAGMENT, { uLampAt, uLampLight }, { blending: THREE.AdditiveBlending }));
+    this.loose = make(cards(LEAVES, 42), BLOWN, BLOWN_FRAGMENT, { uLampAt: close.uLampAt, uLampLight: close.uLampLight });
     const solid = { transparent: false, depthWrite: true };
-    this.street.push(halo, make(strips(tapes(), 43), TAPE, TAPE_FRAGMENT, {}, solid), make(strips(CABLES, 44), CABLE, CABLE_FRAGMENT, {}, solid));
+    this.tapes = make(strips(tapes(), 43), TAPE, TAPE_FRAGMENT, {}, solid);
+    this.street.push(this.tapes, make(strips(CABLES, 44), CABLE, CABLE_FRAGMENT, {}, solid));
     this.specks = make(cards(SPECKS, 45), DUST, DUST_FRAGMENT, { uDust: this.dust }, { blending: THREE.AdditiveBlending });
+  }
+
+  private readonly tapes: THREE.Mesh<THREE.InstancedBufferGeometry>;
+  /** What was tied to the wire goes with it. */
+  untie(): void {
+    const at = this.tapes.geometry.getAttribute('aFixed'), own = this.tapes.geometry.getAttribute('aSeed') as THREE.InstancedBufferAttribute;
+    for (let i = 0; i < at.count; i++) if (at.getX(i) < STREET.west + 1 && at.getZ(i) > GAP.z[0] - 0.1 && at.getZ(i) < GAP.z[1] + 0.1 && own.getW(i)) { own.setW(i, 0); own.needsUpdate = true; }
   }
 
   /** `day` counts days since the first midnight, `seconds` is 0 while paused, `calm` stops all movement here. `daylight` is what comes in through the windows of the flat. */

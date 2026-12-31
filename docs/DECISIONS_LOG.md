@@ -159,3 +159,7 @@
 | 2026-12-30 | A save remembers the rules that made its world | An update must never turn an old game into another place | Only the seed |
 | 2026-12-30 | Walls and furniture of a sector are grouped solids without a body | A change costs 0.1 ms instead of 10 to 15 | Fewer solids at a time, which was tried and did not help |
 | 2026-12-30 | Sectors stay at 128 m | All three sizes were smooth, and this one needs the fewest drawing calls | 64 and 96 m |
+| 2026-12-30 | The barrier is cut only at night, given up on day 7 on every difficulty, and bolt cutters are always in the caretaker's room | Approved by the user: nobody is ever shut in | By difficulty; by chance |
+| 2026-12-31 | Only shapes of the new street are streamed, everything solid is built with the run | Nobody can fall through ground that has not come yet | Streaming the physics too |
+| 2026-12-31 | Things are left out from afar by their layers, not by `visible` | `visible` belongs to whoever placed them, and shadows stay | A second flag for each thing |
+| 2026-12-31 | The search for torn soft bodies in the physics library is switched off | There are none, and it cost more than the step itself | Leaving it |

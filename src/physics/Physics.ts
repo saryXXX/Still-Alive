@@ -21,6 +21,11 @@ export class Physics {
   private readonly fixed = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
   private readonly owners = new Map<number, unknown>();
 
+  constructor() {
+    // After each step the library goes through every body and collider, looking for pieces of torn soft bodies. There are none here, and it cost more than the step itself.
+    this.world.mapNewSoftBodies = () => {};
+  }
+
   /** Must finish once before the first Physics is created. */
   static async load(): Promise<void> {
     // While developing and testing, the program is still inside the code.

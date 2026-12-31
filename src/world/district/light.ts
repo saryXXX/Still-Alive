@@ -62,6 +62,18 @@ export function lightAt(light: PlaceLight, p: THREE.Vector3): THREE.Vector3 {
   if (light.outdoor) sum.copy(light.uAmbient.value).multiplyScalar(1.45).addScaledVector(light.uSun.value, 0.3).multiplyScalar(0.9 * light.uGain.value);
   const wrap = (y: number) => { const r = light.uRepeat.value; return r ? y - r * Math.round(y / r) : y; };
   light.uOpenAt.value.forEach((at, i) => { sum.addScaledVector(light.uOpenLight.value[i]!, 0.45 / ((at.x - p.x) ** 2 + wrap(at.y - p.y) ** 2 + (at.z - p.z) ** 2 + 1.2)); });
+  return addLamps(sum, light, p, wrap);
+}
+/** The lamps closest to the eyes, wherever they stand. For what falls or drifts through the air. */
+export class NearLamps {
+  readonly uLampAt = vectors(LAMPS); readonly uLampLight = vectors(LAMPS);
+  constructor(readonly lights: readonly PlaceLight[]) { this.update(new THREE.Vector3()); }
+  update(eyes: THREE.Vector3): void {
+    const all = this.lights.flatMap((light) => light.uLampAt.value.map((at, i) => ({ at, shine: light.uLampLight.value[i]!, far: at.distanceToSquared(eyes) }))).sort((a, b) => a.far - b.far);
+    for (let i = 0; i < LAMPS; i++) { this.uLampAt.value[i]!.copy(all[i]!.at); this.uLampLight.value[i]!.copy(all[i]!.shine); }
+  }
+}
+export function addLamps(sum: THREE.Vector3, light: PlaceLight, p: THREE.Vector3, wrap = (y: number) => y): THREE.Vector3 {
   light.uLampAt.value.forEach((at, i) => { sum.addScaledVector(light.uLampLight.value[i]!, 0.5 / ((at.x - p.x) ** 2 + wrap(at.y - p.y) ** 2 + (at.z - p.z) ** 2 + 0.6)); });
   return sum;
 }

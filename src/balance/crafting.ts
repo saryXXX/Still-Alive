@@ -47,7 +47,7 @@ const edge: Work = { parts: { tape: 1 }, tools: [], bench: true, minutes: 20 };
 export const REPAIRS: Partial<Record<ItemKind, Work>> = {
   hammer: handle, axe: handle, bat: handle, nailBat: { ...handle, parts: { planks: 1, tape: 2, nails: 4 } },
   knife: edge, huntingKnife: edge, cleaver: edge,
-  crowbar: { parts: { tape: 1 }, tools: ['hammer'], bench: true, minutes: 25 }, wrench: { parts: { tape: 1 }, tools: ['hammer'], bench: true, minutes: 20 }, pan: { parts: { tape: 1 }, tools: ['hammer'], bench: true, minutes: 15 },
+  crowbar: { parts: { tape: 1 }, tools: ['hammer'], bench: true, minutes: 25 }, boltCutters: { parts: { tape: 1 }, tools: ['hammer'], bench: true, minutes: 25 }, wrench: { parts: { tape: 1 }, tools: ['hammer'], bench: true, minutes: 20 }, pan: { parts: { tape: 1 }, tools: ['hammer'], bench: true, minutes: 15 },
 };
 
 /** Uses that a blow, a forced lock and one piece of work take out of a tool. */

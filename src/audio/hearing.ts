@@ -18,11 +18,15 @@ export function clarity(from: Place, to: Place, passages: readonly Passage[]): n
   for (const room of ['hall', 'bathroom'] as const) links.push(['neighbour', room, THROUGH.wall]);
   const best = new Map<Place, number>([[from, 1]]);
   // As many rounds as there are rooms is always enough.
-  for (let i = 0; i < 9; i++) for (const [a, b, k] of links) for (const [x, y] of [[a, b], [b, a]] as const) {
-    // Sound does not travel through the flat by going outside or next door.
-    if ((x === 'outside' || x === 'neighbour') && x !== from) continue;
-    const via = (best.get(x) ?? 0) * k;
-    if (via > (best.get(y) ?? 0)) best.set(y, via);
+  for (let i = 0, better = true; i < 9 && better; i++) {
+    better = false;
+    for (const [a, b, k] of links) for (let side = 0; side < 2; side++) {
+      const x = side ? b : a, y = side ? a : b;
+      // Sound does not travel through the flat by going outside or next door.
+      if ((x === 'outside' || x === 'neighbour') && x !== from) continue;
+      const via = (best.get(x) ?? 0) * k;
+      if (via > (best.get(y) ?? 0)) { best.set(y, via); better = true; }
+    }
   }
   return best.get(to) ?? 0.03;
 }

@@ -26,11 +26,14 @@ export function drawWorld(renderer: THREE.WebGLRenderer, scene: THREE.Scene, eye
     scene.overrideMaterial = material;
     renderer.render(scene, eyes);
     renderer.autoClear = false;
+    // Nothing moves between here and the last pass, so places are only worked out once.
+    scene.matrixWorldAutoUpdate = false;
     scene.background = null;
   }
   scene.overrideMaterial = null;
   eyes.layers.mask = mask;
   renderer.render(scene, eyes);
+  scene.matrixWorldAutoUpdate = true;
   renderer.autoClear = autoClear;
   scene.background = background;
 }

@@ -1,10 +1,29 @@
 import type { Physics } from '../physics/Physics';
-import { FRONT, GROCERY, PHARMACY, STREET } from '../world/district/layout';
+import { BLOCK, FRONT, GAP, GROCERY, HOUSES, PHARMACY, STREET } from '../world/district/layout';
 
 export type Spot = readonly [x: number, z: number];
-export type Floor = 'street' | 'grocery' | 'pharmacy';
+export type Floor = 'street' | 'grocery' | 'pharmacy' | 'block';
+/** Where people live. Nobody goes from one to the other, so each has its own paths. */
+export type Quarter = 'street' | 'block';
+export const quarterOf = (floor: Floor): Quarter => (floor === 'block' ? 'block' : 'street');
 
-const CELL = 0.4, X0 = STREET.west + 0.6, Z0 = PHARMACY.z[0] + 0.2, COLUMNS = Math.floor((STREET.east - 0.6 - X0) / CELL), ROWS = Math.floor((GROCERY.z[1] - 0.2 - Z0) / CELL);
+const CELL = 0.4;
+interface Area { x: readonly [number, number]; z: readonly [number, number]; /** Everything that can be reached from here. */ from: Spot; closed(x: number, z: number): boolean; gates: boolean; exits: readonly Spot[]; }
+/** Room around the barrier, whose concrete is not always in the same place. */
+const atGap = (z: number) => z > GAP.z[0] - 2.4 && z < GAP.z[1] + 2.4;
+/** `exits` are the ends of each part, behind which the city goes on. */
+export const AREAS: Record<Quarter, Area> = {
+  street: {
+    x: [STREET.west + 0.6, STREET.east - 0.6], z: [PHARMACY.z[0] + 0.2, GROCERY.z[1] - 0.2], from: [0, -8], gates: true,
+    closed: (x, z) => z > FRONT - 0.35 || (z < -26.6 && x > 12) || (z < -28.2 && x < -14.3) || z < STREET.north + 0.6,
+    exits: [[STREET.west + 1.2, -2.4], [STREET.west + 1.2, -13], [STREET.east - 1.2, -2.6], [STREET.east - 1.2, -13], [-3, STREET.north + 1.4], [5, STREET.north + 1.4]],
+  },
+  block: {
+    x: [BLOCK.end + 0.6, STREET.west - 0.7], z: [HOUSES[22].front, FRONT], from: [-45, -12], gates: false,
+    closed: (x, z) => z > FRONT - 0.35 || z < HOUSES[22].front + 0.6 || (x > STREET.west - 2.6 && atGap(z)),
+    exits: [[BLOCK.end + 1.4, -2.4], [BLOCK.end + 1.4, -13], [BLOCK.end + 1.4, -19], [-57.6, -27.6]],
+  },
+};
 
 /** Shop doors: where to wait outside, and where one stands after walking through. */
 export const GATES = [
@@ -16,6 +35,7 @@ export type Gate = (typeof GATES)[number];
 export interface Step { at: Spot; /** Set when the way to this point leads through a door. */ gate?: Gate; }
 
 export function floorOf([x, z]: Spot): Floor {
+  if (x < STREET.west) return 'block';
   if (z > FRONT + 0.1 && x > GROCERY.x[0] && x < GROCERY.x[1]) return 'grocery';
   if (z < PHARMACY.z[1] && x > PHARMACY.x[0] && x < PHARMACY.x[1]) return 'pharmacy';
   return 'street';
@@ -24,25 +44,31 @@ export function floorOf([x, z]: Spot): Floor {
 /** Where people can walk in the district, found by trying: a body has to fit there. It does not change during a run. */
 export class Ways {
   /** 0 blocked, 1 beside something, 2 in the open. Only places that can be reached count. */
-  private readonly cells = new Uint8Array(COLUMNS * ROWS);
-  readonly spots: Record<Floor, Spot[]> = { street: [], grocery: [], pharmacy: [] };
+  private readonly cells: Uint8Array;
+  readonly spots: Record<Floor, Spot[]> = { street: [], grocery: [], pharmacy: [], block: [] };
+  private readonly columns: number;
+  private readonly rows: number;
+  private readonly corner: Spot;
   /** Places against a wall or a car, where one can sit or lean, and the way they face. */
   readonly rests: { at: Spot; yaw: number; /** Metres to what is behind. */ back: number }[] = [];
   /** From each cell to those beside it, and what the step costs. Not across a corner. */
   private readonly links: [to: number, cost: number][][] = [];
   private readonly doors: { gate: Gate; outside: number; inside: number }[];
 
-  constructor(physics: Physics) {
+  constructor(physics: Physics, readonly quarter: Quarter = 'street') {
+    const { x: [x0, x1], z: [z0, z1], from, closed, gates } = AREAS[quarter], COLUMNS = this.columns = Math.floor((x1 - x0) / CELL), ROWS = this.rows = Math.floor((z1 - z0) / CELL);
+    this.corner = [x0, z0];
+    this.cells = new Uint8Array(COLUMNS * ROWS);
     const free = new Uint8Array(COLUMNS * ROWS);
     for (let row = 0; row < ROWS; row++) for (let column = 0; column < COLUMNS; column++) {
       const [x, z] = this.spot(row * COLUMNS + column), floor = floorOf([x, z]);
-      if (floor === 'street' && (z > FRONT - 0.35 || (z < -26.6 && x > 12) || (z < -28.2 && x < -14.3) || z < STREET.north + 0.6)) continue;
+      if (floor === quarter && closed(x, z)) continue;
       // Stops a little above the kerb, so its edge does not count as a wall.
       if (physics.isClear([x, 0.98, z], [0.5, 1.42, 0.5], 0)) free[row * COLUMNS + column] = 1;
     }
-    this.doors = GATES.map((gate) => ({ gate, outside: this.near(gate.outside, free, 'street'), inside: this.near(gate.inside, free, gate.shop) }));
+    this.doors = (gates ? GATES : []).map((gate) => ({ gate, outside: this.near(gate.outside, free, 'street'), inside: this.near(gate.inside, free, gate.shop) }));
     // Everything that can be reached from the middle of the street.
-    const open = [this.near([0, -8], free, 'street')], seen = new Set(open);
+    const open = [this.near(from, free, quarter)], seen = new Set(open);
     for (let at = open.pop(); at !== undefined; at = open.pop()) {
       this.cells[at] = this.around(at).every(([to]) => free[to]) ? 2 : 1;
       const next = this.around(at).map(([to]) => to).concat(this.doors.flatMap((door) => (door.outside === at ? [door.inside] : door.inside === at ? [door.outside] : [])));
@@ -61,7 +87,7 @@ export class Ways {
     for (const { outside, inside } of this.doors) { this.links[outside]!.push([inside, 6]); this.links[inside]!.push([outside, 6]); }
     for (let i = 0; i < this.cells.length; i++) if (this.cells[i] === 1) {
       const spot = this.spot(i), [x, z] = spot;
-      if (floorOf(spot) !== 'street' || z < -24.4 && Math.abs(x) < 9) continue;
+      if (floorOf(spot) !== quarter || z < -24.4 && Math.abs(x) < 9) continue;
       for (const [yaw, dx, dz] of [[0, 0, 1], [Math.PI, 0, -1], [Math.PI / 2, 1, 0], [-Math.PI / 2, -1, 0]] as const) {
         // Something tall behind the back over its whole width, and room for the legs in front.
         const wall = [-0.25, 0, 0.25].every((s) => !physics.isOpen([x + dz * s, 0.75, z + dx * s], [x + dx * 0.55 + dz * s, 0.75, z + dz * 0.55 + dx * s]));
@@ -75,14 +101,14 @@ export class Ways {
     }
   }
 
-  private spot(i: number): Spot { return [X0 + ((i % COLUMNS) + 0.5) * CELL, Z0 + (Math.floor(i / COLUMNS) + 0.5) * CELL]; }
+  private spot(i: number): Spot { const { columns: COLUMNS, corner: [X0, Z0] } = this; return [X0 + ((i % COLUMNS) + 0.5) * CELL, Z0 + (Math.floor(i / COLUMNS) + 0.5) * CELL]; }
   private index([x, z]: Spot): number {
-    const column = Math.floor((x - X0) / CELL), row = Math.floor((z - Z0) / CELL);
+    const { columns: COLUMNS, rows: ROWS, corner: [X0, Z0] } = this, column = Math.floor((x - X0) / CELL), row = Math.floor((z - Z0) / CELL);
     return column < 0 || row < 0 || column >= COLUMNS || row >= ROWS ? -1 : row * COLUMNS + column;
   }
 
   private around(i: number): [to: number, cost: number][] {
-    const column = i % COLUMNS, row = Math.floor(i / COLUMNS), out: [number, number][] = [];
+    const { columns: COLUMNS, rows: ROWS } = this, column = i % COLUMNS, row = Math.floor(i / COLUMNS), out: [number, number][] = [];
     for (let r = -1; r <= 1; r++) for (let c = -1; c <= 1; c++) {
       if (!r && !c) continue;
       const x = column + c, y = row + r;
@@ -124,7 +150,7 @@ export class Ways {
   find(from: Spot, to: Spot): Step[] | null {
     const start = this.near(from, this.cells, floorOf(from)), goal = this.near(to, this.cells, floorOf(to));
     if (start < 0 || goal < 0) return null;
-    const { cells: open } = this, cost = new Float32Array(open.length).fill(Infinity), came = new Int32Array(open.length).fill(-1), heap: [number, number][] = [[0, start]], done = new Uint8Array(open.length), [gx, gz] = this.spot(goal);
+    const { cells: open, columns: COLUMNS, corner: [X0, Z0] } = this, cost = new Float32Array(open.length).fill(Infinity), came = new Int32Array(open.length).fill(-1), heap: [number, number][] = [[0, start]], done = new Uint8Array(open.length), [gx, gz] = this.spot(goal);
     cost[start] = 0;
     const far = (i: number) => { const x = X0 + ((i % COLUMNS) + 0.5) * CELL - gx, z = Z0 + (Math.floor(i / COLUMNS) + 0.5) * CELL - gz; return Math.sqrt(x * x + z * z) / CELL; };
     while (heap.length) {

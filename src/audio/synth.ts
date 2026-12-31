@@ -331,6 +331,8 @@ const RECIPES = {
   pry: { peak: 0.7, make: (r) => make(1.5, (o) => { strike(o, r, 0.02, 0.6, LATCH); for (let i = 0; i < 9; i++) strike(o, r, 0.18 + i * 0.075, 0.2 + 0.04 * i, [[210 + i * 17, 0.05, 1], [830, 0.02, 0.5]]); strike(o, r, 0.98, 1, PANEL); strike(o, r, 0.99, 0.9, LATCH); tick(o, r, 1.02, 0.8, 700); }) },
   /** A tool comes off the belt. */
   draw: { peak: 0.32, make: (r) => make(0.32, (o) => { tick(o, r, 0.01, 0.4, 1600); strike(o, r, 0.09, 0.35, [[1900, 0.03, 1], [3300, 0.02, 0.5]]); }) },
+  /** A tight wire is cut: a hard click, and it sings as it whips away. */
+  twang: { variants: 3, peak: 0.78, make: (r) => make(1.1, (o) => { const f = 640 + r() * 160; tick(o, r, 0.01, 1, 2600); strike(o, r, 0.011, 1, LATCH); strike(o, r, 0.016, 0.7, [[f, 0.22, 1], [f * 2.76, 0.12, 0.5], [f * 5.4, 0.05, 0.3]]); for (let i = 0; i < 5; i++) strike(o, r, 0.09 + i * 0.05 + r() * 0.03, 0.22 - i * 0.03, [[1900 + r() * 900, 0.03, 1], [4100, 0.015, 0.4]]); }) },
   /** The end of a crowbar goes into the gap below a lid. */
   wedge: { variants: 2, peak: 0.5, make: (r) => make(0.45, (o) => { tick(o, r, 0.01, 0.6, 1100); strike(o, r, 0.012, 0.9, [[430 + r() * 60, 0.05, 1], [1270, 0.03, 0.6], [2900, 0.02, 0.4]]); strike(o, r, 0.02, 0.5, PANEL); }) },
   /** Sheet metal groans under the weight, in small jerks that come faster. */

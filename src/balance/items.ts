@@ -57,6 +57,8 @@ export interface ItemInfo {
   weapon?: true;
   /** Forces open what is only stuck or locked. */
   pries?: true;
+  /** Goes through wire. */
+  cuts?: true;
   /** Gives light in the hand. `portions` are the minutes that its batteries last. */
   shines?: true;
   /** Burns with an open flame once a match has lit it. `portions` are the minutes until nothing is left. */
@@ -112,6 +114,7 @@ export const ITEMS = {
   matches: item({ size: [1, 1], weight: 0.02, quality: 'common', stack: 10, portions: 20 }),
   torch: item({ size: [1, 2], weight: 0.3, empty: 0.29, quality: 'uncommon', portions: 720, tool: true, shines: true }),
   crowbar: item({ size: [1, 3], weight: 1.6, empty: 1.6, portions: 100, wears: true, quality: 'uncommon', tool: true, weapon: true, pries: true }),
+  boltCutters: item({ size: [1, 3], weight: 2.4, empty: 2.4, portions: 60, wears: true, quality: 'uncommon', tool: true, cuts: true }),
   wrench: item({ size: [1, 2], weight: 0.9, empty: 0.9, portions: 120, wears: true, quality: 'common', tool: true, weapon: true }),
   hammer: item({ size: [1, 2], weight: 0.8, empty: 0.8, portions: 120, wears: true, quality: 'common', tool: true, weapon: true }),
   cleaver: item({ size: [1, 2], weight: 0.6, empty: 0.6, portions: 50, wears: true, quality: 'uncommon', tool: true, weapon: true }),

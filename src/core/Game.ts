@@ -6,6 +6,11 @@ import { cookScreen, type CookView } from '../ui/CookScreen';
 import type { Heat, Order } from './Kitchen';
 import { Flames, flicker } from '../world/flames';
 import { candleHeight } from '../world/items/candle';
+import { BlockStream } from '../stream/BlockStream';
+import { CUTTING } from '../balance/barrier';
+import { strandAt } from '../world/district/barrier';
+import { GAP } from '../world/district/layout';
+import { clipAt } from '../world/meals/clip';
 import { Warmer } from '../world/warm';
 import { Crowd } from '../people/Crowd';
 import { OwnBody } from '../people/OwnBody';
@@ -46,7 +51,7 @@ import { FOOTAGE_FILES, NewsFootage, fetchFootage } from '../world/news/NewsFoot
 import { Soundscape } from '../audio/Soundscape';
 import { phoneScreen, type PhoneView } from '../ui/PhoneScreen';
 import { WEAPONS } from '../balance/weapons';
-import { type Forced, type Grip, type Interactable, isForced, Tap, type UseResult, type Workbench } from '../world/apartment/interactables';
+import { type Forced, type Grip, type Interactable, isForced, type Wire, Tap, type UseResult, type Workbench } from '../world/apartment/interactables';
 import { infoOf, type Stack } from '../inventory/Store';
 import { ItemThing } from '../world/items/ItemViews';
 import { GAIT } from '../balance/movement';
@@ -162,6 +167,8 @@ export class Game {
   private falling: Precipitation | null = null;
   private airborne: Airborne | null = null;
   private warmer: Warmer | null = null;
+  /** Brings in the street behind the barrier. */
+  private beyond: BlockStream | null = null;
   private readonly flashes = new Flashes();
   private flash = 0;
   private cityPower = CITY_POWER;
@@ -290,6 +297,9 @@ export class Game {
       this.figure?.dispose();
       this.body = this.figure = null;
       this.crowd = null;
+      this.beyond?.dispose();
+      this.beyond = null;
+      this.cut = null;
       this.backdrop.scene.remove(this.run.apartment.root, this.run.district.root);
       this.backdrop.open(false);
       SunShadows.rest();
@@ -401,13 +411,17 @@ export class Game {
     markSolid(this.run.apartment.root);
     markSolid(this.run.district.root);
     this.backdrop.open(true);
+    const near = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('near')) : 0, { street } = this.run.district;
+    this.beyond = new BlockStream(this.run.district.block, this.backdrop, this.run.seed, (there) => street.groundBeyond(there), near ? { near, keep: near / 4 } : {});
+    // Whoever stopped in the street must not come back to one without its ground.
+    if (isOpen(this.run.here)) { const { x, z } = this.run.player.position; await this.beyond.settle(x, z); }
     this.now.set(...this.run.eye);
     this.before.copy(this.now);
     this.runView = new RunScreen(this.run, this.settings, () => this.pause(), (kind) => this.icon(kind));
     const day = this.daylight(this.run);
-    const falling = this.falling = new Precipitation(this.run.district.outdoors);
+    const falling = this.falling = new Precipitation(this.run.district.outdoors, this.run.district.lamps);
     this.backdrop.scene.add(falling.root);
-    this.airborne = new Airborne(this.run.district.outdoors);
+    this.airborne = new Airborne(this.run.district.outdoors, this.run.district.lamps, [this.run.district.block.light]);
     this.backdrop.scene.add(this.airborne.root);
     this.flames = new Flames();
     this.backdrop.scene.add(this.flames.root);
@@ -478,7 +492,7 @@ export class Game {
     for (const kind of ITEM_KINDS) this.icon(kind);
     // Its pictures and models may still be on their way.
     this.warmer = null;
-    library.district.then(() => { if (this.run === run) this.warmer = new Warmer([run.district.root, ...(this.body ? [this.body.models] : [])]); }, () => {});
+    library.district.then(() => { if (this.run === run) { this.warmer = new Warmer([run.district.root, ...(this.body ? [this.body.models] : [])]); if (this.beyond) this.beyond.warmer = this.warmer; } }, () => {});
     this.sounds = new Soundscape(run, this.audio, {
       onCough: () => { if (!this.heardCough) { this.heardCough = true; runView.say(en.coughing); } },
     });
@@ -700,7 +714,7 @@ export class Game {
   /** Puts what is in the hand where the player looks. A candle keeps burning. */
   private setDown(): void {
     const { run, meal } = this;
-    if (!run?.belongings.inHand || run.sleeping || this.forcing || meal?.busy) return;
+    if (!run?.belongings.inHand || run.sleeping || this.forcing || run.cutting || meal?.busy) return;
     this.toLight = null;
     if (run.setDown(this.input.yaw, this.input.pitch)) run.bus.emit('sound', { name: 'transfer', at: null, gain: 0.5 });
   }
@@ -851,6 +865,33 @@ export class Game {
     meal.aim(gap.sub(eyes.position).applyQuaternion(back), back.multiply(facing), roll);
   }
 
+  /** Where the bolt cutters are now, for the hands and the eyes. */
+  private cut: { wire: Wire; y: number; from: number } | null = null;
+  /** Leans to the wire that is cut and lets both hands work. */
+  private snip(seconds: number): void {
+    const { run, eyes, meal } = this, cutting = run?.cutting ?? null;
+    if (!run || !cutting) {
+      if (!this.cut) return;
+      const { wire } = this.cut;
+      this.cut = null;
+      meal?.clip(null, null);
+      if (!run?.needs.died) this.runView?.say(wire.open ? en.wire.through : en.wire.stopped(wire.strands));
+      return;
+    }
+    const { wire, time, first } = cutting, gone = CUTTING.strands - wire.strands, now = clipAt(time, first), after = time >= CUTTING.snap ? 1 : 0, high = strandAt(gone - after);
+    this.cut ??= { wire, y: high, from: 0 };
+    if (this.reducedMotion.matches || !meal) return;
+    this.cut.y += (high - this.cut.y) * (1 - Math.exp(-seconds * 9));
+    this.cut.from = Math.min(1, this.cut.from + seconds * 2.5);
+    const { y } = this.cut, [z0, z1] = GAP.z, z = Math.max(z0 + 0.5, Math.min(z1 - 0.5, eyes.position.z)), at = new THREE.Vector3(GAP.wire, y, z), side = Math.sign(eyes.position.x - GAP.wire) || 1, k = THREE.MathUtils.smoothstep(this.cut.from, 0, 1);
+    const spot = new THREE.Vector3(GAP.wire + side * 0.84, THREE.MathUtils.clamp(y + 0.42, 1.1, 1.66), z + 0.05);
+    const look = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(spot, at.clone().setY(y - 0.04), new THREE.Vector3(0, 1, 0)));
+    eyes.position.lerp(spot, k);
+    eyes.quaternion.slerp(look, k).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.02 * now.jolt + 0.003 * now.effort * Math.sin(time * 41), 0, 0.012 * now.jolt)));
+    eyes.updateMatrixWorld();
+    meal.clip(eyes.worldToLocal(at), now);
+  }
+
   private act(focus: Interactable): void {
     const result = this.run?.use(focus);
     if (result) this.answer(result);
@@ -861,6 +902,7 @@ export class Game {
     if ('sleep' in result) return this.askSleep();
     if ('search' in result) return this.openBag();
     if ('cook' in result) return this.openCook(result.cook);
+    if ('cut' in result) { this.run!.startCutting(result.cut); this.runView?.press(); return; }
     if ('sip' in result) {
       const { run, meal } = this;
       if (meal) meal.murky = run!.utilities.cloudy;
@@ -944,6 +986,7 @@ export class Game {
   /** Pictures that are taken on the screen of the game, before the next one is drawn over them. */
   private readonly photos = new Set<() => void>();
   private openBag(): void {
+    this.run?.stopCutting();
     const { run } = this;
     if (!run || this.tied) return;
     const storage = run.search();
@@ -1065,7 +1108,7 @@ export class Game {
   /** A bench that is packed up, set up, built or taken apart before the player's eyes, each kind in its own way. */
   private labour: { id: Performed | 'cook'; bench: Folding; back: boolean; clear: boolean; done: number; heard: number; lean: number; over: boolean; /** On the ground: the player's own knees stay out of the way of the eyes. */ kneels?: boolean; /** Where the part of the world begins in which it stands. */ origin: Vec3; show: () => void; stir: () => void } | null = null;
   /** The hands are at something that cannot be left for something else. */
-  private get tied(): boolean { return this.forcing !== null || this.labour !== null; }
+  private get tied(): boolean { return this.forcing !== null || this.labour !== null || this.run?.cutting != null; }
 
   /** False when this work is not shown: then it is done on the screen for making things. */
   private perform(id: RecipeId): boolean {
@@ -1374,7 +1417,7 @@ export class Game {
     // Whoever crouches stays down while a screen is open.
     run.update(step, input.active && !this.forcing ? input.move : { ...NO_INPUT, crouch: input.crouching }, input.yaw, input.pitch);
     // Both hands are busy, so nothing else is offered.
-    if (this.forcing) run.focus = null;
+    if (this.forcing || run.cutting) run.focus = null;
     const { forward, side } = input.move;
     this.watchFill(step, input.active && (forward !== 0 || side !== 0));
     if (this.filling) run.focus = null;
@@ -1465,6 +1508,7 @@ export class Game {
     const jolt = this.meal?.jolt ?? 0;
     eyes.rotation.set(pitch + head.pitch * k + (this.meal?.headTilt ?? 0) - 0.022 * jolt, yaw + head.yaw * k, head.roll * k + 0.012 * jolt);
     this.brace();
+    this.snip(passed);
     this.bendOver(passed);
     if (this.filling) { eyes.updateMatrixWorld(); const [x, y, z] = this.filling.tap.at, [a, b, c] = this.filling.tap.origin; this.meal?.under(eyes.worldToLocal(new THREE.Vector3(x + a, y + b, z + c))); }
     if (!this.paused) this.meal?.swing(head.steps, k * Math.max(0, effort - 1), k * Math.min(1, effort) * THREE.MathUtils.smoothstep(pitch, -0.5, -0.24));
@@ -1483,7 +1527,9 @@ export class Game {
     const quality = QUALITY[this.level], still = this.reducedMotion.matches, { streetSeen } = run.district, beam = beamAt(run.clock.hours, daylightAt(run.clock.totalMinutes));
     this.airborne?.update(run.sky, eyes.position, { days: run.clock.totalMinutes / 1440 + 1, night: Math.max(0, 1 - day.ambient[1] / 0.09), streetSeen, home: !run.here, daylight: this.sunlit.set(...day.horizon).multiplyScalar(0.8) }, passed, still);
     if (streetSeen) run.district.lookAt(eyes);
-    if (streetSeen) this.sunShadows.update(renderer, backdrop.scene, beam, seconds, quality.peopleShadows);
+    if (run.district.wire.open) this.airborne?.untie();
+    if (streetSeen) this.sunShadows.update(renderer, backdrop.scene, beam, seconds, quality.peopleShadows, eyes.position.x);
+    if (this.warmer && this.beyond && !this.paused) { const { x, z } = run.player.position, step = 60; this.beyond.update(x, z, (this.now.x - this.before.x) * step, (this.now.z - this.before.z) * step); }
     if (this.warmer && this.crowd?.fresh.length) this.warmer.add(this.crowd.fresh.splice(0));
     if (!this.paused && this.warmer && !this.warmer.done) this.warmer.step(renderer, backdrop.scene, this.finish?.picture ?? null);
     if (this.finish) this.finish.render(renderer, backdrop.scene, eyes, gradeFor(day, run.sky, !isOpen(run.here)), {
