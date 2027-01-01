@@ -13,6 +13,7 @@ import { APARTMENT_ORIGIN as O } from '../src/world/apartment/Apartment';
 import type { Padlocked } from '../src/world/apartment/interactables';
 import { createRoomLight, plainMaterials } from '../src/world/apartment/materials';
 import { SHED, YARD } from '../src/world/district/layout';
+import { stockCourtyard } from '../src/world/district/loot';
 import type { DistrictPlace } from '../src/world/district/Place';
 import { run as shared } from './apartmentHelpers';
 
@@ -140,7 +141,7 @@ describe('what lies there', () => {
   });
 
   it('holds more on easier levels', () => {
-    const of = (level: (typeof LEVELS)[number]) => [1, 2, 3, 4].reduce((n, seed) => { const run = new Run(createProfile(choicesFor(level)), plainMaterials(), light(), seed); made.push(run); return n + amount(run); }, 0);
+    const of = (level: (typeof LEVELS)[number]) => [1, 2, 3, 4].reduce((n, seed) => { empty(shared); stockCourtyard(shared.belongings, createProfile(choicesFor(level)).values, seed); return n + amount(shared); }, 0);
     expect(of('story')).toBeGreaterThan(of('stillAlive'));
   });
 

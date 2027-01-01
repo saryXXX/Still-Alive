@@ -225,8 +225,8 @@ describe('a wooden box', () => {
 });
 
 describe('the world', () => {
-  it('has enough for the first box on every level, and everything certain found room', () => {
-    for (const level of LEVELS) for (const seed of [3, 77]) {
+  it.each(LEVELS)('has enough for the first box on %s, and everything certain found room', (level) => {
+    for (const seed of [3, 77]) {
       const one = keep(new Run(createProfile(choicesFor(level)), plainMaterials(), createRoomLight(new THREE.Vector3(...O)), seed)), all = census(one.belongings);
       expect(all.planks, level).toBeGreaterThanOrEqual(8);
       expect(all.nails, level).toBeGreaterThanOrEqual(40);

@@ -8,6 +8,7 @@
 - Found by the new tests: the side of the red house could be walked through. Found by looking: the gate had no frame, bins were black, the door of No. 17 was black from outside, stripes on the wall of its hall, one black wall in all three rooms behind shops.
 - New tests in `tests/courtyard.test.ts`: the way through launderette and yard, machines and tap, the gate as the only way in, the shed by bolt cutters, crowbar and blows, what is drawn from where, a resident in the doorway, a place for everything on all levels, taken things after saving twice, older saves.
 - 687 tests, type check and build pass. The built game opens a save from 0.35.0 inside the launderette, in a folder of its own.
+- The first attempt to publish stopped: two tests that built eight games each took longer than a minute at GitHub. They build fewer at a time now. Building a game takes 0.13 seconds longer than in 0.38.0, for the new rooms.
 - Not tried: slower computers, Firefox, Safari, Brave. Nobody has played the new places by hand yet.
 
 ## 0.38.0 (2027-01-01)
