@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.43.1 (2027-01-01)
+
+Fixes from a full playthrough.
+
+- Crouching bends the back as well, so both legs keep their knees, calves and feet.
+- Bolt cutters are carried with both hands, one on each handle.
+- While cutting wire or forcing a lock, the body stands where the eyes are and faces the work. Moving the mouse no longer shows one's own chest.
+- Forcing a trunk: the bar sits in the gap, the car sinks on its springs and jumps when the lock gives, and the lid flies up.
+- The trunk of every parked car is found over its whole back, shut and open, and the van over the full height of its doors.
+- The side wall of the corner house by the courtyard is closed again.
+
 ## 0.43.0 (2027-01-01)
 
 - House No. 4 by the park opens: a hall with letterboxes, a tiled staircase, and two flats with long corner windows over the park and the avenue.

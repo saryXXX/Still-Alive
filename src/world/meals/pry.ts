@@ -16,6 +16,7 @@ export interface Pry {
   /** How far the lid bends open before the lock gives. */ lid: number;
   /** 0 the player's own view, 1 bent over the lock. */ lean: number;
   /** The jolt when it gives, 0 to 1. */ jolt: number;
+  /** The car on its springs, in radians: below 0 its back is pressed down. */ rock: number;
 }
 
 const smooth = (t: number) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); };
@@ -31,14 +32,15 @@ const through = (t: number, points: readonly (readonly [number, number])[]): num
 /** Two knocks to get into the gap, three times the whole weight, and then it flies open. */
 export function pryAt(t: number): Pry {
   const push = through(t, [[0.9, 0], [1.3, 0.3], [1.45, 0.2], [1.82, 0.5], [1.97, 0.38], [2.36, 0.74], [PRY.burst, 0.78], [2.52, 1.02], [2.7, 0.95]]);
-  const gone = t >= PRY.burst;
+  const gone = t >= PRY.burst, effort = gone ? 0 : through(t, [[0.88, 0], [1.2, 0.8], [1.45, 0.25], [1.75, 0.9], [1.97, 0.35], [2.3, 1]]), since = t - PRY.burst;
   return {
     bar: Math.min(smooth(t / 0.4), 1 - smooth((t - 2.62) / 0.4)),
-    out: through(t, [[0.36, 0.11], [0.5, 0.012], [0.66, 0.085], [0.8, 0]]) + (gone ? 0.09 * smooth((t - PRY.burst) / 0.2) : 0),
+    out: through(t, [[0.36, 0.11], [0.5, 0.012], [0.66, 0.085], [0.8, 0]]) + (gone ? 0.2 * smooth((t - PRY.burst) / 0.16) : 0),
     push,
-    effort: gone ? 0 : through(t, [[0.88, 0], [1.2, 0.8], [1.45, 0.25], [1.75, 0.9], [1.97, 0.35], [2.3, 1]]),
-    lid: gone ? 0 : push * 0.075,
+    effort,
+    lid: gone ? 0 : push * 0.1 * (0.55 + 0.45 * effort),
     lean: Math.min(smooth(t / 0.5), 1 - smooth((t - 2.55) / 0.55)),
     jolt: gone ? Math.exp(-(t - PRY.burst) * 7) : 0,
+    rock: gone ? -0.017 * Math.exp(-5 * since) * Math.cos(15 * since) : -0.017 * effort,
   };
 }

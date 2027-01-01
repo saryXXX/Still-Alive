@@ -8,7 +8,7 @@ import { CASTS_LIVING } from '../world/sun';
 import { JOINTS, ready, restOf, shapes, type BodyName } from './bodies';
 import { dress, silhouette } from './Crowd';
 import { Outfit } from './Outfit';
-import { applyPose, bendLegs, groundOf, makePose, poseOf, stand, strideOf, undoOf, type Motion } from './pose';
+import { applyPose, bendLegs, bow, groundOf, makePose, poseOf, stand, strideOf, undoOf, type Motion } from './pose';
 
 /** Nobody else in the district looks like this. */
 export const OWN: BodyName = 'm3';
@@ -18,9 +18,12 @@ const BEHIND = 0.25;
 const FIRST_FOOT = 0.25;
 /** And 0 when that is the left one, 0.5 when it is the right one. */
 const LEFT_DOWN = 0;
+/** How far the back bends when the eyes are as low as in a crouch, in radians, and from how many metres on. */
+const BOW = { most: 0.95, from: 0.12, full: 0.7 };
 const HEAD = ['Neck', 'Head', 'MJaw'], ARMS = ['UpperArm', 'Forearm', 'Hand', 'Finger2'];
 const LEFT = ARMS.map((name) => `L_${name}`), RIGHT = ARMS.map((name) => `R_${name}`);
-const STANDING = M.standHeight - M.eyeDrop;
+const smoothstep = THREE.MathUtils.smoothstep;
+export const STANDING = M.standHeight - M.eyeDrop;
 
 /** What the player sees of themselves when looking down: chest, arms, legs and shoes, without the head that looks. */
 export class OwnBody {
@@ -65,8 +68,8 @@ export class OwnBody {
     return material;
   }
 
-  /** `eyes` is where the head would be if it did not move with the steps. `busy` are the arms that are in front of the eyes, and `shown` is false while somebody lies in bed. */
-  refresh(seconds: number, eyes: THREE.Vector3, yaw: number, blend: number, busy: { left: boolean; right: boolean }, shown: boolean): void {
+  /** `eyes` is where the head would be if it did not move with the steps. `busy` are the arms that are in front of the eyes, and `shown` is false while somebody lies in bed. `stooped` is how many metres the eyes are lower than the legs alone say, when somebody bends over something. */
+  refresh(seconds: number, eyes: THREE.Vector3, yaw: number, blend: number, busy: { left: boolean; right: boolean }, shown: boolean, stooped = 0): void {
     this.outfit.refresh(this.run.belongings);
     this.root.visible = shown && ready();
     if (!this.root.visible) { this.steps = this.y = null; return; }
@@ -101,9 +104,12 @@ export class OwnBody {
     const { y } = player.position;
     this.y = this.y === null || Math.abs(y - this.y) > 1 || player.airborne ? y : ease(this.y, y, 16);
     const world = stand(poseOf(m, 'm', this.pose), restOf(OWN), m, this.ground), long = player.speed > 0.4 ? Math.min(1.45, Math.max(1, (2 * player.speed) / (Math.max(0.1, this.pace(player.speed)) * clip))) : 1;
-    bendLegs(world, Math.max(0, STANDING - player.eyeHeight), 1 + (long - 1) * Math.min(1, m.speed / 1.5), this.air * 0.12, { phase: m.walked / clip - FIRST_FOOT + LEFT_DOWN, step: strideAt(Math.max(M.walk, player.speed), false), amount: this.fast * (3 - 2 * this.fast) * this.fast, rest: this.rest });
+    // A back that stayed upright would leave no room for the legs.
+    const low = Math.max(0, STANDING - player.eyeHeight, stooped), bent = bow(world, BOW.most * smoothstep(low, BOW.from, BOW.full));
+    bendLegs(world, Math.max(0, low - bent.down), 1 + (long - 1) * Math.min(1, m.speed / 1.5), this.air * 0.12, { phase: m.walked / clip - FIRST_FOOT + LEFT_DOWN, step: strideAt(Math.max(M.walk, player.speed), false), amount: this.fast * (3 - 2 * this.fast) * this.fast, rest: this.rest }, bent.ahead * 0.62);
     applyPose(world, this.undo, this.joints.value);
-    this.root.position.set(eyes.x + Math.sin(yaw) * BEHIND, this.y, eyes.z + Math.cos(yaw) * BEHIND);
+    const behind = BEHIND + bent.ahead;
+    this.root.position.set(eyes.x + Math.sin(yaw) * behind, this.y, eyes.z + Math.cos(yaw) * behind);
     this.root.rotation.y = yaw + this.aside;
   }
 

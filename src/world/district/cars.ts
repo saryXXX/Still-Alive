@@ -136,7 +136,10 @@ export function carMaterials(light: PlaceLight): CarMaterials {
 export class CarBody {
   private readonly hinges = new Map<PieceName, THREE.Group>();
   private readonly panes = new Map<PieceName, THREE.Mesh>();
-  constructor(readonly name: CarName, private readonly car: THREE.LOD, private readonly colour: string, private readonly materials: CarMaterials) {}
+  constructor(readonly name: CarName, private readonly car: THREE.LOD, private readonly colour: string, private readonly materials: CarMaterials, private readonly springs: THREE.Object3D = car) { this.level = springs.rotation.x; }
+  private readonly level: number;
+  /** The whole car gives way on its springs, in radians. Below 0 its back goes down. */
+  rock(angle: number): void { this.springs.rotation.x = this.level + angle; }
 
   /** Puts something inside that stays there when doors open. From far away nobody sees it. */
   carry(load: THREE.Object3D): void {
@@ -255,6 +258,6 @@ export function makeCar(name: CarName, { colour, flat = [] }: CarOptions, materi
   // Around the middle of the space it takes.
   car.position.z = -CARS[name].middle;
   tilt.add(car); sunk.add(tilt);
-  sunk.userData.body = new CarBody(name, car, colour, materials);
+  sunk.userData.body = new CarBody(name, car, colour, materials, tilt);
   return sunk;
 }

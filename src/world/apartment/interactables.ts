@@ -489,6 +489,8 @@ export interface Forced {
   readonly refusal: string;
   /** It bends before the lock gives, in radians. */
   bend(angle: number): void;
+  /** What it belongs to gives way on its springs, in radians. */
+  rock?: (angle: number) => void;
 }
 export const isForced = (thing: Interactable): thing is Interactable & Forced => 'grip' in thing;
 
@@ -499,6 +501,9 @@ export class Boot extends Interactable implements Forced {
   protected open = false;
   /** 0 shut, 1 wide open. */
   protected amount = 0;
+  /** It was torn open. Then it does not rise on its struts, it flies. */
+  private torn = false;
+  rock?: (angle: number) => void;
   /** `move` turns the lid. `place` is the middle of the car and the way it faces, and the lower edge of the lid from there. */
   constructor(id: string, protected readonly move: (angle: number) => void = () => {}, readonly place: Grip = { at: [0, 0, 0], turn: 0, lip: [0, 0.6, -2.4] }, name: ThingName = 'boot', private readonly wide = BOOT.angle) { super(id, name); }
   locked = true;
@@ -517,7 +522,7 @@ export class Boot extends Interactable implements Forced {
   }
   protected pose(): void {
     // It jumps open, rises on its struts, and swings a little at the top.
-    const t = this.amount - 1, high = 1 + 2.1 * t * t * t + 1.1 * t * t;
+    const t = this.amount - 1, high = this.torn && this.amount < 1 ? 1 - Math.exp(-8 * this.amount * BOOT.seconds) * Math.cos(9 * this.amount * BOOT.seconds) : 1 + 2.1 * t * t * t + 1.1 * t * t;
     this.move(this.wide * Math.max(0, high));
   }
   get verb(): string { return this.open ? en.verbs.search : !this.locked ? en.verbs.open : this.canPry() ? en.verbs.pry : en.verbs.try; }
@@ -529,6 +534,7 @@ export class Boot extends Interactable implements Forced {
     if (!this.locked) { this.noise('carDoor'); this.spring(); return null; }
     if (!this.canPry()) { this.noise('locked'); return { say: this.closed }; }
     this.noise('burst');
+    this.torn = true;
     this.spring();
     this.alert('force');
     return { say: en.pried };

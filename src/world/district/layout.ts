@@ -48,7 +48,8 @@ export const HOLES: readonly (readonly [Vec3, Vec3])[] = [
 export const LATER_HOLES: Readonly<Record<string, readonly (readonly [Vec3, Vec3])[]>> = {
   's:0:0': [[[-64, -1, STREET.north - 9], [BLOCK.seam, 3.55, FRONT + 0.1]], [[HOUSES[22].x[1] + 0.01, -1, -51.75], [WEST_HOUSE.x[0] - 0.03, 4.9, STREET.north - 9]],
     // The avenue, the first side street and the near half of the park.
-    [[-39.6, -1, -64], [30.2, 3.55, -38.9]], [[30.2, -1, -64], [39.66, 3.55, STREET.north - 9]], [[39.66, -1, -49.85], [48, 0.3, STREET.north - 9]]],
+    // West and east of the side wall of the corner house, which is seen from the courtyard and stays painted.
+    [[-39.6, -1, -64], [WEST_HOUSE.x[0] - 0.03, 3.55, -38.9]], [[WEST_HOUSE.x[0] + 0.05, -1, -64], [30.2, 3.55, -38.9]], [[30.2, -1, -64], [39.66, 3.55, STREET.north - 9]], [[39.66, -1, -49.85], [48, 0.3, STREET.north - 9]]],
   's:-1:0': [[[BLOCK.west, -1, STREET.north - 9], [-64, 3.55, FRONT + 0.1]]],
   's:0:-1': [[[-39.6, -1, -107.1], [39.66, 3.55, -64]], [[39.66, -1, -79.5], [48, 0.3, -67]]],
 };

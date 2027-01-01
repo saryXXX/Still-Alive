@@ -158,8 +158,21 @@ function leanInto(world: readonly THREE.Matrix4[], lean: number, twist: number):
   about.makeRotationFromQuaternion(more.setFromAxisAngle(X, -lean).multiply(turn.setFromAxisAngle(Y, twist))).setPosition(where).multiply(new THREE.Matrix4().makeTranslation(-where.x, -where.y, -where.z));
   world.forEach((one, j) => { if (TORSO[j]) one.premultiply(about); });
 }
-/** Lowers the body by `low` metres while the feet stay on the ground: knees forward, as when crouching. `long` lengthens the steps, and `up` draws the feet up in a jump. The body faces -Z. */
-export function bendLegs(world: readonly THREE.Matrix4[], low: number, long: number, up: number, running?: Running): void {
+const ARMS = ['L', 'R'].map((side) => ({ from: J(`${side}_UpperArm`), all: ['UpperArm', 'Forearm', 'Hand', 'Finger2'].map((name) => J(`${side}_${name}`)) }));
+/** Bends the back forward by `lean` radians while the arms go on hanging down. Says how far the head came down and ahead, in metres. */
+export function bow(world: readonly THREE.Matrix4[], lean: number): { down: number; ahead: number } {
+  if (lean <= 0) return { down: 0, ahead: 0 };
+  const head = world[HEAD]!.elements, y = head[13]!, z = head[14]!;
+  leanInto(world, lean, 0);
+  for (const { from, all } of ARMS) {
+    where.setFromMatrixPosition(world[from]!);
+    about.makeRotationFromQuaternion(more.setFromAxisAngle(X, lean * 0.8)).setPosition(where).multiply(new THREE.Matrix4().makeTranslation(-where.x, -where.y, -where.z));
+    for (const j of all) world[j]!.premultiply(about);
+  }
+  return { down: y - head[13]!, ahead: z - head[14]! };
+}
+/** Lowers the body by `low` metres while the feet stay on the ground: knees forward, as when crouching. `long` lengthens the steps, and `up` draws the feet up in a jump, and `ahead` puts them in front of the hips. The body faces -Z. */
+export function bendLegs(world: readonly THREE.Matrix4[], low: number, long: number, up: number, running?: Running, ahead = 0): void {
   const run = running?.amount ? running : null, fast = run?.amount ?? 0;
   if (run) { low += R.low * fast; leanInto(world, R.lean * fast, R.twist * fast * Math.cos(2 * Math.PI * run.phase)); }
   const feet = LEGS.map(({ foot, toe }) => [world[foot]!.clone(), world[toe]!.clone()] as const);
@@ -167,7 +180,7 @@ export function bendLegs(world: readonly THREE.Matrix4[], low: number, long: num
   LEGS.forEach(({ hip, knee, foot, toe }, i) => {
     hipAt.setFromMatrixPosition(world[hip]!); kneeAt.setFromMatrixPosition(world[knee]!); footAt.setFromMatrixPosition(world[foot]!);
     const thigh = hipAt.distanceTo(kneeAt), calf = kneeAt.distanceTo(footAt), [oldFoot, oldToe] = feet[i]!;
-    aim.setFromMatrixPosition(oldFoot); aim.z *= long; aim.y += up;
+    aim.setFromMatrixPosition(oldFoot); aim.z = aim.z * long - ahead; aim.y += up;
     const legs = run && runFoot(run.phase + i / 2, run.step), restFoot = run?.rest[foot], turned = legs && turn.setFromAxisAngle(X, -legs.down).clone();
     if (legs && restFoot) aim.lerp(out.setFromMatrixPosition(restFoot).multiply(now.set(0.6, 1, 0)).add(now.set(0, legs.up + up, legs.back)), fast);
     const moved = aim.clone().sub(out.setFromMatrixPosition(oldFoot));

@@ -1,5 +1,14 @@
 # Testing log
 
+## 0.43.1 (2027-01-01)
+
+- Six things the user found in a full playthrough, all seen again in pictures before anything was changed.
+- Seen in Chrome afterwards: crouching and sneaking from above and from outside, bolt cutters in the hands, cutting wire while the mouse moves, a limousine, a hatchback and a van forced open, the wall by the courtyard.
+- Played with real keys: the saloon and the van forced with the crowbar while the mouse moved, then searched. "Search" is offered looking steeply down, down and almost level.
+- New tests in `tests/playtest43.test.ts`: knees and eyes of a crouching body, every parked car from behind (shut and open, over its width) and from beside the rear wheel, the car on its springs, the wall.
+- 796 tests, type check and build pass.
+- Not tried: slower computers, Firefox, Safari, Brave. Crouching was looked at in two jackets only.
+
 ## 0.43.0 (2027-01-01)
 
 - Seen in Chrome: the house from park and avenue, hall, landings and every room by day, at night with electricity, and at night after the power cut with the torch. Speeds in `W3_PLAN.md`, "What W3d found".

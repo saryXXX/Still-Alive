@@ -13,7 +13,7 @@ import { GAP } from '../world/district/layout';
 import { clipAt } from '../world/meals/clip';
 import { Warmer } from '../world/warm';
 import { Crowd } from '../people/Crowd';
-import { OwnBody } from '../people/OwnBody';
+import { OwnBody, STANDING } from '../people/OwnBody';
 import { Figure } from '../ui/Figure';
 import { GLOVES, JACKET, makeSleeve } from '../world/meals/Hand';
 import { TORCH } from '../world/torch';
@@ -844,7 +844,7 @@ export class Game {
     if (!grip) return this.runView?.say(boot.refusal);
     if (!meal || this.reducedMotion.matches) return this.act(boot);
     this.forcing = { boot, grip };
-    meal.pry((name) => boot.noise(name), () => { if (this.run === run) this.act(boot); }, () => { boot.bend(0); this.forcing = null; });
+    meal.pry((name) => boot.noise(name), () => { if (this.run === run) this.act(boot); }, () => { boot.bend(0); boot.rock?.(0); this.forcing = null; });
     this.runView?.press();
   }
   private forcing: { boot: Forced; grip: Grip } | null = null;
@@ -855,15 +855,28 @@ export class Game {
     if (!forcing || !meal || !now) return;
     const { at, turn, lip, roll = 0 } = forcing.grip, upright = roll ? 1 : 0, up = new THREE.Vector3(0, 1, 0), facing = new THREE.Quaternion().setFromAxisAngle(up, turn);
     const from = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyQuaternion(facing).add(new THREE.Vector3(...at));
-    const gap = from(lip[0], lip[1], lip[2]), k = now.lean;
+    const gap = from(lip[0], lip[1] - 0.06 * (1 - upright), lip[2]), k = now.lean;
     // Weight goes down with every heave, and back when it gives.
-    const spot = from(lip[0] - 0.05 + 0.1 * Math.sign(roll), (upright ? lip[1] + 0.52 : 1.3) - 0.07 * now.push * now.effort, lip[2] - 0.56 - 0.04 * upright - 0.12 * now.jolt - 0.1 * (now.push > 0.8 ? 1 : 0));
-    const look = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.8 + 0.12 * upright - 0.05 * now.push + 0.12 * now.jolt, turn + Math.PI, 0.03 * now.effort * Math.sin(now.push * 90), 'YXZ'));
+    const spot = from(lip[0] - 0.05 + 0.1 * Math.sign(roll), (upright ? lip[1] + 0.52 : 1.3) - 0.15 * now.push * now.effort + 0.06 * now.jolt, lip[2] - 0.56 - 0.04 * upright - 0.2 * now.jolt - 0.1 * (now.push > 0.8 ? 1 : 0));
+    const look = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.8 + 0.12 * upright - 0.05 * now.push + 0.24 * now.jolt, turn + Math.PI, 0.03 * now.effort * Math.sin(now.push * 90) + 0.05 * now.jolt, 'YXZ'));
     eyes.position.lerp(spot, k);
     eyes.quaternion.slerp(look, k);
     forcing.boot.bend(now.lid);
+    forcing.boot.rock?.(now.rock);
+    if (k === 1) this.keepLooking();
     const back = eyes.quaternion.clone().invert();
     meal.aim(gap.sub(eyes.position).applyQuaternion(back), back.multiply(facing), roll);
+  }
+
+  /** Which way the eyes look, as an angle close to this one. */
+  private facing(near: number): number {
+    const { x, z } = new THREE.Vector3(0, 0, -1).applyQuaternion(this.eyes.quaternion), yaw = Math.atan2(-x, -z);
+    return yaw + 2 * Math.PI * Math.round((near - yaw) / (2 * Math.PI));
+  }
+  /** What the mouse did meanwhile is forgotten: afterwards the player still looks at their work. */
+  private keepLooking(): void {
+    this.input.yaw = this.facing(this.input.yaw);
+    this.input.pitch = THREE.MathUtils.clamp(new THREE.Vector3(0, 0, -1).applyQuaternion(this.eyes.quaternion).y, -0.9, 0.9);
   }
 
   /** Where the bolt cutters are now, for the hands and the eyes. */
@@ -891,6 +904,7 @@ export class Game {
     eyes.quaternion.slerp(look, k).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.02 * now.jolt + 0.003 * now.effort * Math.sin(time * 41), 0, 0.012 * now.jolt)));
     eyes.updateMatrixWorld();
     meal.clip(eyes.worldToLocal(at), now);
+    if (k === 1) this.keepLooking();
   }
 
   private act(focus: Interactable): void {
@@ -1517,7 +1531,10 @@ export class Game {
     // Running widens the view a little.
     const view = 70 + GAIT.runView * Math.max(0, effort - 1) * k;
     if (Math.abs(view - eyes.fov) > 0.01) { eyes.fov = view; eyes.updateProjectionMatrix(); }
-    this.body?.refresh(passed, this.standing, yaw, this.blend, this.meal?.handsSeen ?? { left: false, right: false }, !this.opening);
+    // Bent over a lock or a wire, the body stands where the eyes are and faces what they see.
+    const braced = !this.reducedMotion.matches && (this.cut !== null || this.forcing !== null), facing = braced ? this.facing(yaw) : yaw;
+    if (braced) this.standing.copy(eyes.position);
+    this.body?.refresh(passed, this.standing, facing, this.blend, this.meal?.handsSeen ?? { left: false, right: false }, !this.opening, braced ? STANDING - (eyes.position.y - run.player.position.y) : 0);
     this.carry(run);
     this.burn(run);
     if (!this.paused) this.grab(run, passed);

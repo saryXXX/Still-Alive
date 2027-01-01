@@ -108,13 +108,20 @@ const ANSWER: Act = {
 interface Rigged { arm: Arm; group: THREE.Group; hand: Hand; fingers: Fingers; /** When it was bent last. */ seen: number; }
 /** Moment at which a reaching hand arrives. */
 export const TOUCHED = 0.17;
+interface Gripped { at: THREE.Vector3; turn: THREE.Quaternion }
+const CUTTER_ELBOW: Vec3 = [0.46, -0.8, -0.12];
+/** Where a hand is that holds one handle of the bolt cutters, thumb towards the jaws and forearm from its own side. */
+function cutterGrip(side: 1 | -1, bolt: THREE.Vector3, half: THREE.Quaternion): Gripped {
+  const at = new THREE.Vector3(side * CUTTER_WIDE, 0, CUTTER_GRIP).applyQuaternion(half).add(bolt), along = new THREE.Vector3(0, 0, -1).applyQuaternion(half), back = new THREE.Vector3(side * CUTTER_ELBOW[0], CUTTER_ELBOW[1], CUTTER_ELBOW[2]).sub(at);
+  back.addScaledVector(along, -back.dot(along)).normalize();
+  return { at, turn: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(along.clone().cross(back), along, back)) };
+}
 /** How each tool lies in the hand: thickness of its handle, the middle of the grip on it, and where the hand holds it. */
 interface Carried { radius: number; grip: Vec3; at: Vec3; turn: Vec3; /** Its handle points ahead when it lies there. */ back?: true; /** Turned in the fist, so that its edge looks ahead. */ roll?: number; /** It stands upright, so nothing has to be turned. */ upright?: true; /** Metres below the right hand where the left one holds it too. */ left?: number; }
 const EDGE = Math.PI / 2;
 const CARRIED: Partial<Record<ItemKind, Carried>> = {
   torch: { radius: 0.0165, grip: [0, 0.025, 0.035], at: [0.185, -0.17, -0.36], turn: [-1.42, 0.06, 0.05] },
   crowbar: { radius: 0.0095, grip: [-0.007, 0.012, 0.13], at: [0.2, -0.2, -0.38], turn: [-0.62, 0.15, 0.2] },
-  boltCutters: { radius: 0.0125, grip: [CUTTER_WIDE, 0.0145, CUTTER_GRIP - 0.25], at: [0.2, -0.2, -0.38], turn: [-0.55, 0.15, 0.2] },
   knife: { radius: 0.0095, grip: [0.0005, 0.008, 0.088], at: [0.19, -0.18, -0.36], turn: [-0.85, 0.1, 0.22] },
   pan: { radius: 0.0095, grip: [0, 0.04, 0.13], at: [0.2, -0.2, -0.38], turn: [-0.95, 0.25, 0.3], back: true },
   wrench: { radius: 0.0095, grip: [0, 0.0075, 0.08], at: [0.195, -0.19, -0.37], turn: [-0.7, 0.12, 0.18], roll: EDGE },
@@ -127,13 +134,24 @@ const CARRIED: Partial<Record<ItemKind, Carried>> = {
   candle: { radius: 0.0285, grip: [0, 0.028, 0], at: [0.17, -0.2, -0.42], turn: [-0.12, 0.35, -0.06], upright: true },
   opener: { radius: 0.0095, grip: [0, 0.01, 0.04], at: [0.19, -0.17, -0.35], turn: [-0.9, 0.1, 0.2] },
 };
+/**
+ * Bolt cutters are long and heavy: each hand has its own handle, and they lie across the body with the jaws up and to the left.
+ * `bolt` is where the two halves turn and `hands` the middle between both grips, as the eyes see them, and `open` how far each handle stands out.
+ */
+const CUTTERS = (() => {
+  const open = 0.09, bolt = new THREE.Vector3(-0.1, -0.075, -0.8), hands = new THREE.Vector3(0.055, -0.215, -0.42), tilt = -0.25;
+  const ahead = bolt.clone().sub(hands).normalize(), right = ahead.clone().cross(new THREE.Vector3(0, 1, 0)).normalize().applyAxisAngle(ahead, tilt), whole = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, right.clone().cross(ahead), ahead.clone().negate()));
+  const [r, l] = ([1, -1] as const).map((side) => cutterGrip(side, bolt, whole.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), side * open)))) as [Gripped, Gripped];
+  const back = r.turn.clone().invert(), { x, y, z } = new THREE.Euler().setFromQuaternion(r.turn);
+  return { open, at: r.at.toArray() as Vec3, turn: [x, y, z] as Vec3, /** The bolt and both halves as the right hand sees them, and the left hand. */ bolt: bolt.sub(r.at).applyQuaternion(back), whole: back.clone().multiply(whole), left: { at: l.at.clone().sub(r.at).applyQuaternion(back), turn: back.clone().multiply(l.turn) } };
+})();
 /** The head of a match between two fingers, as the right hand sees it, and the seconds at which things happen to it. */
 const MATCH_TIP: Vec3 = [-0.062, 0.002, 0], MATCH = { struck: 0.5, lit: 1.12, out: 1.36 } as const;
 function matchStick(b: Builder): void {
   b.tube('matte', '#c9a877', [-0.034, 0, 0], 0.052, 0.0013, 0.0013, { turn: [0, 0, Math.PI / 2], touch: false, segments: 5 });
   b.ball('matte', '#3b1712', MATCH_TIP, [0.0032, 0.0024, 0.0024]);
 }
-export const canCarry = (kind: ItemKind): boolean => kind in CARRIED;
+export const canCarry = (kind: ItemKind): boolean => kind === 'boltCutters' || kind in CARRIED;
 /** Where both hands hold the crowbar that forces something, in metres from its flat end. */
 const GRIPS = { right: 0.4, left: 0.23 };
 /** Seconds to raise or lower a tool, and to use one with force. */
@@ -345,7 +363,8 @@ export class MealView {
       // Its flat end is where the bar starts, and the rest of it lies along negative Z.
       object.position.set(0.008, -0.012, -0.25);
       this.bar.add(object);
-      this.pryers = [false, true].map((left) => this.build({ left, hold: grasp('haft', 0.0095), props: [], keys: [] }, this.lever));
+      // The weight comes from above, so the right elbow stays low beside the body and never swings out.
+      this.pryers = [false, true].map((left) => this.build({ left, hold: grasp('haft', 0.0095), ...(left ? {} : { elbow: CUTTER_ELBOW }), props: [], keys: [] }, this.lever));
       this.lever.add(this.bar);
       this.lever.traverse((child) => child.layers.set(LAYER));
     }
@@ -374,7 +393,7 @@ export class MealView {
     if (this.act) this.stop();
     if (!this.cutters.length) {
       ([1, -1] as const).forEach((side, i) => { this.halves[i]!.add(this.items.special(`held cutter ${side}`, (b) => cutterHalf(b, side))); this.shears.add(this.halves[i]!); });
-      this.cutters = [false, true].map((left) => this.build({ left, hold: grasp('haft', 0.0125), elbow: [0.46, -0.8, -0.12], props: [], keys: [] }, this.shears));
+      this.cutters = [false, true].map((left) => this.build({ left, hold: grasp('haft', 0.0125), elbow: CUTTER_ELBOW, props: [], keys: [] }, this.shears));
       this.shears.traverse((child) => child.layers.set(LAYER));
     }
     this.clipping = { at, now };
@@ -393,10 +412,8 @@ export class MealView {
       half.position.copy(bolt);
       half.quaternion.copy(whole).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), side * now.open));
       const { group, arm } = this.cutters[i]!;
-      group.position.set(side * CUTTER_WIDE, 0, CUTTER_GRIP).applyQuaternion(half.quaternion).add(bolt);
-      const along = new THREE.Vector3(0, 0, 1).applyQuaternion(half.quaternion), back = new THREE.Vector3(side * 0.46, -0.8, -0.12).sub(group.position);
-      back.addScaledVector(along, -back.dot(along)).normalize();
-      group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along.clone().cross(back), along, back));
+      const held = cutterGrip(side, bolt, half.quaternion);
+      group.position.copy(held.at); group.quaternion.copy(held.turn);
       arm.play = { slack: 0.45 * (1 - now.effort) };
       this.bend(this.cutters[i]!);
     });
@@ -443,6 +460,14 @@ export class MealView {
   }
 
   private takeUp(kind: ItemKind): void {
+    if (kind === 'boltCutters') {
+      const held = new THREE.Group(), hold = grasp('haft', 0.0125);
+      for (const side of [1, -1] as const) { const half = this.items.special(`carried cutter ${side}`, (b) => cutterHalf(b, side)); half.rotation.y = side * CUTTERS.open; held.add(half); }
+      held.position.copy(CUTTERS.bolt); held.quaternion.copy(CUTTERS.whole);
+      this.carried = { kind, rigged: this.build({ hold, elbow: CUTTER_ELBOW, props: [{ object: held }], keys: [] }, this.tool), other: this.build({ left: true, hold, elbow: CUTTER_ELBOW, props: [], keys: [] }, this.tool) };
+      this.tool.traverse((child) => child.layers.set(LAYER));
+      return;
+    }
     const { radius, grip, back, roll = 0, left, upright } = CARRIED[kind]!, object = this.items.special(`held ${kind}`, kind), turned = new THREE.Group();
     // Tools lie along the ground with their far end ahead. In a fist that end is on the side of the thumb.
     object.position.set(-grip[0], -grip[1], -grip[2]);
@@ -743,7 +768,7 @@ export class MealView {
     if (this.clipping) this.poseShears(this.clipping);
     if (this.lever.visible && this.gap && this.prying) this.poseLever(this.gap, pryAt(this.prying.time));
     if (this.carried && this.tool.visible) {
-      const { kind, rigged } = this.carried, { at, turn } = CARRIED[kind]!, down = 1 - smooth(this.raised), sway = Math.sin(steps * Math.PI) * (0.006 + 0.02 * amount);
+      const { kind, rigged } = this.carried, { at, turn } = kind === 'boltCutters' ? CUTTERS : CARRIED[kind]!, down = 1 - smooth(this.raised), sway = Math.sin(steps * Math.PI) * (0.006 + 0.02 * amount);
       const push = Math.sin(Math.PI * Math.min(1, this.heaving / HEAVE)), breath = this.calm() ? 0 : Math.sin(this.alive * 1.3) * 0.0025;
       rigged.group.position.set(at[0] + sway + 0.02 * down - 0.1 * push, at[1] - 0.34 * down + Math.abs(sway) * 0.7 + breath + 0.05 * push, at[2] + 0.06 * down - 0.1 * push);
       rigged.group.rotation.set(turn[0] + 0.5 * down - 0.75 * push, turn[1] + 0.25 * push, turn[2] + sway * 2);
@@ -758,10 +783,12 @@ export class MealView {
       if (other) {
         const { position, quaternion } = rigged.group, along = new THREE.Vector3(0, 1, 0).applyQuaternion(quaternion);
         other.group.visible = this.second > 0;
-        other.group.position.copy(position).addScaledVector(along, -CARRIED[kind]!.left!);
-        const back = new THREE.Vector3(-0.34, -0.42, 0.02).sub(other.group.position);
-        back.addScaledVector(along, -back.dot(along)).normalize();
-        other.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along.clone().cross(back), along, back));
+        if (kind === 'boltCutters') { other.group.position.copy(CUTTERS.left.at).applyQuaternion(quaternion).add(position); other.group.quaternion.copy(quaternion).multiply(CUTTERS.left.turn); } else {
+          other.group.position.copy(position).addScaledVector(along, -CARRIED[kind]!.left!);
+          const back = new THREE.Vector3(-0.34, -0.42, 0.02).sub(other.group.position);
+          back.addScaledVector(along, -back.dot(along)).normalize();
+          other.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along.clone().cross(back), along, back));
+        }
         other.group.position.x -= 0.12 * (1 - smooth(this.second)); other.group.position.y -= 0.4 * (1 - smooth(this.second));
         this.bend(other);
       }
@@ -801,7 +828,7 @@ export class MealView {
     for (const { arm, group } of this.pryers) {
       group.position.set(0, 0, -GRIPS[arm.left ? 'left' : 'right']).applyQuaternion(lever.quaternion).add(lever.position);
       // Around the bar each hand turns so that its forearm comes from its own side of the body.
-      const along = new THREE.Vector3(0, 0, 1).applyQuaternion(lever.quaternion), back = new THREE.Vector3(...(arm.left ? [-0.34, -0.42, 0.02] as const : [0.75, -0.42, -0.2] as const)).sub(group.position);
+      const along = new THREE.Vector3(0, 0, 1).applyQuaternion(lever.quaternion), back = new THREE.Vector3(...(arm.left ? [-0.34, -0.42, 0.02] as const : CUTTER_ELBOW)).sub(group.position);
       back.addScaledVector(along, -back.dot(along)).normalize();
       group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along.clone().cross(back), along, back));
     }

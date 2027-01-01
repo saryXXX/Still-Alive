@@ -122,7 +122,14 @@ export abstract class OpenPlace extends DistrictPlace {
     if (!opens) return b.block(at, size, turn, undefined, tops);
     const body = group.userData.body as CarBody, lock: CarLock = { held: true, alarm: 0, armed: false }, sin = Math.sin(turn), cos = Math.cos(turn);
     const put = (x: number, y: number, z: number): Vec3 => [at[0] + x * cos + z * sin, at[1] + y, at[2] - x * sin + z * cos];
-    const lip = lipOf(name), boot = this.add(new Boot(`boot-${id}`, (angle) => body.turn('boot', angle), { at, turn, lip }));
+    const lip = lipOf(name), [, high, hinge] = hingeOf(name, 'boot');
+    // What hands meet at the back: the lid and the space below it, a little further out than the car, so that it comes before everything inside. Open, the lid above counts as well.
+    const feel = (z0: number, z1: number, y0: number, y1: number, wide: number) => { const [cx, , cz] = b.world(put(0, 0, (z0 + z1) / 2)), q = { x: 0, y: Math.sin(turn / 2), z: 0, w: Math.cos(turn / 2) }; return (thing: Boot) => b.physics.addBox([cx - wide / 2, at[1] + y0, cz - (z1 - z0) / 2], [cx + wide / 2, at[1] + y1, cz + (z1 - z0) / 2], LAYER.touch, { thing }, undefined, q); };
+    const leaves = name === 'van', boot: Boot = this.add(new Boot(`boot-${id}`, (angle) => { body.turn('boot', angle); raised?.setEnabled(angle > 0.6); }, { at, turn, lip }));
+    feel(-length / 2 - 0.05, hinge + 0.02, 0.3, leaves ? height - 0.1 : high + 0.03, width * 0.92)(boot);
+    const raised = leaves ? null : feel(hinge - 0.38, hinge + 0.06, high + 0.03, high + 0.62, width * 0.86)(boot);
+    raised?.setEnabled(false);
+    boot.rock = (angle) => body.rock(angle);
     boot.at = put(0, 0.9, lip[2]);
     this.belongings.addStore(new Store(boot.id, ...BOOT_SIZE[name] ?? [7, 4]));
     const seats = `car-${id}`, doors = (['left', 'right'] as const).map((side) => {
@@ -144,9 +151,8 @@ export abstract class OpenPlace extends DistrictPlace {
     this.belongings.addStore(new Store(seats, 6, 3));
     this.load(body, boot.id, CARGO[name].boot); this.load(body, seats, CARGO[name].seats, 2);
     this.parked.push({ lock, boot, doors, at: put(0, 0.8, length * 0.4) });
-    // Only the back of the car leads into its boot.
-    const n = Math.max(1, tops.filter(([, to]) => to! <= hingeOf(name, 'boot')[2] + 0.12).length);
-    b.block(at, size, turn, { thing: boot }, tops.slice(0, n)); b.block(at, size, turn, undefined, tops.slice(n), false);
+    // The body itself only stands in the way: from the side nobody reaches into a boot.
+    b.block(at, size, turn, undefined, tops);
   };
 
   /** Everything solid that stands in the street throws a shadow. */
