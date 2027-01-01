@@ -103,7 +103,7 @@ describe('reaching items', () => {
       run.drop(opener.uid, Math.atan2(-(10.2 - here()[0]), -(2.15 - here()[1])), Math.atan2(y - 1.62, 1.1));
       expect(run.belongings.loose.get(opener.uid)!.at[1]).toBeLessThan(0.05);
     }
-  }, 30_000);
+  }, 60_000);
 
   it('puts things down within reach, never on top of each other or inside a wall', () => {
     const uids = [...run.belongings.all()].filter((s) => s.kind !== 'canister').slice(0, 14).map((s) => s.uid);

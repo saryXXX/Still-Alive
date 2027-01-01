@@ -105,7 +105,7 @@ describe('making', () => {
       expect(after, id).toEqual(want);
       for (const stack of belongings.within([])) if (stack.kind === work.makes) belongings.drop(stack.uid, [0, 0, 0], 0);
     }
-  }, 30_000);
+  }, 60_000);
 
   it('loses nothing when it is put aside, also through a save', () => {
     toBench();

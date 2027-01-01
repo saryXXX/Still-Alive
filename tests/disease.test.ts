@@ -223,5 +223,5 @@ describe('two weeks with a trip every day', () => {
     expect(story.caught).toBeLessThan(survivor.caught);
     expect(alive.caught).toBeGreaterThan(survivor.caught);
     expect(alive.caught).toBeLessThan(1);
-  }, 30000);
+  }, 60_000);
 });

@@ -18,7 +18,7 @@ describe('things in the apartment', () => {
       t.use(run.player); wait(1.2);
       expect(t.openness, `${t.id} second`).toBe(start);
     }
-  }, 30_000);
+  }, 60_000);
 
   it('can be used by looking at it: switches, notes, fridge, drawers', () => {
     walkTo(2.62, 1.2);

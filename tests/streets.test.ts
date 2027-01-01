@@ -117,7 +117,7 @@ describe('the way out', () => {
       for (let i = 0; i < 600; i++) run.update(FIXED_STEP, NO_INPUT, 0, 0);
       expect(Math.hypot(run.player.position.x - x, run.player.position.y - y, run.player.position.z - z)).toBeLessThan(0.001);
     }
-  }, 30_000);
+  }, 60_000);
 
   it('opens Teo\u2019s flat only for someone with the key behind the letterbox', () => {
     toLanding();
@@ -138,7 +138,7 @@ describe('the way out', () => {
     open('teo-bedroom-door');
     go([12.4, 3.4], [14.0, 3.3], [15.8, 3.3]);
     expect(run.focus?.id).not.toBe('teo-door');
-  }, 30_000);
+  }, 60_000);
 });
 
 describe('the street', () => {

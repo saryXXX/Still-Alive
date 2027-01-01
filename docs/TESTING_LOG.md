@@ -4,7 +4,8 @@
 
 - Tried from 276 spots and angles along the west fence: the wire was offered along the whole gap, but at both ends, from two metres away, cutting stopped at once. A test now covers every spot where it is offered.
 - Played in Chrome with real keys at 23:07 on day 2: the hint at the wrong part of the fence, cutting with the forward key still held and the cutters on the belt, climbing over, then eating four portions of crackers and a whole bottle from the menu.
-- New tests in `tests/helpings.test.ts` and `tests/west.test.ts`. 719 tests, type check and build pass.
+- New tests in `tests/helpings.test.ts` and `tests/west.test.ts`. 739 tests, type check and build pass.
+- The first attempt to publish stopped: one test with 21 damaged saves took 40 seconds at GitHub, and its limit was 30. It is now one test for each kind of damage, older limits of 30 seconds are 60 like the rest, and four machines share the tests.
 - Not tried in the browser: eating until full at the pot, and the tap. Not tried at all: slower computers, Firefox, Safari, Brave.
 
 ## 0.40.0 (2027-01-01)

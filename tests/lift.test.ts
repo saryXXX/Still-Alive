@@ -15,7 +15,7 @@ describe('the lift', () => {
     stand(11.5, 9, 7.2); wait(0.3);
     walkTo(11.5, 9);
     expect(run.player.position.z).toBeLessThan(7.8);
-  }, 30_000);
+  }, 60_000);
 
   it('takes the player down nine floors and up again, much faster than the stairs', () => {
     const { lift } = run.district.stairs;
@@ -38,7 +38,7 @@ describe('the lift', () => {
     thing('lift-4').use(run.player); wait(9);
     expect(lift.state).toBe(4);
     expect(lift.openness).toBe(1);
-  }, 30_000);
+  }, 60_000);
 
   it('never keeps anybody in: not when it is saved, and not when the electricity stops during a ride', () => {
     const { lift } = run.district.stairs;
@@ -55,5 +55,5 @@ describe('the lift', () => {
     expect(thing('lift-to-2').use(run.player)).toHaveProperty('say');
     walkTo(11.5, 6.8);
     expect(run.player.position.z).toBeLessThan(7.2);
-  }, 30_000);
+  }, 60_000);
 });

@@ -92,34 +92,34 @@ describe('a saved run', () => {
 });
 
 describe('a damaged save', () => {
-  it('is refused with a reason, whatever is broken', () => {
+  const broken: Record<string, (s: any) => unknown> = {
+    nothing: () => undefined, text: () => 'hello', list: () => [], empty: () => ({}),
+    'no version': (s) => { delete s.version; return s; },
+    'time is text': (s) => { s.minutes = '12'; return s; },
+    'time is missing': (s) => { delete s.minutes; return s; },
+    'not a number': (s) => { s.needs.food = NaN; return s; },
+    'too healthy': (s) => { s.needs.health = 7; return s; },
+    'already dead': (s) => { s.needs.health = 0; return s; },
+    'unknown item': (s) => { s.belongings.loose[0].stack.kind = 'rifle'; return s; },
+    'item called constructor': (s) => { s.belongings.loose[0].stack.kind = 'constructor'; return s; },
+    'too many in a stack': (s) => { s.belongings.loose[0].stack.count = 99; return s; },
+    'same item twice': (s) => { s.belongings.loose.push(s.belongings.loose[0]); return s; },
+    'items on top of each other': (s) => { const [id] = Object.keys(s.belongings.stores); const [one] = s.belongings.stores[id!]; s.belongings.stores[id!].push({ ...one, uid: s.belongings.nextUid++ }); return s; },
+    'unknown cupboard': (s) => { s.belongings.stores.attic = []; return s; },
+    'position missing': (s) => { s.player.at = [1, 2]; return s; },
+    'impossible difficulty': (s) => { s.choices.death = 9; return s; },
+    'rules that do not fit': (s) => { s.choices.death = 3; s.choices.saving = 0; return s; },
+    'bodies are gone': (s) => { delete s.bodies; return s; },
+  };
+  it.each(Object.keys(broken))('is refused with a reason: %s', (name) => {
     live();
     const good = run.save(LOOK);
-    const broken: Record<string, (s: any) => unknown> = {
-      nothing: () => undefined, text: () => 'hello', list: () => [], empty: () => ({}),
-      'no version': (s) => { delete s.version; return s; },
-      'time is text': (s) => { s.minutes = '12'; return s; },
-      'time is missing': (s) => { delete s.minutes; return s; },
-      'not a number': (s) => { s.needs.food = NaN; return s; },
-      'too healthy': (s) => { s.needs.health = 7; return s; },
-      'already dead': (s) => { s.needs.health = 0; return s; },
-      'unknown item': (s) => { s.belongings.loose[0].stack.kind = 'rifle'; return s; },
-      'item called constructor': (s) => { s.belongings.loose[0].stack.kind = 'constructor'; return s; },
-      'too many in a stack': (s) => { s.belongings.loose[0].stack.count = 99; return s; },
-      'same item twice': (s) => { s.belongings.loose.push(s.belongings.loose[0]); return s; },
-      'items on top of each other': (s) => { const [id] = Object.keys(s.belongings.stores); const [one] = s.belongings.stores[id!]; s.belongings.stores[id!].push({ ...one, uid: s.belongings.nextUid++ }); return s; },
-      'unknown cupboard': (s) => { s.belongings.stores.attic = []; return s; },
-      'position missing': (s) => { s.player.at = [1, 2]; return s; },
-      'impossible difficulty': (s) => { s.choices.death = 9; return s; },
-      'rules that do not fit': (s) => { s.choices.death = 3; s.choices.saving = 0; return s; },
-      'bodies are gone': (s) => { delete s.bodies; return s; },
-    };
-    for (const [name, damage] of Object.entries(broken)) {
-      const state = damage(structuredClone(good));
-      expect(reasonOf(() => load(state)), name).toBe('damaged');
-    }
-    expect(reasonOf(() => load(good))).toBe('none');
-  }, 30_000);
+    expect(reasonOf(() => load(broken[name]!(structuredClone(good)) as never))).toBe('damaged');
+  });
+  it('is the only kind that is refused', () => {
+    live();
+    expect(reasonOf(() => load(run.save(LOOK)))).toBe('none');
+  });
 
   it('from a newer version says so', () => {
     expect(reasonOf(() => readState({ ...run.save(LOOK), version: SAVE_VERSION + 1 }))).toBe('newer');

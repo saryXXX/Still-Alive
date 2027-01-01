@@ -60,7 +60,7 @@ describe('ways through the district', () => {
       }
       expect(Math.hypot(at[0] - to[0], at[1] - to[1])).toBeLessThan(0.4);
     }
-  }, 30_000);
+  }, 60_000);
 });
 
 describe('people', () => {
@@ -190,7 +190,7 @@ describe('people', () => {
       for (const [one, at] of seen) if (!all.includes(one)) { expect(close(at)).toBe(false); seen.delete(one); }
       for (const one of all) seen.set(one, one.life.at);
     }
-  }, 30_000);
+  }, 60_000);
 
   it('are more on harder levels and by day, and fewer in a storm', () => {
     const at = (hour: number, storm = 0) => { const now = run.clock.hours; run.clock.advanceMinutes(((hour - now + 24) % 24) * 60); run.sky = { ...run.sky, storm, rain: 0, snow: 0 }; return run.people.wanted; };
@@ -241,7 +241,7 @@ describe('distance, time and airflow', () => {
     expect(dose(6, 1, 'grocery')).toBeGreaterThan(usual * 1.7);
     expect(dose(3, 1, 'street')).toBeLessThan(usual * 0.7);
     expect(dose(3, 1, 'grocery', { ill: 0 })).toBeLessThan(usual * 0.1);
-  }, 30_000);
+  }, 60_000);
 
   it('somebody ill leaves it in a room, and an open door clears it', () => {
     outside([4, 29.5, 5]);

@@ -70,7 +70,7 @@ it('every bite removes food, and what is left stays in one piece', () => {
     }
   }
   expect(report).toEqual([]);
-}, 30_000);
+}, 60_000);
 
 function volume(geometry: THREE.BufferGeometry): number {
   const p = geometry.getAttribute('position'), { array } = geometry.index!;

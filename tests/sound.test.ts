@@ -61,7 +61,7 @@ describe('hearing', () => {
       expect(heard.length - before, t.id).toBeLessThanOrEqual(4);
     }
     sounds.dispose();
-  }, 30_000);
+  }, 60_000);
 
   it('steps sound like the floor they land on, and stop with the player', () => {
     const { heard, speaker, names } = recorder();

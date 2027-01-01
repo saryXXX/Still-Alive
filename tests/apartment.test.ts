@@ -42,7 +42,7 @@ describe('apartment', () => {
         expect(run.player.position.y - O[1]).toBeLessThan(0.3);
       }
     }
-  }, 30_000);
+  }, 60_000);
 
   it('opens every room door into the room, and lets the player through an open one from anywhere', () => {
     for (const [id, inside, outside] of [['bedroom-door', [3.25, 3.3], [3.25, 5.1]], ['living-door', [5.62, 3.3], [5.62, 5.1]], ['bathroom-door', [1.9, 5.15], [3.3, 5.15]], ['front-door', [9.4, 5.1], [11.4, 5.1]]] as const) {
@@ -56,7 +56,7 @@ describe('apartment', () => {
         expect(walkTo(x, z, false, 4), `${id} from ${from} ${off}`).toBe(true);
       }
     }
-  }, 30_000);
+  }, 60_000);
 
   it('pushes the player with a door, and never traps them inside it', () => {
     walkTo(3.25, 5.1, false, 0.1);
