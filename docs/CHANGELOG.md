@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.39.1 (2027-01-01)
+
+- A game saved inside the launderette, the shed or No. 17 starts once the street outside is there. Before, the road came a few seconds late.
+
 ## 0.39.0 (2027-01-01)
 
 - The launderette "Linden Wash" in house No. 15 opens: six washing machines, six dryers, a sink with running water, a counter, a folding table, and a back room with lost property. Two washing machines and all dryers open and can hold something. The other four are locked and say why.

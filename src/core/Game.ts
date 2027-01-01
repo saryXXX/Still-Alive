@@ -66,7 +66,7 @@ import { loadSettings } from '../ui/settings';
 import { creditsScreen } from '../ui/CreditsScreen';
 import { titleScreen } from '../ui/TitleScreen';
 import { DISTRICT_FILES } from '../world/apartment/models';
-import { districtAt, isOpen } from '../geo/places';
+import { about, districtAt, isOpen } from '../geo/places';
 import { createMaterials, createRoomLight, loadLibrary, type Library, type Materials } from '../world/apartment/materials';
 import { APARTMENT_ORIGIN, ARRIVAL } from '../world/apartment/Apartment';
 import { CityBackdrop } from '../world/CityBackdrop';
@@ -414,7 +414,7 @@ export class Game {
     const near = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('near')) : 0, { street } = this.run.district;
     this.beyond = new BlockStream(this.run.district.block, this.backdrop, this.run.seed, (there) => street.groundBeyond(there), near ? { near, keep: near / 4 } : {});
     // Whoever stopped in the street must not come back to one without its ground.
-    if (isOpen(this.run.here)) { const { x, z } = this.run.player.position; await this.beyond.settle(x, z); }
+    if (about(this.run.here)?.overlooks) { const { x, z } = this.run.player.position; await this.beyond.settle(x, z); }
     this.now.set(...this.run.eye);
     this.before.copy(this.now);
     this.runView = new RunScreen(this.run, this.settings, () => this.pause(), (kind) => this.icon(kind));

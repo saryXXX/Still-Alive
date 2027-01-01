@@ -1,7 +1,7 @@
 # Project state
 Updated 2027-01-01
 
-- **Online:** 0.39.0 (`main`) at https://saryxxx.github.io/Still-Alive/, published 2027-01-01
+- **Online:** 0.39.1 (`main`) at https://saryxxx.github.io/Still-Alive/, published 2027-01-01
 - **Milestone 1, playable survival prototype: built.** Phases done: 1 foundation, 2 difficulty core, 3 movement, 4 apartment and look rework, 5 items and inventory, plus eating animations, taps, power and water cuts, expiry dates, 6 needs, sleep and death, 7 saving and death rules, 8 opening and sound, 9 city district, 10 weather and seasons, 11 disease, 12 people, 13 balance and full test
 - **Milestone 2, a safe base:** phases 14 to 16 done (light, crafting, cooking). Phases 17 to 22 are woven into `WORLD_PLAN.md`
 - **The larger world:** approved on 2026-12-30, W1 (foundation and loading test), and all of W2 (barrier and new street, house No. 17, launderette with courtyard and shed) built
