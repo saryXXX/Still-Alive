@@ -1,5 +1,15 @@
 # Testing log
 
+## 0.43.0 (2027-01-01)
+
+- Seen in Chrome: the house from park and avenue, hall, landings and every room by day, at night with electricity, and at night after the power cut with the torch. Speeds in `W3_PLAN.md`, "What W3d found".
+- Played in Chrome with real keys: in from the square, up the stairs, flat 11 opened and entered, the door of flat 22 forced with the crowbar and walked through, a drawer of the desk opened and searched, and the doctor's page found on the desk and read.
+- A whole day played by a script (`tests/wholeDay.test.ts`) on Survivor and on Still Alive, by the rules of the game, every step from the front door to No. 4 and back walked, short cuts only inside the own flat: out of bed at 07:00 to the van, the room of the caretaker, market and pharmacy, home, over the cut wire after 22:00, through courtyard and park into both flats, home at 00:10, and to bed. Survivor wakes rested with 57 % food. Still Alive is woken at 05:00 by hunger, with no food left in the body and about 745 kcal found in the whole day. Nobody caught anything or died.
+- Found by it: nothing that is broken. On Still Alive one day of searching does not feed one day of walking. That is how hard it is meant to be, but it is for the user to judge.
+- New tests in `tests/number4.test.ts`: ways, glass, crowbar, locked doors, what is drawn from where, everything in reach of somebody standing there, loot on all levels, taken things after saving, older saves.
+- 792 tests, type check and build pass.
+- Not tried: slower computers, Firefox, Safari, Brave. The script meets people as they come, but never talks to anybody, and plays only one seed for each level.
+
 ## 0.42.0 (2027-01-01)
 
 - Seen in Chrome: street front, gate, yard and hall by day with the roller door shut and open, at night with electricity, and at night after the power cut with the torch. Speeds in `W3_PLAN.md`, "What W3c found".

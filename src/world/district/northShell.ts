@@ -304,7 +304,7 @@ function parkSouth(kit: FrontKit<Builder>): void {
   pit(b, -20.4, -47.4);
   // The back of the corner house, and the front of the one that looks at the park.
   groundFloors(b, z1, -1, [span(WEST_HOUSE.x[0], -25.9, 'wall'), span(-25.9, -23.3, 'barred'), span(-23.3, -20.7, 'entrance'), span(-20.7, -18, 'barred'), span(-18, -15.3, 'planks'), span(-15.3, WEST_HOUSE.x[1], 'wall')], WALLS.west, 'brick');
-  groundFloors(b, park.z[1], 1, [span(park.x[0], -25, 'wall'), span(-25, -22.2, 'barred'), span(-22.2, -19.6, 'barred'), span(-19.6, -17.2, 'entrance'), span(-17.2, -14.6, 'barred'), span(-14.6, park.x[1], 'wall')], WALLS.park, 'plaster');
+  groundFloors(b, park.z[1], 1, [span(park.x[0], -25, 'wall'), span(-25, -22.2, 'barred'), span(-22.2, -19.6, 'barred'), span(-19.6, -17.2, 'portal'), span(-17.2, -14.6, 'barred'), span(-14.6, park.x[1], 'wall')], WALLS.park, 'plaster');
   // Between the square and the courtyard stands the courtyard's own wall. Beside the iron gate there is nothing but its posts.
   // Ground of the park: grass, and leaves where trees stand.
   raised(b, [p0 - 0.2, EDGE, park.x[0], top], 'grass', '#ffffff'); raised(b, [park.x[0], z0, q0, top]);

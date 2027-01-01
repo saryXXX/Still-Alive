@@ -139,7 +139,7 @@ describe('the recipe book', () => {
       for (const seed of [1, 2]) {
         const one = new Run(createProfile(choicesFor(level)), plainMaterials(), light(), seed); made.push(one);
         // The street behind the west barrier, number 17, the avenue and the park came later, with food of their own, and the supermarket.
-        for (const { kind, count, left } of [...one.belongings.byPlace()].flatMap(([id, stacks]) => (/-[wnp]-|^flat[12]|-17-|^tilia-|^depot-|^garage-/.test(id) ? [] : stacks))) { const { food, drink, portions } = ITEMS[kind]; sum += ((food?.kcal ?? drink?.kcal ?? 0) * (portions ? (count - 1) * portions + left! : count)) / 2; }
+        for (const { kind, count, left } of [...one.belongings.byPlace()].flatMap(([id, stacks]) => (/-[wnp]-|^flat[12]|-17-|-s4-|^tilia-|^depot-|^garage-/.test(id) ? [] : stacks))) { const { food, drink, portions } = ITEMS[kind]; sum += ((food?.kcal ?? drink?.kcal ?? 0) * (portions ? (count - 1) * portions + left! : count)) / 2; }
       }
       all += sum;
       expect(sum / BEFORE[i]!, level).toBeGreaterThan(0.9);

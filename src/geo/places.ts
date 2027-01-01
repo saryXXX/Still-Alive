@@ -1,4 +1,4 @@
-import { BLOCK, DEPOT, FRONT, GARAGE, GROCERY, NORTH, PARK, HOME, HOUSES, KERB, LAUNDRY, PHARMACY, SEVENTEEN, SHED, STAIRS, STREET, TEO, TILIA, YARD } from '../world/district/layout';
+import { BLOCK, DEPOT, FOUR, FRONT, GARAGE, GROCERY, NORTH, NORTH_HOUSES, PARK, HOME, HOUSES, KERB, LAUNDRY, PHARMACY, SEVENTEEN, SHED, STAIRS, STREET, TEO, TILIA, YARD } from '../world/district/layout';
 import type { Vec3 } from '../physics/Physics';
 
 /** World coordinates. */
@@ -24,6 +24,7 @@ const [hx, hy, hz] = HOME, UP = hy - 1, LOW = -50, room = (x0: number, y0: numbe
 const FLAT = room(-14.2, UP, -4, 10.55 + hx, 40, 12);
 
 const { stairs: S17, storey } = SEVENTEEN, WEST17 = S17.x[0] - 0.075, EAST17 = S17.x[1] + 0.075, floor17 = (n: number) => KERB + n * storey;
+const { stairs: S4 } = FOUR, WEST4 = S4.x[0] - 0.075, EAST4 = S4.x[1] + 0.075, BACK4 = FOUR.front - S4.back - 0.05, H4 = NORTH_HOUSES.park;
 /** Everything outside the flat that can be entered. The first one that holds a spot counts, and the open street is what is left. */
 const DATA = {
   stairs: { id: 'city.linden.house-19.stairs', cold: true, city: 0.05, rooms: [
@@ -44,6 +45,10 @@ const DATA = {
   tilia: { id: 'city.linden.supermarket', cold: true, sky: true, overlooks: true, rooms: [room(TILIA.x[0] - 0.16, LOW, TILIA.z[0] - 0.3, TILIA.x[1] + 0.075, 5, TILIA.z[1] + 0.16)] },
   depot: { id: 'city.linden.supermarket.store', cold: true, sky: true, overlooks: true, rooms: [room(TILIA.x[1] + 0.075, LOW, DEPOT.z[0] - 0.3, DEPOT.x[1] + 0.3, 5, DEPOT.z[1] + 0.25)] },
   garage: { id: 'city.linden.workshop', cold: true, sky: true, overlooks: true, rooms: [room(GARAGE.x[0] - 0.3, LOW, GARAGE.z[0] - 0.2, GARAGE.x[1] + 0.22, 3.6, GARAGE.z[1] + 0.28)] },
+  // The second flat reaches around the stairs.
+  stairs4: { id: 'city.linden.house-4.stairs', cold: true, sky: true, overlooks: true, city: 0.08, rooms: [room(WEST4, LOW, BACK4, EAST4, 12, FOUR.face)] },
+  flat11: { id: 'city.linden.house-4.flat-11', cold: true, sky: true, overlooks: true, city: 0.2, rooms: [room(H4.x[0], floor17(1) - 0.4, H4.z[0], WEST4, floor17(2) - 0.4, H4.z[1])] },
+  flat22: { id: 'city.linden.house-4.flat-22', cold: true, sky: true, overlooks: true, city: 0.2, rooms: [room(EAST4, floor17(2) - 0.4, H4.z[0], H4.x[1], floor17(3) - 0.4, H4.z[1]), room(WEST4, floor17(2) - 0.4, H4.z[0], EAST4, floor17(3) - 0.4, BACK4)] },
   street: { id: 'city.linden.street', open: true, sky: true, overlooks: true, city: 1, rooms: [room(STREET.west, KERB - 1, STREET.north - 9, STREET.east + 9, 40, FRONT)] },
   block: { id: 'city.linden.west-street', open: true, sky: true, overlooks: true, city: 1, rooms: [room(BLOCK.west, LOW, STREET.north - 9, STREET.west, 40, FRONT), room(YARD.x[0], LOW, YARD.z[0], YARD.x[1], 40, STREET.north - 9)] },
   avenue: { id: 'city.linden.avenue', open: true, sky: true, overlooks: true, city: 1, rooms: [room(NORTH.west, LOW, NORTH.back, 48, 40, NORTH.seam)] },

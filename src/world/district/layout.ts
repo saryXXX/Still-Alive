@@ -115,6 +115,20 @@ export const SEVENTEEN = {
 export const windowOf = (column: number): readonly [number, number] => { const from = HOUSES[17].x[0] + column * 3, wide = column % 3 === 1; return [from + (wide ? 0.68 : 1.18), from + (wide ? 2.32 : 1.82)]; };
 export const WINDOW_HIGH = [0.97 - KERB, 2.44 - KERB] as const;
 
+/**
+ * Inside number 4, the house between the square and the park. Its upper floors are bands of glass all the way round, so every room at the edge of it has a long window.
+ * The stairs begin at `front` and count inwards, towards the north. Flat 11 lies to the west, flat 22 to the east and behind the stairs. `walls` are the middles of the inner walls.
+ */
+export const FOUR = {
+  storey: 3, high: 2.7, front: -55, face: NORTH_HOUSES.park.z[1],
+  stairs: { x: [-19.9, -16.9], landing: 2.4, turn: 4.7, back: 6.1, well: [-18.5, -18.3] },
+  door: [-18.57, -17.55], flatDoors: [-57.2, -56.3],
+  a: { floor: 1, x: [-25.6, -20.05], z: [-66.6, -55], walls: { living: -60.3, bedroom: -63.3, bath: -22.8 } },
+  b: { floor: 2, x: [-16.75, -14], back: -19.85, z: [-66.6, -55], walls: { living: [-61.22, -61], bedroom: -64.05, bath: -17.3 } },
+} as const;
+/** The band of glass above each floor of number 4, and how far its bars stand apart, counted from the corner of the house. */
+export const BAND = { high: [0.95 - KERB, 2.45 - KERB], every: 0.75, first: 0.5, x: NORTH_HOUSES.park.x[0], z: NORTH_HOUSES.park.z[0] } as const;
+
 /** The bus stop. */
 export const SHELTER = { x: [-52.6, -48.8], z: [-2.9, -4.3] } as const;
 /** Under its roof, at a point of the world. */

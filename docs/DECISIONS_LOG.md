@@ -177,3 +177,6 @@
 | 2027-01-01 | The roller door opens freely from inside, and from the street only by force at one of its ends | Its bolts are inside. Whoever came over the yard has earned a wide way out | A key somewhere; always open |
 | 2027-01-01 | The workshop is untouched in older saves too | It was locked all the time, as in a new run | Ageing it like an open shop |
 | 2027-01-01 | Bricks always lie flat, decided where walls are built and not at each wall | No new wall can get it wrong | Setting the direction by hand |
+| 2027-01-01 | The bathroom of flat 11 is a darkroom | Two flats of one house must not look alike, and the red light is remembered | A second ordinary bathroom |
+| 2027-01-01 | Most of the medicine of the house is in the barred flat | Whoever brings a crowbar earns it, and it tells who lived there | Spread over both flats |
+| 2027-01-01 | The whole day is played by a script that walks, looks and uses things by the rules of the game, started by hand | It takes too long for every publishing, and a test that jumps from place to place would prove nothing | Teleporting; no such test |

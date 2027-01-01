@@ -493,7 +493,7 @@ export class Game {
     for (const kind of ITEM_KINDS) this.icon(kind);
     // Its pictures and models may still be on their way.
     this.warmer = null;
-    library.district.then(() => { if (this.run === run) { this.warmer = new Warmer([run.district.root, ...(this.body ? [this.body.models] : [])], run.district.late.roots); if (this.beyond) this.beyond.warmer = this.warmer; } }, () => {});
+    library.district.then(() => { if (this.run === run) { this.warmer = new Warmer([run.district.root, ...(this.body ? [this.body.models] : [])], run.district.late.flatMap((rooms) => rooms.roots)); if (this.beyond) this.beyond.warmer = this.warmer; } }, () => {});
     this.sounds = new Soundscape(run, this.audio, {
       onCough: () => { if (!this.heardCough) { this.heardCough = true; runView.say(en.coughing); } },
     });
@@ -1533,7 +1533,7 @@ export class Game {
     if (run.district.wire.open) this.airborne?.untie(run.district.wire.left);
     if (streetSeen) this.sunShadows.update(renderer, backdrop.scene, beam, seconds, quality.peopleShadows, [eyes.position.x, eyes.position.z]);
     if (this.warmer && this.beyond && !this.paused) { const { x, z } = run.player.position, step = 60; this.beyond.update(x, z, (this.now.x - this.before.x) * step, (this.now.z - this.before.z) * step); }
-    if (this.warmer) run.district.late.approach(run.player.position, this.warmer);
+    if (this.warmer) for (const rooms of run.district.late) rooms.approach(run.player.position, this.warmer);
     if (this.warmer && this.crowd?.fresh.length) this.warmer.add(this.crowd.fresh.splice(0));
     if (!this.paused && this.warmer && !this.warmer.done) this.warmer.step(renderer, backdrop.scene, this.finish?.picture ?? null);
     if (this.finish) this.finish.render(renderer, backdrop.scene, eyes, gradeFor(day, run.sky, !isOpen(run.here)), {

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.43.0 (2027-01-01)
+
+- House No. 4 by the park opens: a hall with letterboxes, a tiled staircase, and two flats with long corner windows over the park and the avenue.
+- Flat 11 is open. A photographer lived there, who took a picture of every neighbor, and turned the bathroom into a darkroom with a red lamp.
+- Flat 22 belonged to Doctor Weiss. Its door is barred, and a crowbar forces it, loudly. Inside are a desk, a steel cabinet with medicine, a couch and a plan of the district with pins.
+- The other doors of the house, and the offices above, are locked and say so.
+- Five new notes to read. Loot is finite, follows the difficulty, and what is taken stays taken. Older saves get the house.
+- With this, step W3 is complete: avenue, park, supermarket, workshop and this house.
+
 ## 0.42.0 (2027-01-01)
 
 - Durand's workshop in the second side street opens: two bays, a car on the lift, a long bench with a vice and a drill, spanners on the wall, racks, tyres, lockers and a desk. Its yard has a wall, tyres, drums, a crate and one more car to search.

@@ -3,7 +3,7 @@ import { download } from '../core/download';
 import type { Closed } from '../geo/places';
 import type { Vec3 } from '../physics/Physics';
 import data from './bounce.json';
-import { DEPOT, FRONT, GARAGE, GROCERY, HOME, KERB, LAUNDRY, PHARMACY, SHED, SEVENTEEN, STAIRS, STOREY, TEO, TILIA } from './district/layout';
+import { DEPOT, FOUR, FRONT, GARAGE, GROCERY, HOME, KERB, LAUNDRY, PHARMACY, SHED, SEVENTEEN, STAIRS, STOREY, TEO, TILIA } from './district/layout';
 
 /** Light that bounced off floors, walls and furniture. `tools/bake-light.js` follows it through the finished rooms once, for each window and lamp alone. The game adds them up as they shine now. */
 
@@ -17,6 +17,7 @@ const box = (room: string, x: readonly [number, number], y: readonly [number, nu
 const { a: A17, b: B17, stairs: S17, high: HIGH17, storey: STOREY17 } = SEVENTEEN;
 /** A room of number 17, on this floor. */
 const in17 = (room: string, floor: number, x: readonly [number, number], z: readonly [number, number]): BounceBox => box(room, x, [0, HIGH17], z, [0, KERB + floor * STOREY17, 0]);
+const { a: A4, b: B4, stairs: S4 } = FOUR;
 /** Heights of the stairs run half a cell further on both ends, because each storey goes on in the next. */
 const EDGE = STOREY / (Math.round(STOREY / CELL) * 2);
 export const ROOM_BOXES: Record<LitPlace, readonly BounceBox[]> = {
@@ -35,14 +36,20 @@ export const ROOM_BOXES: Record<LitPlace, readonly BounceBox[]> = {
   stairs17: [box('stairs17', S17.x, [0, 3 * STOREY17 - 0.2], S17.z, [0, KERB, 0])],
   flat1a: [in17('kitchen', 1, [A17.walls[1] + 0.05, A17.x[1]], [0, A17.bath - 0.05]), in17('living', 1, [A17.walls[0] + 0.05, A17.walls[1] - 0.05], A17.z), in17('bedroom', 1, [A17.x[0], A17.walls[0] - 0.05], A17.z), in17('bath', 1, [A17.walls[1] + 0.05, A17.x[1]], [A17.bath + 0.05, A17.z[1]])],
   flat2b: [in17('living', 2, [B17.x[0], B17.walls[0] - 0.05], [B17.deep, B17.z[1]]), in17('kitchen', 2, [B17.walls[0] + 0.05, B17.walls[1] - 0.05], [0, B17.bath - 0.05]), in17('bedroom', 2, [B17.walls[1] + 0.05, B17.x[1]], B17.z), in17('bath', 2, [B17.walls[0] + 0.05, B17.walls[1] - 0.05], [B17.bath + 0.05, B17.z[1]])],
+  stairs4: [box('stairs4', S4.x, [0, 3 * STOREY17 - 0.2], [FOUR.front - S4.back, FOUR.front], [0, KERB, 0])],
+  flat11: [in17('living', 1, [A4.x[0], A4.x[1]], [A4.walls.living + 0.05, A4.z[1]]), in17('kitchen', 1, [A4.x[0], A4.walls.bath - 0.05], [A4.walls.bedroom + 0.05, A4.walls.living - 0.05]), in17('bedroom', 1, A4.x, [A4.z[0], A4.walls.bedroom - 0.05]), in17('bath', 1, [A4.walls.bath + 0.05, A4.x[1]], [A4.walls.bedroom + 0.05, A4.walls.living - 0.05])],
+  flat22: [in17('living', 2, B4.x, [B4.walls.living[1], B4.z[1]]), in17('kitchen', 2, [B4.walls.bath + 0.05, B4.x[1]], [B4.walls.bedroom + 0.05, B4.walls.living[0]]), in17('bedroom', 2, [B4.back, B4.x[1]], [B4.z[0], B4.walls.bedroom - 0.05]), in17('bath', 2, [B4.back, B4.walls.bath - 0.05], [B4.walls.bedroom + 0.05, B4.walls.living[0]])],
 };
 /** Windows and lamps of the flats in number 17 have the names of their rooms. */
 const FLAT17 = ['kitchen-window', 'living-window', 'bedroom-window', 'kitchen-lamp', 'living-lamp', 'bedroom-lamp', 'bath-lamp'] as const;
+/** In number 4 the glass goes round corners, so each side of the house is one window. */
+const FLAT4 = (side: 'west' | 'east') => [`${side}-windows`, 'south-windows', 'north-windows', 'kitchen-lamp', 'living-lamp', 'bedroom-lamp', 'bath-lamp'] as const;
 /** The windows and lamps that were followed one by one, in this order. */
 export const SOURCES = {
   home: ['bedroom-window', 'living-window', 'kitchen-window', 'bedroom-light', 'living-light', 'kitchen-light', 'bathroom-light', 'hall-light', 'bedside-lamp', 'tv'],
   teo: ['living-window', 'bedroom-window', 'lamp'], stairs: ['window', 'lamp', 'lobby-lamp'], grocery: ['windows', 'lamps'], pharmacy: ['windows', 'lamps'],
   stairs17: ['window-1', 'window-2', 'house-door', 'lamp-0', 'lamp-1', 'lamp-2'], flat1a: FLAT17, flat2b: FLAT17, laundry: ['windows', 'lamps'], shed: ['window', 'door', 'lamp'], tilia: ['papers', 'door', 'lamps'], depot: ['door', 'lamps'], garage: ['windows', 'roller', 'door', 'lamps'],
+  stairs4: ['window-1', 'window-2', 'house-door', 'lamp-0', 'lamp-1', 'lamp-2'], flat11: FLAT4('west'), flat22: FLAT4('east'),
 } as const satisfies Record<LitPlace, readonly string[]>;
 
 /** Points where the light was measured, along each side. */

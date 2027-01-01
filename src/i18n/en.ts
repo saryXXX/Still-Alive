@@ -624,6 +624,15 @@ export const en = {
     stove: 'You turn the knob. No gas comes out. The main tap of this house is shut.', board: ['No. 17', 'Bins: Mon and Thu', 'Stairs: 1st floor, week 40'],
     names: ['Marchetti', 'Lindqvist', 'Okafor', 'Haddad', 'Berger', 'A. Novak', 'Duarte', 'Pham'], stay: ['WE ARE FINE.', 'PLEASE DO NOT', 'COME UP.'],
   },
+  four: {
+    street: 'house door of number 4', stove: 'You turn the knob. A short hiss, and then nothing. The gas for the whole square is off.',
+    doctorLocked: 'Locked, twice. A smell of disinfectant comes through the gap. The frame is thin wood, and a crowbar would do it.',
+    keeper: 'A note in the frame says: back at two. It does not say on which day.', cafe: 'The flat behind the caf\u00e9. Crates are stacked against the door from inside. It does not move.',
+    twelve: 'You knock. Slippers, a pause, and a voice: \u201cNot today. I am well, and I intend to stay so.\u201d', twentyOne: 'Locked. The plate is gone, and so is whoever it belonged to.',
+    officeDoor: 'steel door', offices: 'Steel, riveted to the wall, and no handle on this side. The insurance company left before anybody else did, and shut its floors behind it.', officeSign: ['MERIDIA', 'Insurance, floors 3 and up', 'CLOSED UNTIL FURTHER NOTICE'],
+    names: ['Caretaker', 'Caf\u00e9', 'V. Lux', 'E. Sorel', '', 'Dr Weiss', 'Meridia', 'Meridia'], board: ['No. 4', 'Park Square', 'Bins: Tuesday', 'No bicycles here'], bell: ['Ring only if', 'it cannot wait.', 'Dr W.'],
+    plan: { park: 'LINDEN PARK', avenue: 'NORTH AVENUE', key: ['ill', 'better', 'died'] },
+  },
   clothDoor: 'A cloth hangs on the handle. You leave this one closed.',
   displays: { grocery: 'Wax fruit, tinted water and empty boxes. The real food never stood in the window.', pharmacy: 'Perfume bottles full of coloured water, and boxes with nothing in them. All for show.', laundry: 'Boxes of washing powder, bleached by the sun. They are empty, and always were.' },
   liftDead: 'No light behind the button. Without electricity the lift stays where it is.',
@@ -776,6 +785,31 @@ export const en = {
       heading: 'Take with us',
       body: 'Papers, all of them\nPhotos (not the frames)\nWarm things for the children\nLeo\u2019s inhaler. BOTH of them.\nThe good knife\nRabbit\n\nRabbit is crossed out twice, and under it, in another hand: we looked everywhere. We have to go now.',
       signature: '',
+    },
+    house4: {
+      heading: 'To the tenants of number 4',
+      body: 'The lift stays off. It was never more than a cupboard with ambitions.\n\nWhoever is ill ties a cloth to the door and stays inside. Doctor Weiss comes down to you. Please stop queueing on the stairs.\n\nThe gas is shut off for the whole square. Somebody from the city did it and did not say until when.',
+      signature: 'The caretaker',
+    },
+    lux: {
+      heading: 'For whoever finds the wall',
+      body: 'They stood in the square with their bags, and nobody wanted to look at anybody. So I took the big camera down and asked each of them for one minute.\n\nForty pictures. I hung them so that somebody can say who was here. Four came back up and took their own down. That is all right.\n\nIf you know one of these faces, take it with you. Turn it over, the name is on the back.\n\nThe flat is open. I have my own picture with me.',
+      signature: 'V. Lux, Photo Lux, downstairs',
+    },
+    luxTimes: {
+      heading: 'Paper, 20 degrees',
+      body: 'Developer: 90 seconds\nStop: 15\nFixer: 5 minutes, and do not cheat\nWater: as long as there is any\n\nUnder it, newer: the last box of paper. Faces only from now on. No more rooftops, Viktor.',
+      signature: '',
+    },
+    weissLog: {
+      heading: 'House visits',
+      body: 'Mon: 6 visits. 2 with fever.\nTue: 9. Shut the windows of the sick, they said on the radio. Open them, I say.\nWed: 14. Brakes of the bicycle done, or so Durand promised.\nThu: 21. It is in the air of closed rooms. I am sure of it now. Cloth over the mouth, windows open, hands.\nFri: I stopped counting and bought pins.\nSat: Ilse has it.',
+      signature: '',
+    },
+    weiss: {
+      heading: 'On the night table',
+      body: 'Ilse died on Tuesday, a little after four. She asked me to open the window, and I had kept it shut for the cold.\n\nI have no reason to stay in these rooms, and the school has two hundred beds and one nurse. I take the small bag. The cabinet I leave as it is.\n\nIf you broke my door to get at it, good. Use the gloves. Air the room before you sit down.',
+      signature: 'Dr M. Weiss',
     },
     novak: {
       heading: 'Kept by the window',

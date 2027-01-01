@@ -170,7 +170,7 @@ export class People {
   /** The player is on the same ground: in the street or in a shop. */
   private get down(): Vec3 | null {
     const { x, y, z } = this.run.player.position;
-    return y < 3 && this.run.here !== 'stairs' && this.run.here !== 'stairs17' ? [x, y, z] : null;
+    return y < 3 && this.run.here !== 'stairs' && this.run.here !== 'stairs17' && this.run.here !== 'stairs4' ? [x, y, z] : null;
   }
 
   private watched(at: Vec3): boolean {

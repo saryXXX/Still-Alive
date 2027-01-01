@@ -103,7 +103,7 @@ function sourcesOf(place, site, game) {
   const lit = (list) => list.filter((one) => !one.half || Math.max(...one.half) > 0);
   if (place === 'teo') return [[window(0)], [window(1)], [lamp(0)]];
   if (place.startsWith('flat')) return [[window(0)], [window(1)], [window(2)], [lamp(0)], [lamp(1)], [lamp(2)], [lamp(3)]];
-  if (place === 'stairs17') return [[window(0)], [window(1)], [window(2)], [lamp(0)], [lamp(1)], [lamp(2)]];
+  if (place === 'stairs17' || place === 'stairs4') return [[window(0)], [window(1)], [window(2)], [lamp(0)], [lamp(1)], [lamp(2)]];
   if (place === 'shed') return [[window(0)], [window(1)], [lamp(0)]];
   if (place === 'tilia') return [[window(0), window(2)], [window(1)], [0, 1, 2, 3].map(lamp)];
   if (place === 'garage') return [[window(0)], [window(1)], [window(2)], [0, 1, 2, 3].map(lamp)];

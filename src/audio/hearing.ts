@@ -1,7 +1,7 @@
 import { OUTSIDE, PLACES, type Outside } from '../geo/places';
 import type { RoomName } from '../world/apartment/materials';
 
-/** `outside` is the city heard through glass, `neighbour` the flat behind the hall wall, and `teo` flat 9B. `stairs17`, `flat1a` and `flat2b` are in number 17, `laundry` in number 15 and `shed` in the courtyard. `tilia` is the supermarket and `depot` its store. `garage` is the workshop. */
+/** `outside` is the city heard through glass, `neighbour` the flat behind the hall wall, and `teo` flat 9B. `stairs17`, `flat1a` and `flat2b` are in number 17, `laundry` in number 15 and `shed` in the courtyard. `tilia` is the supermarket and `depot` its store. `garage` is the workshop. `stairs4`, `flat11` and `flat22` are in number 4, by the park. */
 export type Place = RoomName | 'outside' | 'neighbour' | Outside;
 export interface Passage { rooms: readonly [Place, Place]; /** 0 closed to 1 open. */ open: number; }
 
@@ -18,7 +18,7 @@ export function clarity(from: Place, to: Place, passages: readonly Passage[]): n
   for (const room of ['hall', 'bathroom'] as const) links.push(['neighbour', room, THROUGH.wall]);
   const best = new Map<Place, number>([[from, 1]]);
   // As many rounds as there are rooms is always enough.
-  for (let i = 0, better = true; i < 14 && better; i++) {
+  for (let i = 0, better = true; i < 17 && better; i++) {
     better = false;
     for (const [a, b, k] of links) for (let side = 0; side < 2; side++) {
       const x = side ? b : a, y = side ? a : b;

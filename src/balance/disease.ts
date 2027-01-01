@@ -34,11 +34,11 @@ export const AIR = {
   /** What one of them leaves behind, at most. */
   leaves: 0.75,
   /** Share of the air that is renewed each hour with everything shut. Frost keeps it in, heat opens windows. */
-  renewed: { home: 0.35, stairs: 0.3, grocery: 0.22, pharmacy: 0.22, teo: 0.1, stairs17: 0.3, flat1a: 0.12, flat2b: 0.1, laundry: 0.22, shed: 0.6, tilia: 0.16, depot: 0.16, garage: 0.3 }, frost: 0.6, heat: 2.2,
+  renewed: { home: 0.35, stairs: 0.3, grocery: 0.22, pharmacy: 0.22, teo: 0.1, stairs17: 0.3, flat1a: 0.12, flat2b: 0.1, laundry: 0.22, shed: 0.6, tilia: 0.16, depot: 0.16, garage: 0.3, stairs4: 0.3, flat11: 0.14, flat22: 0.08 }, frost: 0.6, heat: 2.2,
   /** Renewed each hour through one open door: to the street, and between two places. */
   door: { street: 3, inside: 1.6 }, wind: 1,
   /** How many times the air of the smallest place fits in each. */
-  size: { home: 1.4, stairs: 3, grocery: 2, pharmacy: 1.6, teo: 1, stairs17: 1.7, flat1a: 1.4, flat2b: 1.4, laundry: 1.6, shed: 1, tilia: 4, depot: 2.4, garage: 3.2 },
+  size: { home: 1.4, stairs: 3, grocery: 2, pharmacy: 1.6, teo: 1, stairs17: 1.7, flat1a: 1.4, flat2b: 1.4, laundry: 1.6, shed: 1, tilia: 4, depot: 2.4, garage: 3.2, stairs4: 1.7, flat11: 1.5, flat22: 1.5 },
   /** The flat next door on the first day: someone coughed there. */
   teo: 0.8,
   /** Number 17 on the first day. The family left before anybody was ill, and the old tenant opened a window every morning. */
@@ -49,6 +49,8 @@ export const AIR = {
   supermarket: { tilia: 0.35, depot: 0.05 },
   /** The workshop on the first day. Its owner locked it before anybody here was ill, and nobody has been inside since. */
   workshop: { garage: 0 },
+  /** Number 4 on the first day. The photographer worked alone. In the flat of the doctor somebody lay ill until the end, with the windows shut. */
+  four: { stairs4: 0.12, flat11: 0.04, flat22: 0.3 },
   /** Out in the open, at most. Rain and wind clear it further. */
   street: 0.02,
   /** Above this the player may notice how stale it is. */

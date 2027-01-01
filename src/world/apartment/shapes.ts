@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fbm } from './textures';
 
 /** Soft things: cushions, garments, sheets. All are built around their own origin. */
@@ -178,4 +179,28 @@ export function shroud(): THREE.BufferGeometry {
     p.setXYZ(i, x + wander, 0.004 + body + folds * (0.35 + 0.65 * edge), z + Math.sin(x * 11) * 0.02 * (1 - edge));
   }
   return smooth(sheet);
+}
+
+/** A long coat on a hook, flat against a wall behind it. It hangs from its collar at the origin, looks along +Z, and has its sleeves sewn on. */
+export function coat(length: number, seed: number): THREE.BufferGeometry {
+  const half = (t: number) => (t < 0.09 ? THREE.MathUtils.lerp(0.055, 0.185, Math.sin((t / 0.09) * (Math.PI / 2))) : THREE.MathUtils.lerp(0.185, 0.235, (t - 0.09) / 0.91));
+  const body = new THREE.PlaneGeometry(1, 1, 44, 48), p = body.getAttribute('position');
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i) * 2, t = 0.5 - p.getY(i), edge = Math.sqrt(Math.max(0, 1 - u ** 4));
+    // Folds that begin below the shoulders and deepen towards the hem.
+    const fold = Math.sin(u * 9 + seed) * 0.5 + Math.sin(u * 17 + seed * 2.3) * 0.3;
+    // One side lies over the other down the middle.
+    const over = u > 0.06 ? 0.006 : 0;
+    p.setXYZ(i, u * half(t) + Math.sin(t * 5 + seed) * 0.006 * t, -t * length - 0.02 * Math.abs(u) * (t < 0.1 ? 1 : 0), edge * (0.035 + 0.045 * Math.min(1, t * 4)) + fold * 0.016 * t * edge + over * edge);
+  }
+  const parts: THREE.BufferGeometry[] = [body];
+  for (const side of [-1, 1]) {
+    const way = new THREE.CatmullRomCurve3([new THREE.Vector3(side * 0.09, -0.075, 0.012), new THREE.Vector3(side * 0.175, -0.135, 0.04), new THREE.Vector3(side * 0.225, -0.34, 0.05), new THREE.Vector3(side * 0.24, -0.62, 0.06)]), sleeve = new THREE.TubeGeometry(way, 26, 0.05, 16), q = sleeve.getAttribute('position');
+    for (let i = 0; i < q.count; i++) { const y = q.getY(i); q.setZ(i, 0.045 + (q.getZ(i) - 0.045) * 0.8 + 0.004 * Math.sin(y * 46 + seed)); q.setX(i, q.getX(i) + 0.003 * Math.sin(y * 38 + side)); }
+    parts.push(sleeve);
+  }
+  // A collar folded over, in two halves.
+  for (const side of [-1, 1]) { const lapel = new THREE.BoxGeometry(0.055, 0.2, 0.008, 2, 6, 1); lapel.rotateZ(side * 0.34); lapel.translate(side * 0.045, -0.085, 0.066); parts.push(lapel); }
+  const all = mergeGeometries(parts.map((g) => g.toNonIndexed()))!;
+  return smooth(mergeVertices(all.deleteAttribute('normal'), 1e-4));
 }

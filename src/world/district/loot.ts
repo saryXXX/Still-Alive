@@ -103,11 +103,11 @@ export function stockDistrict(belongings: Belongings, values: Found, seed: numbe
 }
 
 /** Flats whose doors were locked when the game began. As long as they are, everybody leaves them alone. */
-export type LockedFlat = 'teo' | 'flat2b' | 'shed' | 'garage';
+export type LockedFlat = 'teo' | 'flat2b' | 'shed' | 'garage' | 'flat22';
 /** How much somebody else is drawn to the things in this flat. */
-type Room = 'teo' | 'flat1a' | 'flat2b' | 'shed';
-const flatDraw = (flat: Room, opened: readonly LockedFlat[]): number => (flat === 'flat1a' || opened.includes(flat) ? OTHERS.draw[flat] : 0);
-const isFlat = (place: string | undefined): place is Room => place === 'teo' || place === 'flat1a' || place === 'flat2b' || place === 'shed' || place === 'garage';
+type Room = 'teo' | 'flat1a' | 'flat2b' | 'shed' | 'flat11' | 'flat22';
+const flatDraw = (flat: Room, opened: readonly LockedFlat[]): number => (flat === 'flat1a' || flat === 'flat11' || opened.includes(flat) ? OTHERS.draw[flat] : 0);
+const isFlat = (place: string | undefined): place is Room => place === 'teo' || place === 'flat1a' || place === 'flat2b' || place === 'shed' || place === 'garage' || place === 'flat11' || place === 'flat22';
 
 /**
  * One hour in which other people go through the district. The same world loses the same things,
@@ -310,4 +310,24 @@ const PERHAPS_GARAGE: readonly Supply[] = [
 export function stockGarage(belongings: Belongings, values: Found & { lootTaken: number }, seed: number, older = 0): void {
   // Behind its chain and its bolts nobody has been there in a run from before either. Only food grows older.
   share(belongings, values, (seed ^ 0x923f82a4) >>> 0, GARAGE, PERHAPS_GARAGE, older, true);
+}
+
+/** Number 4. The photographer lived on coffee and tins, and dressed well. The doctor kept what people need who cannot come to the practice, and hardly any food. */
+const HOUSE_4: readonly Supply[] = [
+  { kind: 'sardines', in: 'flat11-wall' }, { kind: 'batteries', count: 2, in: 'flat11-drawer-2' }, { kind: 'cloth', count: 2, in: 'flat11-drawer-3' }, { kind: 'towel', in: 'luggage-s4-1' },
+  { kind: 'painkillers', count: 2, in: 'flat22-cabinet-1' }, { kind: 'bandage', count: 3, in: 'flat22-cabinet-2' }, { kind: 'gloves', in: 'flat22-cabinet-1' }, { kind: 'mask', in: 'flat22-desk-1' },
+];
+const PERHAPS_4: readonly Supply[] = [
+  { kind: 'crackers', in: 'flat11-wall' }, { kind: 'pasta', in: 'flat11-wall-2' }, { kind: 'tomatoes', in: 'flat11-wall-2' }, { kind: 'apricots', in: 'flat11-cupboard-2' }, { kind: 'cleaner', in: 'flat11-cupboard-1' }, { kind: 'jam', in: 'flat11-fridge' }, { kind: 'cheese', in: 'flat11-fridge' },
+  { kind: 'tape', in: 'flat11-drawer-1' }, { kind: 'torch', in: 'flat11-drawer-1' }, { kind: 'thread', in: 'flat11-drawer-3' }, { kind: 'matches', in: 'flat11-shelf' }, { kind: 'candle', count: 2, in: 'flat11-shelf' }, { kind: 'chocolate', in: 'flat11-shelf' },
+  { kind: 'scarf', in: 'flat11-wardrobe-1' }, { kind: 'jeans', in: 'flat11-wardrobe-1' }, { kind: 'satchel', in: 'flat11-wardrobe-2' }, { kind: 'hoodie', in: 'flat11-wardrobe-2' }, { kind: 'cap', in: 'flat11-case' }, { kind: 'trainers', in: 'flat11-case' }, { kind: 'gloves', in: 'flat11-basin' }, { kind: 'soap', in: 'flat11-basin' }, { kind: 'painkillers', in: 'flat11-mirror' },
+  { kind: 'carrot', in: 'luggage-s4-1' }, { kind: 'batteries', in: 'luggage-s4-1' }, { kind: 'woolHat', in: 'luggage-s4-2' }, { kind: 'crackers', in: 'luggage-s4-2' }, { kind: 'toiletRoll', in: 'luggage-s4-2' },
+  { kind: 'painkillers', count: 2, in: 'flat22-cabinet-2' }, { kind: 'painkillers', in: 'flat22-mirror' }, { kind: 'bandage', count: 2, in: 'flat22-cabinet-1' }, { kind: 'bandage', count: 2, in: 'flat22-bag' }, { kind: 'mask', in: 'flat22-cabinet-2' }, { kind: 'respirator', in: 'flat22-bag' }, { kind: 'goggles', in: 'flat22-cabinet-1' },
+  { kind: 'soap', count: 2, in: 'flat22-basin' }, { kind: 'bleach', in: 'flat22-cupboard-1' }, { kind: 'cleaner', in: 'flat22-cupboard-1' }, { kind: 'towel', in: 'flat22-wardrobe-2' }, { kind: 'towel', in: 'flat22-wardrobe-2' }, { kind: 'thread', in: 'flat22-desk-2' }, { kind: 'torch', in: 'flat22-desk-2' }, { kind: 'batteries', count: 2, in: 'flat22-desk-3' },
+  { kind: 'chocolate', in: 'flat22-desk-3' }, { kind: 'rice', in: 'flat22-wall' }, { kind: 'stock', in: 'flat22-wall' }, { kind: 'lentils', in: 'flat22-wall-2' }, { kind: 'beans', in: 'flat22-wall-2' }, { kind: 'water', in: 'flat22-cupboard-2' }, { kind: 'jam', in: 'flat22-fridge' }, { kind: 'winterJacket', in: 'flat22-wardrobe-1' }, { kind: 'linedTrousers', in: 'flat22-wardrobe-1' },
+];
+export function stockFour(belongings: Belongings, values: Found & { lootTaken: number }, seed: number, older = 0): void {
+  share(belongings, values, (seed ^ 0xab1c5ed5) >>> 0, HOUSE_4, PERHAPS_4, older, true);
+  // In a run from before its door opened, others have been in the flat that stands open. Nobody forced the other one.
+  for (let hour = 1; hour <= older; hour++) takenByOthers(belongings, values.lootTaken, seed, hour, 'bedroom', [], (place) => place.startsWith('flat11-') || place.startsWith('luggage-s4-'));
 }

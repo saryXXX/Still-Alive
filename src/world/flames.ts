@@ -112,13 +112,13 @@ export function roomAround(run: Pick<Run, 'apartment' | 'district'>, at: Vec3): 
     return box(3.85, 10.6, -0.3, 4.25);
   }
   if (place === 'teo') return at[0] < 15.25 ? box(TEO.x[0] - 0.1, 15.25, -0.3, TEO.z[1] + 0.05) : box(15.25, TEO.x[1] + 0.3, -0.3, TEO.z[1] + 0.05);
-  if (place === 'flat1a' || place === 'flat2b') {
+  if (place === 'flat1a' || place === 'flat2b' || place === 'flat11' || place === 'flat22') {
     const [x, y, z] = [at[0] + HOME[0], at[1] + HOME[1], at[2] + HOME[2]], gap = ({ min, max }: BounceBox) => Math.max(min[0] - x, x - max[0], min[2] - z, z - max[2]), { min, max } = [...ROOM_BOXES[place]].sort((a, b) => gap(a) - gap(b))[0]!;
     return { min: [min[0] - 0.05, Math.min(min[1], y) - 0.3, min[2] - 0.2], max: [max[0] + 0.05, max[1] + 0.2, max[2] + 0.05] };
   }
   const { uMin, uMax } = run.district.lightOf(place), low = uMin.value, high = uMax.value;
   // Light reaches the flights above and below, not the whole house.
-  const y: [number, number] = place === 'stairs' || place === 'stairs17' ? [at[1] + HOME[1] - 2.8, at[1] + HOME[1] + 2.8] : [low.y - 0.3, high.y + 0.3];
+  const y: [number, number] = place === 'stairs' || place === 'stairs17' || place === 'stairs4' ? [at[1] + HOME[1] - 2.8, at[1] + HOME[1] + 2.8] : [low.y - 0.3, high.y + 0.3];
   return { min: [low.x - 0.1, y[0], low.z - 0.1], max: [high.x + 0.1, y[1], high.z + 0.1] };
 }
 

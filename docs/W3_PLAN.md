@@ -1,5 +1,5 @@
 # W3: Linden, the north side
-Written 2027-01-01. Status: approved by the user on 2027-01-01, with all downloads. W3a (0.40.0), W3b (0.41.0) and W3c (0.42.0) are built.
+Written 2027-01-01. Status: approved by the user on 2027-01-01, with all downloads. W3a (0.40.0), W3b (0.41.0), W3c (0.42.0) and W3d (0.43.0) are built. Whether Linden is the standard is for the user to say.
 Part of `WORLD_PLAN.md`. The sketch to scale is `w3-linden.svg`.
 
 ## In short
@@ -128,3 +128,19 @@ Measured the same way, alone.
 - Everything from the list of downloads for the workshop is in use now.
 - The second roller door and the boarded door stay shut, and say why. The car on the lift cannot be let down.
 - Living in the workshop comes with "Base, part 1", as planned.
+
+## What W3d found
+Measured the same way, alone.
+
+| View | Calls | Triangles |
+|---|---|---|
+| Flat 11, toward park and avenue | 714 | 2.4 M |
+| Flat 11, toward the darkroom | 233 | 0.8 M |
+| Flat 22, toward the south window | 595 | 2.2 M |
+| Flat 22, kitchen and bedroom | 413 | 1.8 M |
+| Landing on the first floor | 652 | 2.3 M |
+| Square, toward the house | 505 | 1.6 M |
+
+- All views stand inside the budget. In single pictures, when the shadows are drawn again, it goes up to 993 calls and 3.6 million triangles. The slowest view ran at 71 pictures a second.
+- No downloads: everything is built from what the game had, or modelled in code.
+- The offices, the café and the photo shop stay shut.

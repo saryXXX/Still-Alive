@@ -25,13 +25,13 @@ type Paint = (c: CanvasRenderingContext2D, w: number, h: number, metre: number) 
 /** A flat in number 17: four rooms, a kitchen and a bath by hand, wallpaper, windows where the painted front shows them. Heights count from its floor. */
 export abstract class Flat17 extends DistrictPlace {
   private readonly shade = this.shining('#ffcf96', 1.5);
-  private readonly links: { door: Hinge; rooms: readonly [Room, Room] }[] = [];
+  protected readonly links: { door: Hinge; rooms: readonly [Room, Room] }[] = [];
   private readonly sheets = new Map<string, { draw: Paint; pieces: THREE.BufferGeometry[] }>();
   private readonly lampAt: Partial<Record<Room, Vec3>> = {};
   /** Lamps that still have a bulb. */
   protected abstract readonly bulbs: readonly Room[];
 
-  constructor(parts: PlaceParts, protected readonly name: 'flat1a' | 'flat2b', floor: number, x: readonly [number, number], z: readonly [number, number]) {
+  constructor(parts: PlaceParts, protected readonly name: 'flat1a' | 'flat2b' | 'flat11' | 'flat22', floor: number, x: readonly [number, number], z: readonly [number, number]) {
     const y = KERB + floor * SEVENTEEN.storey;
     super(parts, createPlaceLight([x[0], y, z[0]], [x[1], y + SEVENTEEN.high, z[1]], { place: name }), [0, y, 0]);
     this.b.grouped = true;
@@ -40,10 +40,13 @@ export abstract class Flat17 extends DistrictPlace {
 
   /** Call after everything stands. `windows` are those of the kitchen, the living room and the bedroom. */
   protected done(area: readonly [number, number, number, number], windows: readonly { x: readonly [number, number]; z?: number }[]): void {
-    this.hangPaper();
-    this.settle(area, 48);
+    this.finished(area);
     const [low, high] = WINDOW_HIGH, y = this.origin[1] + (low + high) / 2;
     windows.forEach(({ x: [a, c], z = 0 }, i) => setOpening(this.light, i, [(a + c) / 2, y, z - 0.08], [(c - a) / 2, (high - low) / 2, 0], [0, 0, 1]));
+  }
+  protected finished(area: readonly [number, number, number, number]): void {
+    this.hangPaper();
+    this.settle(area, 48);
     LAMPS.forEach((room, i) => { const at = this.lampAt[room]; if (at) this.light.uLampAt.value[i]!.set(at[0], at[1] + this.origin[1], at[2]); });
   }
 
@@ -58,15 +61,15 @@ export abstract class Flat17 extends DistrictPlace {
     b.footprints.length = 0;
   }
   /** Tiles laid over the boards. */
-  protected tiled([x0, x1]: readonly [number, number], [z0, z1]: readonly [number, number], floor: Colour, wall: Colour, high: number, doors: readonly { side: 'n' | 'w'; at: readonly [number, number] }[]): void {
+  protected tiled([x0, x1]: readonly [number, number], [z0, z1]: readonly [number, number], floor: Colour, wall: Colour, high: number, doors: readonly { side: 'n' | 'w' | 's' | 'e'; at: readonly [number, number] }[]): void {
     const { b } = this;
     b.box('tile', floor, [x0, -0.001, z0], [x1, 0.004, z1], NO);
-    const strips = (side: 'n' | 'w', from: number, to: number) => { const own = doors.filter((one) => one.side === side).map(({ at }) => at); let last = from; const out: [number, number][] = []; for (const [a, c] of [...own, [to, to] as const]) { if (a - last > 0.01) out.push([last, a - (a < to ? 0.065 : 0)]); last = c + 0.065; } return out; };
+    const strips = (side: 'n' | 'w' | 's' | 'e', from: number, to: number) => { const own = doors.filter((one) => one.side === side).map(({ at }) => at); let last = from; const out: [number, number][] = []; for (const [a, c] of [...own, [to, to] as const]) { if (a - last > 0.01) out.push([last, a - (a < to ? 0.065 : 0)]); last = c + 0.065; } return out; };
     for (const [a, c] of strips('n', x0, x1)) b.box('tile', wall, [a, 0, z0], [c, high, z0 + 0.008], NO);
     for (const [a, c] of strips('w', z0, z1)) b.box('tile', wall, [x0, 0, a], [x0 + 0.008, high, c], NO);
-    b.box('tile', wall, [x0, 0, z1 - 0.008], [x1, high, z1], NO); b.box('tile', wall, [x1 - 0.008, 0, z0], [x1, high, z1], NO);
-    // A dark row on top.
-    for (const [p, q] of [[[x0, z1 - 0.012], [x1, z1]], [[x1 - 0.012, z0], [x1, z1]]] as const) b.box('tile', '#50625c', [p[0], high, p[1]], [q[0], high + 0.05, q[1]], NO);
+    // A dark row on top of these two.
+    for (const [a, c] of strips('s', x0, x1)) { b.box('tile', wall, [a, 0, z1 - 0.008], [c, high, z1], NO); b.box('tile', '#50625c', [a, high, z1 - 0.012], [c, high + 0.05, z1], NO); }
+    for (const [a, c] of strips('e', z0, z1)) { b.box('tile', wall, [x1 - 0.008, 0, a], [x1, high, c], NO); b.box('tile', '#50625c', [x1 - 0.012, high, a], [x1, high + 0.05, c], NO); }
   }
 
   /** Wallpaper on one side of a wall. `at` is its face and `side` the way it looks; it leaves out `holes`. The same `name` is drawn once. */
@@ -111,19 +114,19 @@ export abstract class Flat17 extends DistrictPlace {
 
   // ---------------------------------------------------------------- light
 
-  protected lamp(room: Room, [x, z]: readonly [number, number], style: 'drum' | 'bulb' | 'globe'): void {
+  protected lamp(room: Room, [x, z]: readonly [number, number], style: 'drum' | 'bulb' | 'globe', shade = this.shade): void {
     const { b } = this, high = SEVENTEEN.high, bare = !this.bulbs.includes(room);
     b.tube('matte', '#d9d4c7', [x, high - 0.012, z], 0.024, 0.045, 0.05, NO);
     const y = style === 'globe' ? high - 0.03 : high - 0.42;
     if (style !== 'globe') b.tube('matte', '#2c2a28', [x, (high + y) / 2, z], high - y, 0.004, 0.004, { ...NO, segments: 6 });
-    if (style === 'drum') b.mesh(new THREE.CylinderGeometry(0.15, 0.21, 0.19, 32, 1, true), this.shade, [x, y, z]);
-    else if (style === 'globe') b.mesh(new THREE.SphereGeometry(0.12, 28, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1, 0.65, 1), this.shade, [x, y, z]);
-    else { b.tube('gloss', '#26231f', [x, y, z], 0.06, 0.017, 0.02, NO); if (!bare) b.mesh(new THREE.SphereGeometry(0.03, 16, 12), this.shade, [x, y - 0.05, z]); }
+    if (style === 'drum') b.mesh(new THREE.CylinderGeometry(0.15, 0.21, 0.19, 32, 1, true), shade, [x, y, z]);
+    else if (style === 'globe') b.mesh(new THREE.SphereGeometry(0.12, 28, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1, 0.65, 1), shade, [x, y, z]);
+    else { b.tube('gloss', '#26231f', [x, y, z], 0.06, 0.017, 0.02, NO); if (!bare) b.mesh(new THREE.SphereGeometry(0.03, 16, 12), shade, [x, y - 0.05, z]); }
     if (!bare) this.lampAt[room] = [x, y - 0.06, z];
   }
 
   /** How much of what shines in one room reaches another, through the doors between them. */
-  private reach(from: Room, to: Room): number {
+  protected reach(from: Room, to: Room): number {
     const best = new Map<Room, number>([[from, 1]]);
     for (let i = 0; i < 3; i++) for (const { door, rooms: [a, b] } of this.links) for (const [x, y] of [[a, b], [b, a]] as const) { const via = (best.get(x) ?? 0) * doorway(door.openness); if (via > (best.get(y) ?? 0)) best.set(y, via); }
     return best.get(to) ?? 0;
@@ -134,11 +137,18 @@ export abstract class Flat17 extends DistrictPlace {
     const sky = skyLight(day), { uRoom, uLampLight, bounce } = this.light, window = throughOpening(sky), dark = new THREE.Vector3();
     uRoom.value.set(0.024, 0.028, 0.037).addScaledVector(sky, 0.4);
     if (this.power) uRoom.value.add(new THREE.Vector3(0.1, 0.08, 0.055));
-    LIT.forEach((_, i) => shineIn(this.light, i, sky));
-    const lamps = LAMPS.map((room, i) => (this.power && this.lampAt[room] ? uLampLight.value[i]!.set(1.9, 1.35, 0.8) : uLampLight.value[i]!.copy(dark)));
+    LIT.forEach((_, i) => shineIn(this.light, i, sky, this.share(i)));
+    const lamps = LAMPS.map((room, i) => (this.power && this.lampAt[room] ? uLampLight.value[i]!.set(...this.glow(room)) : uLampLight.value[i]!.copy(dark)));
     const reach = [...LIT, ...LAMPS].map((from) => Object.fromEntries(ROOM_BOXES[this.name].map(({ room }) => [room, this.reach(from, room as Room)])));
+    this.ownWindows(reach);
     bounce!.shine([window, window, window, ...lamps], (source, room) => reach[source]![room]!);
   }
+
+  /** How strongly each of the three openings counts: a very long one lights a room no more than the part of it that is near. */
+  protected share(_opening: number): number { return 1; }
+  protected glow(_room: Room): [number, number, number] { return [1.9, 1.35, 0.8]; }
+  /** For a flat whose windows do not belong to one room each. */
+  protected ownWindows(_reach: Record<string, number>[]): void { /* Here they do. */ }
 
   // ---------------------------------------------------------------- furniture
 
@@ -169,8 +179,8 @@ export abstract class Flat17 extends DistrictPlace {
   }
 
   /** An old gas stove. No gas comes out of the wall any more. */
-  protected cooker(at: Vec3, turn: number): void {
-    const { b } = this, thing = this.add(new Reply(`${this.name}-stove`, 'stove', en.seventeen.stove));
+  protected cooker(at: Vec3, turn: number, says: string = en.seventeen.stove): void {
+    const { b } = this, thing = this.add(new Reply(`${this.name}-stove`, 'stove', says));
     thing.at = [at[0], 0.8, at[2]];
     b.owned({ thing }, () => { b.model('stove', at, turn); b.model('stove-door', at, turn, NO); });
     b.solid(...b.boxOf('stove', at, turn));
@@ -341,6 +351,16 @@ export const PAPERS = {
     c.fillStyle = '#c4a594'; c.fillRect(0, 0, w, h);
     const step = w / 32;
     for (let i = 0; i < 32; i++) { c.fillStyle = i % 2 ? '#b48f80' : '#cdb3a1'; c.fillRect(i * step, 0, step * 0.52, h); c.fillStyle = '#9b7466'; c.fillRect(i * step + step * 0.6, 0, 1.6, h); }
+  },
+  /** Rings in rings in brown and orange, as it was in fashion for about three years. */
+  rings: (c, w, h) => {
+    c.fillStyle = '#c9b48c'; c.fillRect(0, 0, w, h);
+    const step = w / 8;
+    for (let j = 0; (j - 1) * step < h; j++) for (let i = 0; i < 8; i++) {
+      const x = (i + 0.5) * step, y = (j + 0.5) * step;
+      for (const [r, colour] of [[0.47, '#8a6038'], [0.38, '#c9b48c'], [0.31, '#b5793f'], [0.2, '#d8c8a4'], [0.11, '#7a5030']] as const) { c.fillStyle = colour; c.beginPath(); c.arc(x, y, step * r, 0, 7); c.fill(); }
+      for (const s of [-0.5, 0.5]) { c.fillStyle = '#a98a5c'; c.beginPath(); c.arc(x + step * s, y + step / 2, step * 0.09, 0, 7); c.fill(); }
+    }
   },
 } as const satisfies Record<string, Paint>;
 export { wood };
