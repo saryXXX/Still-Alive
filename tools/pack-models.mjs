@@ -211,7 +211,8 @@ for (const [name, [src, budget, size, filter, without]] of Object.entries(list))
       };
       materials[id] = {
         colour: image(pbr.baseColorTexture, 'c'), normal: image(m.normalTexture, 'n'), rough: image(pbr.metallicRoughnessTexture, 'r'),
-        ao: /_arm_/.test(json.images[json.textures[(pbr.metallicRoughnessTexture ?? m.normalTexture)?.index]?.source]?.uri) || undefined,
+        // The first channel of these is empty. As a map of shade it would leave them black.
+        ao: (!/fire_escape|aircon_unit|metal_trash_can/.test(m.name) && /_arm_/.test(json.images[json.textures[(pbr.metallicRoughnessTexture ?? m.normalTexture)?.index]?.source]?.uri)) || undefined,
         metal: pbr.metallicFactor ?? 1, glass: m.alphaMode === 'BLEND' && /glass/.test(key) || undefined, cut: m.alphaMode === 'MASK' || undefined,
       };
     }

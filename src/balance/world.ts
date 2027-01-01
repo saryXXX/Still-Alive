@@ -23,4 +23,4 @@ export const GROUND = { hills: 46, river: 5, bank: 34 } as const;
 export const ROOMS_NEAR = { load: 40, leave: 50 } as const;
 
 /** What is left out of the picture of a street seen from the next one: size divided by distance. The gap between both keeps things from coming and going. */
-export const FAR_AWAY = { hide: 0.0045, show: 0.0053, perPicture: 60, /** Metres west from where the stairs of the house cannot be made out any more. */ stairs: -45 } as const;
+export const FAR_AWAY = { hide: 0.0045, show: 0.0053, perPicture: 60, /** Metres west from where the stairs of the house cannot be made out any more. */ stairs: -45, /** Metres west and north from where one looks into the launderette and into the shed. */ launderette: -12, shed: -14 } as const;

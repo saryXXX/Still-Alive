@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Conditions } from '../core/Weather';
 import { seeded } from '../core/random';
-import { BULGE, CORNER, FRONT, HOUSES, KERB, SHELTER, STREET, WEST_HOUSE } from './district/layout';
+import { BULGE, CORNER, FRONT, HOUSES, KERB, SHED, SHELTER, STREET, WEST_HOUSE } from './district/layout';
 import type { NearLamps, PlaceLight } from './district/light';
 
 const DROPS = 5200, FLAKES = 9000, SPLASHES = 420, PRINTS = 220;
@@ -16,7 +16,8 @@ export const OPEN_SKY = /* glsl */ `
     else here = here || (p.z < ${f(HOUSES[24].front)} && p.x > ${f(HOUSES[24].x[0])} && p.x < ${f(HOUSES[24].x[1])})
       || (p.z < ${f(WEST_HOUSE.front)} && ((p.x > ${f(HOUSES[22].x[0])} && p.x < ${f(HOUSES[22].x[1])}) || p.x > ${f(WEST_HOUSE.x[0])}))
       || (p.y < ${f(KERB + 2.36)} && p.x > ${f(SHELTER.x[0] - 0.12)} && p.x < ${f(SHELTER.x[1] + 0.12)} && p.z > ${f(SHELTER.z[1] - 0.15)} && p.z < ${f(SHELTER.z[0] + 0.15)});
-    return here;
+    // The shed in the courtyard.
+    return here || (p.y < ${f(KERB + 2.6)} && p.x > ${f(SHED.x[0] - 0.35)} && p.x < ${f(SHED.x[1] + 0.35)} && p.z < ${f(SHED.z[1] + 0.4)});
   }
   float groundAt(vec3 p) {
     bool high = p.z > ${f(STREET.road[0])};

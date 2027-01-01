@@ -114,7 +114,8 @@ export const en = {
   verbs: { open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', read: 'Read', try: 'Open', take: 'Take', drinkFrom: 'Drink from', sleepIn: 'Sleep in', search: 'Search', lookAt: 'Look at', reachInto: 'Reach into', talkTo: 'Talk to', cut: 'Cut through', pry: 'Force open', call: 'Press', cookAt: 'Cook at', cookIn: 'Cook in' },
   things: {
     stranger: 'stranger', boot: 'boot of the car', carDoor: 'car door', storeDoor: 'door', door: 'door', drawer: 'drawer', cupboard: 'cupboard', fridge: 'fridge', freezer: 'freezer', wardrobe: 'wardrobe',
-    fence: 'fence', curtains: 'curtains', light: 'light', lamp: 'lamp', oven: 'oven', stove: 'stove', washer: 'washing machine', frontDoor: 'front door',
+    gate: 'gate', dryer: 'dryer', soapMachine: 'soap machine', coinMachine: 'change machine', cart: 'laundry cart', lostShelf: 'lost property', boards: 'stack of boards', toolChest: 'tool chest', shedDoor: 'shed door',
+    curtains: 'curtains', light: 'light', lamp: 'lamp', oven: 'oven', stove: 'stove', washer: 'washing machine', frontDoor: 'front door',
     postcard: 'postcard', list: 'shopping list', notice: 'notice', leaflet: 'leaflet', neighbour: 'folded note', backpack: 'backpack', item: 'item', tap: 'tap', bed: 'bed', body: 'body', tv: 'television',
     houseDoor: 'house door', shopDoor: 'shop door', neighbourDoor: 'neighbour\u2019s door', letterbox: 'letterbox', shelf: 'shelves', workbench: 'workbench', counter: 'counter', cooler: 'cooler', medicine: 'medicine drawers', car: 'car', crate: 'crate', suitcase: 'suitcase', box: 'box', firstAid: 'first-aid box', barrier: 'barrier', sign: 'sign', letter: 'letter', lift: 'lift button', display: 'window display', barometer: 'barometer',
   },
@@ -594,9 +595,9 @@ export const en = {
   } satisfies Record<ItemKind, { name: string; about: string }>,
   /** Painted and printed words of the district. */
   signs: {
-    market: ['Corner Market', 'fruit  \u00b7  bread  \u00b7  wine'], pharmacy: ['Linden Pharmacy', 'open all night'],
-    names: { cafe: 'Café Alma', books: 'Books & Paper', tailor: 'Tailor Moreau', florist: 'Fleur', records: 'NIGHT RECORDS', barber: 'BARBER', wash: 'Linden Wash', baker: 'Boulangerie Petit', clocks: 'Horloger', toys: 'TOYS', shoes: 'Cordonnier' },
-    glass: { grocery: ['Fresh every morning', 'since 1954'], pharmacy: ['Prescriptions', 'perfume  \u00b7  remedies'] }, posters: { grocery: ['Sun in', 'every crate'], pharmacy: ['Eau de', 'Tilleul'] }, push: 'PUSH',
+    market: ['Corner Market', 'fruit  \u00b7  bread  \u00b7  wine'], pharmacy: ['Linden Pharmacy', 'open all night'], wash: ['Linden Wash', 'coin laundry'],
+    names: { cafe: 'Café Alma', books: 'Books & Paper', tailor: 'Tailor Moreau', florist: 'Fleur', records: 'NIGHT RECORDS', barber: 'BARBER', baker: 'Boulangerie Petit', clocks: 'Horloger', toys: 'TOYS', shoes: 'Cordonnier' },
+    glass: { grocery: ['Fresh every morning', 'since 1954'], pharmacy: ['Prescriptions', 'perfume  \u00b7  remedies'], laundry: ['Wash & Dry', 'open till midnight'] }, posters: { grocery: ['Sun in', 'every crate'], pharmacy: ['Eau de', 'Tilleul'] }, push: 'PUSH',
     line: ['QUARANTINE LINE', 'NO ENTRY  \u00b7  NO EXIT'], sprayed: ['WE ARE', 'STILL HERE'], stayIn: ['ATTENTION', 'STAY IN', 'STAY APART', 'WASH YOUR HANDS', 'REPORT A COUGH'],
     limit: ['ONE', 'PER HOUSEHOLD'], soldOut: ['NO MASKS', 'NO GLOVES', 'NO SYRUP'], fresh: 'FRESH EVERY DAY', cash: 'CASH ONLY',
   },
@@ -609,7 +610,7 @@ export const en = {
     names: ['Marchetti', 'Lindqvist', 'Okafor', 'Haddad', 'Berger', 'A. Novak', 'Duarte', 'Pham'], stay: ['WE ARE FINE.', 'PLEASE DO NOT', 'COME UP.'],
   },
   clothDoor: 'A cloth hangs on the handle. You leave this one closed.',
-  displays: { grocery: 'Wax fruit, tinted water and empty boxes. The real food never stood in the window.', pharmacy: 'Perfume bottles full of coloured water, and boxes with nothing in them. All for show.' },
+  displays: { grocery: 'Wax fruit, tinted water and empty boxes. The real food never stood in the window.', pharmacy: 'Perfume bottles full of coloured water, and boxes with nothing in them. All for show.', laundry: 'Boxes of washing powder, bleached by the sun. They are empty, and always were.' },
   liftDead: 'No light behind the button. Without electricity the lift stays where it is.',
   floor: (n: number) => `floor ${n}`,
   groundFloor: 'ground floor, the street',
@@ -628,7 +629,17 @@ export const en = {
     stopped: (left: number) => (left === 1 ? 'One strand is left.' : `${left} strands are left.`),
   },
   farBarrier: 'The next line. More concrete, more wire, and the road to the coast behind it.',
-  courtyard: 'The gate to the courtyard is shut, with a padlock on the inside.',
+  laundry: {
+    stuck: 'It does not give. The lock only opens when the wash is done, and this one stopped halfway.',
+    coins: 'The tray is full of coins. People used to shake this machine for one. Now nobody bends down for them.',
+    steps: ['HOW TO WASH', '1   Fill the drum, but not to the top', '2   Soap goes in the left drawer', '3   One coin, then the green button', '4   Wait. Talk to somebody.'],
+    prices: [['WASH', '1 COIN'], ['DRY', '1 COIN'], ['SOAP', '2 COINS']], lost: 'LOST PROPERTY',
+  },
+  yard: {
+    gate: 'courtyard gate', rules: ['COURTYARD 22', 'No ball games', 'Carpets: Sat before noon', 'Shed: ask K. Brandt'],
+    shed: 'shed door', locked: 'A padlock as big as a fist. Bolt cutters would go through it quietly. A crowbar would tear it off, and that can be heard.',
+    cut: 'The shackle cracks, and the lock falls open. Hardly anybody can have heard that.',
+  },
   shelter: 'The timetable still promises a bus every eight minutes.',
   notes: {
     postcard: {
@@ -680,6 +691,21 @@ export const en = {
       heading: 'Sold out',
       body: 'Masks, gloves, fever syrup, thermometers.\n\nWe have nothing that cures it. Nobody does. Anyone who sells you something else is lying.\n\nPainkillers: one strip per person. Rest, fluids, a separate room.',
       signature: 'Linden Pharmacy',
+    },
+    laundryNotice: {
+      heading: 'To our customers',
+      body: 'We stay open as long as there is water and power. Please come alone, leave one machine free between you, and wait outside when the benches are taken.\n\nWhat was forgotten in the drums is in the back room. Nobody needs a ticket any more. If it keeps you warm, it is yours.',
+      signature: 'L. Amari, Linden Wash',
+    },
+    laundryNote: {
+      heading: 'For Samir',
+      body: 'I turned the boiler off. I took the good sheets to the school, they have beds there and nothing to put on them.\n\nYou asked about boards for the window. They are in the shed in the courtyard across the street, but Brandt went north on Tuesday with the key in his pocket. You will have to be rude to the lock.\n\nWash your hands when you get there. I know you.',
+      signature: 'Mama',
+    },
+    shedNote: {
+      heading: 'Before winter',
+      body: 'Boards for the gate: cut, on the trestles\nLong nails\nEmpty the hose before the first frost\nAsk who keeps feeding the pigeons\nTake the washing lines down in November\n\nAll of it can wait now, I suppose. To whoever breaks in here: take the boards, they are good. Leave the tree alone.',
+      signature: 'K. Brandt, No. 22',
     },
     house17: {
       heading: 'To everyone in number 17',

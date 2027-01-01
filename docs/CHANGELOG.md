@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.39.0 (2027-01-01)
+
+- The launderette "Linden Wash" in house No. 15 opens: six washing machines, six dryers, a sink with running water, a counter, a folding table, and a back room with lost property. Two washing machines and all dryers open and can hold something. The other four are locked and say why.
+- The courtyard opposite can be entered through a gate: bins, a tree, washing on the line, a bar for beating carpets, a bench.
+- At its end stands the caretaker's shed, behind a padlock. Bolt cutters open it quietly. A crowbar or blows open it too, and everybody hears that. It holds boards, nails and tools.
+- Three new notes to find. Soap, cloth, warm clothes and wood, but hardly any food. By difficulty, finite, and older saves get it as it would be on their day.
+- People of the new street visit the launderette.
+- People no longer block a doorway. Whoever stands in one steps back and lets the player through first, in every shop.
+- Bins, fire escapes and air conditioners were almost black. They look like metal now, in every street.
+- The front door of No. 17 was black from outside, and dark stripes flickered on the wall of its hall. Both fixed. The rooms behind the market and the pharmacy had one black wall, which is painted now.
+- Faster in No. 17 and in the new street: what cannot be seen from there is not drawn any more.
+
 ## 0.38.0 (2027-01-01)
 
 - House No. 17 behind the barrier opens: its own round stone doorway, a hall with letterboxes, a wooden staircase and two flats.

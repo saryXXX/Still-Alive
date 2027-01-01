@@ -42,14 +42,21 @@ export const HOLES: readonly (readonly [Vec3, Vec3])[] = [
   [[STREET.west - 9, 0.1, STREET.north - 9], [STREET.east + 12, 0.3, CORNER.front + 3]],
 ];
 /** The same for what is loaded later, by sector. */
-export const LATER_HOLES: Readonly<Record<string, readonly [Vec3, Vec3]>> = {
-  's:0:0': [[-64, -1, STREET.north - 9], [BLOCK.seam, 3.55, FRONT + 0.1]],
-  's:-1:0': [[BLOCK.west, -1, STREET.north - 9], [-64, 3.55, FRONT + 0.1]],
+export const LATER_HOLES: Readonly<Record<string, readonly (readonly [Vec3, Vec3])[]>> = {
+  's:0:0': [[[-64, -1, STREET.north - 9], [BLOCK.seam, 3.55, FRONT + 0.1]], [[HOUSES[22].x[1] + 0.01, -1, -51.75], [WEST_HOUSE.x[0] - 0.03, 4.9, STREET.north - 9]]],
+  's:-1:0': [[[BLOCK.west, -1, STREET.north - 9], [-64, 3.55, FRONT + 0.1]]],
 };
 export type BlockSector = 's:0:0' | 's:-1:0';
 export const BLOCK_SECTORS: readonly BlockSector[] = ['s:0:0', 's:-1:0'];
 /** Where one of the two ends and the other begins. */
 export const BLOCK_EDGE = -64;
+
+/** The launderette in the east end of number 15, and the room behind it. */
+export const LAUNDRY = { x: [-45.1, -37.3], z: [0, 6.4], top: 3.5, door: [-40.5, -39.1], windows: [[-44.6, -41.4], [-38.8, -37.6]], back: { door: [-39.6, -38.7], x: [-41.6, -37.4], deep: 3.1 } } as const;
+/** The courtyard between two houses on the north side: its walls, the wire in front of it, and the gate in that. */
+export const YARD = { x: [-41.44, -26.64], z: [-51.6, -28.6], gate: [-34.98, -34.06] } as const;
+/** The shed at its far end, from inside. */
+export const SHED = { x: [-36.5, -32.7], z: [-51.4, -47.9], high: 2.3, door: [-35.35, -34.4], window: [-33.9, -33.1], sill: [1.0, 1.66] } as const;
 
 /** Inside number 17, in world coordinates. Its painted front has a window every three metres and a storey every three metres, and the rooms behind follow both. */
 export const SEVENTEEN = {

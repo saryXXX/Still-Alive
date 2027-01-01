@@ -10,7 +10,7 @@ import { KERB } from './layout';
 import { createPlaceLight, setOpening, shineIn, skyLight, throughOpening } from './light';
 import { DistrictPlace, type PlaceParts } from './Place';
 
-export interface ShopPlan { name: 'grocery' | 'pharmacy'; x: readonly [number, number]; z: readonly [number, number]; /** Height of the room. */ high: number; door: readonly [number, number]; /** A locked room behind the shop: its door, how far it reaches along the back wall, and how deep it is. */ store: { door: readonly [number, number]; x: readonly [number, number]; deep: number }; windows: readonly (readonly [number, number])[]; /** The street lies north (-1) or south (1) of the shop. */ out: 1 | -1; paint: string; floor: string; /** Painted timber of the windows and the door, and the small panes above them. */ frame: string; panes: readonly [string, string]; }
+export interface ShopPlan { name: 'grocery' | 'pharmacy' | 'laundry'; x: readonly [number, number]; z: readonly [number, number]; /** Height of the room. */ high: number; door: readonly [number, number]; /** A locked room behind the shop: its door, how far it reaches along the back wall, and how deep it is. An open one holds what people forgot, and anybody can take it. */ store: { door: readonly [number, number]; x: readonly [number, number]; deep: number; open?: boolean }; windows: readonly (readonly [number, number])[]; /** The street lies north (-1) or south (1) of the shop. */ out: 1 | -1; paint: string; floor: string; /** Painted timber of the windows and the door, and the small panes above them. */ frame: string; panes: readonly [string, string]; }
 
 /** Boards of the steel shelves, by height, with the free space above each. */
 const BOARDS = [[0.59, 0.44], [1.06, 0.45], [1.54, 0.4]] as const;
@@ -40,7 +40,7 @@ export abstract class Shop extends DistrictPlace {
     this.wall('z', x0 - 0.1, x0, z0, z1, [null, plan.paint]);
     this.wall('z', x1, x1 + 0.1, z0, z1, [plan.paint, null]);
     const back = out < 0 ? z1 : z0;
-    this.wall('x', out < 0 ? back : back - 0.1, out < 0 ? back + 0.1 : back, x0, x1, out < 0 ? [plan.paint, null] : [null, plan.paint], [{ from: plan.store.door[0], to: plan.store.door[1], y0: 0, y1: DOOR_TOP }]);
+    this.wall('x', out < 0 ? back : back - 0.1, out < 0 ? back + 0.1 : back, x0, x1, out < 0 ? [plan.paint, '#a3a196'] : ['#a3a196', plan.paint], [{ from: plan.store.door[0], to: plan.store.door[1], y0: 0, y1: DOOR_TOP }]);
     this.storeroom(back);
     const holes: Opening[] = [...plan.windows.map(([from, to]) => ({ from, to, y0: SILL, y1: GLASS_TOP })), { from: plan.door[0], to: plan.door[1], y0: 0, y1: GLASS_TOP }].sort((a, c) => a.from - c.from);
     this.wall('x', out < 0 ? z0 - 0.14 : z1, out < 0 ? z0 : z1 + 0.14, x0, x1, out < 0 ? [null, plan.paint] : [plan.paint, null], holes);
@@ -58,7 +58,7 @@ export abstract class Shop extends DistrictPlace {
 
   /** Behind the shop: bare walls, a steel door, and shelves that the crowd never reached. */
   private storeroom(back: number): void {
-    const { b, plan: { store: { door: [d0, d1], x: [x0, x1], deep }, name, out, high } } = this, way = -out, near = back + way * 0.1, far = near + way * deep, z0 = Math.min(near, far), z1 = Math.max(near, far), grey = '#a3a196';
+    const { b, plan: { store: { door: [d0, d1], x: [x0, x1], deep, open }, name, out, high } } = this, way = -out, near = back + way * 0.1, far = near + way * deep, z0 = Math.min(near, far), z1 = Math.max(near, far), grey = '#a3a196';
     b.box('concrete', '#8b877d', [x0 - 0.1, -0.12, z0 - 0.1], [x1 + 0.1, 0.0005, z1 + 0.1], { grain: 0 });
     b.solid([x0 - 0.1, -0.3, z0 - 0.1], [x1 + 0.1, 0, z1 + 0.1]);
     b.box('wall', '#8f8c82', [x0 - 0.1, high, z0 - 0.1], [x1 + 0.1, high + 0.1, z1 + 0.1]);
@@ -67,7 +67,7 @@ export abstract class Shop extends DistrictPlace {
     const middle = back + way * 0.05;
     this.casing('x', Math.min(back, near), Math.max(back, near), { from: d0, to: d1, y0: 0, y1: DOOR_TOP });
     const leaf = this.door(`${name}-store-door`, 'x', middle, d0, d1, [name, name], {
-      name: 'storeDoor', into: way as 1 | -1, make: barred(en.storeLocked),
+      name: 'storeDoor', into: way as 1 | -1, ...(open ? {} : { make: barred(en.storeLocked) }),
       leaf: (a0, a1, top) => {
         b.box('metal', '#6d736b', [a0, 0.008, middle - 0.021], [a1, top, middle + 0.021], { grain: 1, round: 0.004 });
         for (const side of [-1, 1]) {
@@ -82,7 +82,7 @@ export abstract class Shop extends DistrictPlace {
     leaf.title = en.storeDoor;
     // Shelves along the far wall, and boxes that nobody unpacked.
     const side: Side = way > 0 ? 'north' : 'south', count = Math.floor((x1 - x0 - 0.1) / 1.03);
-    for (let i = 0; i < count; i++) this.rack(x0 + 0.56 + i * 1.03, far - way * (SHELF_DEEP / 2 + 0.03), side, i < 2 ? `${name}-store-${i + 1}` : undefined);
+    for (let i = 0; i < count; i++) this.rack(x0 + 0.56 + i * 1.03, far - way * (SHELF_DEEP / 2 + 0.03), side, i < 2 ? `${name}-${open ? 'lost' : 'store'}-${i + 1}` : undefined);
     const corner = d0 - x0 > x1 - d1 ? x0 + 0.4 : x1 - 0.4;
     for (const [dx, dy, turn, scale] of [[0, 0, 0.2, 1], [0.05, 0.34, 0.5, 0.85]] as const) b.model('box', [corner + dx, dy, near + way * 0.42], turn, { scale });
     b.solid(...b.boxOf('box', [corner, 0, near + way * 0.42], 0.2));
@@ -212,7 +212,7 @@ export abstract class Shop extends DistrictPlace {
     const shelf = ([y, clear]: readonly [number, number]): Shelf => ({
       corner: [x - (along[0] * wide) / 2 - (fx * deep) / 2, y, z - (along[1] * wide) / 2 - (fz * deep) / 2], across: [along[0] * wide, along[1] * wide], forward: [fx * deep, fz * deep], clear, part: null,
     });
-    this.shelving(id, 'shelf', [x, 1, z], 6, 2, BOARDS.map(shelf));
+    this.shelving(id, id.includes('-lost-') ? 'lostShelf' : 'shelf', [x, 1, z], 6, 2, BOARDS.map(shelf));
     // Prices along the edges, for things that are long gone.
     for (const [y] of BOARDS) for (const u of [-0.34, -0.1, 0.17, 0.36]) {
       const px = x + along[0] * u + fx * (SHELF_DEEP / 2 + 0.004), pz = z + along[1] * u + fz * (SHELF_DEEP / 2 + 0.004), hx = Math.abs(along[0]) * 0.03 + 0.002, hz = Math.abs(along[1]) * 0.03 + 0.002;

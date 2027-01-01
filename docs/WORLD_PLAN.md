@@ -1,5 +1,5 @@
 # World plan
-Written 2026-12-30. Status: approved by the user on 2026-12-30. W1 is built, see "What W1 found". W2a and W2b are built, see `W2_PLAN.md`. Everything after it waits for the user's word.
+Written 2026-12-30. Status: approved by the user on 2026-12-30. W1 is built, see "What W1 found". W2 is built, see `W2_PLAN.md`. Everything after it waits for the user's word.
 
 Source: the user's brief "Open world map architecture" of 2026-12-30, and the wish that reaching the family is a goal and not a storyline. The map to scale is `world-map.svg`.
 

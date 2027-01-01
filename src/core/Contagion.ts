@@ -26,7 +26,7 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
  * Who came by follows from the seed and the hour. Only the air itself has to be saved, because open doors change it.
  */
 export class Contagion {
-  air: AirState = { home: 0, stairs: 0.12, grocery: 0.2, pharmacy: 0.3, teo: AIR.teo, ...AIR.seventeen };
+  air: AirState = { home: 0, stairs: 0.12, grocery: 0.2, pharmacy: 0.3, teo: AIR.teo, ...AIR.seventeen, ...AIR.courtyard };
   private readonly silent: number[];
 
   /** `people` multiplies how many are ill. `shutIn` are the doors with a cloth on the handle. */

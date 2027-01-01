@@ -12,14 +12,14 @@ import { markSolid } from '../solid';
 import { CASTS } from '../sun';
 import { across } from './barrier';
 import { BLOCK_LAMPS, LAST, TREES, buildShell, lastBlocks } from './blockShell';
-import { BLOCK, BLOCK_EDGE, BLOCK_SECTORS, FRONT, HOUSES, KERB, SHELTER, STREET, WEST_HOUSE, type BlockSector } from './layout';
+import { BLOCK, BLOCK_EDGE, BLOCK_SECTORS, FRONT, HOUSES, KERB, SHED, SHELTER, WEST_HOUSE, YARD, LAUNDRY, type BlockSector } from './layout';
 import { createPlaceLight, placeLit, type PlaceLight } from './light';
 import { OpenPlace } from './OpenPlace';
 import { letters, weather, type PlaceParts } from './Place';
 
 /** The same sky as over the first street, and lamps of its own. */
 function beside(street: PlaceLight): PlaceLight {
-  const own = createPlaceLight([BLOCK.west, KERB, STREET.north - 9], [BLOCK.seam, 40, FRONT], { outdoor: true }), { uMin, uMax, uLampAt, uLampLight, uContact, uContactArea } = own;
+  const own = createPlaceLight([BLOCK.west, KERB, YARD.z[0]], [BLOCK.seam, 40, FRONT], { outdoor: true }), { uMin, uMax, uLampAt, uLampLight, uContact, uContactArea } = own;
   return { ...own, ...street, uMin, uMax, uLampAt, uLampLight, uContact, uContactArea };
 }
 
@@ -34,18 +34,33 @@ export class Block extends OpenPlace {
     b.grouped = true;
     for (const sector of BLOCK_SECTORS) buildShell({ b, board: this.board.bind(this), bulb: this.lantern }, sector);
     b.grouped = false;
+    b.drawn = true;
     this.fence();
     this.trees();
     this.lastLine();
     this.furniture();
     this.cars();
-    this.settle([BLOCK.west, STREET.north - 9, BLOCK.seam, FRONT + 0.05], 16);
+    this.settle([BLOCK.west, YARD.z[0], BLOCK.seam, FRONT + 0.05], 16);
     this.castShadows();
     // What stands here is only seen together with the ground below it.
     const box = new THREE.Box3(), middle = new THREE.Vector3();
     for (const child of [...this.root.children]) { box.setFromObject(child).getCenter(middle); if (!box.isEmpty()) this.halves[middle.x < BLOCK_EDGE ? 's:-1:0' : 's:0:0'].add(child); }
     this.root.add(...Object.values(this.halves));
+    this.halves['s:0:0'].add(this.farWash, this.farShed);
   }
+
+  /** What stands in front of the launderette and the shed while nobody is close enough to look inside. */
+  readonly farWash = this.b.detached(() => {
+    const { windows, door, top } = LAUNDRY, { b } = this, quiet = { touch: false } as const, z = -0.1;
+    for (const [x0, x1] of [...windows, door]) {
+      b.box('gloss', '#11181a', [x0, KERB, z], [x1, top, z + 0.03], quiet);
+      for (const [a, p, c, q] of [[x0, 2.56, x1, 2.61], [x0, 0.54, x1, 0.6], [x0, KERB, x0 + 0.06, 3.1], [x1 - 0.06, KERB, x1, 3.1], [(x0 + x1) / 2 - 0.03, KERB, (x0 + x1) / 2 + 0.03, 2.56]] as const) b.box('gloss', '#23566b', [a, p, z - 0.03], [c, q, z], quiet);
+    }
+  });
+  readonly farShed = this.b.detached(() => {
+    const { door: [d0, d1], window: [w0, w1], sill: [s0, s1], z: [, face] } = SHED, { b } = this, quiet = { touch: false } as const;
+    b.box('wood', '#5d6c60', [d0, KERB, face + 0.03], [d1, KERB + 2.05, face + 0.07], { ...quiet, grain: 1 }); b.box('wood', '#171a18', [w0, KERB + s0, face + 0.04], [w1, KERB + s1, face + 0.06], quiet);
+  });
 
   /** Puts the shapes of one part where they belong, still unseen. */
   mount(sector: BlockSector, material: MaterialName, geometry: THREE.BufferGeometry): THREE.Mesh {
@@ -60,25 +75,42 @@ export class Block extends OpenPlace {
   /** Shows or hides everything that stands in one part. */
   show(sector: BlockSector, on: boolean): void { this.halves[sector].visible = on; }
 
-  /** Wire between posts, so that everybody sees the courtyard and nobody gets there. */
+  /** Wire between posts, with the gate to the courtyard in it. */
   private fence(): void {
     const { b } = this, from = HOUSES[22].x[1] + 0.05, to = WEST_HOUSE.x[0] - 0.05, z = -28.6, n = Math.round((to - from) / 0.935), wide = (to - from) / n, scale = wide / 0.934;
-    b.many('fence-panel', Array.from({ length: n }, (_, i) => ({ at: [from + (i + 0.5) * wide, KERB, z] as Vec3, scale })));
+    const [g0, g1] = YARD.gate, free = (x: number) => x < g0 || x > g1;
+    b.many('fence-panel', Array.from({ length: n }, (_, i) => from + (i + 0.5) * wide).filter(free).map((x) => ({ at: [x, KERB, z] as Vec3, scale })));
     b.many('fence-post', Array.from({ length: Math.floor(n / 3) + 1 }, (_, i) => ({ at: [from + i * 3 * wide, KERB, z] as Vec3 })));
+    let wire: THREE.Material | null = null;
+    const mesh = (x0: number, x1: number, low: number, high: number) => { if (!wire) return; const sheet = new THREE.PlaneGeometry(x1 - x0, high - low), uv = sheet.getAttribute('uv'); for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * (x1 - x0)) / 0.075, (uv.getY(i) * (high - low)) / 0.075); b.mesh(sheet, wire, [(x0 + x1) / 2, KERB + (low + high) / 2, z]); };
     if (Site.canDraw) {
       const map = picture(128, 128, (c) => {
         c.clearRect(0, 0, 128, 128);
         for (const [colour, width, off] of [['#3f403d', 11, 2], ['#8f918c', 7, 0]] as const) { c.strokeStyle = colour; c.lineWidth = width; c.beginPath(); for (const k of [-128, 0, 128]) { c.moveTo(k + off, 0); c.lineTo(k + 128 + off, 128); c.moveTo(k + 128 + off, 0); c.lineTo(k + off, 128); } c.stroke(); }
       });
       map.wrapS = map.wrapT = THREE.RepeatWrapping;
-      map.repeat.set((to - from) / 0.075, 2.2 / 0.075);
-      const wire = placeLit(new THREE.MeshStandardMaterial({ map, roughness: 0.5, metalness: 0.4, side: THREE.DoubleSide, transparent: true, alphaTest: 0.05 }), this.light);
-      b.mesh(new THREE.PlaneGeometry(to - from, 2.2), wire, [(from + to) / 2, KERB + 1.15, z]);
+      wire = placeLit(new THREE.MeshStandardMaterial({ map, roughness: 0.5, metalness: 0.4, side: THREE.DoubleSide, transparent: true, alphaTest: 0.05 }), this.light);
+      mesh(from, g0, 0.05, 2.25); mesh(g1, to, 0.05, 2.25);
     }
-    const thing = this.add(new Reply('courtyard-gate', 'fence', en.courtyard));
-    thing.at = [(from + to) / 2, 1.2, z];
-    b.solid([from, KERB, z - 0.06], [to, 5, z + 0.06]);
-    b.owned({ thing }, () => { b.touch([from, KERB, z - 0.05], [to, KERB + 2.4, z + 0.05]); });
+    for (const [a, c] of [[from, g0], [g1, to]] as const) { b.solid([a, KERB, z - 0.06], [c, 5, z + 0.06]); b.touch([a, KERB, z - 0.05], [c, KERB + 2.4, z + 0.05]); }
+    // The gate in it: two strong posts, a bar above, and a leaf that was never locked from this side.
+    const steel = '#6f7873', no = { touch: false } as const;
+    for (const x of [g0 - 0.03, g1 + 0.03]) { b.box('metal', steel, [x - 0.035, KERB, z - 0.035], [x + 0.035, KERB + 2.36, z + 0.035], { round: 0.006 }); b.box('metal', steel, [x - 0.042, KERB + 2.36, z - 0.042], [x + 0.042, KERB + 2.385, z + 0.042], { ...no, round: 0.006 }); }
+    b.box('metal', steel, [g0, KERB + 2.08, z - 0.025], [g1, KERB + 2.14, z + 0.025], { round: 0.006 }); b.solid([g0, KERB + 2.08, z - 0.05], [g1, 5, z + 0.05]);
+    const gate = this.door('courtyard-gate', 'x', z, g0, g1, ['block', 'block'], { floor: KERB, into: -1, name: 'gate', leaf: (a0, a1, top) => {
+      const bar = (x0: number, y0: number, x1: number, y1: number) => b.box('metal', steel, [x0, KERB + y0, z - 0.018], [x1, KERB + y1, z + 0.018], { ...no, round: 0.008 });
+      bar(a0, 0.06, a0 + 0.036, top); bar(a1 - 0.036, 0.06, a1, top); bar(a0 + 0.036, 0.06, a1 - 0.036, 0.096); bar(a0 + 0.036, top - 0.036, a1 - 0.036, top); bar(a0 + 0.036, 1.0, a1 - 0.036, 1.03);
+      b.box('metal', '#59605c', [a0 + 0.02, KERB + 0.95, z - 0.03], [a0 + 0.13, KERB + 1.1, z + 0.03], { ...no, round: 0.008 });
+      for (const s of [-1, 1]) b.box('metal', '#a19a8c', [a0 + 0.04, KERB + 1.02, z + s * 0.06 - 0.008], [a0 + 0.17, KERB + 1.04, z + s * 0.06 + 0.008], { ...no, round: 0.006 });
+      b.tube('metal', '#a19a8c', [a0 + 0.05, KERB + 1.03, z], 0.12, 0.007, 0.007, { ...no, turn: [Math.PI / 2, 0, 0], segments: 8 });
+      mesh(a0 + 0.036, a1 - 0.036, 0.096, top - 0.036);
+      b.touch([a0, KERB + 0.06, z - 0.03], [a1, KERB + top, z + 0.03]);
+    } });
+    gate.title = en.yard.gate;
+    this.board([YARD.x[0] + 0.012, KERB + 1.6, -31.9], Math.PI / 2, 0.72, 0.5, (c, w, h) => {
+      c.fillStyle = '#d9d3bf'; c.fillRect(0, 0, w, h); c.strokeStyle = '#2f4a44'; c.lineWidth = h * 0.03; c.strokeRect(h * 0.04, h * 0.04, w - h * 0.08, h * 0.92);
+      en.yard.rules.forEach((line, i) => letters(c, line, w / 2, h * (0.19 + i * 0.215), h * (i ? 0.1 : 0.14), i ? '#37403c' : '#2f4a44', { fit: w * 0.86 })); weather(c, w, h, 0.8, 17);
+    }, { pixels: 320 });
   }
 
   /** Limes in autumn: a trunk that forks, and clouds of single leaves. */
@@ -164,13 +196,14 @@ export class Block extends OpenPlace {
     put('trashbag', [-35.6, KERB, FRONT - 0.5], 1.1); put('trashbag', [-36.7, KERB, FRONT - 0.8], 2.6, 0.9); put('trashbag', [-62.3, KERB, FRONT - 0.5], 0.3); put('trashbag', [-55.3, KERB, -26.7], 1.9); put('trashbag', [-55.9, KERB, -26.5], 0.2, 0.85); put('trashbag', [-83.2, KERB, -27.1], 4.1);
     // What the people of the courtyard threw away.
     put('trash-can', [-40.6, KERB, -30.4], 0.3); put('trash-can', [-39.8, KERB, -30.5], 1.9); put('trash-can-rusted', [-39.1, KERB, -30.3], 4); put('trashbag', [-40.3, KERB, -31.2], 0.6); put('trashbag', [-39.3, KERB, -31.0], 2.2, 0.9); put('tyre', [-29.6, KERB + 0.02, -31.5], 0.9);
-    put('utility-box', [-44.6, KERB, FRONT - 0.35], Math.PI); put('utility-box', [-63.7, KERB, HOUSES[24].front + 0.45], 0);
+    put('utility-box', [-45.75, KERB, FRONT - 0.35], Math.PI); put('utility-box', [-63.7, KERB, HOUSES[24].front + 0.45], 0);
     put('hydrant', [-33.2, KERB, -4.95], 1.1); put('hydrant', [-71.6, KERB, -22.75], 2.9); put('tyre', [-59.4, 0.02, -23.9], 1.2);
     for (const [x, z, turn] of [[-37.2, -9.6, 0.2], [-57.8, -19.4, 1.1], [-79.4, -10.8, 0.6]] as const) b.model('manhole', [x, -0.05, z], turn);
     b.model('plant-large', [-52.4, KERB, FRONT - 0.5], 1); 
     // Whoever wanted to leave by bus left this behind.
     for (const [id, name, at, turn, scale] of [
       ['luggage-w-1', 'suitcase', [-49.6, KERB, -3.75], 0.5, 1], ['luggage-w-2', 'box', [-51.9, KERB, -3.9], 1.3, 0.95], ['luggage-w-3', 'suitcase-stickers', [-72.6, KERB, -1.1], 2.6, 1], ['luggage-w-4', 'crate', [-46.9, KERB, -28.0], 0.2, 1], ['luggage-w-5', 'suitcase', [-85.2, 0, -8.8], 1.8, 1],
+      ['luggage-w-6', 'crate', [-27.3, KERB, -42.1], 0.25, 1], ['luggage-w-7', 'box', [-40.7, KERB, -48.9], 0.9, 1],
     ] as const) { this.luggage(id, name, at, turn, scale); b.solid(...b.boxOf(name, at, turn, scale)); }
     // A timetable and a poster, in the frame at the end of the shelter.
     const thing = this.add(new Reply('bus-stop', 'sign', en.shelter)), middle = (back + front) / 2;

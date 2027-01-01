@@ -1,5 +1,15 @@
 # Testing log
 
+## 0.39.0 (2027-01-01)
+
+- Seen in Chrome: launderette, back room, courtyard, gate open and shut and shed, by day, the front and the yard also by night. Speeds in `W2_PLAN.md`, "What W2c found".
+- A whole day from 7 in the morning on Survivor and on Still Alive, played by a script through the real rules, without pictures: looting, drinking at the tap, forcing the shed, 18 or more rounds between launderette and shed, going to sleep, saving and loading. Never stuck in the end, nothing lost, alive on both.
+- Found by that day: somebody who stopped in the doorway to ask for something blocked the player for good. Fixed for every shop.
+- Found by the new tests: the side of the red house could be walked through. Found by looking: the gate had no frame, bins were black, the door of No. 17 was black from outside, stripes on the wall of its hall, one black wall in all three rooms behind shops.
+- New tests in `tests/courtyard.test.ts`: the way through launderette and yard, machines and tap, the gate as the only way in, the shed by bolt cutters, crowbar and blows, what is drawn from where, a resident in the doorway, a place for everything on all levels, taken things after saving twice, older saves.
+- 687 tests, type check and build pass. The built game opens a save from 0.35.0 inside the launderette, in a folder of its own.
+- Not tried: slower computers, Firefox, Safari, Brave. Nobody has played the new places by hand yet.
+
 ## 0.38.0 (2027-01-01)
 
 - Played in Chrome: No. 17 from the street to the boards on the third floor, every room of both flats by day and by night, with and without electricity, doors open and shut, cupboards and drawers open. Speeds in `W2_PLAN.md`, "What W2b found".

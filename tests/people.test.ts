@@ -4,7 +4,7 @@ import { PEOPLE as P } from '../src/balance/people';
 import { FIXED_STEP } from '../src/core/GameLoop';
 import type { Vec3 } from '../src/physics/Physics';
 import { traitsOf, type Person } from '../src/people/Person';
-import { AREAS, GATES, Ways, floorOf, type Spot } from '../src/people/Ways';
+import { AREAS, GATES, Ways, floorOf, quarterOf, type Spot } from '../src/people/Ways';
 import { existsSync, readFileSync } from './handFile';
 import { BODIES, CLIPS, JOINTS, PARTS, has, readBodies, readMoves, restOf, shapes } from '../src/people/bodies';
 import { applyPose, groundOf, makePose, poseOf, stand, strideOf, undoOf, type Motion } from '../src/people/pose';
@@ -40,7 +40,8 @@ describe('ways through the district', () => {
     expect(ways.spots.pharmacy.length).toBeGreaterThan(10);
     expect(ways.rests.length).toBeGreaterThan(10);
     for (const exit of AREAS.street.exits) expect(ways.find([0, -8], exit), String(exit)).not.toBeNull();
-    for (const { inside } of GATES) expect(ways.find([0, -8], inside)?.some((step) => step.gate)).toBe(true);
+    for (const { inside, shop } of GATES) expect((quarterOf(shop) === 'street' ? ways.find([0, -8], inside) : run.people.waysIn('block').find([-45, -12], inside))?.some((step) => step.gate), shop).toBe(true);
+    expect(run.people.waysIn('block').spots.laundry.length).toBeGreaterThan(15);
   });
 
   it('never lead through anything', () => {

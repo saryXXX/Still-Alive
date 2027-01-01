@@ -56,6 +56,7 @@ const ease = (t: number) => t * t * (3 - 2 * t);
 
 /** Sounds of opening and of falling shut. Sliding things sound the same both ways, and as soon as they move. */
 const NOISES: Partial<Record<ThingName, readonly [open: SoundName, shut: SoundName]>> = {
+  gate: ['metalOpen', 'metalShut'], shedDoor: ['doorOpen', 'doorShut'], dryer: ['metalOpen', 'metalShut'],
   storeDoor: ['metalOpen', 'metalShut'], door: ['doorOpen', 'doorShut'], frontDoor: ['doorOpen', 'doorShut'], houseDoor: ['doorOpen', 'doorShut'], shopDoor: ['doorOpen', 'doorShut'], drawer: ['drawerOpen', 'drawerShut'], cupboard: ['cupboardOpen', 'cupboardShut'], wardrobe: ['slideOpen', 'slideOpen'],
   fridge: ['fridgeOpen', 'fridgeShut'], freezer: ['fridgeOpen', 'fridgeShut'], oven: ['metalOpen', 'metalShut'], washer: ['metalOpen', 'metalShut'], curtains: ['curtain', 'curtain'],
 };
@@ -573,6 +574,29 @@ export class Locked extends Hinge implements Forced {
     if (this.holds <= 0) return this.burst(player);
     this.noise('splinter');
     return { say: damage < 8 ? en.doorHolds : this.holds < STRENGTH.door / 2 ? en.doorGives : en.doorSplinters };
+  }
+}
+
+/** A door with a padlock. Bolt cutters go through it without much noise. Anything else can be heard. */
+export class Padlocked extends Locked {
+  /** Somebody holds a tool that goes through steel, and what that takes out of it. */
+  canCut: () => boolean = () => false;
+  blunted: () => void = () => {};
+  private readonly shackle: { gone: boolean };
+  constructor(closed: string, private readonly cutOpen: string, ...rest: ConstructorParameters<typeof Hinge>) {
+    const lock = { gone: false };
+    super(() => lock.gone, closed, () => { lock.gone = true; }, ...rest);
+    this.lock = this.shackle = lock;
+  }
+  get whole(): boolean { return !this.shackle.gone; }
+  override get verb(): string { return this.whole && this.canCut() ? en.verbs.cut : super.verb; }
+  override use(player: Walker): UseResult {
+    if (!this.whole || !this.canCut()) return super.use(player);
+    this.shackle.gone = true;
+    this.blunted();
+    this.noise('twang');
+    super.use(player);
+    return { say: this.cutOpen };
   }
 }
 

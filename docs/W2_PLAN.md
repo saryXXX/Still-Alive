@@ -1,5 +1,5 @@
 # W2: the next block
-Written 2026-12-30. Status: approved by the user on 2026-12-30. W2a (0.37.0) and W2b (0.38.0) are built. W2c waits for the user's word.
+Written 2026-12-30. Status: approved by the user on 2026-12-30. W2a (0.37.0), W2b (0.38.0) and W2c (0.39.0) are built.
 Part of `WORLD_PLAN.md`. The sketch to scale is `w2-block.svg`.
 
 ## In short
@@ -97,3 +97,24 @@ Measured on 2027-01-01 in Chrome on the RTX 4060, Beautiful, 1600 by 900, all do
 - A walk from the street through the hall, 1A, the stairs and 2B: 132 pictures a second, none took longer than 28 ms, also when the rooms had just come.
 - **Two views are over the limit of 800 calls.** Both are far above 60 pictures a second. W2c must not add to them: its rooms lie on the other side of the street and are hidden unless their door is open.
 - The rooms themselves stay in the computer's memory. Only what lies on the graphics card leaves: 197 shapes and 43 pictures.
+
+## What W2c found
+Measured on 2027-01-01 like above, all doors open.
+
+| View | Drawing calls | Triangles | Pictures a second |
+|---|---|---|---|
+| Road before the launderette | 310 (543) | 1.9 M (3.0) | 138 |
+| Bus stop, looking back along the street | 788 (978) | 2.9 M (3.9) | 91 |
+| Inside the launderette | 242 (242) | 0.9 M (0.9) | 144 |
+| Launderette, looking out | 592 (818) | 2.3 M (3.3) | 104 |
+| Back room, looking out | 511 (733) | 2.1 M (3.0) | 120 |
+| Courtyard, looking south | 757 (975) | 2.7 M (3.6) | 95 |
+| Inside the shed, looking out | 638 (856) | 2.5 M (3.4) | 107 |
+| Crossing, looking west | 570 (570) | 2.2 M (2.2) | 109 |
+| Second landing of No. 17, looking through 2B | 569 (796) | 2.0 M (3.0) | 107 |
+| Living room of 2B, towards the bay | 652 (652) | 2.3 M (2.3) | 98 |
+
+- A walk from the road through the launderette, the back room, the gate and the yard into the shed: 135 pictures a second, none took longer than 28 ms.
+- The views of No. 17 that were over the limit are within it now. The staircase of the player's house and the market were drawn from places on the same side of the road, where nobody can see into them.
+- A builder that had been told not to draw plain shapes, because they come from a file, was never told to draw again. The frame of the gate showed it.
+- Six models named a map of shade that was empty. They were almost black since they came into the game.

@@ -120,7 +120,7 @@ const VERTEX = /* glsl */ `
   }
 `;
 
-const LATER = Object.keys(LATER_HOLES), ALL_HOLES = HOLES.length + LATER.length;
+const LATER = Object.entries(LATER_HOLES).flatMap(([sector, holes]) => holes.map((hole) => ({ sector, hole }))), ALL_HOLES = HOLES.length + LATER.length;
 const FRAGMENT = /* glsl */ `
   ${AIR}
   uniform float uPower, uDark;
@@ -379,11 +379,11 @@ export class CityBackdrop {
   open(on: boolean): void {
     this.home.visible = on;
     HOLES.forEach((hole, i) => this.hole(i, on ? hole : null));
-    if (!on) LATER.forEach((sector) => this.cover(sector, false));
+    if (!on) LATER.forEach(({ sector }) => this.cover(sector, false));
   }
   private hole(i: number, hole: readonly [Vec3, Vec3] | null): void { this.uniforms.uHoleMin.value[i]!.set(...hole?.[0] ?? [0, 0, 0]); this.uniforms.uHoleMax.value[i]!.set(...hole?.[1] ?? [0, 0, 0]); }
   /** Makes room for the streets of a sector as soon as they are there. */
-  cover(sector: string, on: boolean): void { const i = LATER.indexOf(sector); if (i >= 0) this.hole(HOLES.length + i, on ? LATER_HOLES[sector]! : null); }
+  cover(sector: string, on: boolean): void { LATER.forEach((one, i) => { if (one.sector === sector) this.hole(HOLES.length + i, on ? one.hole : null); }); }
 
   constructor() {
     const material = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: this.uniforms });

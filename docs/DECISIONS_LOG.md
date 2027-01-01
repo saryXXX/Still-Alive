@@ -166,3 +166,6 @@
 | 2027-01-01 | The rooms of No. 17 are built with the run, and only their pictures and shapes on the graphics card come and go | Nothing that was taken can come back, and nobody falls through a floor that is not there yet | Building and removing whole rooms |
 | 2027-01-01 | Whether the street is drawn from inside is decided from above, through one opening after another | A few sums for each picture, and no window is ever missed by looking up or down | Asking the graphics card; always drawing it |
 | 2027-01-01 | A door between two places takes the light of the flat as soon as it stands open | It stands inside the flat then. With the light of the stairs it was black | Two doors, one for each side |
+| 2027-01-01 | Bolt cutters open the padlock without anybody minding, a crowbar and blows are heard | The quiet tool should be worth finding | One noise for every way |
+| 2027-01-01 | Whoever stands in a doorway goes back and lets the player pass | Nobody can step aside there, and the player must never be locked in | Walking through people; wider doors |
+| 2027-01-01 | The shed is locked for other people too, the launderette is not | What lies behind a lock waits for the player, as in 9B and 2B | Everything taken by others alike |

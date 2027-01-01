@@ -1,25 +1,25 @@
 import type { Physics } from '../physics/Physics';
-import { BLOCK, FRONT, GAP, GROCERY, HOUSES, PHARMACY, STREET } from '../world/district/layout';
+import { BLOCK, FRONT, GAP, GROCERY, HOUSES, LAUNDRY, PHARMACY, STREET } from '../world/district/layout';
 
 export type Spot = readonly [x: number, z: number];
-export type Floor = 'street' | 'grocery' | 'pharmacy' | 'block';
+export type Floor = 'street' | 'grocery' | 'pharmacy' | 'block' | 'laundry';
 /** Where people live. Nobody goes from one to the other, so each has its own paths. */
 export type Quarter = 'street' | 'block';
-export const quarterOf = (floor: Floor): Quarter => (floor === 'block' ? 'block' : 'street');
+export const quarterOf = (floor: Floor): Quarter => (floor === 'block' || floor === 'laundry' ? 'block' : 'street');
 
 const CELL = 0.4;
-interface Area { x: readonly [number, number]; z: readonly [number, number]; /** Everything that can be reached from here. */ from: Spot; closed(x: number, z: number): boolean; gates: boolean; exits: readonly Spot[]; }
+interface Area { x: readonly [number, number]; z: readonly [number, number]; /** Everything that can be reached from here. */ from: Spot; closed(x: number, z: number): boolean; exits: readonly Spot[]; }
 /** Room around the barrier, whose concrete is not always in the same place. */
 const atGap = (z: number) => z > GAP.z[0] - 2.4 && z < GAP.z[1] + 2.4;
 /** `exits` are the ends of each part, behind which the city goes on. */
 export const AREAS: Record<Quarter, Area> = {
   street: {
-    x: [STREET.west + 0.6, STREET.east - 0.6], z: [PHARMACY.z[0] + 0.2, GROCERY.z[1] - 0.2], from: [0, -8], gates: true,
+    x: [STREET.west + 0.6, STREET.east - 0.6], z: [PHARMACY.z[0] + 0.2, GROCERY.z[1] - 0.2], from: [0, -8],
     closed: (x, z) => z > FRONT - 0.35 || (z < -26.6 && x > 12) || (z < -28.2 && x < -14.3) || z < STREET.north + 0.6,
     exits: [[STREET.west + 1.2, -2.4], [STREET.west + 1.2, -13], [STREET.east - 1.2, -2.6], [STREET.east - 1.2, -13], [-3, STREET.north + 1.4], [5, STREET.north + 1.4]],
   },
   block: {
-    x: [BLOCK.end + 0.6, STREET.west - 0.7], z: [HOUSES[22].front, FRONT], from: [-45, -12], gates: false,
+    x: [BLOCK.end + 0.6, STREET.west - 0.7], z: [HOUSES[22].front, LAUNDRY.z[1] - 0.2], from: [-45, -12],
     closed: (x, z) => z > FRONT - 0.35 || z < HOUSES[22].front + 0.6 || (x > STREET.west - 2.6 && atGap(z)),
     exits: [[BLOCK.end + 1.4, -2.4], [BLOCK.end + 1.4, -13], [BLOCK.end + 1.4, -19], [-57.6, -27.6]],
   },
@@ -29,13 +29,19 @@ export const AREAS: Record<Quarter, Area> = {
 export const GATES = [
   { id: 'grocery-door', shop: 'grocery', outside: [GROCERY.door[1] - 0.5, GROCERY.z[0] - 1.35], inside: [GROCERY.door[1] - 0.5, GROCERY.z[0] + 1.0] },
   { id: 'pharmacy-door', shop: 'pharmacy', outside: [PHARMACY.door[1] - 0.5, PHARMACY.z[1] + 1.35], inside: [PHARMACY.door[1] - 0.5, PHARMACY.z[1] - 1.0] },
+  { id: 'laundry-door', shop: 'laundry', outside: [LAUNDRY.door[1] - 0.5, LAUNDRY.z[0] - 1.35], inside: [LAUNDRY.door[1] - 0.5, LAUNDRY.z[0] + 1.0] },
 ] as const satisfies readonly { id: string; shop: Floor; outside: Spot; inside: Spot }[];
 export type Gate = (typeof GATES)[number];
 
 export interface Step { at: Spot; /** Set when the way to this point leads through a door. */ gate?: Gate; }
 
+/** The door between whose posts somebody stands. */
+export const doorwayOf = ([x, z]: Spot): Gate | undefined => GATES.find(({ outside: [a, b], inside: [c, d] }) => {
+  const long = Math.hypot(c - a, d - b), along = ((x - a) * (c - a) + (z - b) * (d - b)) / long;
+  return along > 0.25 && along < long - 0.25 && Math.abs((x - a) * (d - b) - (z - b) * (c - a)) / long < 0.5;
+});
 export function floorOf([x, z]: Spot): Floor {
-  if (x < STREET.west) return 'block';
+  if (x < STREET.west) return z > FRONT + 0.1 && x > LAUNDRY.x[0] && x < LAUNDRY.x[1] ? 'laundry' : 'block';
   if (z > FRONT + 0.1 && x > GROCERY.x[0] && x < GROCERY.x[1]) return 'grocery';
   if (z < PHARMACY.z[1] && x > PHARMACY.x[0] && x < PHARMACY.x[1]) return 'pharmacy';
   return 'street';
@@ -45,7 +51,7 @@ export function floorOf([x, z]: Spot): Floor {
 export class Ways {
   /** 0 blocked, 1 beside something, 2 in the open. Only places that can be reached count. */
   private readonly cells: Uint8Array;
-  readonly spots: Record<Floor, Spot[]> = { street: [], grocery: [], pharmacy: [], block: [] };
+  readonly spots: Record<Floor, Spot[]> = { street: [], grocery: [], pharmacy: [], block: [], laundry: [] };
   private readonly columns: number;
   private readonly rows: number;
   private readonly corner: Spot;
@@ -56,7 +62,7 @@ export class Ways {
   private readonly doors: { gate: Gate; outside: number; inside: number }[];
 
   constructor(physics: Physics, readonly quarter: Quarter = 'street') {
-    const { x: [x0, x1], z: [z0, z1], from, closed, gates } = AREAS[quarter], COLUMNS = this.columns = Math.floor((x1 - x0) / CELL), ROWS = this.rows = Math.floor((z1 - z0) / CELL);
+    const { x: [x0, x1], z: [z0, z1], from, closed } = AREAS[quarter], COLUMNS = this.columns = Math.floor((x1 - x0) / CELL), ROWS = this.rows = Math.floor((z1 - z0) / CELL);
     this.corner = [x0, z0];
     this.cells = new Uint8Array(COLUMNS * ROWS);
     const free = new Uint8Array(COLUMNS * ROWS);
@@ -66,7 +72,7 @@ export class Ways {
       // Stops a little above the kerb, so its edge does not count as a wall.
       if (physics.isClear([x, 0.98, z], [0.5, 1.42, 0.5], 0)) free[row * COLUMNS + column] = 1;
     }
-    this.doors = (gates ? GATES : []).map((gate) => ({ gate, outside: this.near(gate.outside, free, 'street'), inside: this.near(gate.inside, free, gate.shop) }));
+    this.doors = GATES.filter(({ shop }) => quarterOf(shop) === quarter).map((gate) => ({ gate, outside: this.near(gate.outside, free, quarter), inside: this.near(gate.inside, free, gate.shop) }));
     // Everything that can be reached from the middle of the street.
     const open = [this.near(from, free, quarter)], seen = new Set(open);
     for (let at = open.pop(); at !== undefined; at = open.pop()) {

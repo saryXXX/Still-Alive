@@ -265,7 +265,7 @@ export class People {
   private spread(quarter: Quarter): void {
     const { spots } = this.waysIn(quarter), n = Math.floor((quarter === 'block' ? this.wantedThere : this.wanted) + this.random());
     for (let i = 0; i < n; i++) for (let tries = 0; tries < 20; tries++) {
-      const from = quarter === 'block' ? spots.block : this.random() < 0.75 ? spots.street : this.random() < 0.6 ? spots.grocery : spots.pharmacy, spot = from[Math.floor(this.random() * from.length)]!;
+      const from = quarter === 'block' ? (this.random() < 0.8 ? spots.block : spots.laundry) : this.random() < 0.75 ? spots.street : this.random() < 0.6 ? spots.grocery : spots.pharmacy, spot = from[Math.floor(this.random() * from.length)]!;
       const { x, z } = this.run.player.position;
       if (this.watched([spot[0], 0.2, spot[1]]) || (this.down && Math.hypot(x - spot[0], z - spot[1]) < 10)) continue;
       this.newcomer(spot);
@@ -308,7 +308,7 @@ export class People {
   /** The ill leave some of it in the air of a room. */
   private breathe(seconds: number): void {
     const hours = (seconds * this.run.clock.minutesPerSecond) / 60;
-    for (const { traits, on, sinceCough } of this.all) if (traits.ill && on !== 'street' && on !== 'block') {
+    for (const { traits, on, sinceCough } of this.all) if (traits.ill && quarterOf(on) !== on) {
       this.run.contagion.breatheOut(on, traits.ill * (P.leaves.perHour * hours + (sinceCough < seconds ? P.leaves.cough : 0)));
     }
   }

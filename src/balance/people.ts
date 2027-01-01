@@ -5,7 +5,7 @@ export const PEOPLE = {
   /** About at least, by day and unless the weather is severe. Nobody should find a street without anybody to meet. */
   least: 2,
   /** Behind the west barrier: most and least, and how many for each one here. */
-  beyond: { most: 3, least: 2, share: 0.7 },
+  beyond: { most: 3, least: 2, share: 0.7, /** How often they go inside, compared to here, where there is more than one shop. */ indoors: 0.6 },
   /** How often someone new is a person who asks for medicine, while nobody else about does. The first one of a run always is. */
   sick: 0.6,
   /** Share of them that carry the disease. Healthy people cough as well, and some of the ill do not look it. */
@@ -23,6 +23,7 @@ export const PEOPLE = {
   /** Metres at which someone wary stops, and at which they back off. */
   wary: 6, tooClose: 2.7,
   /** Where someone who asks stops, how long they wait for an answer in seconds, and how long before they ask anybody again. */
+  /** In a doorway: how close the player stands, after how many seconds somebody steps back, and how long they then wait. */ doorway: { near: 0.85, after: 0.8, wait: 2.5 },
   asks: 1.55, waits: 15, again: 150,
   /** Things they do before they leave the district. */
   errands: [3, 7],

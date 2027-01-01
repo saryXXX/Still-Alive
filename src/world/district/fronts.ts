@@ -242,7 +242,7 @@ export function groundFloors(b: Builder, face: number, out: 1 | -1, fronts: read
     if (!door) box(material, colour, x - w / 2, KERB, -0.1, x + w / 2, base, 0.06);
     if (shut) { closing(b, kind as keyof typeof CLOSED, [x, base, face], out, w, h); continue; }
     b.model(`shutter-${kind}` as 'shutter-door', [x, base, z(0.06)], out > 0 ? 0 : Math.PI);
-    box('matte', '#15130f', x - w / 2, base, -0.12, x + w / 2, base + h, -0.09, false);
+    box('matte', '#15130f', x - w / 2, base, -0.105, x + w / 2, base + h, -0.09, false);
   }
   const x0 = fronts[0]!.from, x1 = fronts.at(-1)!.to;
   box('concrete', STONE, x0, CEIL - 0.02, -0.05, x1, CEIL + 0.2, 0.2);

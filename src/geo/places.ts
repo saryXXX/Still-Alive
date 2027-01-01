@@ -1,4 +1,4 @@
-import { BLOCK, FRONT, GROCERY, HOME, HOUSES, KERB, PHARMACY, SEVENTEEN, STAIRS, STREET, TEO } from '../world/district/layout';
+import { BLOCK, FRONT, GROCERY, HOME, HOUSES, KERB, LAUNDRY, PHARMACY, SEVENTEEN, SHED, STAIRS, STREET, TEO, YARD } from '../world/district/layout';
 import type { Vec3 } from '../physics/Physics';
 
 /** World coordinates. */
@@ -39,8 +39,10 @@ const DATA = {
   flat1a: { id: 'city.linden.house-17.flat-1a', cold: true, sky: true, overlooks: true, city: 0.2, rooms: [room(HOUSES[17].x[0], floor17(1) - 0.4, FRONT, WEST17, floor17(2) - 0.4, 7)] },
   // Its bay hangs over the pavement.
   flat2b: { id: 'city.linden.house-17.flat-2b', cold: true, sky: true, overlooks: true, city: 0.2, rooms: [room(EAST17, floor17(2) - 0.4, FRONT, HOUSES[17].x[1], floor17(3) - 0.4, 7), room(EAST17, floor17(2) - 0.4, FRONT - 0.72, -20.1, floor17(3) - 0.4, FRONT)] },
+  laundry: { id: 'city.linden.house-15.launderette', cold: true, sky: true, overlooks: true, rooms: [room(LAUNDRY.x[0], LOW, FRONT + 0.1, LAUNDRY.x[1], 5, LAUNDRY.z[1] + 0.2 + LAUNDRY.back.deep)] },
+  shed: { id: 'city.linden.courtyard.shed', cold: true, sky: true, overlooks: true, city: 0.5, rooms: [room(SHED.x[0] - 0.1, LOW, SHED.z[0] - 0.1, SHED.x[1] + 0.1, 3, SHED.z[1] + 0.1)] },
   street: { id: 'city.linden.street', open: true, sky: true, overlooks: true, city: 1, rooms: [room(STREET.west, KERB - 1, STREET.north - 9, STREET.east + 9, 40, FRONT)] },
-  block: { id: 'city.linden.west-street', open: true, sky: true, overlooks: true, city: 1, rooms: [room(BLOCK.west, LOW, STREET.north - 9, STREET.west, 40, FRONT)] },
+  block: { id: 'city.linden.west-street', open: true, sky: true, overlooks: true, city: 1, rooms: [room(BLOCK.west, LOW, STREET.north - 9, STREET.west, 40, FRONT), room(YARD.x[0], LOW, YARD.z[0], YARD.x[1], 40, STREET.north - 9)] },
 } as const satisfies Record<string, PlaceInfo>;
 export type Outside = keyof typeof DATA;
 export const PLACES: Readonly<Record<Outside, PlaceInfo>> = DATA;

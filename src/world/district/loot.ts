@@ -103,10 +103,11 @@ export function stockDistrict(belongings: Belongings, values: Found, seed: numbe
 }
 
 /** Flats whose doors were locked when the game began. As long as they are, everybody leaves them alone. */
-export type LockedFlat = 'teo' | 'flat2b';
+export type LockedFlat = 'teo' | 'flat2b' | 'shed';
 /** How much somebody else is drawn to the things in this flat. */
-const flatDraw = (flat: 'teo' | 'flat1a' | 'flat2b', opened: readonly LockedFlat[]): number => (flat === 'flat1a' || opened.includes(flat) ? OTHERS.draw[flat] : 0);
-const isFlat = (place: string | undefined): place is 'teo' | 'flat1a' | 'flat2b' => place === 'teo' || place === 'flat1a' || place === 'flat2b';
+type Room = 'teo' | 'flat1a' | 'flat2b' | 'shed';
+const flatDraw = (flat: Room, opened: readonly LockedFlat[]): number => (flat === 'flat1a' || opened.includes(flat) ? OTHERS.draw[flat] : 0);
+const isFlat = (place: string | undefined): place is Room => place === 'teo' || place === 'flat1a' || place === 'flat2b' || place === 'shed';
 
 /**
  * One hour in which other people go through the district. The same world loses the same things,
@@ -125,7 +126,7 @@ export function takenByOthers(belongings: Belongings, lootTaken: number, seed: n
     // Nobody else gets behind the locked doors.
     if (place.includes('-store-')) continue;
     const draw = stairs ? (player === 'stairs' ? 0 : OTHERS.draw.stairs) : isFlat(kind) ? (player === kind ? 0 : flatDraw(kind, opened))
-      : kind === 'grocery' || kind === 'pharmacy' || kind === 'car' || kind === 'luggage' || kind === 'boot' ? (watched ? 0 : OTHERS.draw[kind]) : 0;
+      : kind === 'grocery' || kind === 'pharmacy' || kind === 'laundry' || kind === 'car' || kind === 'luggage' || kind === 'boot' ? (watched ? 0 : OTHERS.draw[kind]) : 0;
     // Nobody takes a recipe with them.
     for (const { uid, kind: what } of stacks) if (!ITEMS[what].teaches) pass(uid, draw);
   }
@@ -226,4 +227,23 @@ export function stockSeventeen(belongings: Belongings, values: Found & { lootTak
   share(belongings, values, (seed ^ 0x3956c25b) >>> 0, HOUSE_17, PERHAPS_17, older, true);
   // In a run from before anybody could get in there, others have been in the staircase and the open flat.
   for (let hour = 1; hour <= older; hour++) takenByOthers(belongings, values.lootTaken, seed, hour, 'bedroom', [], (place) => place.startsWith('flat1a-') || place.startsWith('luggage-17-'));
+}
+
+/** The launderette, the courtyard and the shed. Soap, cloth and warm things, wood and tools. Hardly anything to eat. */
+const COURTYARD: readonly Supply[] = [
+  { kind: 'soap', count: 2, in: 'laundry-soap' }, { kind: 'cloth', count: 3, in: 'laundry-lost-1' }, { kind: 'towel', in: 'laundry-dryer-2' }, { kind: 'bleach', in: 'laundry-sink' },
+  { kind: 'planks', count: 4, in: 'shed-boards' }, { kind: 'nails', in: 'shed-chest' }, { kind: 'hammer', in: 'shed-chest' },
+];
+const PERHAPS_COURTYARD: readonly Supply[] = [
+  { kind: 'hoodie', in: 'laundry-lost-1' }, { kind: 'raincoat', in: 'laundry-lost-1' }, { kind: 'woolHat', in: 'laundry-lost-2' }, { kind: 'scarf', in: 'laundry-lost-2' }, { kind: 'trainers', in: 'laundry-lost-2' }, { kind: 'satchel', in: 'laundry-lost-1' },
+  { kind: 'jeans', in: 'laundry-dryer-4' }, { kind: 'cloth', count: 2, in: 'laundry-dryer-5' }, { kind: 'towel', in: 'laundry-washer-1' }, { kind: 'cloth', count: 2, in: 'laundry-washer-2' }, { kind: 'linedTrousers', in: 'laundry-cart' }, { kind: 'towel', in: 'laundry-cart' },
+  { kind: 'soap', count: 2, in: 'laundry-soap' }, { kind: 'cleaner', in: 'laundry-sink' }, { kind: 'bleach', in: 'laundry-sink-2' }, { kind: 'jug', in: 'laundry-sink-2' }, { kind: 'toiletRoll', in: 'laundry-sink-2' },
+  { kind: 'thread', count: 2, in: 'laundry-counter' }, { kind: 'batteries', in: 'laundry-counter' }, { kind: 'chocolate', in: 'laundry-counter' }, { kind: 'mask', in: 'laundry-counter' }, { kind: 'painkillers', in: 'laundry-counter' },
+  { kind: 'planks', count: 3, in: 'shed-boards' }, { kind: 'nails', in: 'shed-chest' }, { kind: 'saw', in: 'shed-bench' }, { kind: 'wrench', in: 'shed-chest' }, { kind: 'tape', in: 'shed-shelf' }, { kind: 'candle', count: 2, in: 'shed-shelf' }, { kind: 'gloves', in: 'shed-bench' }, { kind: 'boots', in: 'shed-bench' }, { kind: 'gas', in: 'shed-shelf' },
+  { kind: 'apple', in: 'luggage-w-6' }, { kind: 'apple', in: 'luggage-w-6' }, { kind: 'potato', in: 'luggage-w-6' }, { kind: 'matches', in: 'luggage-w-7' }, { kind: 'cloth', in: 'luggage-w-7' },
+];
+export function stockCourtyard(belongings: Belongings, values: Found & { lootTaken: number }, seed: number, older = 0): void {
+  share(belongings, values, (seed ^ 0x1f83d9ab) >>> 0, COURTYARD, PERHAPS_COURTYARD, older, true);
+  // In a run from before, others have been through the launderette and the yard. The shed was locked.
+  for (let hour = 1; hour <= older; hour++) takenByOthers(belongings, values.lootTaken, seed, hour, 'bedroom', [], (place) => place.startsWith('laundry-') || /^luggage-w-[67]$/.test(place));
 }

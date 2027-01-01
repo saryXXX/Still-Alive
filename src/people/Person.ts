@@ -6,7 +6,7 @@ import { seeded } from '../core/random';
 import type { Vec3 } from '../physics/Physics';
 import { lineSeconds, type Spoken } from '../story/broadcast';
 import { Interactable, type Openable, type Touch, type UseResult } from '../world/apartment/interactables';
-import { AREAS, floorOf, quarterOf, type Floor, type Gate, type Spot, type Step, type Ways } from './Ways';
+import { AREAS, doorwayOf, floorOf, quarterOf, type Floor, type Gate, type Spot, type Step, type Ways } from './Ways';
 
 export type Mood = 'asks' | 'wary' | 'lost';
 export type Wish = 'water' | 'food' | 'medicine';
@@ -240,6 +240,8 @@ export class Person extends Interactable {
   }
 
   private plead(world: Surroundings): void {
+    // Out of the doorway first.
+    if (this.letting > 0) return;
     const { life: s } = this, { player } = world;
     if (s.given || s.left <= 0 || !player || floorOf(flat(player)) !== this.on) {
       // They have seen that there was something to give.
@@ -278,7 +280,7 @@ export class Person extends Interactable {
       const near = ways.rests.filter(({ at }) => apart(at, this.spot) < 16 && !(world.player && apart(at, flat(world.player)) < 2));
       if (near.length) return this.go(world, pick(near).at, 'walk');
     }
-    const floor: Floor = this.on === 'block' ? 'block' : this.on !== 'street' ? 'street' : random() < world.indoors ? pick(['grocery', 'grocery', 'pharmacy']) : 'street';
+    const floor: Floor = this.on === 'block' ? (random() < world.indoors * P.beyond.indoors ? 'laundry' : 'block') : this.on === 'laundry' ? 'block' : this.on !== 'street' ? 'street' : random() < world.indoors ? pick(['grocery', 'grocery', 'pharmacy']) : 'street';
     this.go(world, pick(ways.spots[floor]), 'walk');
   }
 
@@ -290,9 +292,19 @@ export class Person extends Interactable {
   /** After loading: takes up the way again. */
   resume(world: Surroundings): void { const { goal, doing } = this.life; if (goal && (doing === 'walk' || doing === 'leave')) this.way = world.ways.find(this.spot, goal) ?? []; }
 
+  /** How long the player has stood before them in a doorway, and how much longer they let them go first. */
+  private facing = 0;
+  private letting = 0;
   private move(seconds: number, world: Surroundings): void {
     const { life: s, traits, way } = this, next = way[0], { player } = world;
     let wanted = 0;
+    this.letting -= seconds;
+    const post = player && this.letting < 0 && Math.hypot(player[0] - s.at[0], player[2] - s.at[2]) < P.doorway.near && doorwayOf(this.spot);
+    if (post && player) {
+      // In a doorway nobody can step aside, whatever they stopped for. They go to the end away from the player, who passes first.
+      if ((this.facing += seconds) > P.doorway.after) { const from: Spot = [player[0], player[2]]; this.facing = 0; this.letting = P.doorway.wait; way.unshift({ at: apart(post.outside, from) > apart(post.inside, from) ? post.outside : post.inside }); return; }
+    } else this.facing = 0;
+    if (this.letting > 0 && next?.gate) { this.speed *= Math.exp(-8 * seconds); return; }
     if (next) {
       const far = apart(next.at, this.spot), door = next.gate && world.door(next.gate.id);
       if (door && door.openness < 0.95 && far > 1) {

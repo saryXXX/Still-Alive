@@ -81,7 +81,7 @@ describe('those who live there', () => {
       run.update(FIXED_STEP, NO_INPUT, 0, 0);
       const there = people.all.filter((one) => quarterOf(one.on) === 'block');
       seen.add(there.length);
-      for (const one of there) expect(floorOf([one.life.at[0], one.life.at[2]])).toBe('block');
+      for (const one of there) expect(quarterOf(floorOf([one.life.at[0], one.life.at[2]]))).toBe('block');
       if (i % 30 === 0) for (const one of there) expect(run.physics.isClear([one.life.at[0], one.life.at[1] + 1, one.life.at[2]], [0.1, 1.2, 0.1], 0), String(one.life.at)).toBe(true);
     }
     expect(Math.max(...seen)).toBeLessThanOrEqual(P.beyond.most);
