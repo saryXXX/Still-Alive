@@ -2,12 +2,12 @@
 
 ## 0.42.0 (2027-01-01)
 
-- Seen in Chrome: street front, gate, yard and hall by day with the roller door shut and open, and at night with electricity. Speeds in `W3_PLAN.md`, "What W3c found".
+- Seen in Chrome: street front, gate, yard and hall by day with the roller door shut and open, at night with electricity, and at night after the power cut with the torch. Speeds in `W3_PLAN.md`, "What W3c found".
 - Played in Chrome with real keys: the chain cut with bolt cutters, in through the yard and the steel door, the list of things to make at the bench, the bench searched, a locker opened, and the roller door forced with the crowbar and walked through.
 - Found by looking: bricks stood upright on most walls of the city, older ones as well. A car under a roof was black, and had no floor from below. A crate stood in front of the gate.
 - New tests in `tests/workshopHall.test.ts`: every way in, both directions, paths around lift, bench and racks, the roller door from both sides and with somebody under it, what the bench makes compared with the one at home, loot on all levels, others, saving, older saves.
 - 771 tests, type check and build pass.
-- Not tried: slower computers, Firefox, Safari, Brave. The workshop after the power cut with only a torch was not looked at, nothing was made at its bench in the browser (only in the tests), and no whole day was played by a script.
+- Not tried: slower computers, Firefox, Safari, Brave. Nothing was made at its bench in the browser (only in the tests), and no whole day was played by a script.
 
 ## 0.41.0 (2027-01-01)
 
