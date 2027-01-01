@@ -1,12 +1,12 @@
 # Project state
 Updated 2027-01-01
 
-- **Online:** 0.39.1 (`main`) at https://saryxxx.github.io/Still-Alive/, published 2027-01-01
+- **Online:** 0.40.0 (`main`) at https://saryxxx.github.io/Still-Alive/, published 2027-01-01
 - **Milestone 1, playable survival prototype: built.** Phases done: 1 foundation, 2 difficulty core, 3 movement, 4 apartment and look rework, 5 items and inventory, plus eating animations, taps, power and water cuts, expiry dates, 6 needs, sleep and death, 7 saving and death rules, 8 opening and sound, 9 city district, 10 weather and seasons, 11 disease, 12 people, 13 balance and full test
 - **Milestone 2, a safe base:** phases 14 to 16 done (light, crafting, cooking). Phases 17 to 22 are woven into `WORLD_PLAN.md`
-- **The larger world:** approved on 2026-12-30, W1 (foundation and loading test), and all of W2 (barrier and new street, house No. 17, launderette with courtyard and shed) built
+- **The larger world:** approved on 2026-12-30, W1 (foundation and loading test), and all of W2 (barrier and new street, house No. 17, launderette with courtyard and shed) built. W3a (avenue and park) built
 - **Now:** playtest C by the user and a friend is still open (`CURRENT_TASK.md`). What works and what does not: `MILESTONE_1_STATUS.md`
-- **Next:** W3 (more of Linden) on the user's word. Then W4 to W9 in `WORLD_PLAN.md`. The rest of the graphics techniques (`GRAPHICS_PLAN.md`) need downloads: list and sizes first
+- **Next:** W3b (supermarket), W3c (workshop) and W3d (house by the park), each on the user's word. Then W4 to W9 in `WORLD_PLAN.md`. The rest of the graphics techniques (`GRAPHICS_PLAN.md`) need downloads: list and sizes first
 - **Tools for Claude** (skill packs, Unity MCP): `TOOLS.md`
 
 ## Works
@@ -16,6 +16,7 @@ Updated 2027-01-01
 - The way out: front door, nine floors of stairs, lobby, street. The street ends at barriers.
 - Corner Market, Linden Pharmacy, seven cars (seats and boots) and flat 9B can be searched. Three locked rooms open by force: behind the market, behind the pharmacy, and the room of the caretaker. The key to 9B lies behind the letterbox of 9A.
 - House No. 17 behind the west barrier: a staircase and two flats, one open and one to be forced. Opposite and beside it a launderette with running water, and a courtyard with a locked shed.
+- North of both, an avenue with two side streets, a square and a park. In by the chained back gate of the courtyard, or from day 7 past the barrier. Its houses are closed.
 - A lift between all floors while there is electricity, a body to see when looking down, and suitcases and boxes that can be searched.
 - Finite supplies outside, fewer on harder levels, slowly taken by others, also when dropped outside. Never at home, never where the player is, and 9B only after its door was opened.
 - 34 kinds of items at home in 20 containers and on tables. Furniture shows exactly what it holds. Take, store, move, turn, split, drop, eat, drink.

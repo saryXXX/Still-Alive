@@ -169,3 +169,6 @@
 | 2027-01-01 | Bolt cutters open the padlock without anybody minding, a crowbar and blows are heard | The quiet tool should be worth finding | One noise for every way |
 | 2027-01-01 | Whoever stands in a doorway goes back and lets the player pass | Nobody can step aside there, and the player must never be locked in | Walking through people; wider doors |
 | 2027-01-01 | The shed is locked for other people too, the launderette is not | What lies behind a lock waits for the player, as in 9B and 2B | Everything taken by others alike |
+| 2027-01-01 | The avenue opens together with the west barrier, on the same day | One line of soldiers is given up as a whole, and no save needs a second state | A day of its own |
+| 2027-01-01 | Avenue and park are two places for light and drawing, but one quarter for people | They hang together by two open ways, and nobody should turn back at a line that cannot be seen | A quarter for each |
+| 2027-01-01 | What houses hide is left out by where somebody stands | A few comparisons for each picture, and the longest views stay near the budget | Asking the graphics card |

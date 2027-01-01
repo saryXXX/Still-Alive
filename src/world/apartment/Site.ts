@@ -305,7 +305,7 @@ export abstract class Site {
 
   protected around([x, y, z]: Vec3, r: number): [Vec3, Vec3] { return [[x - r, y - r, z - r], [x + r, y + r, z + r]]; }
 
-  protected static canDraw = typeof document !== 'undefined';
+  static canDraw = typeof document !== 'undefined';
 
   protected printed(width: number, height: number, draw: (c: CanvasRenderingContext2D) => void, roughness = 0.9): THREE.MeshStandardMaterial {
     const map = Site.canDraw ? picture(width, height, draw) : null;

@@ -7,11 +7,11 @@ import type { Belongings } from '../../inventory/Belongings';
 import type { Physics, Vec3 } from '../../physics/Physics';
 import type { DayLight } from '../dayLight';
 import type { Hinge, Interactable, Walker, Wire } from '../apartment/interactables';
-import type { Materials } from '../apartment/materials';
+import type { MaterialName, Materials } from '../apartment/materials';
 import type { Site } from '../apartment/Site';
 import { Grocery } from './Grocery';
-import { CLOSED, PLACES, districtAt, isOpen, type Outside } from '../../geo/places';
-import { FRONT, HOME, KERB, LAUNDRY, SEVENTEEN, SHED, YARD, STREET, windowOf } from './layout';
+import { CLOSED, PLACES, districtAt, isOpen, streetAt, type Outside } from '../../geo/places';
+import { FRONT, HOME, KERB, LAUNDRY, PARK, SEVENTEEN, SHED, YARD, windowOf, type Part } from './layout';
 import { NearLamps, addLamps, lightAt, type PlaceLight } from './light';
 import { weatherAir } from '../air';
 import type { Conditions } from '../../core/Weather';
@@ -21,7 +21,10 @@ import { Launderette } from './Launderette';
 import { Shed } from './Shed';
 import { FAR_AWAY } from '../../balance/world';
 import { Distant, Hidden } from '../distant';
+import { Avenue } from './Avenue';
 import { Block } from './Block';
+import { isSoft } from './northShell';
+import { Park } from './Park';
 import { Stairwell } from './Stairwell';
 import { LateRooms } from '../rooms';
 import { sideways, through, type Gap, type View } from './glimpse';
@@ -43,6 +46,8 @@ export class District {
   readonly stairs: Stairwell;
   readonly street: Street;
   readonly block: Block;
+  readonly avenue: Avenue;
+  readonly park: Park;
   readonly stairs17: Stairs17;
   private readonly places: Record<Outside, DistrictPlace>;
   readonly sites: readonly DistrictPlace[];
@@ -57,7 +62,8 @@ export class District {
   /** Doors on the upper landings. Nobody can see them from the street. */
   private readonly upstairs = new Hidden();
   private fromOutside = false;
-  private readonly distant: Distant;
+  /** Small things of each street, seen from another one. */
+  private readonly distant: readonly { from: Outside; there: Distant }[];
   /** The same for the launderette and the shed, seen from across the street. */
   private readonly farWash: Distant;
   private readonly farShed: Distant;
@@ -71,19 +77,21 @@ export class District {
     this.stairs = new Stairwell(parts('stairs', HOME));
     this.street = new Street(parts('street', [0, 0, 0]));
     this.block = new Block(parts('block', [0, 0, 0]), this.street.light);
+    this.avenue = new Avenue(parts('avenue', [0, 0, 0]), this.street.light);
+    this.park = new Park(parts('park', [0, 0, 0]), this.street.light);
     this.stairs17 = new Stairs17(parts('stairs17', [0, KERB, 0]));
     const level = (floor: number): Vec3 => [0, KERB + floor * SEVENTEEN.storey, 0];
     this.shed = new Shed(parts('shed', [0, KERB, 0]));
     this.places = {
       laundry: new Launderette(parts('laundry', [0, KERB, 0])), shed: this.shed,
-      stairs: this.stairs, teo: new TeoFlat(parts('teo', HOME)), street: this.street, block: this.block,
+      stairs: this.stairs, teo: new TeoFlat(parts('teo', HOME)), street: this.street, block: this.block, avenue: this.avenue, park: this.park,
       grocery: new Grocery(parts('grocery', [0, KERB, 0])), pharmacy: new Pharmacy(parts('pharmacy', [0, KERB, 0])),
       stairs17: this.stairs17, flat1a: new Flat1A(parts('flat1a', level(SEVENTEEN.a.floor))), flat2b: new Flat2B(parts('flat2b', level(SEVENTEEN.b.floor))),
     };
     this.sites = Object.values(this.places);
-    this.distant = new Distant(['street', 'grocery', 'pharmacy'].map((name) => this.places[name as Outside].root));
+    this.distant = ([['street', 'grocery', 'pharmacy', 'stairs'], ['block'], ['avenue'], ['park']] as const).map((names) => ({ from: names[0], there: new Distant(names.map((name) => this.places[name].root)) }));
     this.farWash = new Distant([this.places.laundry.root]); this.farShed = new Distant([this.shed.root]);
-    this.lamps = new NearLamps([this.street.light, this.block.light]);
+    this.lamps = new NearLamps([this.street, this.block, this.avenue, this.park].map(({ light }) => light));
     for (const site of this.sites) {
       this.root.add(site.root);
       for (const thing of site.things) {
@@ -145,6 +153,7 @@ export class District {
     const place = districtAt(at);
     if (place === 'flat1a' || place === 'flat2b') return at[2] > SEVENTEEN.a.bath && (place === 'flat1a' ? at[0] + HOME[0] > SEVENTEEN.a.walls[1] : at[0] + HOME[0] > SEVENTEEN.b.walls[0] && at[0] + HOME[0] < SEVENTEEN.b.walls[1]) ? 'stepStone' : 'stepWood';
     if (place === 'shed') return 'stepWood';
+    if (place === 'park' || place === 'avenue') return isSoft(at[0] + HOME[0], at[2] + HOME[2]) ? 'stepSoft' : 'stepStone';
     // Only the hall of number 17 has a floor of stone.
     if (place === 'stairs17') return at[1] + HOME[1] > KERB + 0.05 ? 'stepWood' : 'stepStone';
     if (place !== 'teo') return place && 'stepStone';
@@ -161,7 +170,7 @@ export class District {
   /** Draws only what can be seen from `at`, in apartment coordinates. Returns whether that includes the flat. */
   look(at: Vec3, frontDoor: number): boolean {
     const here = districtAt(at), high = at[1] > -3.4, low = at[1] < 3.4 - HOME[1];
-    const { stairs, teo, street, grocery, pharmacy, block, stairs17, flat1a, flat2b } = this.places;
+    const { stairs, teo, street, grocery, pharmacy, block, avenue, park, stairs17, flat1a, flat2b } = this.places;
     const outdoors = !!here && !!PLACES[here].overlooks, next = this.door('teo-door').openness > 0;
     const flat = !here || (here === 'stairs' && high && frontDoor > 0) || (here === 'teo' && next && frontDoor > 0);
     // These lie on the same side of the road as the house of the player and the market. Nobody there looks into either.
@@ -174,11 +183,21 @@ export class District {
     teo.visible = here === 'teo' || (next && (here === 'stairs' ? high : !here && frontDoor > 0));
     // The street lies below the windows, so it can be seen from the flats as well.
     street.visible = here !== 'stairs' || low || (high && (flat || teo.visible));
-    pharmacy.visible = block.visible = street.visible;
+    pharmacy.visible = block.visible = avenue.visible = park.visible = street.visible;
+    // Walls and houses stand between these streets, whatever way somebody looks.
+    const X = at[0] + HOME[0], Y = at[1] + HOME[1] - KERB, Z = at[2] + HOME[2], behind = here === 'park' && X < PARK.square.x[0];
+    const north = here === 'avenue' || here === 'park', aside = here === 'avenue' && X > FAR_AWAY.aside;
+    if (here === 'avenue') block.visible = Z > FAR_AWAY.block && !aside;
+    // The pharmacy looks south, and its house stands between.
+    if (north) pharmacy.visible = false;
+    if (behind) street.visible = false;
+    if ((here === 'block' && Z < YARD.z[1]) || here === 'shed') avenue.visible = false;
+    if (here === 'block' && X < FAR_AWAY.park) park.visible = false;
+    this.avenue.onlyShell(here === 'block' && X < FAR_AWAY.avenue);
     // Behind the front door seen from the landing and from the hall, then the same for Teo's.
     [stairs.visible && !flat, flat && !stairs.visible, stairs.visible && !teo.visible, teo.visible && !stairs.visible].forEach((on, i) => { this.blinds[i]!.visible = on; });
     // Number 17 is empty behind its painted front until somebody is inside, or close to an open door.
-    const { streetDoor, doorA, doorB } = this.stairs17, X = at[0] + HOME[0], Y = at[1] + HOME[1] - KERB, inA = here === 'flat1a', inB = here === 'flat2b', { storey, door } = SEVENTEEN;
+    const { streetDoor, doorA, doorB } = this.stairs17, inA = here === 'flat1a', inB = here === 'flat2b', { storey, door } = SEVENTEEN;
     const passing = isOpen(here) && streetDoor.openness > 0 && Math.hypot(X - door[0], at[2]) < 30;
     stairs17.visible = here === 'stairs17' || passing || (inA && doorA.openness > 0) || (inB && doorB.openness > 0);
     const level = (floor: number) => here === 'stairs17' && Y > (floor - 0.75) * storey && Y < (floor + 1) * storey;
@@ -188,38 +207,42 @@ export class District {
     for (const [door, flat, inside] of [[doorA, flat1a, inA], [doorB, flat2b, inB]] as const) (inside || door.openness > 0.5 ? flat : stairs17).shineOn(door.leaf);
     [!visible, visible && !flat1a.visible, inA && !visible, visible && !flat2b.visible, inB && !visible].forEach((on, i) => { this.blinds[4 + i]!.visible = on; });
     // Those who stand further away see the front of the launderette and of the shed, with nothing behind them.
-    const near = here === 'block' || here === 'laundry' || here === 'shed', wash = near || (here === 'street' && X < FAR_AWAY.launderette), hut = near && at[2] + HOME[2] < FAR_AWAY.shed;
+    const near = here === 'block' || here === 'laundry' || here === 'shed', wash = near || (here === 'street' && X < FAR_AWAY.launderette), hut = near && Z < FAR_AWAY.shed;
     this.places.laundry.visible = wash; this.places.shed.visible = hut;
     this.block.farWash.visible = !wash; this.block.farShed.visible = !hut;
     const washDoor = this.door('laundry-door'), hutDoor = this.shed.door_;
     (here === 'stairs17' && streetDoor.openness < 0.5 ? stairs17 : block).shineOn(streetDoor.leaf);
     (here === 'laundry' && washDoor.openness < 0.5 ? this.places.laundry : this.block).shineOn(washDoor.leaf);
     (here === 'shed' && hutDoor.openness < 0.5 ? this.shed : this.block).shineOn(hutDoor.leaf); this.block.shineOn(this.shed.padlock);
-    grocery.visible = (outdoors && !beside) || (here === 'stairs' && low);
+    grocery.visible = (outdoors && !beside && !behind && !aside && !(here === 'avenue' && Z < FAR_AWAY.market)) || (here === 'stairs' && low);
     return flat;
   }
 
   /** Right before a picture is drawn. Inside number 17 the street is only drawn when a window, or the open house door, is in view, also through the open door of a flat. */
   glimpse(eyes: THREE.PerspectiveCamera, here: Place): boolean {
     if (here !== 'stairs17' && here !== 'flat1a' && here !== 'flat2b') return true;
-    const { street, pharmacy, block } = this.places, { streetDoor, doorA, doorB } = this.stairs17, { x, z } = eyes.position;
+    const { street, pharmacy, block, avenue, park } = this.places, { streetDoor, doorA, doorB } = this.stairs17, { x, z } = eyes.position;
     const view: View = { x, z, middle: Math.atan2(-Math.sin(eyes.rotation.y), -Math.cos(eyes.rotation.y)), half: sideways(eyes.fov, eyes.aspect, eyes.rotation.x) };
     const out = (place: keyof typeof OUTLOOK, from: View | null): boolean => !!from && (OUTLOOK[place].some((gap) => through(from, gap)) || (place === 'stairs17' && streetDoor.openness > 0 && !!through(from, HOUSE_DOOR)));
     const { stairs: { x: [west, east] }, flatDoors: [z0, z1] } = SEVENTEEN, by = (door: Hinge, at: number): View | null => (door.openness > 0 ? through(view, [at, z0, at, z1]) : null);
     const seen = out(here, view) || (here === 'stairs17' ? out('flat1a', by(doorA, west)) || out('flat2b', by(doorB, east)) : out('stairs17', here === 'flat1a' ? by(doorA, west) : by(doorB, east)));
-    if (!seen) street.visible = pharmacy.visible = block.visible = false;
+    if (!seen) street.visible = pharmacy.visible = block.visible = avenue.visible = park.visible = false;
     return seen;
   }
 
   /** Decides which cars are locked. The same seed locks the same ones. */
-  lockCars(seed: number): void { this.street.lockCars(seed); this.block.lockCars(seed); }
+  lockCars(seed: number): void { this.street.lockCars(seed); this.block.lockCars(seed); this.avenue.lockCars(seed); }
   /** Before a picture is drawn: how finely each car has to be shown. */
-  lookAt(eyes: THREE.Camera): void { this.distant.look(eyes.position.x < STREET.west ? eyes.position : null);
+  lookAt(eyes: THREE.Camera): void { const { x, y, z } = eyes.position, in_ = y < FAR_AWAY.above ? streetAt(x, z) : null;
+    for (const { from, there } of this.distant) there.look(in_ === from ? null : eyes.position);
     const from = (x: number, z: number, near: number) => (Math.hypot(eyes.position.x - x, eyes.position.z - z) < near ? null : eyes.position);
     this.farWash.look(from((LAUNDRY.x[0] + LAUNDRY.x[1]) / 2, 2, 11)); this.farShed.look(from((SHED.x[0] + SHED.x[1]) / 2, SHED.z[1], 7));
-    this.street.look(eyes); this.block.look(eyes); this.lamps.update(eyes.position); }
+    for (const street of [this.street, this.block, this.avenue, this.park]) street.look(eyes); this.lamps.update(eyes.position); }
   /** The part of the west barrier that can be cut. */
   get wire(): Wire { return this.street.wire; }
+  /** Shapes of the streets behind the barriers, as they come and go. */
+  mount(part: Part, ...rest: [MaterialName, THREE.BufferGeometry]): THREE.Mesh { return (part.startsWith('s') ? this.block : part.startsWith('n') ? this.avenue : this.park).mount(part, ...rest); }
+  showPart(part: Part, on: boolean): void { for (const street of [this.block, this.avenue, this.park]) street.showPart(part, on); }
   get streetSeen(): boolean { return this.places.street.visible; }
 
   /** How bright the outside is drawn, as for the city behind it. */
@@ -246,8 +269,9 @@ export class District {
   /** Light on the hands at this point in the world, or null inside the flat. */
   shineOn(at: Vec3, eyes: THREE.Vector3): THREE.Vector3 | null {
     const site = this.siteAt(at), sum = site && lightAt(site.light, eyes);
-    // Lamps shine across the border between the two streets.
-    if (site === this.street) addLamps(sum!, this.block.light, eyes); else if (site === this.block) addLamps(sum!, this.street.light, eyes);
+    // Lamps shine across the borders between the streets.
+    const open = [this.street, this.block, this.avenue, this.park] as const;
+    if (sum && open.some((one) => one === site)) for (const other of open) if (other !== site) addLamps(sum, other.light, eyes);
     return sum;
   }
 

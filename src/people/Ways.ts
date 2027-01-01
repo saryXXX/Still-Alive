@@ -1,11 +1,13 @@
 import type { Physics } from '../physics/Physics';
-import { BLOCK, FRONT, GAP, GROCERY, HOUSES, LAUNDRY, PHARMACY, STREET } from '../world/district/layout';
+import { streetAt } from '../geo/places';
+import { BLOCK, FRONT, GAP, GROCERY, HOUSES, LAUNDRY, NORTH, PARK, PHARMACY, STREET } from '../world/district/layout';
 
 export type Spot = readonly [x: number, z: number];
-export type Floor = 'street' | 'grocery' | 'pharmacy' | 'block' | 'laundry';
+export type Floor = 'street' | 'grocery' | 'pharmacy' | 'block' | 'laundry' | 'north';
 /** Where people live. Nobody goes from one to the other, so each has its own paths. */
-export type Quarter = 'street' | 'block';
-export const quarterOf = (floor: Floor): Quarter => (floor === 'block' || floor === 'laundry' ? 'block' : 'street');
+export type Quarter = 'street' | 'block' | 'north';
+export const QUARTERS: readonly Quarter[] = ['street', 'block', 'north'];
+export const quarterOf = (floor: Floor): Quarter => (floor === 'north' ? 'north' : floor === 'block' || floor === 'laundry' ? 'block' : 'street');
 
 const CELL = 0.4;
 interface Area { x: readonly [number, number]; z: readonly [number, number]; /** Everything that can be reached from here. */ from: Spot; closed(x: number, z: number): boolean; exits: readonly Spot[]; }
@@ -22,6 +24,12 @@ export const AREAS: Record<Quarter, Area> = {
     x: [BLOCK.end + 0.6, STREET.west - 0.7], z: [HOUSES[22].front, LAUNDRY.z[1] - 0.2], from: [-45, -12],
     closed: (x, z) => z > FRONT - 0.35 || z < HOUSES[22].front + 0.6 || (x > STREET.west - 2.6 && atGap(z)),
     exits: [[BLOCK.end + 1.4, -2.4], [BLOCK.end + 1.4, -13], [BLOCK.end + 1.4, -19], [-57.6, -27.6]],
+  },
+  // The avenue, its side streets and the park.
+  north: {
+    x: [PARK.x[0] + 0.2, NORTH.east - 0.6], z: [NORTH.end + 0.6, NORTH.seam - 0.6], from: [5, -58],
+    closed: () => false,
+    exits: [[-6, NORTH.end + 1.4], [4, NORTH.end + 1.4], [NORTH.east - 1.4, -46.4], [NORTH.east - 1.4, -73.6], [-13, NORTH.end + 1.4]],
   },
 };
 
@@ -41,6 +49,8 @@ export const doorwayOf = ([x, z]: Spot): Gate | undefined => GATES.find(({ outsi
   return along > 0.25 && along < long - 0.25 && Math.abs((x - a) * (d - b) - (z - b) * (c - a)) / long < 0.5;
 });
 export function floorOf([x, z]: Spot): Floor {
+  const street = streetAt(x, z);
+  if (street === 'avenue' || street === 'park') return 'north';
   if (x < STREET.west) return z > FRONT + 0.1 && x > LAUNDRY.x[0] && x < LAUNDRY.x[1] ? 'laundry' : 'block';
   if (z > FRONT + 0.1 && x > GROCERY.x[0] && x < GROCERY.x[1]) return 'grocery';
   if (z < PHARMACY.z[1] && x > PHARMACY.x[0] && x < PHARMACY.x[1]) return 'pharmacy';
@@ -51,7 +61,7 @@ export function floorOf([x, z]: Spot): Floor {
 export class Ways {
   /** 0 blocked, 1 beside something, 2 in the open. Only places that can be reached count. */
   private readonly cells: Uint8Array;
-  readonly spots: Record<Floor, Spot[]> = { street: [], grocery: [], pharmacy: [], block: [], laundry: [] };
+  readonly spots: Record<Floor, Spot[]> = { street: [], grocery: [], pharmacy: [], block: [], laundry: [], north: [] };
   private readonly columns: number;
   private readonly rows: number;
   private readonly corner: Spot;
@@ -93,7 +103,7 @@ export class Ways {
     for (const { outside, inside } of this.doors) { this.links[outside]!.push([inside, 6]); this.links[inside]!.push([outside, 6]); }
     for (let i = 0; i < this.cells.length; i++) if (this.cells[i] === 1) {
       const spot = this.spot(i), [x, z] = spot;
-      if (floorOf(spot) !== quarter || z < -24.4 && Math.abs(x) < 9) continue;
+      if (floorOf(spot) !== quarter || (quarter === 'street' && z < -24.4 && Math.abs(x) < 9)) continue;
       for (const [yaw, dx, dz] of [[0, 0, 1], [Math.PI, 0, -1], [Math.PI / 2, 1, 0], [-Math.PI / 2, -1, 0]] as const) {
         // Something tall behind the back over its whole width, and room for the legs in front.
         const wall = [-0.25, 0, 0.25].every((s) => !physics.isOpen([x + dz * s, 0.75, z + dx * s], [x + dx * 0.55 + dz * s, 0.75, z + dz * 0.55 + dx * s]));

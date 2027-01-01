@@ -113,6 +113,7 @@ export const en = {
   },
   verbs: { open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', read: 'Read', try: 'Open', take: 'Take', drinkFrom: 'Drink from', sleepIn: 'Sleep in', search: 'Search', lookAt: 'Look at', reachInto: 'Reach into', talkTo: 'Talk to', cut: 'Cut through', pry: 'Force open', call: 'Press', cookAt: 'Cook at', cookIn: 'Cook in' },
   things: {
+    bus: 'bus',
     stranger: 'stranger', boot: 'boot of the car', carDoor: 'car door', storeDoor: 'door', door: 'door', drawer: 'drawer', cupboard: 'cupboard', fridge: 'fridge', freezer: 'freezer', wardrobe: 'wardrobe',
     gate: 'gate', dryer: 'dryer', soapMachine: 'soap machine', coinMachine: 'change machine', cart: 'laundry cart', lostShelf: 'lost property', boards: 'stack of boards', toolChest: 'tool chest', shedDoor: 'shed door',
     curtains: 'curtains', light: 'light', lamp: 'lamp', oven: 'oven', stove: 'stove', washer: 'washing machine', frontDoor: 'front door',
@@ -596,7 +597,8 @@ export const en = {
   /** Painted and printed words of the district. */
   signs: {
     market: ['Corner Market', 'fruit  \u00b7  bread  \u00b7  wine'], pharmacy: ['Linden Pharmacy', 'open all night'], wash: ['Linden Wash', 'coin laundry'],
-    names: { cafe: 'Café Alma', books: 'Books & Paper', tailor: 'Tailor Moreau', florist: 'Fleur', records: 'NIGHT RECORDS', barber: 'BARBER', baker: 'Boulangerie Petit', clocks: 'Horloger', toys: 'TOYS', shoes: 'Cordonnier' },
+    names: { cafe: 'Café Alma', books: 'Books & Paper', tailor: 'Tailor Moreau', florist: 'Fleur', records: 'NIGHT RECORDS', barber: 'BARBER', baker: 'Boulangerie Petit', clocks: 'Horloger', toys: 'TOYS', shoes: 'Cordonnier', photo: 'PHOTO LUX', parc: 'Café du Parc', hotel: 'Hôtel du Parc', fish: 'POISSONNERIE' },
+    tilia: ['TILIA', 'supermarket'], garage: 'DURAND  \u00b7  GARAGE', bus: '14   OUT OF SERVICE',
     glass: { grocery: ['Fresh every morning', 'since 1954'], pharmacy: ['Prescriptions', 'perfume  \u00b7  remedies'], laundry: ['Wash & Dry', 'open till midnight'] }, posters: { grocery: ['Sun in', 'every crate'], pharmacy: ['Eau de', 'Tilleul'] }, push: 'PUSH',
     line: ['QUARANTINE LINE', 'NO ENTRY  \u00b7  NO EXIT'], sprayed: ['WE ARE', 'STILL HERE'], stayIn: ['ATTENTION', 'STAY IN', 'STAY APART', 'WASH YOUR HANDS', 'REPORT A COUGH'],
     limit: ['ONE', 'PER HOUSEHOLD'], soldOut: ['NO MASKS', 'NO GLOVES', 'NO SYRUP'], fresh: 'FRESH EVERY DAY', cash: 'CASH ONLY',
@@ -628,6 +630,9 @@ export const en = {
     through: 'The last strand jumps aside. Now you can climb over the concrete.',
     stopped: (left: number) => (left === 1 ? 'One strand is left.' : `${left} strands are left.`),
   },
+  northBarrier: 'Checkpoint North. The concrete is bolted to the road here, and the wire is doubled. This line was never meant to open again.',
+  sideBarrier: 'They closed the side streets as well. Two rows of concrete, and no gate in it. Whoever lived behind it had to walk around the whole district.',
+  bus: 'The doors are shut and the seats are empty. Somebody turned it across the road, took the key, and walked home.',
   farBarrier: 'The next line. More concrete, more wire, and the road to the coast behind it.',
   laundry: {
     stuck: 'It does not give. The lock only opens when the wash is done, and this one stopped halfway.',
@@ -639,6 +644,8 @@ export const en = {
     gate: 'courtyard gate', rules: ['COURTYARD 22', 'No ball games', 'Carpets: Sat before noon', 'Shed: ask K. Brandt'],
     shed: 'shed door', locked: 'A padlock as big as a fist. Bolt cutters would go through it quietly. A crowbar would tear it off, and that can be heard.',
     cut: 'The shackle cracks, and the lock falls open. Hardly anybody can have heard that.',
+    back: 'gate to the park', chained: 'A chain holds it, as thick as a thumb. Bolt cutters would go through, and so would a crowbar with enough weight on it. Either way it falls on stone.',
+    unchained: 'The chain jumps apart and rattles over the stones. Somebody has heard that.',
   },
   shelter: 'The timetable still promises a bus every eight minutes.',
   notes: {
@@ -679,7 +686,12 @@ export const en = {
     },
     withdrawn: {
       heading: 'Checkpoint West withdrawn',
-      body: 'The posts on this street were given up on day 7. There are not enough of us left to stand here.\n\nThe concrete was pushed aside so that ambulances can pass. None have been promised.\n\nThe lines in the east, in the north and further west remain closed. Please stay at home if you can.',
+      body: 'The posts on this street were given up on day 7. There are not enough of us left to stand here.\n\nThe concrete was pushed aside so that ambulances can pass. None have been promised.\n\nThe lines in the east and further west remain closed. Please stay at home if you can.',
+      signature: 'City health service',
+    },
+    withdrawnNorth: {
+      heading: 'The avenue is open again',
+      body: 'The posts on the avenue were given up on day 7, together with those in the west. The wire was pulled back at one place, so that people can reach the park and the supermarket.\n\nThere is nobody left to ask for a pass. There is nobody left to ask for help either.\n\nThe line at the far end of the avenue and those in the side streets remain closed.',
       signature: 'City health service',
     },
     market: {

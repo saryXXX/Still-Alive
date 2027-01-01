@@ -1,4 +1,11 @@
 # Assets
+## The north side of Linden (24 items)
+From Poly Haven (polyhaven.com), license CC0. Downloaded on 2027-01-01 (about 69 MB) with the user's approval.
+
+- In the game since 0.40.0: `painted_wooden_bench`, `wooden_picnic_table`, `planter_box_02`, `street_lamp_02`, the two leaves of `large_iron_gate`, `leafy_grass`, `forest_leaves_02`.
+- Left out: `fern_02`, and the frame of `large_iron_gate`.
+- Waiting for the supermarket (W3b) and the workshop (W3c): the other 16, listed in `W3_PLAN.md`.
+
 ## The next block (16 items)
 From Poly Haven (polyhaven.com), license CC0. Downloaded on 2026-12-30 (about 83 MB) with the user's approval.
 

@@ -6,7 +6,7 @@ import { en } from '../../i18n/en';
 import { LAYER, type Vec3 } from '../../physics/Physics';
 import { Reply, Wire, type Walker } from '../apartment/interactables';
 import { CAR_TOPS } from './cars';
-import { BLOCK, CORNER, FRONT, GAP, GROCERY, HOME, KERB, PHARMACY, SEVENTEEN, STAIRS, STREET, WEST_HOUSE } from './layout';
+import { BLOCK, CORNER, FRONT, GAP, GROCERY, HOME, KERB, NORTH, NORTH_GAP, PHARMACY, SEVENTEEN, STAIRS, STREET, WEST_HOUSE } from './layout';
 import { createPlaceLight } from './light';
 import { COIL, WIRES, across, blocksOf, coil, wires } from './barrier';
 import { CEIL, FrontBuilder, groundFloors, row, type FrontLook } from './fronts';
@@ -95,8 +95,10 @@ export class Street extends OpenPlace {
     // Side walls along the avenue.
     for (const [x, side] of [[CORNER.x[0], -1], [WEST_HOUSE.x[1], 1]] as const) {
       const front = side < 0 ? CORNER.front : WEST_HOUSE.front, a = Math.min(x, x + 0.07 * side), c = Math.max(x, x + 0.07 * side);
-      b.box('brick', side < 0 ? '#8d7f7a' : '#a39a8c', [a, KERB, STREET.north - 9], [c, CEIL, front], { grain: 2 });
-      b.solid([a - 0.1, KERB, STREET.north - 9], [c + 0.1, 5, front]);
+      // The corner house ends a metre before its ground does.
+      const end = side < 0 ? CORNER.front - 12 : NORTH.seam;
+      b.box('brick', side < 0 ? '#8d7f7a' : '#a39a8c', [a, KERB, end], [c, CEIL, front], { grain: 2 });
+      b.solid([a - 0.1, KERB, end], [c + 0.1, 5, front]);
     }
     this.fronts(south, corner, west);
     this.signs();
@@ -145,8 +147,9 @@ export class Street extends OpenPlace {
   private barriers(): void {
     const { b } = this, height = (x: number, z: number) => (z > STREET.road[0] || (x > 9.6 && z < STREET.road[1]) || (x < -12.1 && z < STREET.road[1] - 1.9) ? KERB : 0);
     const west = blocksOf([STREET.west, 0, FRONT - 0.3], [STREET.west, 0, WEST_HOUSE.front], Math.PI / 2, height), inGap = ({ at }: { at: Vec3 }) => at[2] > GAP.z[0] - 0.8 && at[2] < GAP.z[1] + 0.8;
-    b.many('barrier', [...west.filter((one) => !inGap(one)),
-      ...blocksOf([STREET.east, 0, FRONT - 0.3], [STREET.east, 0, CORNER.front], Math.PI / 2, height), ...blocksOf([WEST_HOUSE.x[1], 0, STREET.north], [CORNER.x[0], 0, STREET.north], 0, height)]);
+    const north = blocksOf([WEST_HOUSE.x[1], 0, STREET.north], [CORNER.x[0], 0, STREET.north], 0, height), inNorth = ({ at }: { at: Vec3 }) => at[0] > NORTH_GAP.x[0] - 0.8 && at[0] < NORTH_GAP.x[1] + 0.8;
+    b.many('barrier', [...west.filter((one) => !inGap(one)), ...north.filter((one) => !inNorth(one)),
+      ...blocksOf([STREET.east, 0, FRONT - 0.3], [STREET.east, 0, CORNER.front], Math.PI / 2, height)]);
     // Posts and wire above the concrete.
     const thing = this.add(new Reply('barrier', 'barrier', en.barrier));
     thing.at = [0, 1, STREET.north];
@@ -160,8 +163,8 @@ export class Street extends OpenPlace {
     };
     fence('z', STREET.west, WEST_HOUSE.front, FRONT, GAP.z);
     fence('z', STREET.east, CORNER.front, FRONT);
-    fence('x', STREET.north, WEST_HOUSE.x[1], CORNER.x[0]);
-    this.gap(west.filter(inGap));
+    fence('x', STREET.north, WEST_HOUSE.x[1], CORNER.x[0], NORTH_GAP.x);
+    this.gap(west.filter(inGap), this.opening(north.filter(inNorth), thing));
     // Orders hang on the wire, readable from inside.
     const order = (at: Vec3, turn: number) => this.board(at, turn, 1.5, 0.75, (c, w, h) => {
       c.fillStyle = '#c9b23c'; c.fillRect(0, 0, w, h);
@@ -172,7 +175,7 @@ export class Street extends OpenPlace {
   }
 
   /** Wire that can be cut, concrete that one day stands aside, and the notice about it. */
-  private gap(blocks: readonly { at: Vec3; turn: number }[]): void {
+  private gap(blocks: readonly { at: Vec3; turn: number }[], north: (left: boolean) => void): void {
     const { b } = this, [z0, z1] = GAP.z, long = z1 - z0, x = GAP.wire, still = new THREE.Group(), aside = new THREE.Group(), { physics } = b, both = LAYER.walk | LAYER.touch;
     const whole: THREE.Object3D[] = [], halves: [THREE.Group, THREE.Group][] = [], swings: { group: THREE.Group; to: number; low: number; time: number }[] = [];
     for (let i = 0; i < CUTTING.strands; i++) {
@@ -199,7 +202,9 @@ export class Street extends OpenPlace {
     // Nobody walks onto ground that is not there yet.
     const guard = physics.gather(() => physics.addBox([BLOCK.seam - 0.4, 0, STREET.north - 9], [BLOCK.seam, 5, FRONT], LAYER.walk));
     for (const one of guard) one.setEnabled(false);
-    this.groundBeyond = (there) => { for (const one of guard) one.setEnabled(!there); };
+    const ahead = physics.gather(() => { physics.addBox([WEST_HOUSE.x[1], 0, NORTH.seam], [CORNER.x[0], 5, NORTH.seam + 0.4], LAYER.walk); });
+    for (const one of ahead) one.setEnabled(false);
+    this.groundBeyond = (west, north) => { for (const one of guard) one.setEnabled(!west); for (const one of ahead) one.setEnabled(!north); };
     const wire = this.wire = this.add(new Wire('wire-west', (cut, left, now) => {
       whole.forEach((one, i) => { one.visible = !left && i >= cut; });
       halves.forEach((pair, i) => pair.forEach((half, k) => {
@@ -209,6 +214,7 @@ export class Street extends OpenPlace {
         pose(swing);
       }));
       still.visible = !left; aside.visible = left;
+      north(left);
       const open = left || cut >= CUTTING.strands;
       high!.setEnabled(!open); low!.setEnabled(!left); area.setEnabled(!open);
       for (const one of away) one.setEnabled(left);
@@ -227,7 +233,41 @@ export class Street extends OpenPlace {
   }
   private whips: (seconds: number) => void = () => {};
   /** The ground of the next street has come, or gone. */
-  groundBeyond: (there: boolean) => void = () => {};
+  groundBeyond: (west: boolean, north: boolean) => void = () => {};
+
+  /** The same line across the avenue. Nobody can cut it, but on the same day it is given up as well. */
+  private opening(blocks: readonly { at: Vec3; turn: number }[], owner: Reply): (left: boolean) => void {
+    const { b } = this, { physics } = b, [x0, x1] = NORTH_GAP.x, z = STREET.north, long = x1 - x0, still = new THREE.Group(), aside = new THREE.Group();
+    const shoved = blocks.map(({ turn }, i) => ({ at: [i * 2 < blocks.length ? x0 - 0.75 - 0.4 * i : x1 + 0.75 + 0.35 * (blocks.length - 1 - i), 0, z - 0.95 - 0.35 * (i % 2)] as Vec3, turn: turn + (i * 2 < blocks.length ? 0.5 : -0.4) - 0.2 * i }));
+    still.add(b.detached(() => {
+      b.many('barrier', blocks);
+      for (const y of WIRES) b.box('metal', '#6c6a63', [x0, y, z + 0.34], [x1, y + 0.006, z + 0.346], { touch: false });
+      coil(b, 'x', [(x0 + x1) / 2, COIL, z + 0.34], long);
+    }));
+    // The wire was cut at one post and dragged back to the other, where it lies in a heap.
+    aside.add(b.detached(() => {
+      b.many('barrier', shoved);
+      for (let i = 0; i < 3; i++) coil(b, 'x', [x0 - 0.55 + 0.25 * i, 0.22 + 0.1 * i, z + 0.66 + 0.14 * (i % 2)], 1.1);
+      for (const [i, y] of WIRES.entries()) {
+        const down = 0.35 + 0.1 * (i % 3), line = new THREE.CatmullRomCurve3([new THREE.Vector3(x0, y, z + 0.343), new THREE.Vector3(x0 + 0.12, y - down * 0.5 * y, z + 0.42 + 0.03 * i), new THREE.Vector3(x0 + 0.06 - 0.05 * i, Math.max(0.03, y * (0.5 - down)), z + 0.56 + 0.02 * i), new THREE.Vector3(x0 - 0.5 - 0.06 * i, 0.04 + 0.02 * i, z + 0.7)]);
+        b.shape('metal', '#6c6a63', new THREE.TubeGeometry(line, 14, 0.0035, 4), [0, 0, 0]);
+      }
+    }));
+    this.root.add(still, aside);
+    const shut = physics.gather(() => { physics.addBox([x0, 0, z - 0.3], [x1, 4, z + 0.4], LAYER.walk); });
+    let area!: ReturnType<typeof b.touch>;
+    b.owned({ thing: owner }, () => { area = b.touch([x0, 0, z - 0.3], [x1, 2.3, z + 0.4]); });
+    const away = physics.gather(() => { for (const { at, turn } of shoved) b.block(at, [1.54, GAP.high, 0.6], turn, undefined, undefined, false); physics.addBox([x0 - 1.2, 0, z + 0.4], [x0 - 0.05, 0.6, z + 0.95], LAYER.walk); });
+    const [px, py, pz]: Vec3 = [x1 + 0.95, 1.5, z + 0.41], sheet = b.part([px, py, pz], undefined, () => this.paper('withdrawn-north', 'sign', 'withdrawnNorth', [px, py, pz], [0, 0, 0], 0.42, 0.56, '#e4dfcf'));
+    return (left) => {
+      still.visible = !left; aside.visible = left;
+      for (const one of shut) one.setEnabled(!left);
+      area.setEnabled(!left);
+      for (const one of away) one.setEnabled(left);
+      sheet.group.visible = left;
+      sheet.body.setTranslation({ x: b.origin[0] + px, y: b.origin[1] + py - (left ? 0 : 60), z: b.origin[2] + pz }, true);
+    };
+  }
 
   private furniture(): void {
     const { b } = this;

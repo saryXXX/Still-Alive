@@ -6,6 +6,8 @@ export const PEOPLE = {
   least: 2,
   /** Behind the west barrier: most and least, and how many for each one here. */
   beyond: { most: 3, least: 2, share: 0.7, /** How often they go inside, compared to here, where there is more than one shop. */ indoors: 0.6 },
+  /** North of the avenue's barrier, where there is more room and a park to sit in. */
+  north: { most: 5, least: 3, share: 1 },
   /** How often someone new is a person who asks for medicine, while nobody else about does. The first one of a run always is. */
   sick: 0.6,
   /** Share of them that carry the disease. Healthy people cough as well, and some of the ill do not look it. */

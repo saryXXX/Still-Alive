@@ -174,7 +174,8 @@ export class Builder {
     }
   }
 
-  private reach(min: Vec3, max: Vec3): void {
+  /** The same for hands, as one thing with everything else while `grouped`. */
+  reach(min: Vec3, max: Vec3): void {
     if (this.grouped && !this.target.part && this.target.owner === undefined) this.group('touch', min, max); else this.touch(min, max);
   }
   /** Area hands can reach, for things without a box of their own. */

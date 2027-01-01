@@ -5,7 +5,7 @@ import { en } from '../../i18n/en';
 import { across, blocksOf, wires } from './barrier';
 import { CEIL, FrontBuilder, groundFloors, row, type Front, type FrontKit, type FrontLook, type Wall } from './fronts';
 import { garment, sleeve } from '../apartment/shapes';
-import { SHELTER, BLOCK, BLOCK_EDGE, BULGE, FRONT, HOUSES, KERB, LAUNDRY, SHED, STREET, WEST_HOUSE, YARD, type BlockSector } from './layout';
+import { BACK_GATE, SHELTER, BLOCK, BLOCK_EDGE, BULGE, FRONT, HOUSES, KERB, LAUNDRY, SHED, STREET, WEST_HOUSE, YARD, type BlockSector } from './layout';
 
 /** Lamps of this street, far enough from the first one that no light ends at the border between them. */
 export const BLOCK_LAMPS: readonly Vec3[] = [[-45.2, KERB, -4.9], [-52.4, KERB, -26.6], [-68.4, KERB, -4.9], [-78.6, KERB, -22.6]];
@@ -20,7 +20,7 @@ export const TREES: readonly { at: Vec3; high: number; turn: number }[] = [
 const NEAR = -40, STONE = '#7f786b', S = Math.PI / 2;
 
 /** Everything in the street behind the west barrier that is made of plain shapes. It is worked out before publishing, and again while playing for what stops people. */
-export function buildShell(kit: FrontKit, sector: BlockSector): void {
+export function buildShell(kit: FrontKit<Builder>, sector: BlockSector): void {
   const { b } = kit, near = sector === 's:0:0', [x0, x1] = near ? [BLOCK_EDGE, BLOCK.seam] : [BLOCK.west, BLOCK_EDGE];
   ground(b, x0, x1);
   if (near) nearHouses(kit); else farHouses(kit);
@@ -104,7 +104,7 @@ const look = (paint: string, trim: string, stripe: string, name: string, font?: 
 const HAND = '"Segoe Script", "Brush Script MT", cursive', SLAB = 'Bahnschrift, "Arial Narrow", sans-serif';
 const span = (from: number, to: number, kind: Front['kind']): Front => ({ from, to, kind });
 
-function nearHouses(kit: FrontKit): void {
+function nearHouses(kit: FrontKit<Builder>): void {
   const { b } = kit, south = new FrontBuilder(kit, FRONT, -1);
   // The rest of number 17, whose other half stands on the first street.
   groundFloors(b, FRONT, -1, [span(-35.1, -33.9, 'wall'), span(-33.9, -31, 'window')], '#947f78', 'brick');
@@ -135,7 +135,7 @@ function nearHouses(kit: FrontKit): void {
   north22(kit);
 }
 
-function north22(kit: FrontKit): void {
+function north22(kit: FrontKit<Builder>): void {
   const { b } = kit, { names } = en.signs, { x: [w0, w1], front } = HOUSES[22], north = new FrontBuilder(kit, front, 1);
   groundFloors(b, front, 1, [span(w0, w0 + 0.7, 'wall'), span(w0 + 0.7, w0 + 4.1, 'window-painted'), span(w0 + 4.1, w0 + 6.1, 'entrance'), span(w0 + 6.1, w0 + 8.2, 'door'), span(w0 + 8.2, w1 - 0.6, 'window'), span(w1 - 0.6, w1, 'wall')], '#a89a86', 'brick');
   north.closed(w0 + 0.75, w0 + 4.05, look('#7a4a22', '#9c6b38', '#a5713a', names.baker, HAND)); north.closed(w0 + 8.3, w1 - 0.6, look('#2d3240', '#4b5266', '#4e566d', names.clocks));
@@ -149,7 +149,7 @@ function north22(kit: FrontKit): void {
 }
 const CONCRETE = '#c4bdaf', PALE = '#b3aa9b';
 
-function farHouses(kit: FrontKit): void {
+function farHouses(kit: FrontKit<Builder>): void {
   const { b } = kit, { names } = en.signs, { x: [h0], front } = HOUSES[24], north = new FrontBuilder(kit, front, 1);
   groundFloors(b, FRONT, -1, [
     span(-86, -84.8, 'wall'), span(-84.8, -82.2, 'barred'), span(-82.2, -79.6, 'planks'), span(-79.6, -77, 'nailed'), span(-77, -74.4, 'barred'), span(-74.4, -71.8, 'barred'), span(-71.8, -69.4, 'entrance'), span(-69.4, -66.8, 'planks'), span(-66.8, BLOCK_EDGE, 'barred'),
@@ -226,10 +226,16 @@ function courtyard(b: Builder): void {
     b.box('brick', '#8d7468', [x0, y - 0.1, z0], [x1, y + 2.85, z1], { ...no, grain: z1 - z0 > x1 - x0 ? 2 : 0 });
     b.box('concrete', STONE, [x0 - 0.05, y + 2.85, z0 - 0.05], [x1 + 0.05, y + 2.94, z1 + 0.05], { ...no, round: 0.012 }); b.box('concrete', STONE, [x0 - 0.03, y, z0 - 0.03], [x1 + 0.03, y + 0.3, z1 + 0.03], no);
   };
-  wall(W - 0.24, N - 0.24, E + 0.24, N); wall(W - 0.24, N, W, ends); wall(E, N, E + 0.24, ends);
+  const { x: [p0, p1], high } = BACK_GATE;
+  wall(W - 0.24, N - 0.24, p0 - 0.12, N); wall(p1 + 0.12, N - 0.24, E + 0.24, N); wall(W - 0.24, N, W, ends); wall(E, N, E + 0.24, ends);
   // The sides of the two houses.
   b.solid([W - 0.5, y, NEAR], [W, 6, YARD.z[1]]); b.solid([E, y, NEAR], [E + 0.5, 6, YARD.z[1]]);
-  for (const [x0, z0, x1, z1] of [[W - 0.3, N - 0.3, E + 0.3, N], [W - 0.3, N, W, NEAR + 0.1], [E, N, E + 0.3, NEAR + 0.1]] as const) { b.solid([x0, y, z0], [x1, 6, z1]); b.touch([x0, y, z0], [x1, 3.2, z1]); }
+  // The back gate: posts of stone, a lintel with the same coping, and a worn step.
+  for (const x of [p0 - 0.12, p1]) b.box('concrete', '#8d8577', [x, y - 0.1, N - 0.27], [x + 0.12, y + high, N + 0.03], { ...no, round: 0.012, grain: 1 });
+  b.box('concrete', '#8d8577', [p0 - 0.22, y + high, N - 0.27], [p1 + 0.22, y + high + 0.22, N + 0.03], { ...no, round: 0.012 }); b.box('brick', '#8d7468', [p0 - 0.13, y + high + 0.22, N - 0.24], [p1 + 0.13, y + 2.85, N], no); b.box('concrete', STONE, [p0 - 0.17, y + 2.85, N - 0.29], [p1 + 0.17, y + 2.94, N + 0.05], { ...no, round: 0.012 });
+  b.box('concrete', '#969083', [p0, y - 0.06, N - 0.26], [p1, y + 0.02, N + 0.02], { ...no, round: 0.012 });
+  b.solid([p0 - 0.14, y + high, N - 0.3], [p1 + 0.14, 6, N]); b.touch([p0 - 0.14, y + high, N - 0.27], [p1 + 0.14, 3.2, N + 0.03]);
+  for (const [x0, z0, x1, z1] of [[W - 0.3, N - 0.3, p0, N], [p1, N - 0.3, E + 0.3, N], [W - 0.3, N, W, NEAR + 0.1], [E, N, E + 0.3, NEAR + 0.1]] as const) { b.solid([x0, y, z0], [x1, 6, z1]); b.touch([x0, y, z0], [x1, 3.2, z1]); }
   // Pillars, and ivy that has reached the top in two places.
   for (const x of [-38.2, -30.2]) { b.box('brick', '#84695d', [x - 0.19, y, N], [x + 0.19, y + 2.96, N + 0.1], { ...no, grain: 1 }); b.box('concrete', STONE, [x - 0.24, y + 2.94, N - 0.28], [x + 0.24, y + 3.04, N + 0.15], { ...no, round: 0.015 }); }
   for (let i = 0; i < 420; i++) {

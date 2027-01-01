@@ -6,7 +6,7 @@ import { AREAS, floorOf, quarterOf } from '../src/people/Ways';
 import { NO_INPUT } from '../src/player/PlayerController';
 import { markOf, packShell } from '../src/stream/pack';
 import marks from '../src/world/district/block.json';
-import { BLOCK, BLOCK_SECTORS, HOUSES, SHELTER } from '../src/world/district/layout';
+import { ALL_PARTS, BLOCK, HOUSES, SHELTER } from '../src/world/district/layout';
 import { middleFor } from '../src/world/sun';
 import { run } from './apartmentHelpers';
 
@@ -25,7 +25,7 @@ function follow(points: readonly (readonly [number, number])[]): boolean {
 }
 
 describe('the street behind the west barrier', () => {
-  it.each(BLOCK_SECTORS.map((sector) => [sector]))('has the file for %s that belongs to this code', (sector) => {
+  it.each(ALL_PARTS.map((sector) => [sector]))('has the file for %s that belongs to this code', (sector) => {
     expect(markOf(packShell(sector)), 'run node tools/pack-block.mjs').toEqual((marks as Record<string, unknown>)[sector]);
   });
 
@@ -56,9 +56,12 @@ describe('the street behind the west barrier', () => {
   });
 
   it('is lit by a map of shadows that follows in large steps', () => {
-    expect([10, -12, -30, -50, -80].map((x) => middleFor(x, 1))).toEqual([1, 1, -28, -58, -58]);
+    expect([10, -12, -30, -50, -80].map((x) => middleFor(x, -14, [1, -14])[0])).toEqual([1, 1, -28, -58, -58]);
+    // And north, along the avenue and through the park.
+    expect([-20, -50, -75, -100].map((z) => middleFor(0, z, [1, -14])[1])).toEqual([-14, -49, -80, -80]);
+    expect(middleFor(-33, -60, [-28, -14])).toEqual([-26, -62]);
     // Going back and forth at one place changes nothing.
-    expect([middleFor(-15, 1), middleFor(-15, -28)]).toEqual([1, -28]);
+    expect([middleFor(-15, -14, [1, -14])[0], middleFor(-15, -14, [-28, -14])[0]]).toEqual([1, -28]);
   });
 });
 

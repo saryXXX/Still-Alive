@@ -24,6 +24,8 @@ SURFACES = {
     'asphalt': ('asphalt_02', None), 'pavement': ('concrete_pavement', None), 'terrazzo': ('terrazzo_tiles', 1), 'brick': ('brick_wall_006', 0.8), 'concrete': ('painted_concrete', 0.7),
     # The street behind the west barrier.
     'oldBrick': ('brick_wall_04', 1), 'plaster': ('blue_plaster_weathered', 1.5), 'cobbles': ('cobblestone_04', None),
+    # The park behind the north barrier.
+    'grass': ('leafy_grass', None), 'leaves': ('forest_leaves_02', None),
     # The flats in number 17.
     'parquet': ('herringbone_parquet', None), 'oldBoards': ('old_wooden_floor_01', None), 'wallpaper': ('decrepit_wallpaper', 1),
 }

@@ -3,7 +3,7 @@ import type { Conditions } from '../core/Weather';
 import { seeded } from '../core/random';
 import { FIRES } from '../balance/outbreak';
 import { AIR } from './air';
-import { CORNER, FRONT, GAP, HOME, STREET, WEST_HOUSE } from './district/layout';
+import { CORNER, FRONT, GAP, HOME, NORTH_GAP, STREET, WEST_HOUSE } from './district/layout';
 import type { NearLamps, PlaceLight } from './district/light';
 import { COLOUR, OPEN_SKY } from './Precipitation';
 
@@ -11,7 +11,7 @@ import { COLOUR, OPEN_SKY } from './Precipitation';
 const PLUMES: readonly (readonly [x: number, y: number, z: number, tall: number, wide: number])[] = [
   [-82, 24, -128, 150, 70], [168, 6, -20, 130, 56], [58, 30, -165, 170, 84], [-172, 6, -15, 130, 58], [-30, 34, -235, 210, 100],
 ];
-const MANHOLES: readonly (readonly [number, number])[] = [[-3.4, -9.2], [4.6, -19.6], [15.8, -11.4]];
+const MANHOLES: readonly (readonly [number, number])[] = [[-3.4, -9.2], [4.6, -19.6], [15.8, -11.4], [5.2, -56.2], [-7.6, -66.8], [5.6, -92.4], [22.4, -46.3]];
 const LEAVES = 160, SPECKS = 170, PUFFS = 14, LAMP_REACH = 5.5;
 
 /** 0 to 1: how much smoke the fire of this line of `FIRES` makes at this moment. */
@@ -308,9 +308,9 @@ export class Airborne {
 
   private readonly tapes: THREE.Mesh<THREE.InstancedBufferGeometry>;
   /** What was tied to the wire goes with it. */
-  untie(): void {
+  untie(north: boolean): void {
     const at = this.tapes.geometry.getAttribute('aFixed'), own = this.tapes.geometry.getAttribute('aSeed') as THREE.InstancedBufferAttribute;
-    for (let i = 0; i < at.count; i++) if (at.getX(i) < STREET.west + 1 && at.getZ(i) > GAP.z[0] - 0.1 && at.getZ(i) < GAP.z[1] + 0.1 && own.getW(i)) { own.setW(i, 0); own.needsUpdate = true; }
+    for (let i = 0; i < at.count; i++) if (((at.getX(i) < STREET.west + 1 && at.getZ(i) > GAP.z[0] - 0.1 && at.getZ(i) < GAP.z[1] + 0.1) || (north && at.getZ(i) < STREET.north + 1 && at.getX(i) > NORTH_GAP.x[0] - 0.1 && at.getX(i) < NORTH_GAP.x[1] + 0.1)) && own.getW(i)) { own.setW(i, 0); own.needsUpdate = true; }
   }
 
   /** `day` counts days since the first midnight, `seconds` is 0 while paused, `calm` stops all movement here. `daylight` is what comes in through the windows of the flat. */

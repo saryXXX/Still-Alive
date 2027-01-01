@@ -7,8 +7,10 @@ import { weather } from './Place';
 import { archPlate } from './shapes';
 
 type Draw = (c: CanvasRenderingContext2D, w: number, h: number) => void;
-export interface FrontKit {
-  b: Builder;
+/** What fronts are made with. `Turned` offers the same for houses that look east or west. */
+export type Shaper = Pick<Builder, 'box' | 'tube' | 'ball' | 'shape' | 'mesh' | 'model' | 'solid' | 'touch'>;
+export interface FrontKit<B extends Shaper = Shaper> {
+  b: B;
   board: (at: Vec3, turn: number, w: number, h: number, draw: Draw, options?: { glow?: number; pixels?: number; clear?: boolean }) => void;
   /** Shines at night, as the street lamps do. */
   bulb: THREE.Material;
@@ -224,11 +226,11 @@ const STONE = '#7f786b';
 export type Wall = 'concrete' | 'brick' | 'oldBrick' | 'plaster';
 export type Front = { from: number; to: number; kind: 'wall' | 'door' | 'door-painted' | 'window' | 'window-painted' | 'open' | keyof typeof CLOSED };
 /** Other ways to be closed: width, height, and height above the pavement. */
-const CLOSED = { barred: [1.5, 1.7, 0.85], factory: [2.7, 2.15, 0.8], planks: [1.5, 1.7, 0.85], hatch: [2.7, 2.15, 0.8], entrance: [1.7, 2.55, 0], nailed: [1.7, 2.55, 0], gate: [3.1, 2.85, 0] } as const satisfies Record<string, Vec3>;
+const CLOSED = { barred: [1.5, 1.7, 0.85], factory: [2.7, 2.15, 0.8], planks: [1.5, 1.7, 0.85], hatch: [2.7, 2.15, 0.8], entrance: [1.7, 2.55, 0], nailed: [1.7, 2.55, 0], gate: [3.1, 2.85, 0], roller: [3.3, 2.85, 0], papered: [2.9, 2.3, 0.4], sliding: [2.5, 2.62, 0] } as const satisfies Record<string, Vec3>;
 /** Fronts of the same width beside each other. */
 export const row = (x0: number, x1: number, kinds: readonly Front['kind'][]): Front[] => kinds.map((kind, i) => ({ from: x0 + ((x1 - x0) * i) / kinds.length, to: x0 + ((x1 - x0) * (i + 1)) / kinds.length, kind }));
 /** Ground floors that can be walked past closely. `face` is the height of the wall in Z, and `out` the way it looks. */
-export function groundFloors(b: Builder, face: number, out: 1 | -1, fronts: readonly Front[], colour: Colour, material: Wall): void {
+export function groundFloors(b: Shaper, face: number, out: 1 | -1, fronts: readonly Front[], colour: Colour, material: Wall): void {
   const z = (d: number) => face + out * d;
   const box = (m: MaterialName, c: Colour, x0: number, y0: number, d0: number, x1: number, y1: number, d1: number, touch = true) =>
     b.box(m, c, [x0, y0, Math.min(z(d0), z(d1))], [x1, y1, Math.max(z(d0), z(d1))], { touch, grain: 0 });
@@ -252,7 +254,7 @@ export function groundFloors(b: Builder, face: number, out: 1 | -1, fronts: read
 }
 
 /** What fills an opening that nobody can go through. `at` is the middle of its lower edge on the wall. */
-function closing(b: Builder, kind: keyof typeof CLOSED, [x, y, face]: Vec3, out: 1 | -1, w: number, h: number): void {
+function closing(b: Shaper, kind: keyof typeof CLOSED, [x, y, face]: Vec3, out: 1 | -1, w: number, h: number): void {
   const box = (m: MaterialName, c: Colour, x0: number, y0: number, d0: number, x1: number, y1: number, d1: number, round = 0) =>
     b.box(m, c, [x + x0, y + y0, Math.min(face + out * d0, face + out * d1)], [x + x1, y + y1, Math.max(face + out * d0, face + out * d1)], { touch: false, ...(round ? { round } : {}), grain: x1 - x0 > y1 - y0 ? 0 : 1 });
   const r = w / 2, chance = (k: number) => Math.abs(Math.sin((x + k * 3.7) * 12.9898) * 43758.5453) % 1;
@@ -296,6 +298,30 @@ function closing(b: Builder, kind: keyof typeof CLOSED, [x, y, face]: Vec3, out:
     }
     if (kind === 'entrance') { box('metal', '#8d7a4c', r + 0.05, 1.2, 0.13, r + 0.16, 1.6, 0.142, 0.004); for (let i = 0; i < 6; i++) for (let k = 0; k < 2; k++) b.tube('metal', '#d6d0bd', [x + r + 0.082 + k * 0.045, y + 1.25 + i * 0.055, face + out * 0.145], 0.008, 0.01, 0.01, { touch: false, turn: [Math.PI / 2, 0, 0], segments: 8 }); }
     else for (const [cy, lean] of [[0.42, 0.05], [0.8, -0.04], [1.2, 0.12], [1.62, -0.09], [2.05, 0.03]] as const) board(0, cy, w + 0.34, 0.19, lean, 0.15 + Math.abs(lean) * 0.1, lean > 0 ? '#97805e' : '#a58d6b');
+  } else if (kind === 'roller') {
+    // Slats of a door that was let down for the last time, in two rails.
+    const n = 24, steel = ['#6f7a80', '#687379', '#747f85'] as const;
+    for (let i = 0; i < n; i++) { const p = 0.1 + ((h - 0.1) * i) / n; box('metal', steel[i % 3]!, -r + 0.06, p, -0.1, r - 0.06, p + (h - 0.1) / n - 0.012, -0.055, 0.01); }
+    box('matte', '#1c1d1c', -r + 0.06, 0, -0.1, r - 0.06, 0.04, -0.05); box('metal', '#565d60', -r + 0.06, 0.04, -0.1, r - 0.06, 0.11, -0.035, 0.008);
+    for (const s of [-1, 1]) box('metal', '#4b5154', s > 0 ? r - 0.1 : -r, 0, -0.1, s > 0 ? r : -r + 0.1, h, 0.075, 0.006);
+    box('metal', '#4b5154', -r - 0.06, h - 0.02, -0.05, r + 0.06, h + 0.24, 0.17, 0.02);
+    box('metal', '#2b2e2f', -0.16, 0.3, -0.05, 0.16, 0.33, -0.01, 0.008);
+  } else if (kind === 'papered' || kind === 'sliding') {
+    // Large panes. Somebody hung newspaper behind them, and not very straight.
+    const frame = '#39403f', panes = 2, t = 0.05, foot = kind === 'sliding' ? 0.03 : 0;
+    for (let i = 0; i < panes; i++) {
+      const a = -r + t + ((w - t) * i) / panes, c = -r + ((w - t) * (i + 1)) / panes;
+      box('gloss', '#161b1b', a, foot + t, -0.112, c, h - t, -0.11);
+      const sheets = kind === 'sliding' ? 3 : 4;
+      for (let k = 0; k < sheets * 3; k++) {
+        const q = chance(i * 31 + k), cx = a + ((c - a) * ((k % sheets) + 0.5)) / sheets, cy = t + 0.3 + Math.floor(k / sheets) * 0.56;
+        if (q < (kind === 'sliding' ? 0.45 : 0.16) || cy > h - 0.3) continue;
+        b.box('matte', ['#a59d88', '#b2aa95', '#989079', '#aea38a'][Math.floor(q * 4)]!, [x + cx - 0.2, y + cy - 0.29, face - out * 0.107 - 0.001], [x + cx + 0.2, y + cy + 0.29, face - out * 0.107 + 0.001], { touch: false, turn: [0, 0, (chance(k + i * 5 + 2) - 0.5) * 0.12] });
+      }
+      box('gloss', frame, a - t, foot, -0.1, a, h, -0.045); box('gloss', frame, c, foot, -0.1, c + t, h, -0.045);
+    }
+    box('gloss', frame, -r, foot, -0.1, r, foot + t, -0.045); box('gloss', frame, -r, h - t, -0.1, r, h, -0.045);
+    if (kind === 'sliding') { box('metal', '#8b8f8d', -r, 0, -0.1, r, 0.03, 0.16); box('gloss', frame, -r, h - 0.34, -0.1, r, h - 0.22, 0.02); for (const s of [-1, 1]) box('metal', '#a9adab', s * 0.1 - 0.012, 0.85, -0.045, s * 0.1 + 0.012, 1.35, -0.015, 0.005); } else box('concrete', '#8c8578', -r - 0.06, -0.07, -0.1, r + 0.06, 0, 0.12, 0.012);
   } else {
     // Two leaves of steel on rails, with ribs, rust below and a chain around the handles.
     const green = '#3d4a41';

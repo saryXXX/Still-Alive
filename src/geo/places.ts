@@ -1,4 +1,4 @@
-import { BLOCK, FRONT, GROCERY, HOME, HOUSES, KERB, LAUNDRY, PHARMACY, SEVENTEEN, SHED, STAIRS, STREET, TEO, YARD } from '../world/district/layout';
+import { BLOCK, FRONT, GROCERY, NORTH, PARK, HOME, HOUSES, KERB, LAUNDRY, PHARMACY, SEVENTEEN, SHED, STAIRS, STREET, TEO, YARD } from '../world/district/layout';
 import type { Vec3 } from '../physics/Physics';
 
 /** World coordinates. */
@@ -43,6 +43,8 @@ const DATA = {
   shed: { id: 'city.linden.courtyard.shed', cold: true, sky: true, overlooks: true, city: 0.5, rooms: [room(SHED.x[0] - 0.1, LOW, SHED.z[0] - 0.1, SHED.x[1] + 0.1, 3, SHED.z[1] + 0.1)] },
   street: { id: 'city.linden.street', open: true, sky: true, overlooks: true, city: 1, rooms: [room(STREET.west, KERB - 1, STREET.north - 9, STREET.east + 9, 40, FRONT)] },
   block: { id: 'city.linden.west-street', open: true, sky: true, overlooks: true, city: 1, rooms: [room(BLOCK.west, LOW, STREET.north - 9, STREET.west, 40, FRONT), room(YARD.x[0], LOW, YARD.z[0], YARD.x[1], 40, STREET.north - 9)] },
+  avenue: { id: 'city.linden.avenue', open: true, sky: true, overlooks: true, city: 1, rooms: [room(NORTH.west, LOW, NORTH.back, 48, 40, NORTH.seam)] },
+  park: { id: 'city.linden.park', open: true, sky: true, overlooks: true, city: 1, rooms: [room(PARK.x[0] - 0.3, LOW, PARK.z[0], NORTH.west, 40, YARD.z[0]), room(PARK.square.x[0], LOW, YARD.z[0], NORTH.west, 40, NORTH.seam)] },
 } as const satisfies Record<string, PlaceInfo>;
 export type Outside = keyof typeof DATA;
 export const PLACES: Readonly<Record<Outside, PlaceInfo>> = DATA;
@@ -55,10 +57,15 @@ export const about = (place: string): PlaceInfo | null => (Object.hasOwn(PLACES,
 export const isOpen = (place: string | null): boolean => !!place && about(place)?.open === true;
 
 const holds = ({ min, max }: Room, x: number, y: number, z: number): boolean => x >= min[0] && x <= max[0] && y >= min[1] && y <= max[1] && z >= min[2] && z <= max[2];
+/** Under the sky barriers and walls divide the streets, and everything is one of them. */
+export function streetAt(X: number, Z: number): Outside {
+  // The wall of the courtyard stands between it and the park.
+  const north = X > PARK.square.x[0] + 0.1 || X < YARD.x[0] - 0.3 ? Z < NORTH.seam : Z < YARD.z[0] - 0.12;
+  return north ? (X < NORTH.west ? 'park' : 'avenue') : X < STREET.west ? 'block' : 'street';
+}
 /** Which place outside the flat this is, in apartment coordinates. Null inside the flat. */
 export function districtAt([x, y, z]: Vec3): Outside | null {
   const X = x + hx, Y = y + hy, Z = z + hz;
   if (holds(FLAT, X, Y, Z)) return null;
-  // Under the sky the barrier divides the two streets, and there are no others yet.
-  return OUTSIDE.find((name) => !PLACES[name].open && PLACES[name].rooms.some((one) => holds(one, X, Y, Z))) ?? (X < STREET.west ? 'block' : 'street');
+  return OUTSIDE.find((name) => !PLACES[name].open && PLACES[name].rooms.some((one) => holds(one, X, Y, Z))) ?? streetAt(X, Z);
 }

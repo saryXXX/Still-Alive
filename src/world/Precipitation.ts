@@ -1,15 +1,20 @@
 import * as THREE from 'three';
 import type { Conditions } from '../core/Weather';
 import { seeded } from '../core/random';
-import { BULGE, CORNER, FRONT, HOUSES, KERB, SHED, SHELTER, STREET, WEST_HOUSE } from './district/layout';
+import { BULGE, CORNER, FRONT, HOUSES, KERB, NORTH, NORTH_HOUSES, PARK, SHED, SHELTER, STREET, WEST_HOUSE, YARD } from './district/layout';
 import type { NearLamps, PlaceLight } from './district/light';
 
 const DROPS = 5200, FLAKES = 9000, SPLASHES = 420, PRINTS = 220;
 const f = (n: number) => n.toFixed(3);
+const { park: BY_PARK, tower: TOWER, market: MARKET, annexe: STORE, garage: GARAGE } = NORTH_HOUSES, { first: FIRST, second: SECOND, strip: STRIP } = NORTH;
+const inside = ({ x, z }: { x: readonly [number, number]; z: readonly [number, number] }) => `(p.x > ${f(x[0])} && p.x < ${f(x[1])} && p.z > ${f(z[0])} && p.z < ${f(z[1])})`;
 
 /** Where houses keep the sky off. Everything falls outside of them, also when it is watched from inside. */
 export const OPEN_SKY = /* glsl */ `
-  bool covered(vec3 p) {
+  /** North of the first street, but not in its courtyard. */
+  bool north(vec3 p) { return p.z < (p.x > ${f(PARK.square.x[0])} ? ${f(NORTH.seam)} : ${f(YARD.z[0])}); }
+  bool coveredNorth(vec3 p) { return ${inside(BY_PARK)} || ${inside(TOWER)} || ${inside({ x: [MARKET.x[0], MARKET.x[1]], z: MARKET.z })} || ${inside(STORE)} || ${inside(GARAGE)} || (p.x > ${f(CORNER.x[0])} && p.x < ${f(CORNER.x[1])} && p.z > ${f(CORNER.front - 12)}) || (p.x < ${f(WEST_HOUSE.x[1])} && p.x > ${f(WEST_HOUSE.x[0])} && p.z > ${f(PARK.square.z[1])}); }
+  bool coveredHere(vec3 p) {
     bool here = p.z > ${f(FRONT - 0.12)};
     if (p.x >= ${f(STREET.west)}) here = here || (p.x > ${f(CORNER.x[0])} && p.z < ${f(CORNER.front)}) || (p.x < ${f(WEST_HOUSE.x[1])} && p.z < ${f(WEST_HOUSE.front)});
     // Behind the barrier: two houses, the first street's own corner, and the roof of the bus stop.
@@ -19,12 +24,19 @@ export const OPEN_SKY = /* glsl */ `
     // The shed in the courtyard.
     return here || (p.y < ${f(KERB + 2.6)} && p.x > ${f(SHED.x[0] - 0.35)} && p.x < ${f(SHED.x[1] + 0.35)} && p.z < ${f(SHED.z[1] + 0.4)});
   }
-  float groundAt(vec3 p) {
+  float groundNorth(vec3 p) {
+    bool across = (p.z > ${f(FIRST.road[0])} && p.z < ${f(FIRST.road[1])}) || (p.z > ${f(SECOND.road[0])} && p.z < ${f(SECOND.road[1])});
+    bool planted = p.x > ${f(STRIP.x[0])} && p.x < ${f(STRIP.x[1])} && ((p.z > ${f(STRIP.z[0][0])} && p.z < ${f(STRIP.z[0][1])}) || (p.z > ${f(STRIP.z[1][0])} && p.z < ${f(STRIP.z[1][1])}));
+    return p.x > ${f(NORTH.road[0])} && (p.x < ${f(NORTH.road[1])} ? !planted : across) ? 0.0 : ${f(KERB)};
+  }
+  float groundHere(vec3 p) {
     bool high = p.z > ${f(STREET.road[0])};
     if (p.x < ${f(BULGE.x[1])}) high = high || p.z < (p.x > ${f(BULGE.x[0])} ? ${f(BULGE.z)} : -26.3);
     else high = high || (p.x > 9.6 && p.z < ${f(STREET.road[1])}) || (p.x < -12.1 && p.z < ${f(STREET.road[1] - 1.9)});
     return high ? ${f(KERB)} : 0.0;
   }
+  bool covered(vec3 p) { return north(p) ? coveredNorth(p) : coveredHere(p); }
+  float groundAt(vec3 p) { return north(p) ? groundNorth(p) : groundHere(p); }
 `;
 export const COLOUR = /* glsl */ `
   uniform vec3 uHorizon, uAmbient, uLampAt[4], uLampLight[4];

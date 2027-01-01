@@ -83,12 +83,14 @@ export const CASTS = LAYERS.casts, CASTS_LIVING = LAYERS.castsLiving;
 export const OUTLINE = { side: THREE.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 2.6, polygonOffsetUnits: 4 } as const;
 /** The street with the houses around it. World coordinates. */
 const AREA = { at: new THREE.Vector3(1, 6, -14), half: 38, tall: 32 } as const;
-/** Where its middle can be. It follows whoever walks west in large steps, one drawing fading into the next. */
-const MIDDLES = [1, -28, -58] as const, SLACK = 3;
+/** Where its middle can be, in X and Z. It follows whoever walks on in large steps, one drawing fading into the next. */
+export type Middle = readonly [x: number, z: number];
+const MIDDLES: readonly Middle[] = [[1, -14], [-28, -14], [-58, -14], [1, -49], [1, -80], [-26, -62], [-26, -84]], SLACK = 3;
 /** Which middle belongs to this place, if `now` is the one in use. It only changes well past the half way. */
-export function middleFor(x: number, now: number): number {
+export function middleFor(x: number, z: number, now: Middle): Middle {
   let best = now;
-  for (const middle of MIDDLES) if (Math.abs(x - middle) + SLACK * 2 < Math.abs(x - best)) best = middle;
+  const far = ([a, c]: Middle) => Math.hypot(x - a, z - c);
+  for (const middle of MIDDLES) if (far(middle) + SLACK * 2 < far(best)) best = middle;
   return best;
 }
 
@@ -106,7 +108,7 @@ export class SunShadows {
   private readonly plain = new THREE.MeshBasicMaterial(OUTLINE);
   private readonly seen = new THREE.Vector3();
   private since = Infinity;
-  private middle: number = MIDDLES[0];
+  private middle = MIDDLES[0]!;
 
   /** `size` is the width of the map in pixels. */
   resize(size: number, soft: boolean): void {
@@ -119,7 +121,7 @@ export class SunShadows {
   }
 
   /** Lets the sun move on. `people` are drawn in every picture, where the computer is quick. */
-  update(renderer: THREE.WebGLRenderer, scene: THREE.Scene, beam: Beam, seconds: number, people: boolean, x: number = MIDDLES[0]): void {
+  update(renderer: THREE.WebGLRenderer, scene: THREE.Scene, beam: Beam, seconds: number, people: boolean, [x, z]: Middle = MIDDLES[0]!): void {
     const { still, seen } = this;
     if (!still) return;
     this.since += seconds;
@@ -127,7 +129,7 @@ export class SunShadows {
     SUN.uSunTo.value.copy(to);
     SUN.uSunOn.value = beam.strength;
     if (jumped || this.since >= EVERY) {
-      this.middle = middleFor(x, this.middle);
+      this.middle = middleFor(x, z, this.middle);
       still.reverse();
       const [now, past] = still;
       SUN.uSunPastMatrix.value.copy(SUN.uSunMatrix.value);
@@ -151,7 +153,7 @@ export class SunShadows {
 
   private look(to: THREE.Vector3): void {
     const { camera } = this;
-    const at = AREA.at.clone().setX(this.middle);
+    const at = AREA.at.clone().setX(this.middle[0]).setZ(this.middle[1]);
     camera.position.copy(at).addScaledVector(to, 230);
     camera.up.set(0, 1, 0);
     camera.lookAt(at);

@@ -51,7 +51,7 @@ export class OwnBody {
     this.shadow.layers.set(CASTS_LIVING);
     this.root.add(this.mesh, this.shadow);
     this.root.visible = this.models.visible = false;
-    for (const place of ['stairs', 'street', 'block'] as const) this.models.add(new THREE.Mesh(this.mesh.geometry, this.clothes(place, run.district.lightOf(place))));
+    for (const place of ['stairs', 'street', 'block', 'avenue', 'park'] as const) this.models.add(new THREE.Mesh(this.mesh.geometry, this.clothes(place, run.district.lightOf(place))));
     this.mesh.material = this.clothes('home', home);
     this.root.add(this.models);
   }

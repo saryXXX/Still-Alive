@@ -412,7 +412,7 @@ export class Game {
     markSolid(this.run.district.root);
     this.backdrop.open(true);
     const near = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('near')) : 0, { street } = this.run.district;
-    this.beyond = new BlockStream(this.run.district.block, this.backdrop, this.run.seed, (there) => street.groundBeyond(there), near ? { near, keep: near / 4 } : {});
+    this.beyond = new BlockStream(this.run.district, this.backdrop, this.run.seed, (west, north) => street.groundBeyond(west, north), near ? { near, keep: near / 4 } : {});
     // Whoever stopped in the street must not come back to one without its ground.
     if (about(this.run.here)?.overlooks) { const { x, z } = this.run.player.position; await this.beyond.settle(x, z); }
     this.now.set(...this.run.eye);
@@ -421,7 +421,7 @@ export class Game {
     const day = this.daylight(this.run);
     const falling = this.falling = new Precipitation(this.run.district.outdoors, this.run.district.lamps);
     this.backdrop.scene.add(falling.root);
-    this.airborne = new Airborne(this.run.district.outdoors, this.run.district.lamps, [this.run.district.block.light]);
+    this.airborne = new Airborne(this.run.district.outdoors, this.run.district.lamps, [this.run.district.block, this.run.district.avenue, this.run.district.park].map(({ light }) => light));
     this.backdrop.scene.add(this.airborne.root);
     this.flames = new Flames();
     this.backdrop.scene.add(this.flames.root);
@@ -1528,8 +1528,8 @@ export class Game {
     const quality = QUALITY[this.level], still = this.reducedMotion.matches, { streetSeen } = run.district, beam = beamAt(run.clock.hours, daylightAt(run.clock.totalMinutes));
     this.airborne?.update(run.sky, eyes.position, { days: run.clock.totalMinutes / 1440 + 1, night: Math.max(0, 1 - day.ambient[1] / 0.09), streetSeen, home: !run.here, daylight: this.sunlit.set(...day.horizon).multiplyScalar(0.8) }, passed, still);
     if (streetSeen) run.district.lookAt(eyes);
-    if (run.district.wire.open) this.airborne?.untie();
-    if (streetSeen) this.sunShadows.update(renderer, backdrop.scene, beam, seconds, quality.peopleShadows, eyes.position.x);
+    if (run.district.wire.open) this.airborne?.untie(run.district.wire.left);
+    if (streetSeen) this.sunShadows.update(renderer, backdrop.scene, beam, seconds, quality.peopleShadows, [eyes.position.x, eyes.position.z]);
     if (this.warmer && this.beyond && !this.paused) { const { x, z } = run.player.position, step = 60; this.beyond.update(x, z, (this.now.x - this.before.x) * step, (this.now.z - this.before.z) * step); }
     if (this.warmer) run.district.late.approach(run.player.position, this.warmer);
     if (this.warmer && this.crowd?.fresh.length) this.warmer.add(this.crowd.fresh.splice(0));

@@ -8,7 +8,7 @@ import { LAYER, type Vec3 } from '../physics/Physics';
 import type { Alert, Openable } from '../world/apartment/interactables';
 import { APARTMENT_ORIGIN as O } from '../world/apartment/Apartment';
 import { Person, traitsOf, type LineName, type PersonState, type Surroundings, type Traits, type Wish } from './Person';
-import { AREAS, Ways, floorOf, quarterOf, type Quarter, type Spot } from './Ways';
+import { AREAS, QUARTERS, Ways, floorOf, quarterOf, type Quarter, type Spot } from './Ways';
 
 /** Somebody the player has met: what they think of the player, when that last changed in clock minutes, and the day of their last present. */
 export interface Acquaintance { id: number; trust: number; met: number; gift: number; }
@@ -25,8 +25,6 @@ const HELPS: Record<Wish, readonly ItemKind[]> = {
 
 /** The same streets for every run, so they are explored once. */
 const explored: Partial<Record<Quarter, Ways>> = {};
-const QUARTERS: readonly Quarter[] = ['street', 'block'];
-
 /** Everybody who is in the district now. They come and go at its ends, never where the player sees it. */
 export class People {
   readonly all: Person[] = [];
@@ -34,8 +32,8 @@ export class People {
   private dice: number;
   /** Clock minutes until the next one may come. */
   private until = 0;
-  /** The same behind the barrier. */
-  private untilThere = 0;
+  /** The same behind the barriers. */
+  private readonly untilThere = { block: 0, north: 0 };
   private seen = -1;
   private readonly bodies = new Map<Person, ReturnType<Run['physics']['addMovingBody']>>();
   private rest = 0;
@@ -103,8 +101,11 @@ export class People {
   /** Everybody who lives in one part. */
   private of(quarter: Quarter): Person[] { return this.all.filter((one) => quarterOf(one.on) === quarter); }
 
-  /** How many should be about behind the barrier. Fewer than here, and by day hardly ever nobody. */
-  get wantedThere(): number { const { most, share, least } = P.beyond, { wanted } = this; return Math.min(most, Math.max(wanted >= P.least ? least : 0, wanted * share)); }
+  /** How many should be about behind a barrier. By day hardly ever nobody. */
+  wantedIn(quarter: Quarter): number {
+    if (quarter === 'street') return this.wanted;
+    const { most, share, least } = quarter === 'north' ? P.north : P.beyond, { wanted } = this; return Math.min(most, Math.max(wanted >= P.least ? least : 0, wanted * share));
+  }
 
   /** How many should be about at this hour. */
   get wanted(): number {
@@ -209,7 +210,7 @@ export class People {
     for (const [id, stacks] of this.run.belongings.byPlace()) {
       // Nobody in the street knows what is behind the barrier.
       const kind = id.split('-')[0] as keyof typeof left;
-      if (kind in left && (quarter === 'block' || !id.includes('-w-'))) left[kind] += stacks.length;
+      if (kind in left && (!id.includes('-w-') || quarter === 'block') && (!id.includes('-n-') || quarter === 'north')) left[kind] += stacks.length;
     }
     const best = (Object.entries(left) as [keyof typeof left, number][]).sort((a, b) => b[1] - a[1])[0]!;
     return best[1] < 2 ? 'hintNone' : best[0] === 'grocery' ? 'hintMarket' : best[0] === 'pharmacy' ? 'hintPharmacy' : 'hintCars';
@@ -259,13 +260,13 @@ export class People {
   /** A fresh set of people, spread over the district. */
   private scatter(): void {
     for (const person of [...this.all]) this.remove(person);
-    this.until = this.untilThere = 0;
+    this.until = this.untilThere.block = this.untilThere.north = 0;
     for (const quarter of QUARTERS) this.spread(quarter);
   }
   private spread(quarter: Quarter): void {
-    const { spots } = this.waysIn(quarter), n = Math.floor((quarter === 'block' ? this.wantedThere : this.wanted) + this.random());
+    const { spots } = this.waysIn(quarter), n = Math.floor(this.wantedIn(quarter) + this.random());
     for (let i = 0; i < n; i++) for (let tries = 0; tries < 20; tries++) {
-      const from = quarter === 'block' ? (this.random() < 0.8 ? spots.block : spots.laundry) : this.random() < 0.75 ? spots.street : this.random() < 0.6 ? spots.grocery : spots.pharmacy, spot = from[Math.floor(this.random() * from.length)]!;
+      const from = quarter === 'north' ? spots.north : quarter === 'block' ? (this.random() < 0.8 ? spots.block : spots.laundry) : this.random() < 0.75 ? spots.street : this.random() < 0.6 ? spots.grocery : spots.pharmacy, spot = from[Math.floor(this.random() * from.length)]!;
       const { x, z } = this.run.player.position;
       if (this.watched([spot[0], 0.2, spot[1]]) || (this.down && Math.hypot(x - spot[0], z - spot[1]) < 10)) continue;
       this.newcomer(spot);
@@ -278,7 +279,7 @@ export class People {
       if (!this.watched(person.life.at)) this.remove(person); else { person.life.doing = 'stand'; person.life.left = 6; person.life.errands = 1; }
     }
     if (now >= this.until && this.of('street').length < Math.round(this.wanted)) { this.until = now + 8 + this.random() * 30; this.come('street'); }
-    if (now >= this.untilThere && this.of('block').length < Math.round(this.wantedThere)) { this.untilThere = now + 10 + this.random() * 40; this.come('block'); }
+    for (const quarter of ['block', 'north'] as const) if (now >= this.untilThere[quarter] && this.of(quarter).length < Math.round(this.wantedIn(quarter))) { this.untilThere[quarter] = now + 10 + this.random() * 40; this.come(quarter); }
   }
   private come(quarter: Quarter): void {
     const { exits, from } = AREAS[quarter], exit = exits[Math.floor(this.random() * exits.length)]!, spot = this.waysIn(quarter).find(from, exit)?.at(-1)?.at;
@@ -308,7 +309,7 @@ export class People {
   /** The ill leave some of it in the air of a room. */
   private breathe(seconds: number): void {
     const hours = (seconds * this.run.clock.minutesPerSecond) / 60;
-    for (const { traits, on, sinceCough } of this.all) if (traits.ill && quarterOf(on) !== on) {
+    for (const { traits, on, sinceCough } of this.all) if (traits.ill && on !== 'north' && quarterOf(on) !== on) {
       this.run.contagion.breatheOut(on, traits.ill * (P.leaves.perHour * hours + (sinceCough < seconds ? P.leaves.cough : 0)));
     }
   }

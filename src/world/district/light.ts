@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { TORCH, TORCH_LIGHT } from '../torch';
 import { BOUNCED, Bounce, type BounceUniforms, type LitPlace } from '../bounce';
-import { CORNER, FRONT, WEST_HOUSE } from './layout';
+import { CORNER, FRONT, NORTH, NORTH_HOUSES, PARK, WEST_HOUSE } from './layout';
 import { AIR, airUniforms, type AirUniforms } from '../air';
 import type { DayLight } from '../dayLight';
 import type { Vec3 } from '../../physics/Physics';
@@ -38,6 +38,12 @@ export function createPlaceLight(min: Vec3, max: Vec3, { outdoor = false, repeat
     uContact: { value: null }, uContactArea: { value: new THREE.Vector4(min[0], min[2], max[0] - min[0], max[2] - min[2]) },
     uHorizon: v(), uZenith: v(), uSun: v(), uAmbient: v(), uGain: { value: 1 }, uReady: { value: 1 }, ...airUniforms(), ...(bounce && { bounce, ...bounce.uniforms }),
   };
+}
+
+/** The same sky as over the first street, and lamps of its own. */
+export function beside(street: PlaceLight, min: Vec3, max: Vec3): PlaceLight {
+  const own = createPlaceLight(min, max, { outdoor: true }), { uMin, uMax, uLampAt, uLampLight, uContact, uContactArea } = own;
+  return { ...own, ...street, uMin, uMax, uLampAt, uLampLight, uContact, uContactArea };
 }
 
 /** What comes through a window at this time of day. */
@@ -163,14 +169,18 @@ const OUTDOOR = /* glsl */ `
     // Houses stand all around, so low reflections show dark walls.
     vec3 walls = uAmbient * 0.5 + uSun * 0.06;
     vec3 sharp = mix(walls, sky, smoothstep(0.12, 0.5 + 0.4 * rough, r.y));
-    if (rough < 0.4 && uWet > 0.01) {
+    // In the avenue the houses stand to the east and west, and in its side streets to the north and south again.
+    bool north = vApartment.z < ${n(NORTH.seam)}, avenue = north && vApartment.x < ${n(NORTH_HOUSES.market.x[0])};
+    if (rough < 0.4 && uWet > 0.01 && !(north && vApartment.x < ${n(NORTH.west)})) {
       // Water shows where the houses end and the open street begins.
-      float t = (r.z > 0.0 ? ${n(FRONT)} - vApartment.z : vApartment.z - ${n(CORNER.front)}) / max(abs(r.z), 0.001);
+      vec2 ends = !north ? vec2(${n(CORNER.front)}, ${n(FRONT)}) : avenue ? vec2(${n(NORTH.west)}, ${n(NORTH_HOUSES.market.x[0])}) : vApartment.z > -60.0 ? vec2(${n(NORTH.first.z[0])}, ${n(NORTH.first.z[1])}) : vec2(${n(NORTH.second.z[0])}, ${n(NORTH.second.z[1])});
+      float at = avenue ? vApartment.x : vApartment.z, way = avenue ? r.x : r.z, t = (way > 0.0 ? ends.y - at : at - ends.x) / max(abs(way), 0.001);
       vec3 hit = vApartment + r * t;
-      float open = r.z > 0.0 ? 0.0 : smoothstep(${n(WEST_HOUSE.x[1])} - 1.0, ${n(WEST_HOUSE.x[1])}, hit.x) * smoothstep(${n(CORNER.x[0])} + 1.0, ${n(CORNER.x[0])}, hit.x);
+      if (avenue) hit.x = hit.z;
+      float open = north || r.z > 0.0 ? 0.0 : smoothstep(${n(WEST_HOUSE.x[1])} - 1.0, ${n(WEST_HOUSE.x[1])}, hit.x) * smoothstep(${n(CORNER.x[0])} + 1.0, ${n(CORNER.x[0])}, hit.x);
       float roof = mix(36.0, 14.0, open), far = 1.0 - exp(-pow(t * 0.0043 * uHaze, 1.35));
       vec2 pane = abs(fract(vec2(hit.x / 3.1, hit.y / 3.6)) - 0.5);
-      vec3 wall = shine(vec3(0.0, 0.0, -sign(r.z))) * vec3(0.5, 0.42, 0.38) * (0.85 + 0.55 * max(1.0 - 3.0 * rough, 0.0) * step(pane.x, 0.2) * step(pane.y, 0.27) * step(0.35, hash(floor(vec2(hit.x / 3.1, hit.y / 3.6)))) * (1.0 - open));
+      vec3 wall = shine(avenue ? vec3(-sign(r.x), 0.0, 0.0) : vec3(0.0, 0.0, -sign(r.z))) * vec3(0.5, 0.42, 0.38) * (0.85 + 0.55 * max(1.0 - 3.0 * rough, 0.0) * step(pane.x, 0.2) * step(pane.y, 0.27) * step(0.35, hash(floor(vec2(hit.x / 3.1, hit.y / 3.6)))) * (1.0 - open));
       wall = mix(wall, sky, max(far, smoothstep(60.0, 130.0, t)));
       sharp = mix(sharp, mix(wall, sky, smoothstep(roof - 1.5, roof + 1.5, hit.y)), 1.0 - rough);
     }
@@ -194,6 +204,8 @@ const OUTDOOR = /* glsl */ `
     if (uWet > 0.01) {
       float low = facing * (1.0 - smoothstep(0.17, 0.2, p.y)), damp = uWet * mix(0.4, 1.0, facing);
       float level = 0.68 * patches(p.xz * 0.42 + 3.0) + 0.32 * patches(p.xz * 1.9), edge = 1.02 - 0.5 * uWet;
+      // Grass drinks it.
+      if (p.z < ${n(PARK.z[1])} && (p.x < ${n(PARK.x[1])} || (p.x > ${n(NORTH.strip.x[0] + 0.15)} && p.x < ${n(NORTH.strip.x[1] - 0.15)} && p.y > 0.1))) low = 0.0;
       float puddle = low * smoothstep(edge, edge + 0.07, level);
       colour *= 1.0 - 0.48 * damp - 0.2 * puddle;
       rough = mix(mix(rough, min(rough, 0.36), damp * facing), 0.045, puddle);

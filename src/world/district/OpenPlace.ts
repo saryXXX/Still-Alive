@@ -2,12 +2,16 @@ import * as THREE from 'three';
 import { Store } from '../../inventory/Store';
 import { LAYER, type Vec3 } from '../../physics/Physics';
 import { Boot, CarDoor, UPRIGHT, type CarLock, type Walker } from '../apartment/interactables';
+import type { Builder } from '../apartment/Builder';
 import { boundsOf } from '../apartment/models';
 import type { DayLight } from '../dayLight';
 import { CASTS } from '../sun';
 import { CARGO, piecesFor, type Packed } from './cargo';
 import { CARS, CAR_TOPS, Shards, carMaterials, hingeOf, lipOf, makeCar, type CarBody, type CarName, type CarOptions } from './cars';
-import { KERB } from './layout';
+import type { MaterialName } from '../apartment/materials';
+import { markSolid } from '../solid';
+import type { FrontKit } from './fronts';
+import { KERB, type Part } from './layout';
 import { DistrictPlace } from './Place';
 
 /** Columns and rows of the boots. */
@@ -21,6 +25,39 @@ export abstract class OpenPlace extends DistrictPlace {
   /** Chooses how finely each car is drawn, the same for every step of one picture. */
   look(eyes: THREE.Camera): void { for (const car of this.near) car.update(eyes); }
 
+  /** What stands in each part of the street. It is only seen together with the ground below it. */
+  protected readonly halves = new Map<Part, THREE.Group>();
+  /** The plain shapes come from files while playing. Here they only stop people and hands. */
+  protected shell<P extends Part>(parts: readonly P[], build: (kit: FrontKit<Builder>, part: P) => void): void {
+    const { b } = this;
+    b.drawn = false; b.grouped = true;
+    for (const part of parts) { this.halves.set(part, new THREE.Group()); build({ b, board: this.board.bind(this), bulb: this.lantern }, part); }
+    b.grouped = false; b.drawn = true;
+  }
+  /** Sorts everything by the part it stands in. Call it last. */
+  protected divide(partOf: (middle: THREE.Vector3) => Part): void {
+    const box = new THREE.Box3(), middle = new THREE.Vector3();
+    for (const child of [...this.root.children]) { box.setFromObject(child).getCenter(middle); if (!box.isEmpty()) this.halves.get(partOf(middle))!.add(child); }
+    this.root.add(...this.halves.values());
+  }
+  /** Puts the shapes of one part where they belong, still unseen. */
+  mount(part: Part, material: MaterialName, geometry: THREE.BufferGeometry): THREE.Mesh {
+    const mesh = new THREE.Mesh(geometry, this.materials[material]);
+    mesh.name = `shell-${part}`;
+    if (material !== 'glass') mesh.layers.enable(CASTS);
+    markSolid(mesh);
+    mesh.visible = false;
+    this.root.add(mesh);
+    return mesh;
+  }
+  /** Shows or hides everything that stands in one part, if it belongs here. */
+  showPart(part: Part, on: boolean): void { if (!this.halves.has(part)) return; if (on) this.there.add(part); else this.there.delete(part); this.sort(); }
+  private readonly there = new Set<Part>();
+  private bare = false;
+  private sort(): void { for (const [part, half] of this.halves) half.visible = !this.bare && this.there.has(part); }
+  /** Only ground and walls are drawn while nothing else can be seen from where somebody stands. */
+  onlyShell(on: boolean): void { if (on !== this.bare) { this.bare = on; this.sort(); } }
+
   /** Lamps on posts. The light knows them in the same order. */
   protected lamps(places: readonly Vec3[]): void {
     const { b } = this;
@@ -30,6 +67,17 @@ export abstract class OpenPlace extends DistrictPlace {
       b.touch([at[0] - 0.08, at[1], at[2] - 0.08], [at[0] + 0.08, 3, at[2] + 0.08]); b.solid([at[0] - 0.12, at[1], at[2] - 0.12], [at[0] + 0.12, 3, at[2] + 0.12]);
       this.light.uLampAt.value[i]!.set(at[0], 3.45, at[2]);
     });
+  }
+
+  /** A box of boards with dry earth in it, and what is left of last summer. */
+  protected planter(at: Vec3, turn = 0): void {
+    const { b } = this, c = Math.cos(turn), s = Math.sin(turn), seed = at[0] * 3.1 + at[2] * 7.7;
+    b.model('planter-box', at, turn); b.solid(...b.boxOf('planter-box', at, turn));
+    b.box('matte', '#2e251b', [at[0] - 0.53, at[1] + 0.2, at[2] - 0.15], [at[0] + 0.53, at[1] + 0.34, at[2] + 0.15], { touch: false, turn: [0, turn, 0] });
+    for (let i = 0; i < 26; i++) {
+      const r = (k: number) => Math.abs(Math.sin(seed + i * 12.9898 + k * 78.233) * 43758.5453) % 1, u = (r(1) - 0.5) * 0.94, v = (r(2) - 0.5) * 0.24, high = 0.12 + 0.24 * r(3);
+      b.box('matte', ['#6d5a33', '#7f6a3a', '#57502c', '#8a7444'][i % 4]!, [at[0] + u * c + v * s - 0.004, at[1] + 0.33, at[2] - u * s + v * c - 0.004], [at[0] + u * c + v * s + 0.004, at[1] + 0.33 + high, at[2] - u * s + v * c + 0.004], { touch: false, turn: [(r(4) - 0.5) * 0.8, r(5) * 3, (r(6) - 0.5) * 0.8] });
+    }
   }
 
   /** Glass on its way down, and the cars that can be opened. */

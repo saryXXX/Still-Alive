@@ -20,7 +20,7 @@ export function blocksOf(from: Vec3, to: Vec3, turn: number, heightAt: (x: numbe
 }
 
 /** Razor wire in loops around a line of this length, along X or Z. */
-export function coil(b: Builder, along: Along, middle: Vec3, long: number): void {
+export function coil(b: Pick<Builder, 'shape'>, along: Along, middle: Vec3, long: number): void {
   const n = Math.max(1, Math.round(long / 0.42));
   const line = new THREE.CatmullRomCurve3(Array.from({ length: n * 6 + 1 }, (_, i) => new THREE.Vector3(((i / (n * 6)) - 0.5) * long, Math.sin((i * Math.PI) / 3) * 0.2, Math.cos((i * Math.PI) / 3) * 0.2)));
   b.shape('metal', '#8a887f', new THREE.TubeGeometry(line, n * 12, 0.007, 3), middle, [0, along === 'x' ? 0 : Math.PI / 2, 0]);

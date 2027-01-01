@@ -1,53 +1,68 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAR_LOCKS } from '../../balance/weapons';
 import { seeded } from '../../core/random';
 import { en } from '../../i18n/en';
 import type { Vec3 } from '../../physics/Physics';
-import { Reply } from '../apartment/interactables';
-import type { MaterialName } from '../apartment/materials';
+import { Chained, Reply, type Padlocked, type Walker } from '../apartment/interactables';
 import { Site } from '../apartment/Site';
 import { picture } from '../apartment/textures';
-import { markSolid } from '../solid';
-import { CASTS } from '../sun';
 import { across } from './barrier';
 import { BLOCK_LAMPS, LAST, TREES, buildShell, lastBlocks } from './blockShell';
-import { BLOCK, BLOCK_EDGE, BLOCK_SECTORS, FRONT, HOUSES, KERB, SHED, SHELTER, WEST_HOUSE, YARD, LAUNDRY, type BlockSector } from './layout';
-import { createPlaceLight, placeLit, type PlaceLight } from './light';
+import { BACK_GATE, BLOCK, BLOCK_EDGE, BLOCK_SECTORS, FRONT, HOUSES, KERB, SHED, SHELTER, WEST_HOUSE, YARD, LAUNDRY } from './layout';
+import { beside, placeLit, type PlaceLight } from './light';
 import { OpenPlace } from './OpenPlace';
 import { letters, weather, type PlaceParts } from './Place';
-
-/** The same sky as over the first street, and lamps of its own. */
-function beside(street: PlaceLight): PlaceLight {
-  const own = createPlaceLight([BLOCK.west, KERB, YARD.z[0]], [BLOCK.seam, 40, FRONT], { outdoor: true }), { uMin, uMax, uLampAt, uLampLight, uContact, uContactArea } = own;
-  return { ...own, ...street, uMin, uMax, uLampAt, uLampLight, uContact, uContactArea };
-}
+import { plantTrees } from './trees';
 
 /** The street behind the west barrier. Its plain shapes come from a file, a part at a time; everything else stands here. */
 export class Block extends OpenPlace {
-  private readonly halves: Record<BlockSector, THREE.Group> = { 's:0:0': new THREE.Group(), 's:-1:0': new THREE.Group() };
-
   constructor(parts: PlaceParts, street: PlaceLight) {
-    super(parts, beside(street), [0, 0, 0]);
+    super(parts, beside(street, [BLOCK.west, KERB, YARD.z[0]], [BLOCK.seam, 40, FRONT]), [0, 0, 0]);
     const { b } = this;
-    b.drawn = false;
-    b.grouped = true;
-    for (const sector of BLOCK_SECTORS) buildShell({ b, board: this.board.bind(this), bulb: this.lantern }, sector);
-    b.grouped = false;
-    b.drawn = true;
+    this.shell(BLOCK_SECTORS, (kit, sector) => buildShell(kit, sector));
     this.fence();
-    this.trees();
+    this.backGate = this.wayOut();
+    plantTrees(b, this.materials.wood, this.light, TREES);
     this.lastLine();
     this.furniture();
     this.cars();
     this.settle([BLOCK.west, YARD.z[0], BLOCK.seam, FRONT + 0.05], 16);
     this.castShadows();
-    // What stands here is only seen together with the ground below it.
-    const box = new THREE.Box3(), middle = new THREE.Vector3();
-    for (const child of [...this.root.children]) { box.setFromObject(child).getCenter(middle); if (!box.isEmpty()) this.halves[middle.x < BLOCK_EDGE ? 's:-1:0' : 's:0:0'].add(child); }
-    this.root.add(...Object.values(this.halves));
-    this.halves['s:0:0'].add(this.farWash, this.farShed);
+    this.divide(({ x }) => (x < BLOCK_EDGE ? 's:-1:0' : 's:0:0'));
+    this.halves.get('s:0:0')!.add(this.farWash, this.farShed);
   }
+
+  /** From the courtyard into the park. */
+  readonly backGate: Padlocked;
+  private readonly chain = new THREE.Group();
+  private wayOut(): Padlocked {
+    const { b } = this, { x: [x0, x1], z } = BACK_GATE, no = { touch: false } as const, iron = '#454b49';
+    // Boards on a frame of angle iron, painted green once, and spikes above.
+    const gate = this.door('park-gate', 'x', z, x0, x1, ['block', 'park'], { floor: KERB, into: -1, name: 'gate', make: (...all) => new Chained(en.yard.chained, en.yard.unchained, ...all), leaf: (a0, a1, top) => {
+      const n = 7, w = (a1 - a0) / n;
+      for (let i = 0; i < n; i++) b.box('wood', ['#4d5f4c', '#45563f', '#55684f'][(i * 5) % 3]!, [a0 + i * w + 0.003, KERB + 0.05, z - 0.011], [a0 + (i + 1) * w - 0.003, KERB + top - 0.03 * (i % 2), z + 0.011], { round: 0.003, grain: 1 });
+      for (const s of [-1, 1]) for (const y of [0.22, 1.02, top - 0.2]) b.box('metal', iron, [a0, KERB + y, z + s * 0.015 - 0.004], [a1, KERB + y + 0.045, z + s * 0.015 + 0.004], { ...no, round: 0.002 });
+      for (const s of [-1, 1]) for (const y of [0.24, top - 0.18]) for (const u of [0.12, 0.34, 0.56]) b.ball('metal', '#5a605d', [a1 - u, KERB + y, z + s * 0.021], [0.009, 0.009, 0.005]);
+      for (const s of [-1, 1]) { b.tube('metal', '#8b8678', [a0 + 0.1, KERB + 0.98, z + s * 0.055], 0.15, 0.008, 0.008, { ...no, segments: 8 }); for (const y of [0.91, 1.05]) b.box('metal', '#8b8678', [a0 + 0.092, KERB + y - 0.006, Math.min(z, z + s * 0.055)], [a0 + 0.108, KERB + y + 0.006, Math.max(z, z + s * 0.055)], no); }
+      b.touch([a0, KERB + 0.05, z - 0.03], [a1, KERB + top, z + 0.03]);
+    } }) as Padlocked;
+    gate.title = en.yard.back;
+    // A chain from the handle around a ring in the post, on the side of the yard.
+    this.chain.add(b.detached(() => {
+      const from = new THREE.Vector3(x0 + 0.12, KERB + 0.93, z + 0.075), to = new THREE.Vector3(x0 - 0.05, KERB + 0.98, z + 0.17), line = new THREE.CatmullRomCurve3([from, new THREE.Vector3(x0 + 0.05, KERB + 0.84, z + 0.12), to, new THREE.Vector3(x0 + 0.03, KERB + 0.97, z + 0.16), new THREE.Vector3(x0 + 0.13, KERB + 0.99, z + 0.08)]), n = 17, up = new THREE.Vector3(0, 0, 1);
+      for (let i = 0; i < n; i++) {
+        const at = line.getPointAt((i + 0.5) / n), way = line.getTangentAt((i + 0.5) / n), link = new THREE.TorusGeometry(0.0125, 0.0036, 6, 12).scale(0.72, 1.28, 1).rotateY(i % 2 ? Math.PI / 2 : 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way));
+        b.shape('metal', i % 3 ? '#9a9c97' : '#86796a', link, [at.x, at.y, at.z]);
+      }
+      b.shape('metal', '#6e706b', new THREE.TorusGeometry(0.03, 0.006, 8, 18).lookAt(up), [x0 - 0.05, KERB + 0.98, z + 0.16]);
+      const [lx, ly, lz] = [x0 + 0.05, KERB + 0.79, z + 0.125];
+      b.box('metal', '#9c8246', [lx - 0.03, ly - 0.055, lz - 0.014], [lx + 0.03, ly, lz + 0.014], { ...no, round: 0.007 }); b.box('metal', '#6a5a34', [lx - 0.006, ly - 0.042, lz + 0.0135], [lx + 0.006, ly - 0.016, lz + 0.0155], no);
+      b.shape('metal', '#a9aca9', new THREE.TorusGeometry(0.02, 0.0055, 8, 20, Math.PI), [lx, ly + 0.02, lz]); for (const s of [-1, 1]) b.tube('metal', '#a9aca9', [lx + s * 0.02, ly + 0.009, lz], 0.024, 0.0055, 0.0055, { ...no, segments: 8 });
+    }));
+    this.root.add(this.chain);
+    return gate;
+  }
+  override update(seconds: number, player: Walker): void { super.update(seconds, player); this.chain.visible = this.backGate.whole; }
 
   /** What stands in front of the launderette and the shed while nobody is close enough to look inside. */
   readonly farWash = this.b.detached(() => {
@@ -61,19 +76,6 @@ export class Block extends OpenPlace {
     const { door: [d0, d1], window: [w0, w1], sill: [s0, s1], z: [, face] } = SHED, { b } = this, quiet = { touch: false } as const;
     b.box('wood', '#5d6c60', [d0, KERB, face + 0.03], [d1, KERB + 2.05, face + 0.07], { ...quiet, grain: 1 }); b.box('wood', '#171a18', [w0, KERB + s0, face + 0.04], [w1, KERB + s1, face + 0.06], quiet);
   });
-
-  /** Puts the shapes of one part where they belong, still unseen. */
-  mount(sector: BlockSector, material: MaterialName, geometry: THREE.BufferGeometry): THREE.Mesh {
-    const mesh = new THREE.Mesh(geometry, this.materials[material]);
-    mesh.name = `shell-${sector}`;
-    if (material !== 'glass') mesh.layers.enable(CASTS);
-    markSolid(mesh);
-    mesh.visible = false;
-    this.root.add(mesh);
-    return mesh;
-  }
-  /** Shows or hides everything that stands in one part. */
-  show(sector: BlockSector, on: boolean): void { this.halves[sector].visible = on; }
 
   /** Wire between posts, with the gate to the courtyard in it. */
   private fence(): void {
@@ -111,68 +113,6 @@ export class Block extends OpenPlace {
       c.fillStyle = '#d9d3bf'; c.fillRect(0, 0, w, h); c.strokeStyle = '#2f4a44'; c.lineWidth = h * 0.03; c.strokeRect(h * 0.04, h * 0.04, w - h * 0.08, h * 0.92);
       en.yard.rules.forEach((line, i) => letters(c, line, w / 2, h * (0.19 + i * 0.215), h * (i ? 0.1 : 0.14), i ? '#37403c' : '#2f4a44', { fit: w * 0.86 })); weather(c, w, h, 0.8, 17);
     }, { pixels: 320 });
-  }
-
-  /** Limes in autumn: a trunk that forks, and clouds of single leaves. */
-  private trees(): void {
-    const { b } = this, bark = this.materials.wood, leaves = Site.canDraw ? this.foliage() : null, cards = new THREE.BufferGeometry(), up = new THREE.Vector3(0, 1, 0);
-    cards.copy(new THREE.PlaneGeometry(1, 1));
-    // Lit as part of a round crown, not as single sheets.
-    for (const [n, { at: [x, y, z], high, turn }] of TREES.entries()) {
-      const random = seeded(977 + n), tips: THREE.Vector3[] = [], wood: THREE.BufferGeometry[] = [];
-      const limb = (from: THREE.Vector3, way: THREE.Vector3, long: number, thick: number, depth: number): void => {
-        const to = from.clone().addScaledVector(way, long), bend = from.clone().lerp(to, 0.5).add(new THREE.Vector3((random() - 0.5) * long * 0.16, 0, (random() - 0.5) * long * 0.16)), geometry = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(from, bend, to), depth ? 5 : 8, thick, depth > 1 ? 5 : 9), p = geometry.getAttribute('position'), v = new THREE.Vector3(), rings = depth ? 5 : 8, round = depth > 1 ? 6 : 10;
-        const curve = new THREE.QuadraticBezierCurve3(from, bend, to);
-        for (let i = 0; i < p.count; i++) { const t = Math.floor(i / round) / rings, c = curve.getPoint(t), flare = depth ? 1 : 1 + 0.55 * Math.exp(-t * 14); v.fromBufferAttribute(p, i).sub(c).multiplyScalar((1 - 0.38 * t) * flare).add(c); p.setXYZ(i, v.x, v.y, v.z); }
-        geometry.computeVertexNormals();
-        geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.count * 3).fill(0.13), 3));
-        wood.push(geometry);
-        if (depth >= 3) { tips.push(to); return; }
-        if (depth === 2) tips.push(from.clone().lerp(to, 0.55));
-        // From the trunk they leave at different heights, and one goes on upwards.
-        const many = depth ? 3 : 7;
-        for (let i = 0; i < many; i++) {
-          const around = turn + i * 2.4 + random() * 0.6, leader = !depth && i === many - 1, lean = leader ? 0.12 : depth ? 0.5 + 0.4 * random() : 0.62 + 0.35 * random(), start = depth || leader ? to : curve.getPoint(0.62 + (0.38 * i) / many);
-          limb(start, new THREE.Vector3(Math.cos(around) * lean, 1 - lean * 0.6, Math.sin(around) * lean).addScaledVector(way, depth ? 0.45 : 0.1).normalize(), long * (depth ? 0.66 : leader ? 0.62 : 0.5 - 0.02 * i) * (0.85 + 0.3 * random()), thick * (leader ? 0.72 : 0.5), depth + 1);
-        }
-      };
-      limb(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.03, 1, 0.02).normalize(), high * 0.4, 0.13, 0);
-      b.mesh(mergeGeometries(wood), bark, [x, y, z]);
-      for (const geometry of wood) geometry.dispose();
-      b.solid([x - 0.17, KERB, z - 0.17], [x + 0.17, 4, z + 0.17]); b.touch([x - 0.14, KERB, z - 0.14], [x + 0.14, 2.6, z + 0.14]);
-      if (!leaves) continue;
-      const middle = tips.reduce((sum, tip) => sum.add(tip), new THREE.Vector3()).divideScalar(tips.length), each = 4, mesh = new THREE.InstancedMesh(cards, leaves, tips.length * each), matrix = new THREE.Matrix4(), q = new THREE.Quaternion(), tint = new THREE.Color();
-      tips.forEach((tip, i) => {
-        for (let k = 0; k < each; k++) {
-          const s = 0.5 + 0.42 * random(), at = tip.clone().add(new THREE.Vector3(random() - 0.5, (random() - 0.5) * 0.7, random() - 0.5).multiplyScalar(0.6)), away = at.clone().sub(middle).normalize().addScaledVector(up, 0.35).add(new THREE.Vector3(random() - 0.5, random() - 0.5, random() - 0.5)).normalize();
-          q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), away).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), random() * 6.28));
-          mesh.setMatrixAt(i * each + k, matrix.compose(at, q, new THREE.Vector3(s, s, s)));
-          mesh.setColorAt(i * each + k, tint.setHSL(0.075 + 0.06 * random(), 0.6 + 0.2 * random(), 0.34 + 0.16 * random()));
-        }
-      });
-      mesh.position.set(x, y, z);
-      mesh.computeBoundingSphere();
-      b.root.add(mesh);
-    }
-  }
-
-  /** A sprig with some leaves missing. */
-  private foliage(): THREE.Material {
-    const map = picture(256, 256, (c) => {
-      const random = seeded(31);
-      c.clearRect(0, 0, 256, 256);
-      c.strokeStyle = '#4a3a22'; c.lineWidth = 3;
-      for (let i = 0; i < 9; i++) { const a = random() * 6.28; c.beginPath(); c.moveTo(128, 128); c.lineTo(128 + Math.cos(a) * 104, 128 + Math.sin(a) * 104); c.stroke(); }
-      for (let i = 0; i < 74; i++) {
-        const a = random() * 6.28, r = 12 + 98 * Math.sqrt(random()), s = 9 + 7 * random();
-        c.save(); c.translate(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); c.rotate(random() * 6.28);
-        c.fillStyle = `hsl(${40 + random() * 14} 20% ${62 + random() * 34}%)`;
-        c.beginPath(); c.moveTo(0, -s); c.bezierCurveTo(s * 1.1, -s * 0.7, s * 0.8, s * 0.7, 0, s); c.bezierCurveTo(-s * 0.8, s * 0.7, -s * 1.1, -s * 0.7, 0, -s); c.fill();
-        c.strokeStyle = 'rgb(70 50 20 / 0.5)'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, -s); c.lineTo(0, s); c.stroke();
-        c.restore();
-      }
-    });
-    return placeLit(new THREE.MeshStandardMaterial({ map, roughness: 0.8, side: THREE.DoubleSide, alphaTest: 0.45 }), this.light);
   }
 
   /** Concrete, wire and orders where the second street ends. */

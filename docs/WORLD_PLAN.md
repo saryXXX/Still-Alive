@@ -100,7 +100,7 @@ Every step is built, tested, published and then stops for the user, as before. T
 |---|---|---|
 | **W1. Foundation** (phase 1 of the brief) | World data, IDs, seeds, sectors. The five places of today move into it. A loading test with grey boxes | The game looks and plays exactly as before, old saves load, and walking 1 km over grey sectors causes no picture longer than 25 ms on the RTX 4060 |
 | **W2. The next block** (2 and 3) | A way past the barrier. The first new block with real houses, loaded while walking | Block and street join without a seam. Taken things stay taken after leaving and reloading |
-| **W3. Linden complete** (2) | Supermarket, workshop with a yard, park, houses with flats, side streets. About 400 by 400 m | The user calls it good enough to be the standard |
+| **W3. Linden complete** (2) | Supermarket, workshop with a yard, park, houses with flats, side streets. About 400 by 400 m | The user calls it good enough to be the standard. `W3_PLAN.md` builds about 80 by 75 m by hand, the rest follows after W5 |
 | **W4. Map and journal** (7) | Paper map with fog, own markers, goals | Nothing is shown that was not seen, read or heard |
 | **Base, part 1** (old phases 17 and 18) | Claim the workshop, the flat or another house. Doors, locks, boards | As in `MILESTONE_2_PLAN.md` |
 | **W5. Tools for growth** (5) | Room templates, side roads, gardens, wrecks, loot by building and region | The same seed gives the same world twice, and a test finds no blocked door or floating thing |

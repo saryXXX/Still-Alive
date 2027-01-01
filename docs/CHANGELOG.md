@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.40.0 (2027-01-01)
+
+- Linden grows to the north: 72 metres of avenue, two side streets, a small square and a park with grass, fallen leaves, trees, benches and a picnic table. Together with the courtyard it makes a loop.
+- Two ways in. The courtyard has a back gate with a chain: bolt cutters or a crowbar open it at any time, and both are loud. From day 7 the barrier across the avenue stands open, like the one in the west.
+- The far ends are still closed, and say why.
+- New houses with fronts of their own, a bus that stands across the road, six cars to search and eight pieces of luggage. None of the new houses can be entered yet.
+- Three to five people live there and walk through the avenue, the side streets and the park.
+- What lies there is finite, follows the difficulty and is about a third of the food that the market holds. What is taken stays taken. Older saves get it as it would be on their day.
+- Steps sound soft on grass. Rain, snow, leaves and lamps reach the new streets, and puddles stay off the grass.
+- Less is drawn from the windows of the flat and from streets that houses hide.
+
 ## 0.39.1 (2027-01-01)
 
 - A game saved inside the launderette, the shed or No. 17 starts once the street outside is there. Before, the road came a few seconds late.

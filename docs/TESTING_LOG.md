@@ -1,5 +1,14 @@
 # Testing log
 
+## 0.40.0 (2027-01-01)
+
+- Seen in Chrome: avenue, both side streets, square, park, both gates, by day, by night and in rain, and the view from the flat. Speeds in `W3_PLAN.md`, "What W3a found".
+- The whole loop run through in Chrome on day 9, from the courtyard through the back gate, park, lane and avenue into the first street: 110 pictures a second, three of them slightly late. An earlier run was uneven for some seconds where it was stuck against a parked car in the old street. It did not happen again there in four tries, and the cause is not known.
+- Found by looking: a hole where the wall of the courtyard should be, seen from the back of the park; empty planters; a notch in the path; puddles on grass.
+- New tests in `tests/north.test.ts`: the back gate with both tools, both barriers, the loop, the closed ends, walls all around, who lives there, loot on all levels, taken things after saving twice, older saves on day 2 and day 40, what is drawn from where.
+- 712 tests, type check and build pass. The built game opens a save from 0.35.0 on the avenue, in a folder of its own.
+- Not tried: slower computers, Firefox, Safari, Brave. Nobody has played the new streets by hand yet, and no whole day was played by a script.
+
 ## 0.39.1 (2027-01-01)
 
 - Found by the check of the online 0.39.0: after loading inside the launderette, the road was missing for a few seconds. Loading now waits for it, as it did in the street. Checked with the built game in a folder of its own.

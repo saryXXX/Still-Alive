@@ -247,3 +247,24 @@ export function stockCourtyard(belongings: Belongings, values: Found & { lootTak
   // In a run from before, others have been through the launderette and the yard. The shed was locked.
   for (let hour = 1; hour <= older; hour++) takenByOthers(belongings, values.lootTaken, seed, hour, 'bedroom', [], (place) => place.startsWith('laundry-') || /^luggage-w-[67]$/.test(place));
 }
+
+/** North of the avenue's barrier: cars, and luggage of people who had got this far. Tools and warm things more than food, for the supermarket is still shut. */
+const NORTH: readonly Supply[] = [
+  { kind: 'water', in: 'boot-n-hatch' }, { kind: 'bandage', in: 'luggage-n-3' }, { kind: 'crackers', in: 'luggage-n-1' }, { kind: 'planks', count: 3, in: 'boot-n-van' }, { kind: 'cloth', count: 2, in: 'luggage-p-1' }, { kind: 'candle', in: 'luggage-p-3' },
+];
+const PERHAPS_NORTH: readonly Supply[] = [
+  { kind: 'chocolate', in: 'car-n-hatch' }, { kind: 'scarf', in: 'car-n-hatch' }, { kind: 'towel', in: 'boot-n-hatch' }, { kind: 'rice', in: 'boot-n-hatch' },
+  { kind: 'painkillers', in: 'car-n-saloon' }, { kind: 'cap', in: 'car-n-saloon' }, { kind: 'canister', in: 'boot-n-saloon' }, { kind: 'beans', in: 'boot-n-saloon' }, { kind: 'tape', in: 'boot-n-saloon' },
+  { kind: 'batteries', count: 2, in: 'car-n-estate' }, { kind: 'gloves', in: 'car-n-estate' }, { kind: 'gas', in: 'boot-n-estate' }, { kind: 'hikingBoots', in: 'boot-n-estate' }, { kind: 'lentils', in: 'boot-n-estate' },
+  { kind: 'mask', in: 'car-n-limousine' }, { kind: 'jerky', in: 'car-n-limousine' }, { kind: 'leatherJacket', in: 'boot-n-limousine' }, { kind: 'bandage', count: 2, in: 'boot-n-limousine' },
+  { kind: 'wrench', in: 'car-n-van' }, { kind: 'torch', in: 'car-n-van' }, { kind: 'nails', in: 'boot-n-van' }, { kind: 'planks', count: 3, in: 'boot-n-van' }, { kind: 'saw', in: 'boot-n-van' }, { kind: 'workTrousers', in: 'boot-n-van' },
+  { kind: 'matches', in: 'car-n-coupe' }, { kind: 'trainers', in: 'boot-n-coupe' }, { kind: 'soap', in: 'boot-n-coupe' },
+  { kind: 'jam', in: 'luggage-n-1' }, { kind: 'jeans', in: 'luggage-n-1' }, { kind: 'sardines', in: 'luggage-n-2' }, { kind: 'toiletRoll', in: 'luggage-n-2' }, { kind: 'thread', in: 'luggage-n-3' }, { kind: 'hoodie', in: 'luggage-n-3' },
+  { kind: 'bleach', in: 'luggage-n-4' }, { kind: 'cloth', count: 2, in: 'luggage-n-4' }, { kind: 'woolHat', in: 'luggage-n-5' }, { kind: 'apricots', in: 'luggage-n-5' }, { kind: 'painkillers', in: 'luggage-n-5' },
+  { kind: 'water', in: 'luggage-p-1' }, { kind: 'apple', in: 'luggage-p-2' }, { kind: 'apple', in: 'luggage-p-2' }, { kind: 'gas', in: 'luggage-p-3' }, { kind: 'matches', in: 'luggage-p-3' },
+];
+export function stockNorth(belongings: Belongings, values: Found & { lootTaken: number }, seed: number, older = 0): void {
+  share(belongings, values, (seed ^ 0x428a2f98) >>> 0, NORTH, PERHAPS_NORTH, older, true);
+  // In a run from before this street was there, others have been here as well.
+  for (let hour = 1; hour <= older; hour++) takenByOthers(belongings, values.lootTaken, seed, hour, 'bedroom', [], (place) => /-[np]-/.test(place));
+}

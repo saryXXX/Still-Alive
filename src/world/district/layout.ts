@@ -34,6 +34,9 @@ export const BULGE = { x: [-84.4, -60.3], z: -22.3 } as const;
 /** The part of the west barrier whose wire can be cut, between two of its posts. Its last solid part is the row of concrete below. */
 export const GAP = { z: [-9.767, -7.388], high: 0.83, wire: STREET.west + 0.343 } as const;
 
+/** The part of the avenue's barrier that is pushed aside on the same day, also between two posts. X from and to. */
+export const NORTH_GAP = { x: [2.391, 4.818] } as const;
+
 /** Boxes in which the painted city makes way for what is built here. */
 export const HOLES: readonly (readonly [Vec3, Vec3])[] = [
   [[STREET.west - 9, -1, STREET.north - 9], [STREET.east + 9, 0.12, FRONT + 0.1]],
@@ -43,13 +46,43 @@ export const HOLES: readonly (readonly [Vec3, Vec3])[] = [
 ];
 /** The same for what is loaded later, by sector. */
 export const LATER_HOLES: Readonly<Record<string, readonly (readonly [Vec3, Vec3])[]>> = {
-  's:0:0': [[[-64, -1, STREET.north - 9], [BLOCK.seam, 3.55, FRONT + 0.1]], [[HOUSES[22].x[1] + 0.01, -1, -51.75], [WEST_HOUSE.x[0] - 0.03, 4.9, STREET.north - 9]]],
+  's:0:0': [[[-64, -1, STREET.north - 9], [BLOCK.seam, 3.55, FRONT + 0.1]], [[HOUSES[22].x[1] + 0.01, -1, -51.75], [WEST_HOUSE.x[0] - 0.03, 4.9, STREET.north - 9]],
+    // The avenue, the first side street and the near half of the park.
+    [[-39.6, -1, -64], [30.2, 3.55, -38.9]], [[30.2, -1, -64], [39.66, 3.55, STREET.north - 9]], [[39.66, -1, -49.85], [48, 0.3, STREET.north - 9]]],
   's:-1:0': [[[BLOCK.west, -1, STREET.north - 9], [-64, 3.55, FRONT + 0.1]]],
+  's:0:-1': [[[-39.6, -1, -107.1], [39.66, 3.55, -64]], [[39.66, -1, -79.5], [48, 0.3, -67]]],
 };
 export type BlockSector = 's:0:0' | 's:-1:0';
 export const BLOCK_SECTORS: readonly BlockSector[] = ['s:0:0', 's:-1:0'];
+/** Files with plain shapes, and the sectors that bring them. */
+export type NorthPart = 'n:0' | 'n:1' | 'p:0' | 'p:1';
+export type Part = BlockSector | NorthPart;
+export const PARTS: Readonly<Record<string, readonly Part[]>> = { 's:0:0': ['s:0:0', 'n:0', 'p:0'], 's:-1:0': ['s:-1:0'], 's:0:-1': ['n:1', 'p:1'] };
+export const ALL_PARTS: readonly Part[] = Object.values(PARTS).flat();
 /** Where one of the two ends and the other begins. */
 export const BLOCK_EDGE = -64;
+
+/**
+ * The north side of Linden: 72 metres of avenue behind its barrier, two side streets to the east, and a park to the west. Its houses stand where the painted ones always stood.
+ * `seam` is where its own ground begins, `end` the last barrier, `west` what divides the avenue from the squares and the park.
+ */
+export const NORTH = {
+  seam: STREET.north - 9, end: -103, back: -107, west: -13.8, edge: -64, road: [-12.1, 9.6], east: 39.6,
+  /** Side streets: the houses on both sides, and the road between the pavements. */
+  first: { z: [-52.7, -40], road: [-50.2, -42.6] }, second: { z: [-79.5, -67.7], road: [-77, -70.2] },
+  /** The planted strip in the middle of the avenue. */
+  strip: { x: [-2.75, 0.25], z: [[-66.4, -53.6], [-100.6, -81]] },
+} as const;
+/** Its houses: X and Z from and to. The front looks south unless it says otherwise. */
+export const NORTH_HOUSES = {
+  park: { x: [-25.8, -13.8], z: [-66.8, -54.8] }, tower: { x: [-28.8, -13.8], z: [-93, -78] },
+  market: { x: [14.5, 29.5], z: [-67.7, -52.7] }, annexe: { x: [29.5, 39.6], z: [-67.7, -56] },
+  garage: { x: [14.9, 26.9], z: [-91.5, -79.5] }, garageYard: { x: [26.9, 39.6], z: [-91.5, -79.5] },
+} as const;
+/** The park, from its iron gate to the wall in the north, and the lane that leads out of it to the avenue. */
+export const PARK = { x: [-39.4, -28.8], z: [-92.6, -51.84], gate: -26.2, lane: [-78, -66.8], square: { x: [-26.4, -13.8], z: [-54.8, -40.8] } } as const;
+/** The back gate of the courtyard, in its north wall. */
+export const BACK_GATE = { x: [-31.75, -30.75], z: -51.72, high: 2.06 } as const;
 
 /** The launderette in the east end of number 15, and the room behind it. */
 export const LAUNDRY = { x: [-45.1, -37.3], z: [0, 6.4], top: 3.5, door: [-40.5, -39.1], windows: [[-44.6, -41.4], [-38.8, -37.6]], back: { door: [-39.6, -38.7], x: [-41.6, -37.4], deep: 3.1 } } as const;

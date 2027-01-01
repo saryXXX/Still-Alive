@@ -10,7 +10,8 @@ import { COVERED, HEM, PART_OF } from './Outfit';
 import { applyPose, makePose, groundOf, poseOf, stand, undoOf, type Motion } from './pose';
 import { lit as lightBy, type AnyLight } from '../world/apartment/materials';
 import { CASTS_LIVING, OUTLINE } from '../world/sun';
-import { quarterOf, type Floor } from './Ways';
+import { streetAt, type Outside } from '../geo/places';
+import { quarterOf } from './Ways';
 
 const ease = (from: number, to: number, seconds: number, quickness: number) => from + (to - from) * (1 - Math.exp(-quickness * seconds));
 /** Metres from which on the simpler shape is enough. */
@@ -79,6 +80,8 @@ export function silhouette(joints: Joints): THREE.MeshBasicMaterial {
   return material;
 }
 
+/** The place whose light falls on somebody. */
+const placeOf = ({ on, spot }: Person): Outside => (on === 'north' ? streetAt(...spot) : on);
 export function dress(name: BodyName, part: (typeof PARTS)[number], cloth: string, light: AnyLight | null, joints: Joints, own?: Own): THREE.MeshStandardMaterial {
   const { colour, folds, hair } = pictures()[name];
   return bent(new THREE.MeshStandardMaterial(part === 'body' ? { map: colour, normalMap: folds } : part === 'hair' ? { map: hair, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.6 } : { color: cloth, side: THREE.DoubleSide, roughness: 0.92 }), light, joints, part, own);
@@ -96,14 +99,14 @@ class PersonView {
   /** Near and far. */
   private readonly levels: { group: THREE.Group; meshes: { part: (typeof PARTS)[number]; mesh: THREE.Mesh }[] }[];
   private readonly outline: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  private readonly made = new Map<Floor, Partial<Record<(typeof PARTS)[number], THREE.Material>>>();
+  private readonly made = new Map<Outside, Partial<Record<(typeof PARTS)[number], THREE.Material>>>();
   private readonly motion: Motion;
   private readonly at = new THREE.Vector3();
   private readonly cloth: string;
   private yaw: number;
   private back = 0;
 
-  constructor(readonly person: Person, readonly body: BodyName, private readonly light: (floor: Floor) => PlaceLight, private readonly shadow: THREE.Mesh) {
+  constructor(readonly person: Person, readonly body: BodyName, private readonly light: (place: Outside) => PlaceLight, private readonly shadow: THREE.Mesh) {
     const { traits, life } = person, random = seeded(traits.look), masked = random() < 0.85;
     this.cloth = MASKS[Math.floor(random() * MASKS.length)]!;
     this.undo = undoOf(restOf(body));
@@ -121,10 +124,10 @@ class PersonView {
     this.motion = { speed: 0, walked: person.walked, weak: traits.weak, sit: life.doing === 'sit' ? 1 : 0, ask: 0, search: 0, cough: 0, speak: 0, sinceCough: 99, look: 0, nod: 0, time: traits.look % 100 };
     this.at.set(...life.at);
     this.yaw = life.yaw;
-    this.wear(person.on);
+    this.wear(placeOf(person));
   }
 
-  private wear(floor: Floor): void {
+  private wear(floor: Outside): void {
     let set = this.made.get(floor);
     if (!set) this.made.set(floor, set = Object.fromEntries(this.levels[0]!.meshes.map(({ part }) => [part, dress(this.body, part, this.cloth, this.light(floor), this.joints)])));
     for (const { meshes } of this.levels) for (const { part, mesh } of meshes) mesh.material = set[part]!;
@@ -132,7 +135,7 @@ class PersonView {
 
   refresh(seconds: number, eye: readonly [number, number, number], back: number): void {
     const { person, motion: m, object, at } = this, { life, sinceCough } = person;
-    this.wear(person.on);
+    this.wear(placeOf(person));
     if (Math.hypot(life.at[0] - at.x, life.at[2] - at.z) > 1.5) at.set(...life.at);
     at.set(ease(at.x, life.at[0], seconds, 14), ease(at.y, life.at[1], seconds, 9), ease(at.z, life.at[2], seconds, 14));
     this.yaw += Math.atan2(Math.sin(life.yaw - this.yaw), Math.cos(life.yaw - this.yaw)) * (1 - Math.exp(-10 * seconds));
@@ -185,7 +188,7 @@ export class Crowd {
 
   private prepare(): THREE.Group {
     const models = new THREE.Group(), none = { value: JOINTS.map(() => new THREE.Matrix4()) }, body = BODIES[0]!;
-    for (const floor of ['street', 'block', 'grocery'] as const) for (const part of PARTS) models.add(new THREE.Mesh(shapes[body][1]![part], dress(body, part, MASKS[0], this.run.district.lightOf(floor), none)));
+    for (const floor of ['street', 'block', 'avenue', 'park', 'grocery'] as const) for (const part of PARTS) models.add(new THREE.Mesh(shapes[body][1]![part], dress(body, part, MASKS[0], this.run.district.lightOf(floor), none)));
     const outline = new THREE.Mesh(shapes[body][1]!.body, silhouette(none));
     models.add(outline);
     models.visible = false;

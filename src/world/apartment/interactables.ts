@@ -412,7 +412,7 @@ export interface Grip { at: Vec3; turn: number; lip: Vec3; roll?: number }
 /** The bar for an upright gap comes from the right, or the arms would cross. */
 export const UPRIGHT = Math.PI / 2;
 /** How loudly something was broken: the crowbar, a window, or the alarm of a car. */
-export type Alert = 'force' | 'glass' | 'alarm';
+export type Alert = 'force' | 'glass' | 'alarm' | 'chain';
 
 /** Something that gives way to a crowbar in both hands. */
 export interface Forced {
@@ -597,6 +597,15 @@ export class Padlocked extends Locked {
     this.noise('twang');
     super.use(player);
     return { say: this.cutOpen };
+  }
+}
+
+/** A gate held by a chain. Whatever opens it, steel falls on stone. */
+export class Chained extends Padlocked {
+  override use(player: Walker): UseResult {
+    const cut = this.whole && this.canCut(), result = super.use(player);
+    if (cut) { this.noise('wedge'); this.alert('chain'); }
+    return result;
   }
 }
 

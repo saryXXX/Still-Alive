@@ -3,17 +3,20 @@ import type { Physics } from '../physics/Physics';
 import { Builder } from '../world/apartment/Builder';
 import { plainMaterials } from '../world/apartment/materials';
 import { buildShell } from '../world/district/blockShell';
-import type { BlockSector } from '../world/district/layout';
+import type { FrontKit } from '../world/district/fronts';
+import type { NorthPart, Part } from '../world/district/layout';
+import { buildNorth } from '../world/district/northShell';
 import type { PackedPart } from './packed';
 
 /** Width in metres after which a surface repeats, so that no number gets large. Surfaces without a picture need none. */
-const REPEATS: Record<string, number> = { wood: 1.6, cloth: 0.36, asphalt: 3, pavement: 2.4, terrazzo: 1.2, brick: 1.9, concrete: 2.2, oldBrick: 2, plaster: 2.5, cobbles: 2.2 };
+const REPEATS: Record<string, number> = { wood: 1.6, cloth: 0.36, asphalt: 3, pavement: 2.4, terrazzo: 1.2, brick: 1.9, concrete: 2.2, oldBrick: 2, plaster: 2.5, cobbles: 2.2, grass: 2.6, leaves: 2.4 };
 
 /** Works the shapes of a part of the street out and writes them as src/stream/packed.ts reads them. Used by tools/pack-block.mjs, and by the test that compares the file with the code. */
-export function packShell(sector: BlockSector): Uint8Array {
+export function packShell(part: Part): Uint8Array {
   const nobody = { addBox: () => {}, addBoxes: () => {} } as unknown as Physics, b = new Builder(nobody, plainMaterials(), [0, 0, 0]);
   b.edges = 3;
-  buildShell({ b, board: () => {}, bulb: new THREE.MeshBasicMaterial({ name: '' }) }, sector);
+  const kit: FrontKit<Builder> = { b, board: () => {}, bulb: new THREE.MeshBasicMaterial({ name: '' }) };
+  if (part === 's:0:0' || part === 's:-1:0') buildShell(kit, part); else buildNorth(kit, part as NorthPart);
   const parts: PackedPart[] = [], chunks: Uint8Array[] = [];
   const put = (values: number[], size: number): void => {
     const n = values.length, out = new Uint8Array(n * size);
