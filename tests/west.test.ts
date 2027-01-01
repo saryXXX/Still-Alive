@@ -45,7 +45,7 @@ describe('the wire at the west barrier', () => {
 
   it.each([
     ['day', 12, true, () => {}], ['tool', 23, false, () => {}],
-    ['hand', 23, true, (run: Run) => { run.belongings.hold(null as never); expect(run.belongings.inHand).toBeFalsy(); }],
+    ['hand', 23, true, (run: Run) => { const { belongings } = run; belongings.lose(belongings.inHand!.uid); expect(belongings.stock('pockets', 'boltCutters')).toBeTruthy(); }],
     ['worn', 23, true, (run: Run) => { run.belongings.inHand!.left = 0; }],
   ] as const)('says why it cannot be cut: %s', (why, hour, tool, change) => {
     const run = wireAt(2, hour, tool);
@@ -91,6 +91,32 @@ describe('the wire at the west barrier', () => {
     expect(run.cutting).toBeNull();
     expect(wire.strands).toBe(CUTTING.strands - 3);
     expect(load(run.save(LOOK)).district.wire.strands).toBe(CUTTING.strands - 3);
+  });
+
+  it('can be cut from every spot where it is offered, also with the cutters still on the belt and a foot still moving', () => {
+    const run = wireAt(2, 23), { wire } = run.district;
+    let offered = 0;
+    for (const z of [-9.6, -9, -8.5, -8, -7.5]) for (const x of [-19.1, -18.6, -18.2, -17.9]) {
+      wire.state = 0; run.belongings.hold(null as never);
+      run.player.stand([x, 0.02, z]); go(run, 0.05);
+      if (run.focus?.id !== 'wire-west') continue;
+      offered++;
+      expect('cut' in (run.focus.use(run.player) as object), `${x} ${z}`).toBe(true);
+      run.startCutting(wire);
+      go(run, 0.3, { ...NO_INPUT, forward: 1 }); go(run, CUTTING.seconds);
+      expect(wire.strands, `${x} ${z}`).toBe(CUTTING.strands - 1);
+      run.stopCutting();
+    }
+    expect(offered).toBeGreaterThan(8);
+  });
+
+  it('tells somebody with bolt cutters at any other part of the lines where to go', () => {
+    const run = wireAt(2, 23), says = (x: number, z: number, yaw: number) => { run.player.stand([x, 0.02, z]); go(run, 0.1, NO_INPUT, yaw); expect(run.focus?.id, `${x} ${z}`).toBe('barrier'); return run.focus!.use(run.player); };
+    expect(says(-18.9, -4, WEST)).toEqual({ say: en.wire.elsewhere(5, 'right') });
+    expect(says(-18.9, -12.6, WEST)).toEqual({ say: en.wire.elsewhere(4, 'left') });
+    expect(says(-1, -29.9, 0)).toEqual({ say: en.wire.line });
+    run.belongings.lose(run.belongings.inHand!.uid);
+    expect(says(-18.9, -4, WEST)).toEqual({ say: en.barrier });
   });
 
   it('stops when the hand is empty, and when the player leaves', () => {

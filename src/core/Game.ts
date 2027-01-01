@@ -906,7 +906,7 @@ export class Game {
     if ('sip' in result) {
       const { run, meal } = this;
       if (meal) meal.murky = run!.utilities.cloudy;
-      if (meal?.play('tap', () => run!.sip())) result.sip.run(1.3);
+      if (meal?.play('tap', () => run!.sip(run!.glasses))) result.sip.run(1.3);
       return;
     }
     this.showOver(noteScreen(result.note, () => this.closeOverlay()), ['KeyE']);
@@ -994,7 +994,7 @@ export class Game {
       run, storage,
       icon: (kind) => this.icon(kind),
       onTransfer: () => run.bus.emit('sound', { name: 'transfer', at: null, gain: 0.55 }),
-      consume: (uid) => this.eat(uid),
+      consume: (uid, portions) => this.eat(uid, portions),
       figure: (turn, width, height) => (this.figure ??= new Figure(this.icons, this.roomLight, run.belongings, (kind) => run.apartment.items.shape(kind))).draw(this.backdrop.scene, turn, width, height),
       beforePicture: (take) => { this.photos.add(take); return () => { this.photos.delete(take); }; },
       drop: (uid) => { run.drop(uid, this.input.yaw, this.input.pitch); },
@@ -1241,7 +1241,7 @@ export class Game {
     if (!run) return;
     if (no) return this.runView?.say(no);
     this.cook = cookScreen({
-      run, icon: (kind) => this.icon(kind), onClose: () => this.closeOverlay(), consume: (uid) => this.eat(uid),
+      run, icon: (kind) => this.icon(kind), onClose: () => this.closeOverlay(), consume: (uid, portions) => this.eat(uid, portions),
       onCook: (order) => { if (this.cookIt(order)) return true; this.workHeard = 0; run.kitchen.begin(order); return false; },
       onWait: () => { this.waits = Math.max(1, run.kitchen.untilDone ?? 1); },
     });
@@ -1338,7 +1338,7 @@ export class Game {
   }
 
   /** Plays the movement, then uses up the portion. */
-  private eat(uid: number): Promise<MealRefusal | null> {
+  private eat(uid: number, portions = 1): Promise<MealRefusal | null> {
     const { run, meal } = this;
     const refusal = run!.belongings.mealRefusal(uid);
     if (refusal) return Promise.resolve(refusal);
@@ -1348,7 +1348,7 @@ export class Game {
       // The pot stays where it is. Only a portion of it goes into the mug.
       const putBack = dish ? () => {} : run!.hold(uid);
       meal!.play(kind, () => {
-        const result = run!.consume(uid);
+        const result = run!.consume(uid, portions);
         // Gives the hands time to go down before the inventory returns.
         setTimeout(() => { putBack(); resolve(typeof result === 'string' ? result : null); }, 320);
       }, dish && fareOf(dish));

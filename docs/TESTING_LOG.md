@@ -1,5 +1,12 @@
 # Testing log
 
+## 0.40.1 (2027-01-01)
+
+- Tried from 276 spots and angles along the west fence: the wire was offered along the whole gap, but at both ends, from two metres away, cutting stopped at once. A test now covers every spot where it is offered.
+- Played in Chrome with real keys at 23:07 on day 2: the hint at the wrong part of the fence, cutting with the forward key still held and the cutters on the belt, climbing over, then eating four portions of crackers and a whole bottle from the menu.
+- New tests in `tests/helpings.test.ts` and `tests/west.test.ts`. 719 tests, type check and build pass.
+- Not tried in the browser: eating until full at the pot, and the tap. Not tried at all: slower computers, Firefox, Safari, Brave.
+
 ## 0.40.0 (2027-01-01)
 
 - Seen in Chrome: avenue, both side streets, square, park, both gates, by day, by night and in rain, and the view from the flat. Speeds in `W3_PLAN.md`, "What W3a found".

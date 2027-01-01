@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.40.1 (2027-01-01)
+
+- Eat or drink until full: a second choice next to "Eat" and "Drink" for everything with several portions, in the inventory and at the pot. It uses only as many portions as the bar takes and says how many. At the tap, one drink now quenches the whole thirst, as long as the water is clear.
+- The wire in the west can be cut from every spot where it is offered. At both ends of the gap the work used to start and stop again at once, and a key still held from walking stopped it too.
+- Bolt cutters on the belt come into the hand by themselves.
+- Two orange lamps mark the gap that can be cut. Everywhere else on the three barriers, somebody with bolt cutters is told where it is.
+
 ## 0.40.0 (2027-01-01)
 
 - Linden grows to the north: 72 metres of avenue, two side streets, a small square and a park with grass, fallen leaves, trees, benches and a picnic table. Together with the courtyard it makes a loop.

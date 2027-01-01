@@ -310,6 +310,14 @@ export class Reply extends Interactable {
   use(): UseResult { this.noise('locked'); return { say: this.text }; }
 }
 
+/** A fence that answers with what is true at the place where somebody stands. */
+export class Fence extends Interactable {
+  report: () => string = () => en.barrier;
+  constructor(id: string) { super(id, 'barrier'); }
+  get verb(): string { return en.verbs.try; }
+  use(): UseResult { this.noise('locked'); return { say: this.report() }; }
+}
+
 /** The wire on a part of the west barrier. It can be cut strand by strand, and one day the whole line is given up. */
 export class Wire extends Interactable {
   /** How many strands are through. */

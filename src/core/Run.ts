@@ -4,10 +4,10 @@ import type { Way } from '../world/flames';
 import { TIME } from '../balance/time';
 import { createProfile, type DifficultyProfile } from '../balance/difficulty';
 import { MOVEMENT } from '../balance/movement';
-import { SLEEP, SUCCESSOR } from '../balance/needs';
+import { NEEDS, SLEEP, SUCCESSOR } from '../balance/needs';
 import { en } from '../i18n/en';
 import { BODY, Belongings, bagOf, type FlameRefusal, type Meal, type MealRefusal } from '../inventory/Belongings';
-import type { Stack } from '../inventory/Store';
+import { infoOf, portionOf, portionsIn, type Stack } from '../inventory/Store';
 import { Physics, type Vec3 } from '../physics/Physics';
 import { Needs } from '../player/Needs';
 import { Illness, type Around } from '../player/Illness';
@@ -21,7 +21,7 @@ import type { Heat } from './Kitchen';
 import { about, districtAt, isOpen } from '../geo/places';
 import { WORLD_RULES } from '../geo/sectors';
 import { SHUT_IN_DOORS } from '../world/district/Stairwell';
-import { underShelter } from '../world/district/layout';
+import { GAP, underShelter } from '../world/district/layout';
 import { stockArms, stockBlock, stockCamping, stockCars, stockCrafts, stockDistrict, stockGear, stockJugs, stockKitchen, stockLuggage, stockPantry, stockCourtyard, stockNorth, stockSeventeen, takenByOthers } from '../world/district/loot';
 import type { Passage, Place } from '../audio/hearing';
 import type { SoundName } from '../audio/synth';
@@ -141,6 +141,7 @@ export class Run {
     const cutter = () => { const tool = this.belongings.inHand; return tool && ITEMS[tool.kind].cuts && tool.left !== 0 ? tool : null; };
     for (const door of [this.district.shed.door_, this.district.block.backGate]) { door.canCut = () => !!cutter(); door.blunted = () => this.wearHand(CUTTING.wear); }
     this.district.wire.refusal = () => this.noCutting(this.district.wire);
+    this.district.fence.report = () => this.atFence();
     this.district.lockCars(seed);
     const noise = (name: SoundName, at: Vec3, seconds?: number) => this.bus.emit('sound', { name, at, ...(seconds ? { seconds } : {}) });
     this.apartment.onNoise = noise;
@@ -201,21 +202,42 @@ export class Run {
   cutting: { wire: Wire; time: number; first: boolean } | null = null;
   /** Why the wire cannot be cut now, or null. */
   private noCutting(wire: Wire): string | null {
-    const { inHand } = this.belongings, tool = inHand && ITEMS[inHand.kind].cuts ? inHand : null;
+    const { inHand, belt } = this.belongings, tool = inHand && ITEMS[inHand.kind].cuts ? inHand : belt.stacks.find(({ kind }) => ITEMS[kind].cuts);
     if (wire.open) return en.barrier;
     if (!unwatched(this.clock.hours)) return en.wire.day;
     if (!tool) return this.belongings.within([]).some(({ kind }) => ITEMS[kind].cuts) ? en.wire.hand : en.wire.tool;
     return tool.left === 0 ? en.wire.worn : null;
   }
-  startCutting(wire: Wire): void { this.cutting ??= { wire, time: 0, first: true }; }
+  /** Bolt cutters on the belt come into the hand by themselves. */
+  startCutting(wire: Wire): void {
+    const { belongings } = this, own = belongings.belt.stacks.find(({ kind }) => ITEMS[kind].cuts);
+    if (own && !(belongings.inHand && ITEMS[belongings.inHand.kind].cuts)) belongings.hold(own.x);
+    this.cutting ??= { wire, time: 0, first: true };
+  }
+  /** What the rest of the line says to somebody with bolt cutters: where they would be of use. */
+  private atFence(): string {
+    if (!this.belongings.within([]).some(({ kind }) => ITEMS[kind].cuts)) return en.barrier;
+    const x = this.at[0] + APARTMENT_ORIGIN[0], z = this.at[2] + APARTMENT_ORIGIN[2], [z0, z1] = GAP.z;
+    if (Math.abs(x - GAP.wire) > 3) return en.wire.line;
+    // Facing the wire, north is on the right in the first street, and on the left behind it.
+    return en.wire.elsewhere(Math.max(1, Math.round((z > z1 ? z - z1 : z0 - z) / 0.7)), (z > z1) === (x > GAP.wire) ? 'right' : 'left');
+  }
   stopCutting(): void { this.cutting = null; }
+  /** Metres to the closest point of the gap, not to its middle. */
+  private fromWire(): number {
+    const x = this.at[0] + APARTMENT_ORIGIN[0], z = this.at[2] + APARTMENT_ORIGIN[2], [z0, z1] = GAP.z;
+    return Math.hypot(GAP.wire - x, Math.max(z0 - z, 0, z - z1));
+  }
   /** Goes through one strand after the other, for as long as the player stands still. */
   private cut(step: number, { forward, side, jump }: MoveInput): void {
     const { cutting } = this;
     if (!cutting) return;
     const { wire } = cutting, before = cutting.time;
     // Whoever has begun a strand finishes it, also when it gets light meanwhile.
-    if (forward || side || jump || Math.hypot(wire.at[0] - APARTMENT_ORIGIN[0] - this.at[0], wire.at[2] - APARTMENT_ORIGIN[2] - this.at[2]) > MOVEMENT.reach || (before < step && this.noCutting(wire))) return this.stopCutting();
+    // A key that is still down from walking up to it does not count at once.
+    const moves = (forward || side || jump) && !(cutting.first && before < 0.6);
+    const { inHand } = this.belongings;
+    if (moves || !inHand || !ITEMS[inHand.kind].cuts || this.fromWire() > MOVEMENT.reach + 0.3 || (before < step && this.noCutting(wire))) return this.stopCutting();
     cutting.time += step;
     if (before < CUTTING.snap && cutting.time >= CUTTING.snap) {
       const tool = this.belongings.inHand;
@@ -788,14 +810,34 @@ export class Run {
     return focus.storage;
   }
 
-  consume(uid: number): Meal | MealRefusal {
-    const meal = this.belongings.consume(uid);
-    if (typeof meal !== 'string') this.swallow(meal);
-    return meal;
+  /** Eats or drinks this many portions of it, one after the other, and stops when nothing is left. */
+  consume(uid: number, portions = 1): Meal | MealRefusal {
+    let first: Meal | MealRefusal | null = null;
+    for (let i = 0; i < portions && (!i || this.belongings.find(uid)); i++) {
+      const meal = this.belongings.consume(uid);
+      first ??= meal;
+      if (typeof meal === 'string') break;
+      this.swallow(meal);
+    }
+    return first!;
   }
 
-  /** One glass from the tap. */
-  sip(): void { this.swallow({ kind: 'water', drink: true, kcal: 0, ml: 250, cloudy: this.utilities.cloudy }); }
+  /** Portions of it that are there, and how many of them fill the player up. The last one may be a little too much, never more than half. */
+  helpings(uid: number): { there: number; full: number } {
+    const stack = this.belongings.find(uid)?.stack, info = stack && infoOf(stack);
+    if (!stack || !info || stack.left === 0) return { there: 0, full: 0 };
+    const gives = stack.dish ? portionOf(stack.dish) : { kcal: 0, ml: 0, ...(info.drink ?? info.food) }, there = stack.dish ? Math.floor(stack.dish.left) : portionsIn(stack);
+    const drink = stack.dish ? !gives.kcal : !!info.drink;
+    return { there, full: Math.min(there, this.untilFull(drink, drink ? gives.ml : gives.kcal)) };
+  }
+  private untilFull(drink: boolean, each: number): number {
+    const lacks = drink ? (1 - this.needs.water) * NEEDS.reserve.water : (1 - this.needs.food) * NEEDS.reserve.food;
+    return each > 0 ? Math.max(1, Math.round(lacks / each)) : 1;
+  }
+
+  /** Glasses that are drunk at the tap in one go. Cloudy water is a risk each time, so that stays a decision. */
+  get glasses(): number { return this.utilities.cloudy ? 1 : this.untilFull(true, 250); }
+  sip(glasses = 1): void { for (let i = 0; i < glasses; i++) this.swallow({ kind: 'water', drink: true, kcal: 0, ml: 250, cloudy: this.utilities.cloudy }); }
 
   /** True when looking at running water with something to fill. */
   get canFill(): boolean { return this.focus instanceof Tap && !this.focus.dry && this.belongings.canRefill; }

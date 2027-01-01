@@ -18,7 +18,7 @@ interface Options {
   icon: (kind: ItemKind) => string;
   drop: (uid: number) => void;
   /** Plays the movement and uses up a portion. Resolves to the reason when it is refused. */
-  consume: (uid: number) => Promise<MealRefusal | null>;
+  consume: (uid: number, portions?: number) => Promise<MealRefusal | null>;
   /** The player from outside, as large as asked for, turned by so many radians. */
   figure: (turn: number, width: number, height: number) => HTMLCanvasElement | null;
   /** Runs this once, just before the next picture of the game is drawn. Returns how to call it off. */
@@ -332,6 +332,14 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
     ].filter((one): one is string => !!one);
   }
 
+  /** More than one portion at once, when that makes sense. */
+  function toTheFull(uid: number): Deed | null {
+    const { stack } = belongings.find(uid)!, info = infoOf(stack), { there, full } = run.helpings(uid), { bag } = en;
+    if (full < 2 || info.raw || !(stack.dish || info.food || info.drink)) return null;
+    const drink = !!info.drink || stack.dish?.id === 'water', label = there === full ? (drink ? bag.drinkAll : bag.eatAll) : drink ? bag.drinkFull : bag.eatFull;
+    return { label: label(full), act: () => { void consume(uid, full); } };
+  }
+
   interface Deed { label: string; act: () => void; }
   /** Everything that can be done with it where it is now. What people want most often comes first. */
   function actionsFor(uid: number): Deed[] {
@@ -342,6 +350,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
       info.teaches && { label: en.book.read, act: () => { if (run.cookbook.learn(info.teaches!, 'card')) say(en.book.learned.card(en.cook.dishes[info.teaches!])); else say(en.book.already); drawDetail(); } },
       belongings.opens(uid) && (opened === uid ? { label: bag.shut, act: () => look(null) } : { label: bag.look, act: () => look(uid) }),
       (stack.dish || ((info.food || info.drink) && !info.raw)) && { label: info.drink || stack.dish?.id === 'water' ? bag.drink : bag.eat, act: () => { void consume(uid); } },
+      toTheFull(uid),
       info.empty !== undefined && !!info.drink && carried && stack.left! < info.portions! && run.canFill && { label: bag.fill, act: () => { if (belongings.roomIn(stack)) fill(uid); else say(en.refusals.tooHeavy); } },
       info.burns && (stack.lit ? { label: bag.putOut, act: () => { belongings.snuff(uid); say(''); } } : { label: bag.kindle, act: () => { if (belongings.matches) kindle(uid); else say(en.candle.noMatches); } }),
       stack.kind === 'benchKit' && carried && { label: bag.setUp, act: () => { if (run.benchRoom) setUp(); else say(en.craft.trouble.notHere); } },
@@ -482,14 +491,14 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
   }
 
   /** Steps aside while the player eats, then comes back. */
-  async function consume(uid: number): Promise<void> {
+  async function consume(uid: number, portions = 1): Promise<void> {
     if (element.inert) return;
     say('');
     const refusal = belongings.mealRefusal(uid);
     if (refusal) return say(en.refusals[refusal]);
     element.classList.add('aside');
     element.inert = true;
-    const late = await eat(uid);
+    const late = await eat(uid, portions);
     element.classList.remove('aside');
     element.inert = false;
     if (late) say(en.refusals[late]);

@@ -4,7 +4,7 @@ import { CAR_LOCKS } from '../../balance/weapons';
 import { seeded } from '../../core/random';
 import { en } from '../../i18n/en';
 import { LAYER, type Vec3 } from '../../physics/Physics';
-import { Reply, Wire, type Walker } from '../apartment/interactables';
+import { Fence, Wire, type Walker } from '../apartment/interactables';
 import { CAR_TOPS } from './cars';
 import { BLOCK, CORNER, FRONT, GAP, GROCERY, HOME, KERB, NORTH, NORTH_GAP, PHARMACY, SEVENTEEN, STAIRS, STREET, WEST_HOUSE } from './layout';
 import { createPlaceLight } from './light';
@@ -144,6 +144,8 @@ export class Street extends OpenPlace {
 
   /** The part of the west barrier that somebody can get through. */
   wire!: Wire;
+  /** All the rest of the three lines. */
+  fenced!: Fence;
   private barriers(): void {
     const { b } = this, height = (x: number, z: number) => (z > STREET.road[0] || (x > 9.6 && z < STREET.road[1]) || (x < -12.1 && z < STREET.road[1] - 1.9) ? KERB : 0);
     const west = blocksOf([STREET.west, 0, FRONT - 0.3], [STREET.west, 0, WEST_HOUSE.front], Math.PI / 2, height), inGap = ({ at }: { at: Vec3 }) => at[2] > GAP.z[0] - 0.8 && at[2] < GAP.z[1] + 0.8;
@@ -151,7 +153,7 @@ export class Street extends OpenPlace {
     b.many('barrier', [...west.filter((one) => !inGap(one)), ...north.filter((one) => !inNorth(one)),
       ...blocksOf([STREET.east, 0, FRONT - 0.3], [STREET.east, 0, CORNER.front], Math.PI / 2, height)]);
     // Posts and wire above the concrete.
-    const thing = this.add(new Reply('barrier', 'barrier', en.barrier));
+    const thing = this.fenced = this.add(new Fence('barrier'));
     thing.at = [0, 1, STREET.north];
     const fence = (along: 'x' | 'z', at: number, from: number, to: number, gap?: readonly [number, number]) => {
       const place = across(along, at);
@@ -222,6 +224,14 @@ export class Street extends OpenPlace {
       sheet.body.setTranslation({ x: b.origin[0] + sheet.pivot[0], y: b.origin[1] + sheet.pivot[1] - (left ? 0 : 60), z: b.origin[2] + sheet.pivot[2] }, true);
     }));
     wire.at = [x, 1.3, (z0 + z1) / 2];
+    // Two warning lamps with batteries of their own, so that the gap is found in the dark.
+    const amber = new THREE.MeshBasicMaterial({ color: '#ffb040', toneMapped: false });
+    for (const z of [z0, z1]) {
+      b.box('gloss', '#c9a227', [x - 0.05, 1.5, z - 0.055], [x + 0.05, 1.66, z + 0.055], { touch: false, round: 0.012 }); b.box('metal', '#4b4a46', [x - 0.03, 1.44, z - 0.035], [x + 0.03, 1.5, z + 0.035], { touch: false });
+      b.mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.076, 32).rotateZ(Math.PI / 2), amber, [x, 1.73, z]);
+      b.shape('matte', '#2b2a28', new THREE.CylinderGeometry(0.066, 0.066, 0.066, 32).rotateZ(Math.PI / 2), [x, 1.73, z]);
+      b.shape('matte', '#2b2a28', new THREE.TorusGeometry(0.062, 0.008, 8, 24).rotateY(Math.PI / 2), [x + 0.036, 1.73, z]); b.shape('matte', '#2b2a28', new THREE.TorusGeometry(0.062, 0.008, 8, 24).rotateY(Math.PI / 2), [x - 0.036, 1.73, z]);
+    }
     let area!: ReturnType<typeof b.touch>;
     b.owned({ thing: wire }, () => { area = b.touch([STREET.west - 0.3, GAP.high, z0], [STREET.west + 0.4, 2.6, z1]); });
     halves.forEach((pair, i) => pair.forEach((group, k) => swings.push({ group, to: (k ? -1 : 1) * (1.05 + 0.35 * Math.sin(i * 4.7 + k)), low: 0.12 + 0.1 * Math.sin(i * 2.9), time: 9 })));
@@ -236,7 +246,7 @@ export class Street extends OpenPlace {
   groundBeyond: (west: boolean, north: boolean) => void = () => {};
 
   /** The same line across the avenue. Nobody can cut it, but on the same day it is given up as well. */
-  private opening(blocks: readonly { at: Vec3; turn: number }[], owner: Reply): (left: boolean) => void {
+  private opening(blocks: readonly { at: Vec3; turn: number }[], owner: Fence): (left: boolean) => void {
     const { b } = this, { physics } = b, [x0, x1] = NORTH_GAP.x, z = STREET.north, long = x1 - x0, still = new THREE.Group(), aside = new THREE.Group();
     const shoved = blocks.map(({ turn }, i) => ({ at: [i * 2 < blocks.length ? x0 - 0.75 - 0.4 * i : x1 + 0.75 + 0.35 * (blocks.length - 1 - i), 0, z - 0.95 - 0.35 * (i % 2)] as Vec3, turn: turn + (i * 2 < blocks.length ? 0.5 : -0.4) - 0.2 * i }));
     still.add(b.detached(() => {

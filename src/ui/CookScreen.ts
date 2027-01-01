@@ -16,7 +16,7 @@ interface Options {
   onCook: (order: Order) => boolean;
   /** The player waits beside the pot for so many minutes. */
   onWait: () => void;
-  consume: (uid: number) => Promise<MealRefusal | null>;
+  consume: (uid: number, portions?: number) => Promise<MealRefusal | null>;
   onClose: () => void;
 }
 export interface CookView extends Screen { /** Every picture while time passes. */ refresh(): void; ended(how: CookEnd | WorkEnd): void; dispose(): void; }
@@ -100,9 +100,10 @@ export function cookScreen({ run, icon, onCook, onWait, consume, onClose }: Opti
         age && state !== 'raw' ? el('li', { className: age }, en.bag.freshness[age]) : null),
       el('p', { className: 'craft-time' }, en.cook.takeAway));
     if (kitchen.waiting) return setActs(button(en.cook.stopWait, () => { kitchen.stop(); draw(); }, true));
-    const refusal = belongings.mealRefusal(pot!.uid);
+    const refusal = belongings.mealRefusal(pot!.uid), { there, full } = run.helpings(pot!.uid);
     setActs(
       state !== 'raw' ? button(dish!.id === 'water' ? en.cook.drink : en.cook.eat, () => { void eat(); }, true, eating || refusal !== null) : null,
+      state !== 'raw' && full > 1 && refusal === null ? button((dish!.id === 'water' ? (full === there ? en.bag.drinkAll : en.bag.drinkFull) : full === there ? en.bag.eatAll : en.bag.eatFull)(full), () => { void eat(full); }, false, eating) : null,
       state === 'raw' && kitchen.heating ? button(en.cook.wait, () => { kitchen.waiting = true; status.textContent = ''; onWait(); draw(); }, true) : null,
       fire ? (heat.stack && belongings.canFeed(heat.stack.uid) ? button(en.cook.feed, () => { belongings.feed(heat.stack!.uid); run.bus.emit('sound', { name: 'putDown', at: null, gain: 0.6 }); draw(); }) : null) : on ? button(en.cook.off, () => turn(false)) : works ? button(en.cook.on, () => turn(true), state === 'raw') : null,
       state !== 'raw' && dish!.id === 'water' ? button(en.cook.bottle, () => {
@@ -121,12 +122,12 @@ export function cookScreen({ run, icon, onCook, onWait, consume, onClose }: Opti
     );
   }
   function turn(on: boolean): void { kitchen.turn(on); run.bus.emit('sound', { name: 'click', at: null, gain: 0.8 }); draw(); }
-  async function eat(): Promise<void> {
+  async function eat(portions = 1): Promise<void> {
     if (eating) return;
     eating = true;
     draw();
     element.classList.add('eating');
-    const refusal = await consume(kitchen.pot!.uid);
+    const refusal = await consume(kitchen.pot!.uid, portions);
     element.classList.remove('eating');
     eating = false;
     status.textContent = refusal ? en.refusals[refusal] : '';

@@ -6,7 +6,7 @@ import type { SoundName } from '../../audio/synth';
 import type { Belongings } from '../../inventory/Belongings';
 import type { Physics, Vec3 } from '../../physics/Physics';
 import type { DayLight } from '../dayLight';
-import type { Hinge, Interactable, Walker, Wire } from '../apartment/interactables';
+import type { Fence, Hinge, Interactable, Walker, Wire } from '../apartment/interactables';
 import type { MaterialName, Materials } from '../apartment/materials';
 import type { Site } from '../apartment/Site';
 import { Grocery } from './Grocery';
@@ -240,6 +240,7 @@ export class District {
     for (const street of [this.street, this.block, this.avenue, this.park]) street.look(eyes); this.lamps.update(eyes.position); }
   /** The part of the west barrier that can be cut. */
   get wire(): Wire { return this.street.wire; }
+  get fence(): Fence { return this.street.fenced; }
   /** Shapes of the streets behind the barriers, as they come and go. */
   mount(part: Part, ...rest: [MaterialName, THREE.BufferGeometry]): THREE.Mesh { return (part.startsWith('s') ? this.block : part.startsWith('n') ? this.avenue : this.park).mount(part, ...rest); }
   showPart(part: Part, on: boolean): void { for (const street of [this.block, this.avenue, this.park]) street.showPart(part, on); }
