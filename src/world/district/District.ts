@@ -1,7 +1,7 @@
 import type { Way } from '../flames';
 import { en } from '../../i18n/en';
 import * as THREE from 'three';
-import type { Passage } from '../../audio/hearing';
+import type { Passage, Place } from '../../audio/hearing';
 import type { SoundName } from '../../audio/synth';
 import type { Belongings } from '../../inventory/Belongings';
 import type { Physics, Vec3 } from '../../physics/Physics';
@@ -11,7 +11,7 @@ import type { Materials } from '../apartment/materials';
 import type { Site } from '../apartment/Site';
 import { Grocery } from './Grocery';
 import { CLOSED, PLACES, districtAt, isOpen, type Outside } from '../../geo/places';
-import { HOME, KERB, STREET } from './layout';
+import { FRONT, HOME, KERB, SEVENTEEN, STREET, windowOf } from './layout';
 import { NearLamps, addLamps, lightAt, type PlaceLight } from './light';
 import { weatherAir } from '../air';
 import type { Conditions } from '../../core/Weather';
@@ -21,8 +21,19 @@ import { FAR_AWAY } from '../../balance/world';
 import { Distant, Hidden } from '../distant';
 import { Block } from './Block';
 import { Stairwell } from './Stairwell';
+import { LateRooms } from '../rooms';
+import { sideways, through, type Gap, type View } from './glimpse';
+import { Flat1A } from './Flat1A';
+import { Flat2B } from './Flat2B';
+import type { LockedFlat } from './loot';
+import { floorNear, Stairs17 } from './Stairs17';
 import { Street } from './Street';
 import { TeoFlat } from './Teo';
+
+/** The windows of number 17, seen from above. */
+const outlook = (columns: readonly number[]): Gap[] => columns.map((c) => { const [from, to] = windowOf(c), z = c === 4 ? SEVENTEEN.b.deep : FRONT + 0.1; return [from, z, to, z]; });
+const OUTLOOK = { stairs17: outlook([3]), flat1a: outlook([0, 1, 2]), flat2b: outlook([4, 5, 6]) };
+const HOUSE_DOOR: Gap = [SEVENTEEN.door[0], 0, SEVENTEEN.door[1], 0];
 
 /** Everything outside the front door: which place is where, what can be seen from here, and what is left in it. */
 export class District {
@@ -30,6 +41,7 @@ export class District {
   readonly stairs: Stairwell;
   readonly street: Street;
   readonly block: Block;
+  readonly stairs17: Stairs17;
   private readonly places: Record<Outside, DistrictPlace>;
   readonly sites: readonly DistrictPlace[];
   private readonly byId = new Map<string, Interactable>();
@@ -38,6 +50,8 @@ export class District {
   readonly lamps: NearLamps;
   private readonly between = new THREE.Group();
   private readonly blinds: THREE.Mesh[];
+  /** The same for number 17, whose doors begin at another corner. */
+  private readonly between17 = new THREE.Group();
   /** Doors on the upper landings. Nobody can see them from the street. */
   private readonly upstairs = new Hidden();
   private fromOutside = false;
@@ -51,9 +65,12 @@ export class District {
     this.stairs = new Stairwell(parts('stairs', HOME));
     this.street = new Street(parts('street', [0, 0, 0]));
     this.block = new Block(parts('block', [0, 0, 0]), this.street.light);
+    this.stairs17 = new Stairs17(parts('stairs17', [0, KERB, 0]));
+    const level = (floor: number): Vec3 => [0, KERB + floor * SEVENTEEN.storey, 0];
     this.places = {
       stairs: this.stairs, teo: new TeoFlat(parts('teo', HOME)), street: this.street, block: this.block,
       grocery: new Grocery(parts('grocery', [0, KERB, 0])), pharmacy: new Pharmacy(parts('pharmacy', [0, KERB, 0])),
+      stairs17: this.stairs17, flat1a: new Flat1A(parts('flat1a', level(SEVENTEEN.a.floor))), flat2b: new Flat2B(parts('flat2b', level(SEVENTEEN.b.floor))),
     };
     this.sites = Object.values(this.places);
     this.distant = new Distant(['street', 'grocery', 'pharmacy'].map((name) => this.places[name as Outside].root));
@@ -66,16 +83,27 @@ export class District {
       }
     }
     this.between.position.set(...HOME);
-    this.root.add(this.between);
+    this.between17.position.set(0, KERB, 0);
+    this.root.add(this.between, this.between17);
     for (const id of ['teo-door', 'house-door']) this.share(this.door(id));
     // While the place behind a closed door is not drawn, the gaps around the leaf have to be dark. A box and not a sheet: whoever looks past the edge at an angle would see around a sheet.
     const dark = new THREE.MeshBasicMaterial({ color: '#050505', side: THREE.BackSide });
+    const { streetDoor, doorA, doorB } = this.stairs17, { door: [h0, h1], flatDoors: [f0, f1], stairs: { x: [west, east] }, storey } = SEVENTEEN;
+    for (const door of [streetDoor, doorA, doorB]) this.between17.add(door.leaf);
     this.blinds = ([[[10.1, 4.4], [10.598, 5.76]], [[10.402, 4.4], [10.9, 5.76]], [[10.9, 4], [12.4, 4.398]], [[10.9, 4.302], [12.4, 4.8]]] as const).map(([[x0, z0], [x1, z1]], i) => {
       const blind = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 2.6, z1 - z0), dark);
       blind.position.set((x0 + x1) / 2, 1.2 + i * 0.004, (z0 + z1) / 2);
       this.between.add(blind);
       return blind;
     });
+    this.late = new LateRooms([this.stairs17.root, this.places.flat1a.root, this.places.flat2b.root, this.between17], [SEVENTEEN.door[0], KERB, 0]);
+    // Behind the house door seen from the street, then behind the doors of both flats, seen from the stairs and from inside.
+    for (const [x0, x1, z0, z1, floor] of [[h0 - 0.2, h1 + 0.2, -0.22, 0.2, 0], [west - 0.5, west - 0.055, f0 - 0.2, f1 + 0.2, 1], [west - 0.095, west + 0.35, f0 - 0.2, f1 + 0.2, 1], [east + 0.055, east + 0.5, f0 - 0.2, f1 + 0.2, 2], [east - 0.35, east + 0.095, f0 - 0.2, f1 + 0.2, 2]] as const) {
+      const blind = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 2.24, z1 - z0), dark);
+      blind.position.set((x0 + x1) / 2, floor * storey + 1.0, (z0 + z1) / 2);
+      this.between17.add(blind);
+      this.blinds.push(blind);
+    }
   }
 
   /** Keeps this door of the flat or the house in sight from both sides. */
@@ -93,13 +121,22 @@ export class District {
   get passages(): Passage[] { return this.sites.flatMap((site) => site.passages); }
   get ways(): Way[] { return this.sites.flatMap((site) => site.ways); }
   get bodies(): Site['bodies'] { return this.sites.flatMap((site) => site.bodies); }
+  /** The rooms of number 17, which come and go. */
+  readonly late: LateRooms;
+  /** Flats that were locked and no longer keep anyone out. */
+  get opened(): LockedFlat[] { return [...(this.teoOpened ? ['teo'] as const : []), ...(this.stairs17.doorB.state ? ['flat2b'] as const : [])]; }
+  /** Where somebody finds firm ground when they wake up here: on the stairs, the closest landing. */
+  levelNear(at: Vec3): Vec3 { const place = districtAt(at); return place === 'stairs' ? this.stairs.levelNear(at) : place === 'stairs17' ? floorNear(at) : at; }
   /** Teo's key has been found, so his door no longer keeps anyone out. */
-  get teoOpened(): boolean { return (this.stairs.letterbox.taken || this.stairs.letterbox.forced) && (this.door('teo-door').open || this.door('teo-door').openness > 0); }
+  private get teoOpened(): boolean { return (this.stairs.letterbox.taken || this.stairs.letterbox.forced) && (this.door('teo-door').open || this.door('teo-door').openness > 0); }
   private door(id: string): Hinge { return this.byId.get(id) as Hinge; }
 
   /** What the feet land on, or null inside the flat. */
   floorAt(at: Vec3): 'stepWood' | 'stepStone' | 'stepSoft' | null {
     const place = districtAt(at);
+    if (place === 'flat1a' || place === 'flat2b') return at[2] > SEVENTEEN.a.bath && (place === 'flat1a' ? at[0] + HOME[0] > SEVENTEEN.a.walls[1] : at[0] + HOME[0] > SEVENTEEN.b.walls[0] && at[0] + HOME[0] < SEVENTEEN.b.walls[1]) ? 'stepStone' : 'stepWood';
+    // Only the hall of number 17 has a floor of stone.
+    if (place === 'stairs17') return at[1] + HOME[1] > KERB + 0.05 ? 'stepWood' : 'stepStone';
     if (place !== 'teo') return place && 'stepStone';
     return at[0] > 12 && at[0] < 14.2 && at[2] > 0.75 && at[2] < 2.5 ? 'stepSoft' : 'stepWood';
   }
@@ -114,7 +151,7 @@ export class District {
   /** Draws only what can be seen from `at`, in apartment coordinates. Returns whether that includes the flat. */
   look(at: Vec3, frontDoor: number): boolean {
     const here = districtAt(at), high = at[1] > -3.4, low = at[1] < 3.4 - HOME[1];
-    const { stairs, teo, street, grocery, pharmacy, block } = this.places;
+    const { stairs, teo, street, grocery, pharmacy, block, stairs17, flat1a, flat2b } = this.places;
     const outdoors = !!here && !!PLACES[here].overlooks, next = this.door('teo-door').openness > 0;
     const flat = !here || (here === 'stairs' && high && frontDoor > 0) || (here === 'teo' && next && frontDoor > 0);
     stairs.visible = here === 'stairs' || (!here && frontDoor > 0) || (here === 'teo' && next) || (outdoors && at[0] + HOME[0] > FAR_AWAY.stairs);
@@ -128,8 +165,30 @@ export class District {
     pharmacy.visible = block.visible = street.visible;
     // Behind the front door seen from the landing and from the hall, then the same for Teo's.
     [stairs.visible && !flat, flat && !stairs.visible, stairs.visible && !teo.visible, teo.visible && !stairs.visible].forEach((on, i) => { this.blinds[i]!.visible = on; });
+    // Number 17 is empty behind its painted front until somebody is inside, or close to an open door.
+    const { streetDoor, doorA, doorB } = this.stairs17, X = at[0] + HOME[0], Y = at[1] + HOME[1] - KERB, inA = here === 'flat1a', inB = here === 'flat2b', { storey, door } = SEVENTEEN;
+    const passing = isOpen(here) && streetDoor.openness > 0 && Math.hypot(X - door[0], at[2]) < 30;
+    stairs17.visible = here === 'stairs17' || passing || (inA && doorA.openness > 0) || (inB && doorB.openness > 0);
+    const beside = (floor: number) => here === 'stairs17' && Y > (floor - 0.75) * storey && Y < (floor + 1) * storey;
+    flat1a.visible = inA || (doorA.openness > 0 && beside(1)); flat2b.visible = inB || (doorB.openness > 0 && beside(2));
+    const { visible } = stairs17;
+    // A door that stands open lies in the flat, and so does the side that is seen from there.
+    for (const [door, flat, inside] of [[doorA, flat1a, inA], [doorB, flat2b, inB]] as const) (inside || door.openness > 0.5 ? flat : stairs17).shineOn(door.leaf);
+    [!visible, visible && !flat1a.visible, inA && !visible, visible && !flat2b.visible, inB && !visible].forEach((on, i) => { this.blinds[4 + i]!.visible = on; });
     grocery.visible = outdoors || (here === 'stairs' && low);
     return flat;
+  }
+
+  /** Right before a picture is drawn. Inside number 17 the street is only drawn when a window, or the open house door, is in view, also through the open door of a flat. */
+  glimpse(eyes: THREE.PerspectiveCamera, here: Place): boolean {
+    if (here !== 'stairs17' && here !== 'flat1a' && here !== 'flat2b') return true;
+    const { street, pharmacy, block } = this.places, { streetDoor, doorA, doorB } = this.stairs17, { x, z } = eyes.position;
+    const view: View = { x, z, middle: Math.atan2(-Math.sin(eyes.rotation.y), -Math.cos(eyes.rotation.y)), half: sideways(eyes.fov, eyes.aspect, eyes.rotation.x) };
+    const out = (place: keyof typeof OUTLOOK, from: View | null): boolean => !!from && (OUTLOOK[place].some((gap) => through(from, gap)) || (place === 'stairs17' && streetDoor.openness > 0 && !!through(from, HOUSE_DOOR)));
+    const { stairs: { x: [west, east] }, flatDoors: [z0, z1] } = SEVENTEEN, by = (door: Hinge, at: number): View | null => (door.openness > 0 ? through(view, [at, z0, at, z1]) : null);
+    const seen = out(here, view) || (here === 'stairs17' ? out('flat1a', by(doorA, west)) || out('flat2b', by(doorB, east)) : out('stairs17', here === 'flat1a' ? by(doorA, west) : by(doorB, east)));
+    if (!seen) street.visible = pharmacy.visible = block.visible = false;
+    return seen;
   }
 
   /** Decides which cars are locked. The same seed locks the same ones. */
@@ -171,6 +230,6 @@ export class District {
 
   dispose(): void {
     for (const site of this.sites) site.dispose();
-    this.between.traverse((object) => { if (object instanceof THREE.Mesh && !object.userData.shared) object.geometry.dispose(); });
+    for (const doors of [this.between, this.between17]) doors.traverse((object) => { if (object instanceof THREE.Mesh && !object.userData.shared) object.geometry.dispose(); });
   }
 }

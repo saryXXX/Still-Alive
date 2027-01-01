@@ -51,6 +51,11 @@ export abstract class Site {
 
 
   /** Doors, and how far each is open. */
+  /** Puts a door that stands between two places into the light of this one. */
+  shineOn(leaf: THREE.Object3D): void {
+    leaf.traverse((o) => { const surface = o.userData.surface as MaterialName | undefined; if (o instanceof THREE.Mesh && surface) o.material = this.materials[surface]; });
+  }
+
   get passages(): Passage[] { return this.doors.map(({ door, rooms }) => ({ rooms, open: door.openness })); }
 
   /** The same doors as openings in the walls of the world, for light. */
@@ -283,19 +288,19 @@ export abstract class Site {
     return door;
   }
 
-  /** Window frame, glass and sill in a north wall. */
-  protected pane([x0, x1]: readonly [number, number], [y0, y1]: readonly [number, number]): void {
+  /** Window frame, glass and sill in a north wall. `by` is how far south of the usual place it stands. */
+  protected pane([x0, x1]: readonly [number, number], [y0, y1]: readonly [number, number], by = 0): void {
     const { b } = this;
     const frame = TRIM, t = 0.05;
-    const bar = (a0: number, a1: number, c0: number, c1: number) => b.box('gloss', frame, [a0, c0, -0.2], [a1, c1, -0.14], { round: 0.006 });
+    const bar = (a0: number, a1: number, c0: number, c1: number) => b.box('gloss', frame, [a0, c0, by - 0.2], [a1, c1, by - 0.14], { round: 0.006 });
     bar(x0, x1, y0, y0 + t); bar(x0, x1, y1 - t, y1); bar(x0, x0 + t, y0 + t, y1 - t); bar(x1 - t, x1, y0 + t, y1 - t);
     const panes = Math.round((x1 - x0) / 0.8);
     for (let i = 1; i < panes; i++) {
       const x = x0 + ((x1 - x0) * i) / panes;
       bar(x - 0.03, x + 0.03, y0 + t, y1 - t);
     }
-    b.box('glass', '#b9ccd2', [x0 + t, y0 + t, -0.172], [x1 - t, y1 - t, -0.168]);
-    b.box('matte', frame, [x0 - 0.06, y0 - 0.03, -0.14], [x1 + 0.06, y0 + 0.004, 0.06], { round: 0.006 });
+    b.box('glass', '#b9ccd2', [x0 + t, y0 + t, by - 0.172], [x1 - t, y1 - t, by - 0.168]);
+    b.box('matte', frame, [x0 - 0.06, y0 - 0.03, by - 0.14], [x1 + 0.06, y0 + 0.004, by + 0.06], { round: 0.006 });
   }
 
   protected around([x, y, z]: Vec3, r: number): [Vec3, Vec3] { return [[x - r, y - r, z - r], [x + r, y + r, z + r]]; }

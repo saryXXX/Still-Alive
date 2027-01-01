@@ -6,7 +6,7 @@ import { en } from '../../i18n/en';
 import { LAYER, type Vec3 } from '../../physics/Physics';
 import { Reply, Wire, type Walker } from '../apartment/interactables';
 import { CAR_TOPS } from './cars';
-import { BLOCK, CORNER, FRONT, GAP, GROCERY, HOME, KERB, PHARMACY, STAIRS, STREET, WEST_HOUSE } from './layout';
+import { BLOCK, CORNER, FRONT, GAP, GROCERY, HOME, KERB, PHARMACY, SEVENTEEN, STAIRS, STREET, WEST_HOUSE } from './layout';
 import { createPlaceLight } from './light';
 import { COIL, WIRES, across, blocksOf, coil, wires } from './barrier';
 import { CEIL, FrontBuilder, groundFloors, row, type FrontLook } from './fronts';
@@ -82,7 +82,10 @@ export class Street extends OpenPlace {
     south.portal(door[0], door[1], '19');
     for (const x of [door[0] - 1.32, door[1] + 0.86]) { b.model('plant-large', [x, KERB, FRONT - 0.5], x, { scale: 0.8 }); b.solid(...b.boxOf('plant-large', [x, KERB, FRONT - 0.5], x, 0.8)); }
     // Neighbours on both sides, closed.
-    groundFloors(b, FRONT, -1, row(-31, -14.05, ['window', 'wall', 'door-painted', 'window', 'wall', 'window-painted', 'door']), '#947f78', 'brick');
+    // Number 17 can be entered through its third part.
+    const { door: [w0, w1] } = SEVENTEEN, seventeen = row(-31, -14.05, ['window', 'wall', 'open', 'window', 'wall', 'window-painted', 'door']), { from, to } = seventeen[2]!;
+    groundFloors(b, FRONT, -1, [...seventeen.slice(0, 2), { from, to: w0, kind: 'wall' }, { from: w0, to: w1, kind: 'open' }, { from: w1, to, kind: 'wall' }, ...seventeen.slice(3)], '#947f78', 'brick');
+    south.arch(w0, w1, '17');
     groundFloors(b, FRONT, -1, row(13, 32, ['wall', 'door', 'window', 'wall', 'window-painted', 'door-painted', 'wall']), '#b8b09c', 'concrete');
     groundFloors(b, CORNER.front, 1, [
       { from: CORNER.x[0], to: 13.2, kind: 'wall' }, { from: 13.2, to: 15.8, kind: 'open' }, { from: 15.8, to: p0, kind: 'wall' }, { from: p0, to: p1, kind: 'open' }, { from: p1, to: 18.2, kind: 'wall' }, { from: 18.2, to: 20.9, kind: 'open' }, { from: 20.9, to: 21.6, kind: 'wall' },

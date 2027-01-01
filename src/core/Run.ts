@@ -22,7 +22,7 @@ import { about, districtAt, isOpen } from '../geo/places';
 import { WORLD_RULES } from '../geo/sectors';
 import { SHUT_IN_DOORS } from '../world/district/Stairwell';
 import { underShelter } from '../world/district/layout';
-import { stockArms, stockBlock, stockCamping, stockCars, stockCrafts, stockDistrict, stockGear, stockJugs, stockKitchen, stockLuggage, stockPantry, takenByOthers } from '../world/district/loot';
+import { stockArms, stockBlock, stockCamping, stockCars, stockCrafts, stockDistrict, stockGear, stockJugs, stockKitchen, stockLuggage, stockPantry, stockSeventeen, takenByOthers } from '../world/district/loot';
 import type { Passage, Place } from '../audio/hearing';
 import type { SoundName } from '../audio/synth';
 import { DOUSE, FLAME, ITEMS } from '../balance/items';
@@ -127,7 +127,7 @@ export class Run {
     this.apartment = new Apartment(this.physics, materials, light, this.belongings, (at) => (districtAt(at) ? null : at));
     this.district = new District(this.physics, materials, this.belongings);
     this.district.share(this.thing('front-door') as Hinge);
-    if (!saved) { supply(this.belongings, difficulty.values, seed); stockDistrict(this.belongings, difficulty.values, seed); stockLuggage(this.belongings, difficulty.values, seed); stockGear(this.belongings, difficulty.values, seed); stockArms(this.belongings, difficulty.values, seed); stockCrafts(this.belongings, difficulty.values, seed); stockKitchen(this.belongings, difficulty.values, seed); stockCamping(this.belongings, difficulty.values, seed); stockPantry(this.belongings, difficulty.values, seed); stockCars(this.belongings, difficulty.values, seed); stockJugs(this.belongings); stockBlock(this.belongings, difficulty.values, seed); }
+    if (!saved) { supply(this.belongings, difficulty.values, seed); stockDistrict(this.belongings, difficulty.values, seed); stockLuggage(this.belongings, difficulty.values, seed); stockGear(this.belongings, difficulty.values, seed); stockArms(this.belongings, difficulty.values, seed); stockCrafts(this.belongings, difficulty.values, seed); stockKitchen(this.belongings, difficulty.values, seed); stockCamping(this.belongings, difficulty.values, seed); stockPantry(this.belongings, difficulty.values, seed); stockCars(this.belongings, difficulty.values, seed); stockJugs(this.belongings); stockBlock(this.belongings, difficulty.values, seed); stockSeventeen(this.belongings, difficulty.values, seed); }
     this.story = new Story(this.clock, this.bus, this.belongings);
     this.call = new Call(this.story, this.bus);
     const pries = () => { const tool = this.belongings.inHand; return !!tool && !!ITEMS[tool.kind].pries && tool.left !== 0; };
@@ -153,7 +153,7 @@ export class Run {
       this.district.cutPower();
       this.belongings.cutPower();
     });
-    this.bus.on('clock:hour', () => { this.belongings.spoiling = spoiling(this.indoors); this.belongings.pass(1); takenByOthers(this.belongings, difficulty.values.lootTaken, seed, Math.floor(this.clock.totalMinutes / 60), this.here, this.district.teoOpened); });
+    this.bus.on('clock:hour', () => { this.belongings.spoiling = spoiling(this.indoors); this.belongings.pass(1); takenByOthers(this.belongings, difficulty.values.lootTaken, seed, Math.floor(this.clock.totalMinutes / 60), this.here, this.district.opened); });
     this.bus.on('clock:hour', () => this.withdraw());
     this.bus.on('clock:day', () => { this.today = { kcal: 0, ml: 0 }; });
     for (const thing of [this.apartment, ...this.district.sites].flatMap(({ things }) => things)) if (thing instanceof Tap) thing.cloudy = () => this.utilities.cloudy;
@@ -187,7 +187,7 @@ export class Run {
       needs: { health, food, water, rest, warmth, wet, stamina, winded, upset }, sleeping: this.sleeping,
       player: { at: [x, y, z], yaw: look.yaw, pitch: look.pitch, crouch: look.crouch },
       city: { power: this.utilities.power, water: this.utilities.water, since: this.utilities.since },
-      belongings: this.belongings.save(), things: { ...this.apartment.save(), ...this.district.save() }, stocked: true, luggage: true, gear: true, jugs: true, cars: true, arms: true, crafts: true, kitchen: true, camping: true, pantry: true, block: true, recipes: this.cookbook.save(), work: this.workshop.save(),
+      belongings: this.belongings.save(), things: { ...this.apartment.save(), ...this.district.save() }, stocked: true, luggage: true, gear: true, jugs: true, cars: true, arms: true, crafts: true, kitchen: true, camping: true, pantry: true, block: true, seventeen: true, recipes: this.cookbook.save(), work: this.workshop.save(),
       story: this.story.state, weather: { ...this.noticed }, illness: this.illness.state, air: this.contagion.air, people: this.people.save(),
       bodies: this.bodies.map(({ thing, store, at, turn }) => ({ id: thing.id, rows: store.height, at, turn })),
     } satisfies RunState);
@@ -252,6 +252,7 @@ export class Run {
     if (!saved.pantry) stockPantry(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
     // A run from before there was a way out in the west finds it as it is on its day.
     if (!saved.block) { stockBlock(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60)); if (this.clock.day >= CHECKPOINT.leaves) this.district.wire.giveUp(); }
+    if (!saved.seventeen) stockSeventeen(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
     this.cookbook.restore(saved.recipes);
     if (!saved.cars) stockCars(this.belongings, this.difficulty.values, this.seed, Math.floor(saved.minutes / 60));
     Object.assign(this.utilities, saved.city);
@@ -272,7 +273,7 @@ export class Run {
   private fillDistrict(): void {
     const { belongings, difficulty: { values }, seed, clock } = this, now = Math.floor(clock.totalMinutes / 60);
     stockDistrict(belongings, values, seed, now);
-    for (let hour = 1; hour <= now; hour++) takenByOthers(belongings, values.lootTaken, seed, hour, 'bedroom', false);
+    for (let hour = 1; hour <= now; hour++) takenByOthers(belongings, values.lootTaken, seed, hour, 'bedroom');
   }
 
   /** Everything that can be used, inside and outside. */
@@ -528,7 +529,7 @@ export class Run {
   /** Free floor for someone lying down, as close as possible to where they fell. */
   private restingPlace(): { at: Vec3; turn: number } {
     // Nobody can lie on a flight of stairs, so there it is the nearest landing.
-    const [ox, oy, oz] = APARTMENT_ORIGIN, start = this.here === 'stairs' ? this.district.stairs.levelNear(this.at) : this.at;
+    const [ox, oy, oz] = APARTMENT_ORIGIN, start = this.district.levelNear(this.at);
     const x = start[0] + ox, z = start[2] + oz, below = this.physics.look([x, start[1] + oy + 0.5, z], [0, -1, 0], 1.5);
     const floor = this.district.siteAt(start) ? start[1] + oy + 0.5 - (below?.distance ?? 0.5) : oy;
     for (const far of [0, 0.25, 0.5, 0.8, 1.1, 1.5, 2]) for (let way = 0; way < (far ? 12 : 1); way++) {

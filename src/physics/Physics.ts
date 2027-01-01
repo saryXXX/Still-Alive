@@ -70,9 +70,16 @@ export class Physics {
     return found;
   }
 
-  /** A sloping floor along X, `from` one end `to` the other, both at the middle of its width. Stairs are walked on this, so nobody bumps along the steps. */
+  /** A sloping floor along X or Z, `from` one end `to` the other, both at the middle of its width. Stairs are walked on this, so nobody bumps along the steps. */
   addRamp(from: Vec3, to: Vec3, width: number, layers: number): void {
-    // Always from left to right, or the box would hang above the line instead of below it.
+    // Always from left to right or from north to south, or the box would hang above the line instead of below it.
+    if (Math.abs(to[2] - from[2]) > Math.abs(to[0] - from[0])) {
+      if (to[2] < from[2]) [from, to] = [to, from];
+      const dz = to[2] - from[2], dy = to[1] - from[1], long = Math.hypot(dz, dy), lean = Math.atan2(dy, dz), thick = 0.2;
+      const y = (from[1] + to[1]) / 2 - Math.cos(lean) * thick / 2, z = (from[2] + to[2]) / 2 + Math.sin(lean) * thick / 2;
+      this.addBox([from[0] - width / 2, y - thick / 2, z - long / 2], [from[0] + width / 2, y + thick / 2, z + long / 2], layers, undefined, this.fixed, { x: Math.sin(-lean / 2), y: 0, z: 0, w: Math.cos(lean / 2) });
+      return;
+    }
     if (to[0] < from[0]) [from, to] = [to, from];
     const dx = to[0] - from[0], dy = to[1] - from[1], long = Math.hypot(dx, dy), lean = Math.atan2(dy, dx), thick = 0.2;
     const x = (from[0] + to[0]) / 2 + Math.sin(lean) * thick / 2, y = (from[1] + to[1]) / 2 - Math.cos(lean) * thick / 2;

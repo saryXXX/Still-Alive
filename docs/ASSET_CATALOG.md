@@ -4,7 +4,7 @@ From Poly Haven (polyhaven.com), license CC0. Downloaded on 2026-12-30 (about 83
 
 - In the game since 0.37.0: `brick_wall_04`, `blue_plaster_weathered`, `cobblestone_04`, and the posts of `modular_chainlink_fence`. Its wire came without transparency and is drawn by code.
 - Left out: `shrub_02`, whose leaves came without transparency.
-- For W2b, not in the game yet: `sofa_02`, `ArmChair_01`, `dining_chair_02`, `round_wooden_table_01`, `Television_01`, `vintage_cabinet_01`, `drawer_cabinet`, `ClassicNightstand_01`, `herringbone_parquet`, `old_wooden_floor_01`, `decrepit_wallpaper`.
+- In the game since 0.38.0, in house No. 17: `sofa_02`, `ArmChair_01`, `dining_chair_02`, `round_wooden_table_01`, `Television_01`, `vintage_cabinet_01`, `drawer_cabinet`, `ClassicNightstand_01`, `herringbone_parquet`, `old_wooden_floor_01`, `decrepit_wallpaper`.
 
 ## Skies (8 items)
 From Poly Haven (polyhaven.com), license CC0. Downloaded as 4k HDR on 2026-12-27 (146 MB), checksums verified, with the user's approval. `tools/pack-skies.py` packs them into `public/world/skies.webp` (0.24 MB) and `src/world/skies.json`. The originals are not in the repository.

@@ -1,5 +1,5 @@
 # W2: the next block
-Written 2026-12-30. Status: approved by the user on 2026-12-30. W2a is built (0.37.0). W2b and W2c wait for the user's word.
+Written 2026-12-30. Status: approved by the user on 2026-12-30. W2a (0.37.0) and W2b (0.38.0) are built. W2c waits for the user's word.
 Part of `WORLD_PLAN.md`. The sketch to scale is `w2-block.svg`.
 
 ## In short
@@ -81,3 +81,19 @@ The plan uses the suggestion unless the user says otherwise.
 - Physics of the old street stay ungrouped. Measured gain: about 0.1 ms, not worth the change.
 - `shrub_02` and the wire of `modular_chainlink_fence` came without transparency. The wire is drawn by code, the shrub is left out.
 - W2b and W2c must bring their rooms within the same limits. There is little left for the view along both streets.
+
+## What W2b found
+Measured on 2027-01-01 in Chrome on the RTX 4060, Beautiful, 1600 by 900, all doors of No. 17 open. The typical picture, and in brackets the ones in which shadows of people are drawn again.
+
+| View | Drawing calls | Triangles | Pictures a second |
+|---|---|---|---|
+| Hall of No. 17 | 77 (77) | 0.6 M | 143 |
+| Living room of 1A | 489 (710) | 1.9 M (2.9) | 124 |
+| At the bay window of 2B | 347 (347) | 1.6 M | 137 |
+| Second landing, looking through 2B | 951 (1172) | 2.9 M (3.9) | 70 to 87 |
+| Living room of 2B, towards the bay | 850 (1071) | 2.9 M (3.9) | 85 to 92 |
+| Far end of the street, looking back | 714 (896) | 2.7 M (3.5) | 87 to 104 |
+
+- A walk from the street through the hall, 1A, the stairs and 2B: 132 pictures a second, none took longer than 28 ms, also when the rooms had just come.
+- **Two views are over the limit of 800 calls.** Both are far above 60 pictures a second. W2c must not add to them: its rooms lie on the other side of the street and are hidden unless their door is open.
+- The rooms themselves stay in the computer's memory. Only what lies on the graphics card leaves: 197 shapes and 43 pictures.

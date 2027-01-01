@@ -165,6 +165,8 @@ const FRAGMENT = /* glsl */ `
 
   void main() {
     if (vWorld.y < 5.0) for (int i = 0; i < ${ALL_HOLES}; i++) if (all(greaterThan(vWorld, uHoleMin[i])) && all(lessThan(vWorld, uHoleMax[i]))) discard;
+    // The back of a bay lies in the front wall of its house. Nobody but those who look out of its window could see it.
+    if (vNormalW.z > 0.5 && abs(vWorld.z - (${FRONT.toFixed(3)})) < 0.02) discard;
     float seed = vInfo.x, kind = vInfo.y, house = vInfo.z;
     bool wall = kind == 1.0 && abs(vNormalW.y) < 0.5;
     vec3 color = paint(seed, house);

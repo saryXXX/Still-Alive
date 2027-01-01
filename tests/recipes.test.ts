@@ -125,7 +125,7 @@ describe('the recipe book', () => {
         const there = [...one.belongings.all()].filter(({ kind }) => any.includes(kind)).reduce((sum, { count, left }) => sum + (left ?? count), 0);
         expect(there, `${id} ${level} ${any[0]}`).toBeGreaterThanOrEqual(need);
       }
-      for (let hour = 0; hour < 1500; hour++) takenByOthers(one.belongings, 3, seed, hour, 'bedroom', true);
+      for (let hour = 0; hour < 1500; hour++) takenByOthers(one.belongings, 3, seed, hour, 'bedroom', ['teo', 'flat2b']);
       for (const kind of CARDS) expect(all().has(kind), `${kind} taken`).toBe(true);
     }
   }, 120000);
@@ -138,8 +138,8 @@ describe('the recipe book', () => {
       let sum = 0;
       for (const seed of [1, 2]) {
         const one = new Run(createProfile(choicesFor(level)), plainMaterials(), light(), seed); made.push(one);
-        // The street behind the west barrier came later, with food of its own.
-        for (const { kind, count, left } of [...one.belongings.byPlace()].flatMap(([id, stacks]) => (id.includes('-w-') ? [] : stacks))) { const { food, drink, portions } = ITEMS[kind]; sum += ((food?.kcal ?? drink?.kcal ?? 0) * (portions ? (count - 1) * portions + left! : count)) / 2; }
+        // The street behind the west barrier and number 17 came later, with food of their own.
+        for (const { kind, count, left } of [...one.belongings.byPlace()].flatMap(([id, stacks]) => (/-w-|^flat[12]|-17-/.test(id) ? [] : stacks))) { const { food, drink, portions } = ITEMS[kind]; sum += ((food?.kcal ?? drink?.kcal ?? 0) * (portions ? (count - 1) * portions + left! : count)) / 2; }
       }
       all += sum;
       expect(sum / BEFORE[i]!, level).toBeGreaterThan(0.9);

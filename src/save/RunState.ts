@@ -5,6 +5,7 @@ import { ITEMS, holdsMeal } from '../balance/items';
 import { keepsOf, type Dish, type Stack } from '../inventory/Store';
 import { CLOUDY, COOKING, DISH_IDS, LEARNED, type DishId } from '../balance/cooking';
 import { ROOMS, type AirState } from '../core/Contagion';
+import { AIR } from '../balance/disease';
 import type { PeopleState } from '../people/People';
 import { DOINGS } from '../people/Person';
 import type { IllnessState } from '../player/Illness';
@@ -12,7 +13,7 @@ import type { Vec3 } from '../physics/Physics';
 import { GOAL_IDS, type StoryState } from '../story/Story';
 
 /** Raise this when the shape of `RunState` changes, and add the step from the old version to MIGRATIONS. */
-export const SAVE_VERSION = 20;
+export const SAVE_VERSION = 21;
 
 export interface BelongingsState {
   nextUid: number;
@@ -68,6 +69,8 @@ export interface RunState {
   pantry: boolean;
   /** The same for the street behind the west barrier, and the bolt cutters. */
   block: boolean;
+  /** The same for the staircase and two flats of number 17. */
+  seventeen: boolean;
   /** Dishes that this survivor has learned. */
   recipes: DishId[];
   /** Minutes of work in what has been begun and not finished. */
@@ -152,6 +155,8 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
   18: (old) => ({ ...old, version: 19, world: { rules: 1 } }),
   // In version 19 nobody could get past the west barrier.
   19: (old) => ({ ...old, version: 20, block: false }),
+  // In version 20 nobody could enter number 17.
+  20: (old) => ({ ...old, version: 21, seventeen: false, air: { ...(old.air as object), ...AIR.seventeen } }),
 };
 
 type Check = (value: unknown, path: string) => void;
@@ -202,7 +207,7 @@ const state = shape({
   player: shape({ at: point, yaw: number(), pitch: number(-1.6, 1.6), crouch: flag }),
   city: shape({ power: flag, water: flag, since: maybe(number(0)) }),
   belongings: shape({ nextUid: whole(1), unpowered: maybe(number(0)), held: maybe(whole(0, 11)), stores: each(list(stack)), loose: list(shape({ stack, at: point, turn: number() })) }),
-  things: each(number()), stocked: flag, luggage: flag, gear: flag, jugs: flag, cars: flag, arms: flag, crafts: flag, kitchen: flag, camping: flag, pantry: flag, block: flag, recipes: list(oneOf(LEARNED)), work: each(number(0)),
+  things: each(number()), stocked: flag, luggage: flag, gear: flag, jugs: flag, cars: flag, arms: flag, crafts: flag, kitchen: flag, camping: flag, pantry: flag, block: flag, seventeen: flag, recipes: list(oneOf(LEARNED)), work: each(number(0)),
   world: shape({ rules: whole(1, WORLD_RULES) }),
   story: shape({ read: whole(), plan: maybe(oneOf(['stay', 'leave'])), plannedAt: number(0), calledAt: maybe(number(0)), phone: flag, reached: list(oneOf(GOAL_IDS)), guided: flag }),
   weather: shape({ seen: whole(-1), told: whole(-1) }),

@@ -30,17 +30,19 @@ export const CITY = {
 /** Air of places indoors, from 0 clean to 1. */
 export const AIR = {
   /** Chance per hour that someone ill comes through while the player is away. Bad weather brings more. */
-  visits: { stairs: 0.1, grocery: 0.16, pharmacy: 0.2 }, shelter: 0.6,
+  visits: { stairs: 0.1, grocery: 0.16, pharmacy: 0.2, stairs17: 0.06 }, shelter: 0.6,
   /** What one of them leaves behind, at most. */
   leaves: 0.75,
   /** Share of the air that is renewed each hour with everything shut. Frost keeps it in, heat opens windows. */
-  renewed: { home: 0.35, stairs: 0.3, grocery: 0.22, pharmacy: 0.22, teo: 0.1 }, frost: 0.6, heat: 2.2,
+  renewed: { home: 0.35, stairs: 0.3, grocery: 0.22, pharmacy: 0.22, teo: 0.1, stairs17: 0.3, flat1a: 0.12, flat2b: 0.1 }, frost: 0.6, heat: 2.2,
   /** Renewed each hour through one open door: to the street, and between two places. */
   door: { street: 3, inside: 1.6 }, wind: 1,
   /** How many times the air of the smallest place fits in each. */
-  size: { home: 1.4, stairs: 3, grocery: 2, pharmacy: 1.6, teo: 1 },
+  size: { home: 1.4, stairs: 3, grocery: 2, pharmacy: 1.6, teo: 1, stairs17: 1.7, flat1a: 1.4, flat2b: 1.4 },
   /** The flat next door on the first day: someone coughed there. */
   teo: 0.8,
+  /** Number 17 on the first day. The family left before anybody was ill, and the old tenant opened a window every morning. */
+  seventeen: { stairs17: 0.1, flat1a: 0.05, flat2b: 0.04 },
   /** Out in the open, at most. Rain and wind clear it further. */
   street: 0.02,
   /** Above this the player may notice how stale it is. */

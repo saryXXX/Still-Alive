@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.38.0 (2027-01-01)
+
+- House No. 17 behind the barrier opens: its own round stone doorway, a hall with letterboxes, a wooden staircase and two flats.
+- Flat 1A belonged to a family that packed in a hurry. It is open.
+- Flat 2B belonged to A. Novak, who stayed long. It is locked and opens with a crowbar, or by beating the door in. Both are loud.
+- Both have a kitchen, living room, bath and bedroom, with their own furniture, wallpaper and notes. Their windows are where the front of the house shows them, and the bay window of 2B hangs over the street.
+- The other flats and the cellar are locked and say so. The third floor is boarded up by people who do not want company.
+- What lies there is finite, follows the difficulty and is less to eat than the market held. What is taken stays taken. Older saves get the house as it would be on their day.
+- Its rooms go to the graphics card when the player comes closer than about 40 metres, and leave it again.
+- Inside No. 17 the street is only drawn while a window or an open door is in view.
+
 ## 0.37.1 (2026-12-31)
 
 - Fixed: online, the new street behind the barrier did not load.

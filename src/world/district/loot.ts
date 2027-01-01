@@ -102,11 +102,17 @@ export function stockDistrict(belongings: Belongings, values: Found, seed: numbe
   share(belongings, values, (seed ^ 0x5bd1e995) >>> 0, CERTAIN, PERHAPS, older);
 }
 
+/** Flats whose doors were locked when the game began. As long as they are, everybody leaves them alone. */
+export type LockedFlat = 'teo' | 'flat2b';
+/** How much somebody else is drawn to the things in this flat. */
+const flatDraw = (flat: 'teo' | 'flat1a' | 'flat2b', opened: readonly LockedFlat[]): number => (flat === 'flat1a' || opened.includes(flat) ? OTHERS.draw[flat] : 0);
+const isFlat = (place: string | undefined): place is 'teo' | 'flat1a' | 'flat2b' => place === 'teo' || place === 'flat1a' || place === 'flat2b';
+
 /**
  * One hour in which other people go through the district. The same world loses the same things,
  * and nothing disappears where the player could see it.
  */
-export function takenByOthers(belongings: Belongings, lootTaken: number, seed: number, hour: number, player: Place, teoOpened: boolean, only?: (place: string) => boolean): void {
+export function takenByOthers(belongings: Belongings, lootTaken: number, seed: number, hour: number, player: Place, opened: readonly LockedFlat[] = [], only?: (place: string) => boolean): void {
   const gone: number[] = [];
   const pass = (uid: number, draw: number) => {
     if (draw && seeded((seed ^ Math.imul(hour, 0x9e3779b1) ^ Math.imul(uid, 0x85ebca6b)) >>> 0)() < OTHERS.perHour * lootTaken * draw) gone.push(uid);
@@ -118,7 +124,7 @@ export function takenByOthers(belongings: Belongings, lootTaken: number, seed: n
     const stairs = place.startsWith('luggage-stairs');
     // Nobody else gets behind the locked doors.
     if (place.includes('-store-')) continue;
-    const draw = stairs ? (player === 'stairs' ? 0 : OTHERS.draw.stairs) : kind === 'teo' ? (player === 'teo' ? 0 : teoOpened ? OTHERS.draw.teo : OTHERS.draw.teoLocked)
+    const draw = stairs ? (player === 'stairs' ? 0 : OTHERS.draw.stairs) : isFlat(kind) ? (player === kind ? 0 : flatDraw(kind, opened))
       : kind === 'grocery' || kind === 'pharmacy' || kind === 'car' || kind === 'luggage' || kind === 'boot' ? (watched ? 0 : OTHERS.draw[kind]) : 0;
     // Nobody takes a recipe with them.
     for (const { uid, kind: what } of stacks) if (!ITEMS[what].teaches) pass(uid, draw);
@@ -128,7 +134,7 @@ export function takenByOthers(belongings: Belongings, lootTaken: number, seed: n
     const where = districtAt(at);
     if (!where) continue;
     const seen = where === player || (watched && about(where)?.overlooks);
-    pass(stack.uid, seen ? 0 : where === 'teo' ? (teoOpened ? OTHERS.draw.teo : 0) : OTHERS.draw.ground);
+    pass(stack.uid, seen ? 0 : isFlat(where) ? flatDraw(where, opened) : OTHERS.draw.ground);
   }
   for (const uid of gone) belongings.lose(uid);
 }
@@ -200,5 +206,24 @@ export function stockBlock(belongings: Belongings, values: Found & { lootTaken: 
   for (const place of ['lobby-store-1', 'grocery-store-2', 'boot-van', 'boot-estate', 'boot-limousine', 'boot-hatch']) if (belongings.stock(place, 'boltCutters')) break;
   share(belongings, values, (seed ^ 0x2f0b4c47) >>> 0, BEYOND, PERHAPS_BEYOND, older, true);
   // In a run from before there was this street, others have been here as well.
-  for (let hour = 1; hour <= older; hour++) takenByOthers(belongings, values.lootTaken, seed, hour, 'bedroom', false, (place) => place.includes('-w-'));
+  for (let hour = 1; hour <= older; hour++) takenByOthers(belongings, values.lootTaken, seed, hour, 'bedroom', [], (place) => place.includes('-w-'));
+}
+
+/** Number 17. Flat 1A was packed in one evening, so what is left is what nobody thought of. In 2B somebody made little last a long time, behind a door that is still locked. */
+const HOUSE_17: readonly Supply[] = [
+  { kind: 'lentils', in: 'flat1a-cupboard-2' }, { kind: 'towel', in: 'flat1a-basin' }, { kind: 'cloth', count: 2, in: 'flat1a-wardrobe-1' }, { kind: 'candle', in: 'luggage-17-1' },
+  { kind: 'beans', count: 2, in: 'flat2b-cabinet-1' }, { kind: 'water', in: 'flat2b-cupboard-1' }, { kind: 'matches', in: 'flat2b-bureau-1' }, { kind: 'painkillers', in: 'flat2b-mirror' }, { kind: 'thread', in: 'flat2b-bureau-2' },
+];
+const PERHAPS_17: readonly Supply[] = [
+  { kind: 'pasta', in: 'flat1a-wall' }, { kind: 'stock', in: 'flat1a-wall' }, { kind: 'crackers', in: 'flat1a-wall' }, { kind: 'tomatoes', in: 'flat1a-cupboard-2' }, { kind: 'cleaver', in: 'flat1a-cupboard-1' }, { kind: 'soap', in: 'flat1a-basin' },
+  { kind: 'bandage', in: 'flat1a-mirror' }, { kind: 'batteries', in: 'flat1a-drawer-1' }, { kind: 'chocolate', in: 'flat1a-drawer-2' }, { kind: 'hoodie', in: 'flat1a-wardrobe-1' }, { kind: 'trainers', in: 'flat1a-wardrobe-2' }, { kind: 'scarf', in: 'flat1a-suitcase' },
+  { kind: 'jeans', in: 'flat1a-suitcase' }, { kind: 'tape', in: 'flat1a-box' }, { kind: 'gymBag', in: 'flat1a-wardrobe-2' }, { kind: 'toiletRoll', in: 'luggage-17-1' }, { kind: 'cap', in: 'luggage-17-2' }, { kind: 'jam', in: 'luggage-17-2' },
+  { kind: 'rice', in: 'flat2b-pantry' }, { kind: 'jam', in: 'flat2b-pantry' }, { kind: 'sardines', count: 2, in: 'flat2b-pantry' }, { kind: 'oats', in: 'flat2b-pantry' }, { kind: 'gas', in: 'flat2b-cupboard-2' }, { kind: 'bleach', in: 'flat2b-cupboard-1' },
+  { kind: 'apricots', in: 'flat2b-cabinet-2' }, { kind: 'candle', count: 2, in: 'flat2b-cabinet-2' }, { kind: 'torch', in: 'flat2b-bureau-1' }, { kind: 'cloth', count: 2, in: 'flat2b-bureau-3' }, { kind: 'leatherGloves', in: 'flat2b-bureau-2' },
+  { kind: 'winterJacket', in: 'flat2b-wardrobe' }, { kind: 'linedTrousers', in: 'flat2b-wardrobe' }, { kind: 'bandage', in: 'flat2b-mirror' }, { kind: 'soap', in: 'flat2b-basin' }, { kind: 'nails', in: 'flat2b-crate' }, { kind: 'hammer', in: 'flat2b-crate' },
+];
+export function stockSeventeen(belongings: Belongings, values: Found & { lootTaken: number }, seed: number, older = 0): void {
+  share(belongings, values, (seed ^ 0x3956c25b) >>> 0, HOUSE_17, PERHAPS_17, older, true);
+  // In a run from before anybody could get in there, others have been in the staircase and the open flat.
+  for (let hour = 1; hour <= older; hour++) takenByOthers(belongings, values.lootTaken, seed, hour, 'bedroom', [], (place) => place.startsWith('flat1a-') || place.startsWith('luggage-17-'));
 }

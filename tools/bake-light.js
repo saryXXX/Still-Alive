@@ -102,6 +102,8 @@ function sourcesOf(place, site, game) {
     window = (i) => ({ at: light.uOpenAt.value[i].clone().addScaledVector(light.uOpenTo.value[i], 0.12).toArray(), half: light.uOpenHalf.value[i].toArray(), to: light.uOpenTo.value[i].toArray() }), lamp = (i) => ({ lamp: light.uLampAt.value[i].toArray() });
   const lit = (list) => list.filter((one) => !one.half || Math.max(...one.half) > 0);
   if (place === 'teo') return [[window(0)], [window(1)], [lamp(0)]];
+  if (place.startsWith('flat')) return [[window(0)], [window(1)], [window(2)], [lamp(0)], [lamp(1)], [lamp(2)], [lamp(3)]];
+  if (place === 'stairs17') return [[window(0)], [window(1)], [window(2)], [lamp(0)], [lamp(1)], [lamp(2)]];
   if (place === 'stairs') return [[window(0)], [lamp(0)], [lamp(1)]];
   if (place !== 'home') return [lit([0, 1, 2].map(window)), [0, 1, 2, 3].map(lamp).filter((l) => l.lamp.some((v) => v))];
   const flat = game.run.apartment;

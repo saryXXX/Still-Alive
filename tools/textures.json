@@ -1018,5 +1018,173 @@
   "to": "modular_chainlink_fence_posts_r.webp",
   "size": 512,
   "kind": "r"
+ },
+ {
+  "from": "assets-source/sofa_02/textures/sofa_02_diff_2k.jpg",
+  "to": "sofa_02_c.webp",
+  "size": 1024,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/sofa_02/textures/sofa_02_nor_gl_2k.jpg",
+  "to": "sofa_02_n.webp",
+  "size": 1024,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/sofa_02/textures/sofa_02_arm_2k.jpg",
+  "to": "sofa_02_r.webp",
+  "size": 1024,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/ArmChair_01/textures/Armchair_01_diff_2k.jpg",
+  "to": "Armchair_01_c.webp",
+  "size": 1024,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/ArmChair_01/textures/Armchair_01_nor_gl_2k.jpg",
+  "to": "Armchair_01_n.webp",
+  "size": 1024,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/ArmChair_01/textures/Armchair_01_arm_2k.jpg",
+  "to": "Armchair_01_r.webp",
+  "size": 1024,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/dining_chair_02/textures/dining_chair_02_diff_2k.jpg",
+  "to": "dining_chair_02_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/dining_chair_02/textures/dining_chair_02_nor_gl_2k.jpg",
+  "to": "dining_chair_02_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/dining_chair_02/textures/dining_chair_02_arm_2k.jpg",
+  "to": "dining_chair_02_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/round_wooden_table_01/textures/round_wooden_table_01_diff_2k.jpg",
+  "to": "round_wooden_table_01_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/round_wooden_table_01/textures/round_wooden_table_01_nor_gl_2k.jpg",
+  "to": "round_wooden_table_01_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/round_wooden_table_01/textures/round_wooden_table_01_arm_2k.jpg",
+  "to": "round_wooden_table_01_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/Television_01/textures/Television_01_diff_2k.jpg",
+  "to": "Television_01_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/Television_01/textures/Television_01_nor_gl_2k.jpg",
+  "to": "Television_01_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/Television_01/textures/Television_01_arm_2k.jpg",
+  "to": "Television_01_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/vintage_cabinet_01/textures/vintage_cabinet_01_a_diff_2k.jpg",
+  "to": "vintage_cabinet_01_a_c.webp",
+  "size": 1024,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/vintage_cabinet_01/textures/vintage_cabinet_01_a_nor_gl_2k.jpg",
+  "to": "vintage_cabinet_01_a_n.webp",
+  "size": 1024,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/vintage_cabinet_01/textures/vintage_cabinet_01_a_arm_2k.jpg",
+  "to": "vintage_cabinet_01_a_r.webp",
+  "size": 1024,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/vintage_cabinet_01/textures/vintage_cabinet_01_b_diff_2k.jpg",
+  "to": "vintage_cabinet_01_b_c.webp",
+  "size": 1024,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/vintage_cabinet_01/textures/vintage_cabinet_01_b_nor_gl_2k.jpg",
+  "to": "vintage_cabinet_01_b_n.webp",
+  "size": 1024,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/vintage_cabinet_01/textures/vintage_cabinet_01_b_rough_2k.jpg",
+  "to": "vintage_cabinet_01_b_r.webp",
+  "size": 1024,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/vintage_cabinet_01/textures/vintage_cabinet_01_a_rough_2k.jpg",
+  "to": "vintage_cabinet_01_glass_r.webp",
+  "size": 1024,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/drawer_cabinet/textures/drawer_cabinet_diff_2k.jpg",
+  "to": "drawer_cabinet_c.webp",
+  "size": 1024,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/drawer_cabinet/textures/drawer_cabinet_nor_gl_2k.jpg",
+  "to": "drawer_cabinet_n.webp",
+  "size": 1024,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/drawer_cabinet/textures/drawer_cabinet_arm_2k.jpg",
+  "to": "drawer_cabinet_r.webp",
+  "size": 1024,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/ClassicNightstand_01/textures/ClassicNightstand_01_diff_2k.jpg",
+  "to": "ClassicNightstand_01_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/ClassicNightstand_01/textures/ClassicNightstand_01_nor_gl_2k.jpg",
+  "to": "ClassicNightstand_01_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/ClassicNightstand_01/textures/ClassicNightstand_01_arm_2k.jpg",
+  "to": "ClassicNightstand_01_r.webp",
+  "size": 512,
+  "kind": "r"
  }
 ]

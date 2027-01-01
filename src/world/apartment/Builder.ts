@@ -322,6 +322,7 @@ export class Builder {
   protected flush(): void {
     for (const [name, geometries] of this.target.buckets) {
       const mesh = new THREE.Mesh(mergeGeometries(geometries), this.materials[name]);
+      mesh.userData.surface = name;
       geometries.forEach((geometry) => geometry.dispose());
       mesh.castShadow = name !== 'glass';
       mesh.receiveShadow = true;

@@ -70,6 +70,18 @@ const DISTRICT = {
   // The wire between the posts is drawn by the game: its picture has no holes.
   'fence-panel': ['modular_chainlink_fence', 700, 512, /^modular_chainlink_fence$/, /wire/],
   'fence-post': ['modular_chainlink_fence', 260, 512, /^modular_chainlink_fence_post$/, /wire/],
+  // Furniture of the flats in number 17.
+  'sofa-old': ['sofa_02', 2000, 1024],
+  'armchair-old': ['ArmChair_01', 2600, 1024],
+  'dining-chair': ['dining_chair_02', 1500, 512],
+  'round-table': ['round_wooden_table_01', 1800, 512],
+  television: ['Television_01', 1300, 512],
+  'cabinet-body': ['vintage_cabinet_01', 7500, 1024, /body$|door_0[13467]$/],
+  'cabinet-door-left': ['vintage_cabinet_01', 700, 1024, /door_05$/],
+  'cabinet-door-right': ['vintage_cabinet_01', 700, 1024, /door_02$/],
+  'bureau-body': ['drawer_cabinet', 4200, 1024, /^drawer_cabinet$/],
+  ...Object.fromEntries([1, 2, 3, 4].map((i) => [`bureau-drawer-${i}`, ['drawer_cabinet', 420, 1024, new RegExp(`drawer_0${i}$`)]])),
+  nightstand: ['ClassicNightstand_01', 1000, 512],
 };
 
 const TYPES = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
@@ -156,7 +168,7 @@ for (const [name, [src, budget, size, filter, without]] of Object.entries(list))
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
   for (const b of buckets.values()) b.position.forEach((v, i) => { min[i % 3] = Math.min(min[i % 3], v); max[i % 3] = Math.max(max[i % 3], v); });
   // Parts of one object keep their shared origin. Everything else is centred on the floor.
-  const shift = /stove|tv-|basket/.test(name) ? [0, 0, 0] : [-(min[0] + max[0]) / 2, -min[1], -(min[2] + max[2]) / 2];
+  const shift = /stove|tv-|basket|cabinet-|bureau-/.test(name) ? [0, 0, 0] : [-(min[0] + max[0]) / 2, -min[1], -(min[2] + max[2]) / 2];
   const meshes = [];
   let kept = 0;
   for (const [key, b] of buckets) {

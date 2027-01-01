@@ -1,4 +1,4 @@
-import { BLOCK, FRONT, GROCERY, HOME, KERB, PHARMACY, STAIRS, STREET, TEO } from '../world/district/layout';
+import { BLOCK, FRONT, GROCERY, HOME, HOUSES, KERB, PHARMACY, SEVENTEEN, STAIRS, STREET, TEO } from '../world/district/layout';
 import type { Vec3 } from '../physics/Physics';
 
 /** World coordinates. */
@@ -23,6 +23,7 @@ const [hx, hy, hz] = HOME, UP = hy - 1, LOW = -50, room = (x0: number, y0: numbe
 /** The flat is a place of its own, with rooms that the apartment knows. */
 const FLAT = room(-14.2, UP, -4, 10.55 + hx, 40, 12);
 
+const { stairs: S17, storey } = SEVENTEEN, WEST17 = S17.x[0] - 0.075, EAST17 = S17.x[1] + 0.075, floor17 = (n: number) => KERB + n * storey;
 /** Everything outside the flat that can be entered. The first one that holds a spot counts, and the open street is what is left. */
 const DATA = {
   stairs: { id: 'city.linden.house-19.stairs', cold: true, city: 0.05, rooms: [
@@ -34,6 +35,10 @@ const DATA = {
   teo: { id: 'city.linden.house-19.flat-9b', sky: true, city: 0.2, rooms: [room(10.55 + hx, UP, -4, TEO.x[1] + 1 + hx, 40, 4.35 + hz)] },
   grocery: { id: 'city.linden.corner-market', cold: true, sky: true, overlooks: true, rooms: [room(GROCERY.x[0], LOW, FRONT + 0.1, GROCERY.x[1], 5, 12)] },
   pharmacy: { id: 'city.linden.pharmacy', cold: true, sky: true, overlooks: true, rooms: [room(PHARMACY.x[0], LOW, PHARMACY.z[0] - 6, PHARMACY.x[1], 5, PHARMACY.z[1])] },
+  stairs17: { id: 'city.linden.house-17.stairs', cold: true, sky: true, overlooks: true, city: 0.08, rooms: [room(WEST17, LOW, FRONT, EAST17, 12, 7)] },
+  flat1a: { id: 'city.linden.house-17.flat-1a', cold: true, sky: true, overlooks: true, city: 0.2, rooms: [room(HOUSES[17].x[0], floor17(1) - 0.4, FRONT, WEST17, floor17(2) - 0.4, 7)] },
+  // Its bay hangs over the pavement.
+  flat2b: { id: 'city.linden.house-17.flat-2b', cold: true, sky: true, overlooks: true, city: 0.2, rooms: [room(EAST17, floor17(2) - 0.4, FRONT, HOUSES[17].x[1], floor17(3) - 0.4, 7), room(EAST17, floor17(2) - 0.4, FRONT - 0.72, -20.1, floor17(3) - 0.4, FRONT)] },
   street: { id: 'city.linden.street', open: true, sky: true, overlooks: true, city: 1, rooms: [room(STREET.west, KERB - 1, STREET.north - 9, STREET.east + 9, 40, FRONT)] },
   block: { id: 'city.linden.west-street', open: true, sky: true, overlooks: true, city: 1, rooms: [room(BLOCK.west, LOW, STREET.north - 9, STREET.west, 40, FRONT)] },
 } as const satisfies Record<string, PlaceInfo>;

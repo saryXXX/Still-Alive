@@ -3,7 +3,7 @@ import { download } from '../core/download';
 import type { Closed } from '../geo/places';
 import type { Vec3 } from '../physics/Physics';
 import data from './bounce.json';
-import { FRONT, GROCERY, HOME, KERB, PHARMACY, STAIRS, STOREY, TEO } from './district/layout';
+import { FRONT, GROCERY, HOME, KERB, PHARMACY, SEVENTEEN, STAIRS, STOREY, TEO } from './district/layout';
 
 /** Light that bounced off floors, walls and furniture. `tools/bake-light.js` follows it through the finished rooms once, for each window and lamp alone. The game adds them up as they shine now. */
 
@@ -14,6 +14,9 @@ export const BOXES = 4;
 const CELL = 0.4;
 
 const box = (room: string, x: readonly [number, number], y: readonly [number, number], z: readonly [number, number], [a, b, c]: Vec3 = HOME): BounceBox => ({ room, min: [x[0] + a, y[0] + b, z[0] + c], max: [x[1] + a, y[1] + b, z[1] + c] });
+const { a: A17, b: B17, stairs: S17, high: HIGH17, storey: STOREY17 } = SEVENTEEN;
+/** A room of number 17, on this floor. */
+const in17 = (room: string, floor: number, x: readonly [number, number], z: readonly [number, number]): BounceBox => box(room, x, [0, HIGH17], z, [0, KERB + floor * STOREY17, 0]);
 /** Heights of the stairs run half a cell further on both ends, because each storey goes on in the next. */
 const EDGE = STOREY / (Math.round(STOREY / CELL) * 2);
 export const ROOM_BOXES: Record<LitPlace, readonly BounceBox[]> = {
@@ -24,11 +27,17 @@ export const ROOM_BOXES: Record<LitPlace, readonly BounceBox[]> = {
     box('top', STAIRS.x, [-STOREY / 2, 3], STAIRS.z)],
   grocery: [box('shop', GROCERY.x, [KERB, KERB + GROCERY.top], GROCERY.z, [0, 0, 0])],
   pharmacy: [box('shop', PHARMACY.x, [KERB, KERB + PHARMACY.top], PHARMACY.z, [0, 0, 0])],
+  stairs17: [box('stairs17', S17.x, [0, 3 * STOREY17 - 0.2], S17.z, [0, KERB, 0])],
+  flat1a: [in17('kitchen', 1, [A17.walls[1] + 0.05, A17.x[1]], [0, A17.bath - 0.05]), in17('living', 1, [A17.walls[0] + 0.05, A17.walls[1] - 0.05], A17.z), in17('bedroom', 1, [A17.x[0], A17.walls[0] - 0.05], A17.z), in17('bath', 1, [A17.walls[1] + 0.05, A17.x[1]], [A17.bath + 0.05, A17.z[1]])],
+  flat2b: [in17('living', 2, [B17.x[0], B17.walls[0] - 0.05], [B17.deep, B17.z[1]]), in17('kitchen', 2, [B17.walls[0] + 0.05, B17.walls[1] - 0.05], [0, B17.bath - 0.05]), in17('bedroom', 2, [B17.walls[1] + 0.05, B17.x[1]], B17.z), in17('bath', 2, [B17.walls[0] + 0.05, B17.walls[1] - 0.05], [B17.bath + 0.05, B17.z[1]])],
 };
+/** Windows and lamps of the flats in number 17 have the names of their rooms. */
+const FLAT17 = ['kitchen-window', 'living-window', 'bedroom-window', 'kitchen-lamp', 'living-lamp', 'bedroom-lamp', 'bath-lamp'] as const;
 /** The windows and lamps that were followed one by one, in this order. */
 export const SOURCES = {
   home: ['bedroom-window', 'living-window', 'kitchen-window', 'bedroom-light', 'living-light', 'kitchen-light', 'bathroom-light', 'hall-light', 'bedside-lamp', 'tv'],
   teo: ['living-window', 'bedroom-window', 'lamp'], stairs: ['window', 'lamp', 'lobby-lamp'], grocery: ['windows', 'lamps'], pharmacy: ['windows', 'lamps'],
+  stairs17: ['window-1', 'window-2', 'house-door', 'lamp-0', 'lamp-1', 'lamp-2'], flat1a: FLAT17, flat2b: FLAT17,
 } as const satisfies Record<LitPlace, readonly string[]>;
 
 /** Points where the light was measured, along each side. */

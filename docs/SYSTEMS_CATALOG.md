@@ -82,6 +82,8 @@ Planned systems and their order: `MILESTONE_1_PLAN.md`.
 | World as data | `geo/` (areas, lines, ground, sectors, places), `balance/world.ts` | Tested | places of today use it; saves |
 | Loading while walking | `stream/Streaming.ts`, `stream/Changes.ts` | Tested, measured in browser | sectors |
 | Loading test (`?test=world`) | `worldtest/` | Tested and verified in browser. Not part of the game | world, loading, physics, player |
+| House No. 17: staircase and two flats | `world/district/Stairs17.ts`, `Flat17.ts`, `Flat1A.ts`, `Flat2B.ts`, `layout.ts` (`SEVENTEEN`), `loot.ts` | Tested and verified in browser | west barrier, loot, saves, bounced light |
+| Rooms that come and go | `world/rooms.ts`, `world/warm.ts`, `world/district/glimpse.ts` | Tested and verified in browser | district |
 | West barrier and cutting | `balance/barrier.ts`, `world/district/barrier.ts`, `world/apartment/interactables.ts` (`Wire`), `core/Run.ts`, `world/meals/clip.ts` | Tested and verified in browser | run, people, saves |
 | New street | `world/district/Block.ts`, `blockShell.ts`, `fronts.ts`, `stream/BlockStream.ts`, `tools/pack-block.mjs` | Tested and verified in browser | district, loading, loot, people |
 | Leaving out what is too far away | `world/distant.ts`, `balance/world.ts` (`FAR_AWAY`) | Tested, measured in browser | district |

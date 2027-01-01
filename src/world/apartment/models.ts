@@ -68,7 +68,7 @@ export async function fetchDistrict(models: Models): Promise<void> {
   ]);
 }
 
-const isLater = (file: string): boolean => file === 'world/district.mesh' || file === 'world/cars.mesh' || file.startsWith('world/block') || file.startsWith('world/people') || file === 'world/skies.webp' || /^world\/(asphalt|pavement|terrazzo|brick|concrete|oldBrick|plaster|cobbles)_/.test(file)
+const isLater = (file: string): boolean => file === 'world/district.mesh' || file === 'world/cars.mesh' || file.startsWith('world/block') || file.startsWith('world/people') || file === 'world/skies.webp' || /^world\/(asphalt|pavement|terrazzo|brick|concrete|oldBrick|plaster|cobbles|parquet|oldBoards|wallpaper)_/.test(file)
   || Object.entries(MATERIALS).some(([id, m]) => [m.colour, m.normal, m.rough].some((t) => `world/${t}.webp` === file) && Object.values(MODELS).every((model) => model.district || model.meshes.every((mesh) => mesh.material !== id)));
 /** Files the flat can do without. */
 export const DISTRICT_FILES: readonly string[] = Object.keys(FILES).filter(isLater);
@@ -81,6 +81,9 @@ function dress(texture: THREE.Texture, colour: boolean): void {
   if (colour) texture.colorSpace = THREE.SRGBColorSpace;
   texture.needsUpdate = true;
 }
+
+/** Dark wood and leather whose photographs came out almost black. What lies inside must be seen. */
+const LIGHTER: Readonly<Record<string, number>> = { 'vintage_cabinet_01/vintage_cabinet_01_a': 3, 'vintage_cabinet_01/vintage_cabinet_01_b': 8, 'sofa_02/sofa_02': 1.7, 'dining_chair_02/dining_chair_02': 1.7 };
 
 async function loadMaterial(id: string): Promise<THREE.MeshStandardMaterial> {
   const info = MATERIALS[id]!;
@@ -96,6 +99,7 @@ function laterMaterial(id: string): THREE.MeshStandardMaterial {
 function makeMaterial(id: string, map: THREE.Texture | null, normalMap: THREE.Texture | null, rough: THREE.Texture | null): THREE.MeshStandardMaterial {
   const info = MATERIALS[id]!;
   return new THREE.MeshStandardMaterial({
+    color: new THREE.Color().setScalar(LIGHTER[id] ?? 1),
     name: id, map, normalMap, normalScale: new THREE.Vector2(1, -1), roughnessMap: rough, aoMap: info.ao ? rough : null, metalnessMap: info.metal ? rough : null, metalness: info.metal, roughness: 1,
     side: THREE.DoubleSide,
     ...(info.cut && { alphaTest: 0.5 }),

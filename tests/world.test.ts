@@ -44,7 +44,7 @@ describe('the places of today as data', () => {
       const area = areaAt([(min[0] + max[0]) / 2, (min[2] + max[2]) / 2])!;
       expect(PLACES[name].id.startsWith(`${area.neighbourhood}.`), name).toBe(true);
     }
-    expect(CLOSED).toEqual(['stairs', 'teo', 'grocery', 'pharmacy']);
+    expect(CLOSED).toEqual(['stairs', 'teo', 'grocery', 'pharmacy', 'stairs17', 'flat1a', 'flat2b']);
   });
 });
 

@@ -163,3 +163,6 @@
 | 2026-12-31 | Only shapes of the new street are streamed, everything solid is built with the run | Nobody can fall through ground that has not come yet | Streaming the physics too |
 | 2026-12-31 | Things are left out from afar by their layers, not by `visible` | `visible` belongs to whoever placed them, and shadows stay | A second flag for each thing |
 | 2026-12-31 | The search for torn soft bodies in the physics library is switched off | There are none, and it cost more than the step itself | Leaving it |
+| 2027-01-01 | The rooms of No. 17 are built with the run, and only their pictures and shapes on the graphics card come and go | Nothing that was taken can come back, and nobody falls through a floor that is not there yet | Building and removing whole rooms |
+| 2027-01-01 | Whether the street is drawn from inside is decided from above, through one opening after another | A few sums for each picture, and no window is ever missed by looking up or down | Asking the graphics card; always drawing it |
+| 2027-01-01 | A door between two places takes the light of the flat as soon as it stands open | It stands inside the flat then. With the light of the stairs it was black | Two doors, one for each side |

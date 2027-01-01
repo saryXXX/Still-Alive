@@ -601,6 +601,13 @@ export const en = {
     limit: ['ONE', 'PER HOUSEHOLD'], soldOut: ['NO MASKS', 'NO GLOVES', 'NO SYRUP'], fresh: 'FRESH EVERY DAY', cash: 'CASH ONLY',
   },
   neighbourDoors: ['Locked. You knock, and nobody answers.', 'Something heavy stands behind it. It does not move.', 'You listen for a while. Nothing.', 'Locked. The bell is dead too.'],
+  seventeen: {
+    street: 'house door of number 17', cellar: 'cellar door', cellarLocked: 'A chain runs through the handle from inside. Whoever put it there did not come back up.',
+    oldLocked: 'Locked, and no key anywhere. The door is old, and the frame around it older. A crowbar would do it.',
+    barricade: 'boarded stairs', barricaded: 'Boards, nailed from the other side, and furniture behind them. Someone upstairs wanted to be left alone. You leave them alone.',
+    stove: 'You turn the knob. No gas comes out. The main tap of this house is shut.', board: ['No. 17', 'Bins: Mon and Thu', 'Stairs: 1st floor, week 40'],
+    names: ['Marchetti', 'Lindqvist', 'Okafor', 'Haddad', 'Berger', 'A. Novak', 'Duarte', 'Pham'], stay: ['WE ARE FINE.', 'PLEASE DO NOT', 'COME UP.'],
+  },
   clothDoor: 'A cloth hangs on the handle. You leave this one closed.',
   displays: { grocery: 'Wax fruit, tinted water and empty boxes. The real food never stood in the window.', pharmacy: 'Perfume bottles full of coloured water, and boxes with nothing in them. All for show.' },
   liftDead: 'No light behind the button. Without electricity the lift stays where it is.',
@@ -673,6 +680,21 @@ export const en = {
       heading: 'Sold out',
       body: 'Masks, gloves, fever syrup, thermometers.\n\nWe have nothing that cures it. Nobody does. Anyone who sells you something else is lying.\n\nPainkillers: one strip per person. Rest, fluids, a separate room.',
       signature: 'Linden Pharmacy',
+    },
+    house17: {
+      heading: 'To everyone in number 17',
+      body: 'The bus leaves on Saturday at six in the morning from the school. Two bags each, no animals. They will not wait.\n\nThe gas is off from tonight. I turned the main tap myself, so please do not try the stoves.\n\nMr Novak on the second floor says he is staying. Somebody please ask him once more.',
+      signature: 'Rosa Marchetti, ground floor',
+    },
+    packing17: {
+      heading: 'Take with us',
+      body: 'Papers, all of them\nPhotos (not the frames)\nWarm things for the children\nLeo\u2019s inhaler. BOTH of them.\nThe good knife\nRabbit\n\nRabbit is crossed out twice, and under it, in another hand: we looked everywhere. We have to go now.',
+      signature: '',
+    },
+    novak: {
+      heading: 'Kept by the window',
+      body: 'Monday. The bus came. Eleven people from this house. The little boy waved.\n\nThursday. One tin a day is plenty when you do not run about. I count the lit windows across the road. Nine.\n\nSunday. Four windows.\n\nWednesday. The girl opposite has not drawn her curtains for three days. I am going over with soup. The door I lock out of habit.\n\nWhat is in the good cabinet is for whoever comes after me.',
+      signature: 'A. Novak, 2B',
     },
     teoLetter: {
       heading: 'If you got in, good',

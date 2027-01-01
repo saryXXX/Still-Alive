@@ -37,7 +37,7 @@ export const GAP = { z: [-9.767, -7.388], high: 0.83, wire: STREET.west + 0.343 
 /** Boxes in which the painted city makes way for what is built here. */
 export const HOLES: readonly (readonly [Vec3, Vec3])[] = [
   [[STREET.west - 9, -1, STREET.north - 9], [STREET.east + 9, 0.12, FRONT + 0.1]],
-  [[-14.1, -1, FRONT - 0.1], [13.1, 3.55, FRONT + 0.1]],
+  [[STREET.west - 9, -1, FRONT - 0.1], [13.1, 3.55, FRONT + 0.1]],
   [[CORNER.x[0] - 0.1, -1, CORNER.front - 0.1], [CORNER.x[1] + 0.1, 3.55, CORNER.front + 0.1]],
   [[STREET.west - 9, 0.1, STREET.north - 9], [STREET.east + 12, 0.3, CORNER.front + 3]],
 ];
@@ -50,6 +50,19 @@ export type BlockSector = 's:0:0' | 's:-1:0';
 export const BLOCK_SECTORS: readonly BlockSector[] = ['s:0:0', 's:-1:0'];
 /** Where one of the two ends and the other begins. */
 export const BLOCK_EDGE = -64;
+
+/** Inside number 17, in world coordinates. Its painted front has a window every three metres and a storey every three metres, and the rooms behind follow both. */
+export const SEVENTEEN = {
+  storey: 3, high: 2.7,
+  stairs: { x: [-26.3, -23.3], z: [0, 6.1], landing: 2.4, turn: 4.7, well: [-24.9, -24.7] },
+  /** The way in from the street, and the two flats that open. */
+  door: [-25.44, -24.46], flatDoors: [1.3, 2.2],
+  a: { floor: 1, x: [-34.9, -26.45], z: [0, 6.1], walls: [-32.35, -29.05], bath: 3.95 },
+  b: { floor: 2, x: [-23.15, -14.3], z: [0, 6.1], walls: [-19.55, -16.85], bath: 3.95, bay: [-22.95, -20.25], deep: -0.82 },
+} as const;
+/** Where the painted front of number 17 has its windows: from and to in X for one, and the heights above the floor behind it. */
+export const windowOf = (column: number): readonly [number, number] => { const from = HOUSES[17].x[0] + column * 3, wide = column % 3 === 1; return [from + (wide ? 0.68 : 1.18), from + (wide ? 2.32 : 1.82)]; };
+export const WINDOW_HIGH = [0.97 - KERB, 2.44 - KERB] as const;
 
 /** The bus stop. */
 export const SHELTER = { x: [-52.6, -48.8], z: [-2.9, -4.3] } as const;

@@ -4,6 +4,7 @@ import type { Builder, Colour } from '../apartment/Builder';
 import type { MaterialName } from '../apartment/materials';
 import { KERB } from './layout';
 import { weather } from './Place';
+import { archPlate } from './shapes';
 
 type Draw = (c: CanvasRenderingContext2D, w: number, h: number) => void;
 export interface FrontKit {
@@ -121,6 +122,45 @@ export class FrontBuilder {
     this.fascia(x0 + 0.04, x1 - 0.04, 2.7, 3.2, look);
     this.awning(x0 + 0.4, x1 - 0.4, 2.66, 0.34, 0.2, look.stripes);
     for (const x of [x0 + 0.75, x1 - 0.75]) this.lamp(x, 3.3);
+  }
+
+  /** An older way into a house: blocks of stone up to a round arch, a step, one lantern of iron and a row of bells. The door is 2.05 m high, and the arch begins above it. */
+  arch(x0: number, x1: number, number: string): void {
+    const { b, bulb } = this.kit, m = (x0 + x1) / 2, r = (x1 - x0) / 2, spring = 2.1, wide = 0.27, stone = ['#9d9380', '#a69c88', '#958b79'] as const;
+    // Longer and shorter blocks in turn.
+    for (const side of [-1, 1] as const) for (let i = 0; i < 7; i++) {
+      const y0 = 0.16 + i * ((spring - 0.16) / 7), y1 = y0 + (spring - 0.16) / 7 - 0.012, long = wide + (i % 2 ? 0 : 0.1), a = m + side * r, c = a + side * long;
+      this.box('concrete', stone[(i + (side > 0 ? 1 : 0)) % 3]!, [Math.min(a, c), y0, -0.06], [Math.max(a, c), y1, 0.13], { round: 0.014, touch: true, grain: 0 });
+    }
+    for (const side of [-1, 1] as const) { const a = m + side * r, c = a + side * (wide + 0.13); this.box('concrete', '#7b7365', [Math.min(a, c), 0, -0.06], [Math.max(a, c), 0.16, 0.16], { round: 0.01, touch: true }); this.solid([Math.min(a, c), 0, -0.1], [Math.max(a, c), spring + 0.8, 0.12]); }
+    // The wall above, cut out in a half circle, and wedges around it with the number in the middle one.
+    const wall = archPlate(-r - 0.02, r + 0.02, 3.03 - spring, r, 0.12);
+    b.shape('brick', '#947f78', wall, [m, KERB + spring, Math.min(this.z(-0.06), this.z(0.06))]);
+    const n = 9;
+    for (let i = 0; i < n; i++) {
+      const t0 = (i / n) * Math.PI + 0.012, t1 = ((i + 1) / n) * Math.PI - 0.012, key = i === (n - 1) / 2, R = r + (key ? 0.36 : i % 2 ? 0.27 : 0.3), wedge = new THREE.Shape();
+      wedge.moveTo(Math.cos(t0) * r, Math.sin(t0) * r); wedge.lineTo(Math.cos(t0) * R, Math.sin(t0) * R); wedge.lineTo(Math.cos(t1) * R, Math.sin(t1) * R); wedge.lineTo(Math.cos(t1) * r, Math.sin(t1) * r); wedge.closePath();
+      const deep = key ? 0.24 : 0.19;
+      b.shape('concrete', key ? '#b2a893' : stone[i % 3]!, new THREE.ExtrudeGeometry(wedge, { depth: deep, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 1 }), [m, KERB + spring, this.out > 0 ? this.face - 0.06 : this.face + 0.06 - deep]);
+    }
+    this.board(this.at(m, spring + r + 0.18, 0.1885), 0.2, 0.2, (c, w, h) => { c.clearRect(0, 0, w, h); c.font = `700 ${h * 0.8}px Georgia, "Times New Roman", serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgb(224 214 190 / 0.5)'; c.fillText(number, w / 2 + 3, h * 0.55 + 3); c.fillStyle = '#2f2a22'; c.fillText(number, w / 2, h * 0.55); }, { pixels: 128, clear: true });
+    // Milky glass between wooden rays.
+    b.shape('gloss', '#59635f', new THREE.CircleGeometry(r, 28, 0, Math.PI), this.at(m, spring, -0.03), [0, this.out > 0 ? 0 : Math.PI, 0]);
+    for (let i = 1; i < 6; i++) { const t = (i / 6) * Math.PI, q = (r + 0.13) / 2, h = (r - 0.13) / 2, [cx, cy, cz] = this.at(m + Math.cos(t) * q, spring + Math.sin(t) * q, -0.025); b.box('wood', '#4a3423', [cx - h, cy - 0.009, cz - 0.012], [cx + h, cy + 0.009, cz + 0.012], { touch: false, turn: [0, 0, t] }); }
+    for (const [q, t] of [[0.13, 0.012], [r - 0.012, 0.022]] as const) b.shape('wood', '#4a3423', new THREE.TorusGeometry(q, t, 6, 28, Math.PI), this.at(m, spring, -0.025));
+    this.box('wood', '#4a3423', [x0, spring - 0.055, -0.07], [x1, spring + 0.012, 0.03], { round: 0.006, grain: 0 });
+    // Two steps' worth of worn stone.
+    this.box('concrete', '#8a8171', [x0 - 0.06, -0.02, -0.1], [x1 + 0.06, 0.012, 0.34], { round: 0.006, grain: 0 });
+    // A lantern on a bent iron arm to the right of whoever goes in.
+    const lx = m - this.out * -1 * (r + 0.62), ly = 2.52, arm = new THREE.CatmullRomCurve3([[0, -0.16, 0.06], [0, 0.02, 0.1], [0, 0.12, 0.24], [0, 0.04, 0.38]].map(([a, h, d]) => new THREE.Vector3(a!, h!, d! * this.out)));
+    b.shape('metal', IRON, new THREE.TubeGeometry(arm, 18, 0.011, 7), [lx, KERB + ly, this.face]); this.box('metal', IRON, [lx - 0.03, ly - 0.22, 0.055], [lx + 0.03, ly + 0.06, 0.07], { round: 0.004 });
+    b.tube('metal', IRON, this.at(lx, ly - 0.02, 0.38), 0.09, 0.02, 0.1, { touch: false, segments: 4 }); b.tube('glass', '#d9ceb0', this.at(lx, ly - 0.17, 0.38), 0.21, 0.084, 0.06, { touch: false, segments: 4 }); b.tube('metal', IRON, this.at(lx, ly - 0.29, 0.38), 0.025, 0.066, 0.05, { touch: false, segments: 4 });
+    for (let i = 0; i < 4; i++) { const t = (i / 4) * Math.PI * 2; b.box('metal', IRON, [lx + Math.sin(t) * 0.073 - 0.005, KERB + ly - 0.28, this.z(0.38) + Math.cos(t) * 0.073 - 0.005], [lx + Math.sin(t) * 0.073 + 0.005, KERB + ly - 0.06, this.z(0.38) + Math.cos(t) * 0.073 + 0.005], QUIET); }
+    b.mesh(new THREE.SphereGeometry(0.032, 12, 8), bulb, this.at(lx, ly - 0.17, 0.38));
+    // Bells with names, a few of them scratched out.
+    const px = m + this.out * -1 * (r + 0.58);
+    this.box('metal', '#6f6248', [px - 0.09, 1.2, 0.055], [px + 0.09, 1.58, 0.075], { round: 0.005 });
+    for (let i = 0; i < 8; i++) { const y = 1.24 + i * 0.04; this.box('cloth', i % 5 === 3 ? '#8f8a7c' : '#d6cdb6', [px - 0.068, y - 0.011, 0.075], [px + 0.025, y + 0.011, 0.0765]); b.tube('metal', '#c4bca4', this.at(px + 0.052, y, 0.078), 0.007, 0.0085, 0.0085, { touch: false, turn: [Math.PI / 2, 0, 0], segments: 10 }); }
   }
 
   /** The way into the house: pillars, a beam with a cornice, a roof of glass and iron, two lanterns, bells and a carpet. */

@@ -492,7 +492,7 @@ export class Game {
     for (const kind of ITEM_KINDS) this.icon(kind);
     // Its pictures and models may still be on their way.
     this.warmer = null;
-    library.district.then(() => { if (this.run === run) { this.warmer = new Warmer([run.district.root, ...(this.body ? [this.body.models] : [])]); if (this.beyond) this.beyond.warmer = this.warmer; } }, () => {});
+    library.district.then(() => { if (this.run === run) { this.warmer = new Warmer([run.district.root, ...(this.body ? [this.body.models] : [])], run.district.late.roots); if (this.beyond) this.beyond.warmer = this.warmer; } }, () => {});
     this.sounds = new Soundscape(run, this.audio, {
       onCough: () => { if (!this.heardCough) { this.heardCough = true; runView.say(en.coughing); } },
     });
@@ -1524,12 +1524,14 @@ export class Game {
     this.audio.listen(eyes.position.toArray(), eyes.rotation.y, eyes.rotation.x);
     backdrop.follow(eyes, seconds);
     this.falling?.update(run.sky, eyes.position, passed, isOpen(run.here), this.reducedMotion.matches);
+    if (this.crowd) this.crowd.root.visible = run.district.glimpse(eyes, run.here);
     const quality = QUALITY[this.level], still = this.reducedMotion.matches, { streetSeen } = run.district, beam = beamAt(run.clock.hours, daylightAt(run.clock.totalMinutes));
     this.airborne?.update(run.sky, eyes.position, { days: run.clock.totalMinutes / 1440 + 1, night: Math.max(0, 1 - day.ambient[1] / 0.09), streetSeen, home: !run.here, daylight: this.sunlit.set(...day.horizon).multiplyScalar(0.8) }, passed, still);
     if (streetSeen) run.district.lookAt(eyes);
     if (run.district.wire.open) this.airborne?.untie();
     if (streetSeen) this.sunShadows.update(renderer, backdrop.scene, beam, seconds, quality.peopleShadows, eyes.position.x);
     if (this.warmer && this.beyond && !this.paused) { const { x, z } = run.player.position, step = 60; this.beyond.update(x, z, (this.now.x - this.before.x) * step, (this.now.z - this.before.z) * step); }
+    if (this.warmer) run.district.late.approach(run.player.position, this.warmer);
     if (this.warmer && this.crowd?.fresh.length) this.warmer.add(this.crowd.fresh.splice(0));
     if (!this.paused && this.warmer && !this.warmer.done) this.warmer.step(renderer, backdrop.scene, this.finish?.picture ?? null);
     if (this.finish) this.finish.render(renderer, backdrop.scene, eyes, gradeFor(day, run.sky, !isOpen(run.here)), {

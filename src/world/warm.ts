@@ -14,15 +14,16 @@ export class Warmer {
   /** Pieces whose surfaces the graphics card is building beside the game. Drawn before that is done, they would stop the picture for up to a second each. */
   private building: { meshes: THREE.Mesh[]; ready: boolean } | null = null;
 
-  constructor(roots: readonly THREE.Object3D[]) {
+  constructor(roots: readonly THREE.Object3D[], later: readonly THREE.Object3D[] = []) {
     this.eyes.layers.set(LAYERS.warm);
-    this.add(roots);
+    this.add(roots, new Set(later));
   }
 
   /** Something new that will soon be seen. */
-  add(roots: readonly THREE.Object3D[]): void {
+  add(roots: readonly THREE.Object3D[], later?: ReadonlySet<THREE.Object3D>): void {
     const { known } = this;
-    for (const root of roots) root.traverse((object) => {
+    const all = (object: THREE.Object3D, use: (object: THREE.Object3D) => void): void => { if (later?.has(object)) return; use(object); for (const child of object.children) all(child, use); };
+    for (const root of roots) all(root, (object) => {
       if (!(object instanceof THREE.Mesh) || Array.isArray(object.material)) return;
       for (const value of Object.values(object.material as object)) if (value instanceof THREE.Texture && !known.has(value)) { known.add(value); this.textures.push(value); }
       // Shapes and materials that are used in many places are only sent once.
@@ -30,6 +31,13 @@ export class Warmer {
       known.add(object.geometry).add(object.material);
       this.meshes.push(object);
     });
+  }
+
+  /** Something that left the graphics card and has to be sent again before it is seen the next time. Its materials stay. */
+  forget(roots: readonly THREE.Object3D[]): void {
+    const gone = new Set<THREE.Object3D>();
+    for (const root of roots) root.traverse((object) => { if (object instanceof THREE.Mesh) { gone.add(object); if (!object.userData.shared) this.known.delete(object.geometry); const map = (object.material as THREE.MeshStandardMaterial).map; if (map instanceof THREE.CanvasTexture) this.known.delete(map); } });
+    for (let i = this.meshes.length - 1; i >= 0; i--) if (gone.has(this.meshes[i]!)) this.meshes.splice(i, 1);
   }
 
   get done(): boolean { return !this.textures.length && !this.meshes.length && !this.building; }

@@ -1,5 +1,14 @@
 # Testing log
 
+## 0.38.0 (2027-01-01)
+
+- Played in Chrome: No. 17 from the street to the boards on the third floor, every room of both flats by day and by night, with and without electricity, doors open and shut, cupboards and drawers open. Speeds in `W2_PLAN.md`, "What W2b found".
+- Going 54 metres away and back, twice: the rooms leave the graphics card and come back, with the same number of shapes and pictures each time.
+- Found and fixed while looking: doors of the flats black from inside, a brick wall behind the bay window, damp patches on the wallpaper like rings, a cabinet too dark to see the tins in it, the street drawn behind walls.
+- New tests in `tests/seventeen.test.ts`: walking from the street through every room, forcing 2B, doors that stay shut, windows where the front shows them, a place for everything on all levels, taken things after saving twice, older saves, rooms that come and go.
+- 670 tests, type check and build pass. The built game opens a save from 0.35.0 inside flat 1A, in a folder of its own.
+- Not tried: slower computers, Firefox, Safari, Brave.
+
 ## 0.37.1 (2026-12-31)
 
 - Found by the check of the online version: the second thread looked for the street beside its own file. It worked in development, where both are in the same place.

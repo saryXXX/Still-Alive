@@ -22,7 +22,7 @@ describe('what can be found', () => {
 
   it('is slowly taken by others, faster on harder levels, and never where the player looks on', () => {
     const start = count(), save = run.belongings.save();
-    const left = (rate: number, where: Parameters<typeof takenByOthers>[4], opened = false, hours = 24 * 9) => {
+    const left = (rate: number, where: Parameters<typeof takenByOthers>[4], opened: Parameters<typeof takenByOthers>[5] = [], hours = 24 * 9) => {
       const mine = new Run(run.difficulty, plainMaterials(), createRoomLight(new Vector3()), 1), before = [...mine.belongings.all()].length;
       for (let hour = 1; hour <= hours; hour++) takenByOthers(mine.belongings, rate, 1, hour, where, opened);
       const stores = [...mine.belongings.byPlace()], at = (name: string) => stores.filter(([id]) => id.startsWith(name)).reduce((n, [, s]) => n + s.reduce((m, one) => m + one.count, 0), 0);
@@ -36,7 +36,7 @@ describe('what can be found', () => {
     expect(normal.shops).toBeGreaterThan(none.shops * 0.25);
     expect(hard.shops).toBeLessThan(normal.shops);
     expect([normal.teo, hard.teo, hard.home]).toEqual([none.teo, none.teo, none.home]);
-    expect(left(2.6, 'bedroom', true, 24 * 60).teo).toBeLessThan(none.teo);
+    expect(left(2.6, 'bedroom', ['teo'], 24 * 60).teo).toBeLessThan(none.teo);
     expect(left(1, 'bedroom')).toEqual(normal);
     expect(count()).toBe(start);
     expect(run.belongings.save()).toEqual(save);
@@ -45,7 +45,7 @@ describe('what can be found', () => {
   it('takes what is left lying outside, but not what lies at home', () => {
     const { belongings } = run;
     for (let i = 0; i < 12; i++) { belongings.lay('soap', [8 + i * 0.2, -29.24, -3], 0); belongings.lay('towel', [3 + i * 0.2, 0, 5], 0); }
-    for (let hour = 1; hour < 24 * 40; hour++) takenByOthers(belongings, 1.8, 3, hour, 'bedroom', false);
+    for (let hour = 1; hour < 24 * 40; hour++) takenByOthers(belongings, 1.8, 3, hour, 'bedroom');
     const kinds = [...belongings.loose.values()].map(({ stack }) => stack.kind);
     expect(kinds.filter((k) => k === 'towel').length).toBe(12);
     expect(kinds.filter((k) => k === 'soap').length).toBeLessThan(6);
