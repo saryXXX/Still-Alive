@@ -51,6 +51,7 @@ import { FOOTAGE_FILES, NewsFootage, fetchFootage } from '../world/news/NewsFoot
 import { Soundscape } from '../audio/Soundscape';
 import { phoneScreen, type PhoneView } from '../ui/PhoneScreen';
 import { WEAPONS } from '../balance/weapons';
+import { GARAGE_BENCH } from './Workshop';
 import { type Forced, type Grip, type Interactable, isForced, type Wire, Tap, type UseResult, type Workbench } from '../world/apartment/interactables';
 import { infoOf, type Stack } from '../inventory/Store';
 import { ItemThing } from '../world/items/ItemViews';
@@ -1075,6 +1076,7 @@ export class Game {
     if (!run || this.tied || this.meal?.busy || run.sleeping) return;
     const { hearth, belongings } = run;
     if (hearth) return this.packHearth(hearth);
+    if (focus?.storage === GARAGE_BENCH) return this.runView?.say(en.garage.bolted);
     if (!focus || !run.workshop.isBench(focus.storage)) {
       const stove = [...belongings.bags].flatMap(({ stacks }) => stacks).find(({ kind }) => kind === 'campStove');
       if (stove && !(focus instanceof ItemThing && focus.kind === 'benchKit') && !(run.benchRoom && belongings.amount('benchKit', []))) return this.standStove(stove.uid);

@@ -156,7 +156,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
   function packBench(): void { if (belongings.store(storage!).stacks.length) say(en.bag.packFull); else packUp(); }
   function takeAllButton(): HTMLElement {
     const button = el('button', { type: 'button', className: 'button take-all', onclick: takeAll, disabled: !belongings.store(storage!).stacks.length }, en.bag.takeAll, keycap('F'));
-    if (run.workshop.isBench(storage)) return el('span', { className: 'take-both' }, button, el('button', { type: 'button', className: 'button', onclick: packBench }, en.bag.packUp, keycap('X')));
+    if (run.workshop.packs(storage)) return el('span', { className: 'take-both' }, button, el('button', { type: 'button', className: 'button', onclick: packBench }, en.bag.packUp, keycap('X')));
     const box = bagOf(storage!), found = box === null ? null : belongings.find(box);
     if (!found || ITEMS[found.stack.kind].stands) return button;
     // A box on the floor is picked up with everything in it.
@@ -640,7 +640,7 @@ export function inventoryScreen({ run, storage, onTransfer, icon, drop, consume:
     const free = !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && !drag;
     if (event.code === 'KeyF' && free) return takeAll();
     if (event.code === 'KeyB' && free) return craft();
-    if (event.code === 'KeyX' && free && run.workshop.isBench(storage)) return packBench();
+    if (event.code === 'KeyX' && free && run.workshop.packs(storage)) return packBench();
     if (/^Digit[1-6]$/.test(event.code) && free) return toBelt(Number(event.code[5]) - 1);
     if (event.code === 'KeyR' && !event.repeat) {
       if (drag) {

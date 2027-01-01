@@ -70,6 +70,16 @@ export const fetchCars = (): Promise<void> => fetched ??= download('world/cars.m
 
 export interface CarOptions { colour: string; /** Which tyres are flat: front left, front right, rear left, rear right. */ flat?: readonly number[]; }
 
+const DRY = /* glsl */ `
+  const float uWet = 0.0;
+  float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  float patches(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+  }
+`;
+
 /** Dirt that wheels threw up, and dust that has settled for weeks. */
 function dirty<T extends THREE.MeshStandardMaterial>(material: T, light: PlaceLight, part: 'paint' | 'trim'): T {
   placeLit(material, light);
@@ -79,6 +89,8 @@ function dirty<T extends THREE.MeshStandardMaterial>(material: T, light: PlaceLi
     if (part === 'trim') shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 finish;\nvarying vec2 vFinish;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFinish = finish;');
     if (part === 'trim') shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vFinish;');
+    // A car under a roof stays dry, and the light of a room brings no weather with it.
+    if (!light.outdoor) shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${DRY}`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
       ${part === 'trim' ? 'metalnessFactor = vFinish.x; roughnessFactor = vFinish.y;' : ''}
       {
@@ -99,7 +111,7 @@ function dirty<T extends THREE.MeshStandardMaterial>(material: T, light: PlaceLi
         roughnessFactor = mix(roughnessFactor, 0.88, dirt); metalnessFactor *= 1.0 - dirt;
       }`);
   };
-  material.customProgramCacheKey = () => `car-${part}`;
+  material.customProgramCacheKey = () => `car-${part}-${light.outdoor ? 'street' : 'place'}`;
   return material;
 }
 

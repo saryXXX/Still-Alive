@@ -13,7 +13,7 @@ import type { Vec3 } from '../physics/Physics';
 import { GOAL_IDS, type StoryState } from '../story/Story';
 
 /** Raise this when the shape of `RunState` changes, and add the step from the old version to MIGRATIONS. */
-export const SAVE_VERSION = 24;
+export const SAVE_VERSION = 25;
 
 export interface BelongingsState {
   nextUid: number;
@@ -77,6 +77,8 @@ export interface RunState {
   north: boolean;
   /** The same for the supermarket and its store. */
   tilia: boolean;
+  /** The same for the workshop and its yard. */
+  garage: boolean;
   /** Dishes that this survivor has learned. */
   recipes: DishId[];
   /** Minutes of work in what has been begun and not finished. */
@@ -169,6 +171,8 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
   22: (old) => ({ ...old, version: 23, north: false }),
   // In version 23 the supermarket was painted on.
   23: (old) => ({ ...old, version: 24, tilia: false, air: { ...(old.air as object), ...AIR.supermarket } }),
+  // In version 24 the workshop was only a front.
+  24: (old) => ({ ...old, version: 25, garage: false, air: { ...(old.air as object), ...AIR.workshop } }),
 };
 
 type Check = (value: unknown, path: string) => void;
@@ -219,7 +223,7 @@ const state = shape({
   player: shape({ at: point, yaw: number(), pitch: number(-1.6, 1.6), crouch: flag }),
   city: shape({ power: flag, water: flag, since: maybe(number(0)) }),
   belongings: shape({ nextUid: whole(1), unpowered: maybe(number(0)), held: maybe(whole(0, 11)), stores: each(list(stack)), loose: list(shape({ stack, at: point, turn: number() })) }),
-  things: each(number()), stocked: flag, luggage: flag, gear: flag, jugs: flag, cars: flag, arms: flag, crafts: flag, kitchen: flag, camping: flag, pantry: flag, block: flag, seventeen: flag, courtyard: flag, north: flag, tilia: flag, recipes: list(oneOf(LEARNED)), work: each(number(0)),
+  things: each(number()), stocked: flag, luggage: flag, gear: flag, jugs: flag, cars: flag, arms: flag, crafts: flag, kitchen: flag, camping: flag, pantry: flag, block: flag, seventeen: flag, courtyard: flag, north: flag, tilia: flag, garage: flag, recipes: list(oneOf(LEARNED)), work: each(number(0)),
   world: shape({ rules: whole(1, WORLD_RULES) }),
   story: shape({ read: whole(), plan: maybe(oneOf(['stay', 'leave'])), plannedAt: number(0), calledAt: maybe(number(0)), phone: flag, reached: list(oneOf(GOAL_IDS)), guided: flag }),
   weather: shape({ seen: whole(-1), told: whole(-1) }),

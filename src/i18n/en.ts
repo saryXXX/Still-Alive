@@ -115,6 +115,7 @@ export const en = {
   things: {
     bus: 'bus',
     stranger: 'stranger', boot: 'boot of the car', carDoor: 'car door', storeDoor: 'door', door: 'door', drawer: 'drawer', cupboard: 'cupboard', fridge: 'fridge', freezer: 'freezer', wardrobe: 'wardrobe',
+    rollerDoor: 'roller door', locker: 'locker', toolCart: 'tool cart', toolbox: 'toolbox', carLift: 'car on the lift', compressor: 'compressor',
     gate: 'gate', dryer: 'dryer', soapMachine: 'soap machine', coinMachine: 'change machine', cart: 'laundry cart', lostShelf: 'lost property', boards: 'stack of boards', toolChest: 'tool chest', shedDoor: 'shed door', till: 'till', chiller: 'cold shelf', chest: 'open freezer', trolley: 'trolley', bread: 'bread shelf', fruit: 'fruit crate', bare: 'empty shelves', coldRoom: 'cold room', shutter: 'steel door', pallet: 'pallet', cage: 'cage door', desk: 'desk', storeCart: 'store cart',
     curtains: 'curtains', light: 'light', lamp: 'lamp', oven: 'oven', stove: 'stove', washer: 'washing machine', frontDoor: 'front door',
     postcard: 'postcard', list: 'shopping list', notice: 'notice', leaflet: 'leaflet', neighbour: 'folded note', backpack: 'backpack', item: 'item', tap: 'tap', bed: 'bed', body: 'body', tv: 'television',
@@ -128,6 +129,18 @@ export const en = {
   glassHolds: 'It only scratches the glass.', glassCracks: 'Cracks run across the window.', glassBroken: 'The window bursts. You can reach the handle from inside.',
   doorHolds: 'The door hardly notices.', doorSplinters: 'The wood splinters.', doorGives: 'The frame is coming away. It will not hold much longer.',
   strike: { glass: 'Break the window', wood: 'Break it down', steel: 'Hit it' }, click: 'Click',
+  garage: {
+    chained: 'A chain as thick as a thumb, and a good lock. Bolt cutters would go through it. A crowbar too, but the whole street would hear that.',
+    unchained: 'The chain slides off and falls. The gate is open.',
+    gate: 'gate to the yard', door: 'door of the workshop',
+    bolted: 'This bench is bolted to the wall. It stays here.',
+    rollerLocked: 'Bolted from inside, on both sides. A crowbar could break the bolts, and nobody would sleep through it.',
+    rollerBeside: 'The bolts sit at both ends. You need to stand in front of one of them.',
+    jammed: 'The left rail is bent. This one goes neither up nor down.',
+    nailed: 'Long nails, right through the frame. Whoever did this had time.',
+    lift: 'The arms are locked. Without pressure in the hoses nobody gets this car down.',
+    compressor: 'The tank is empty. It would need power, and it would be very loud.',
+  },
   storeDoor: 'storeroom door', storeLocked: 'A steel door, locked from the shop side. The frame around it is only wood.', keeperDoor: 'door of the caretaker', keeperLocked: 'Locked. Nobody has seen the caretaker for weeks.',
   bootBehind: 'You need to stand right behind the car for that.',
   bootLocked: 'Locked. With something long and hard it would give.',
@@ -738,6 +751,16 @@ export const en = {
       heading: 'Delivery, last one',
       body: 'Ordered: 14 pallets. Came: 1.\nDriver says the depot in the south is under guard.\n\nRamp door jammed halfway. Leave it, Marek cannot get out for the chain.\nTins and batteries go in the cage. The key goes home with me until somebody tells me who is in charge.',
       signature: 'P. Sorel, store',
+    },
+    garageNote: {
+      heading: 'For Karim',
+      body: 'The grey car is paid for. Do not let it down before the new sump is in, or you will mop for a week.\n\nRoller 1: I have ordered the rail. Until then only use number 2, and pull the chain slowly.\n\nI take the good compressor hose home. If I am not back on Monday, lock the yard and keep the key. Your wages are in the drawer.',
+      signature: 'Durand',
+    },
+    garageList: {
+      heading: 'Waiting for parts',
+      body: 'Grey car: sump, gasket\nWhite van: clutch\nDoctor Weiss: brake pads, BEFORE Friday\nRoller 1: left rail\n\nUnder it in pencil: nobody delivers any more. Doctor Weiss took the bicycle.',
+      signature: '',
     },
     shedNote: {
       heading: 'Before winter',

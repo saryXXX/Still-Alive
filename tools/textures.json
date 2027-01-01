@@ -1348,5 +1348,209 @@
   "to": "wooden_crate_01_r.webp",
   "size": 512,
   "kind": "r"
+ },
+ {
+  "from": "assets-source/tool_cart/textures/tool_cart_diff_1k.jpg",
+  "to": "tool_cart_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/tool_cart/textures/tool_cart_nor_gl_1k.jpg",
+  "to": "tool_cart_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/tool_cart/textures/tool_cart_arm_1k.jpg",
+  "to": "tool_cart_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/metal_tool_chest/textures/metal_tool_chest_diff_1k.jpg",
+  "to": "metal_tool_chest_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/metal_tool_chest/textures/metal_tool_chest_nor_gl_1k.jpg",
+  "to": "metal_tool_chest_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/metal_tool_chest/textures/metal_tool_chest_arm_1k.jpg",
+  "to": "metal_tool_chest_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/metal_toolbox/textures/metal_toolbox_diff_1k.jpg",
+  "to": "metal_toolbox_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/metal_toolbox/textures/metal_toolbox_nor_gl_1k.jpg",
+  "to": "metal_toolbox_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/metal_toolbox/textures/metal_toolbox_arm_1k.jpg",
+  "to": "metal_toolbox_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/bench_vice_01/textures/bench_vice_01_diff_1k.jpg",
+  "to": "bench_vice_01_c.webp",
+  "size": 256,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/bench_vice_01/textures/bench_vice_01_nor_gl_1k.jpg",
+  "to": "bench_vice_01_n.webp",
+  "size": 256,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/bench_vice_01/textures/bench_vice_01_arm_1k.jpg",
+  "to": "bench_vice_01_r.webp",
+  "size": 256,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/drill_press_01/textures/drill_press_01_diff_1k.jpg",
+  "to": "drill_press_01_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/drill_press_01/textures/drill_press_01_nor_gl_1k.jpg",
+  "to": "drill_press_01_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/drill_press_01/textures/drill_press_01_arm_1k.jpg",
+  "to": "drill_press_01_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/portable_welding_cart/textures/portable_welding_cart_diff_1k.jpg",
+  "to": "portable_welding_cart_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/portable_welding_cart/textures/portable_welding_cart_nor_gl_1k.jpg",
+  "to": "portable_welding_cart_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/portable_welding_cart/textures/portable_welding_cart_arm_1k.jpg",
+  "to": "portable_welding_cart_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/Barrel_01/textures/Barrel_01_explosive_diff_1k.jpg",
+  "to": "Barrel_01_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/Barrel_01/textures/Barrel_01_explosive_nor_gl_1k.jpg",
+  "to": "Barrel_01_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/Barrel_01/textures/Barrel_01_explosive_arm_1k.jpg",
+  "to": "Barrel_01_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/barrel_03/textures/barrel_03_diff_1k.jpg",
+  "to": "barrel_03_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/barrel_03/textures/barrel_03_nor_gl_1k.jpg",
+  "to": "barrel_03_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/barrel_03/textures/barrel_03_arm_1k.jpg",
+  "to": "barrel_03_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/combination_wrench/textures/combination_wrench_diff_1k.jpg",
+  "to": "combination_wrench_c.webp",
+  "size": 256,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/combination_wrench/textures/combination_wrench_nor_gl_1k.jpg",
+  "to": "combination_wrench_n.webp",
+  "size": 256,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/combination_wrench/textures/combination_wrench_arm_1k.jpg",
+  "to": "combination_wrench_r.webp",
+  "size": 256,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/ladder_sectioned_01/textures/ladder_sectioned_01_diff_1k.jpg",
+  "to": "ladder_sectioned_01_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/ladder_sectioned_01/textures/ladder_sectioned_01_nor_gl_1k.jpg",
+  "to": "ladder_sectioned_01_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/ladder_sectioned_01/textures/ladder_sectioned_01_arm_1k.jpg",
+  "to": "ladder_sectioned_01_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/hanging_industrial_lamp/textures/hanging_industrial_lamp_diff_1k.jpg",
+  "to": "hanging_industrial_lamp_c.webp",
+  "size": 256,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/hanging_industrial_lamp/textures/hanging_industrial_lamp_nor_gl_1k.jpg",
+  "to": "hanging_industrial_lamp_n.webp",
+  "size": 256,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/hanging_industrial_lamp/textures/hanging_industrial_lamp_arm_1k.jpg",
+  "to": "hanging_industrial_lamp_r.webp",
+  "size": 256,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/hanging_industrial_lamp/textures/hanging_industrial_lamp_glass_nor_gl_1k.jpg",
+  "to": "hanging_industrial_lamp_glass_n.webp",
+  "size": 256,
+  "kind": "n"
  }
 ]

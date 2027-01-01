@@ -92,6 +92,11 @@ export const LAUNDRY = { x: [-45.1, -37.3], z: [0, 6.4], top: 3.5, door: [-40.5,
  */
 export const TILIA = { x: [14.8, 29.4], z: [-67.4, -53], high: 3.25, gap: [-59.42, -58.2], papers: [[-66.85, -63.95], [-63.65, -60.75], [-57.55, -54.65]], southPapers: [[15.85, 18.75], [19.05, 21.95]], glass: [0.4, 2.7], inner: [-59.7, -58.6] } as const;
 export const DEPOT = { x: [29.55, 39.3], z: [-67.4, -56.35], high: 3.15, ramp: [30.85, 34.15], under: 1.38, cage: { x: 36.2, z: -64.1, door: [36.45, 37.45] } } as const;
+/**
+ * Inside the workshop: `roller` is the door that still runs, `jammed` the one that does not, `door` the way from the yard in the east wall. The windows in the west have panes that nobody can see through.
+ * `gate` leads from the side street into the yard; its leaf goes from `split` to the east.
+ */
+export const GARAGE = { x: [15.2, 26.65], z: [-91.3, -79.82], high: 3.3, roller: [19.85, 23.15], jammed: [15.85, 19.15], tall: 2.85, door: [-83.6, -82.6], windows: [[-90.25, -87.55], [-86.85, -84.15]], sill: [0.8, 2.95], gate: [31.1, 34.4], split: 32.7, bench: [18.4, 22.5] } as const;
 /** The courtyard between two houses on the north side: its walls, the wire in front of it, and the gate in that. */
 export const YARD = { x: [-41.44, -26.64], z: [-51.6, -28.6], gate: [-34.98, -34.06] } as const;
 /** The shed at its far end, from inside. */

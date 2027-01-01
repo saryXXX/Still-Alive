@@ -93,6 +93,18 @@ const DISTRICT = {
   'store-cart': ['industrial_storage_cart', 3200, 512],
   'wet-floor': ['WetFloorSign_01', 500, 256],
   'wood-crate': ['wooden_crate_01', 900, 512],
+  // The workshop and its yard.
+  'tool-cart': ['tool_cart', 4200, 512],
+  'tool-chest': ['metal_tool_chest', 2600, 512],
+  toolbox: ['metal_toolbox', 2200, 512],
+  vice: ['bench_vice_01', 1500, 256],
+  'drill-press': ['drill_press_01', 5200, 512],
+  'welding-cart': ['portable_welding_cart', 5200, 512, , /glass/],
+  barrel: ['Barrel_01', 900, 512],
+  'barrel-old': ['barrel_03', 900, 512],
+  spanner: ['combination_wrench', 360, 256],
+  ladder: ['ladder_sectioned_01', 3600, 512],
+  'work-lamp': ['hanging_industrial_lamp', 1500, 256],
 };
 
 const TYPES = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };

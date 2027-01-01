@@ -281,7 +281,8 @@ export class Builder {
     const geometry = source.index ? source.toNonIndexed() : source;
     geometry.clearGroups();
     for (const name of Object.keys(geometry.attributes)) if (!['position', 'normal', 'uv'].includes(name)) geometry.deleteAttribute(name);
-    this.mapMetres(geometry, grain);
+    // Rows of bricks lie flat, whichever way the wall runs.
+    this.mapMetres(geometry, material === 'brick' || material === 'oldBrick' ? 1 : grain);
     if (turn) geometry.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...turn)));
 
     const normal = geometry.getAttribute('normal');

@@ -9,6 +9,8 @@ import type { Vec3 } from '../physics/Physics';
 import { LOOKS } from '../world/items/looks';
 import type { NoFire, NoSpot, Run } from './Run';
 
+/** The long bench in the workshop of Linden. */
+export const GARAGE_BENCH = 'garage-bench';
 /** From how far, in metres, a packed workbench on the floor can be set up. */
 const KIT_REACH = 2.2;
 
@@ -49,6 +51,7 @@ export class Workshop {
     const { run } = this, { at, here } = run, found: string[] = [];
     const reached = ([x, y, z]: Vec3, far: number = BENCH.reach) => Math.hypot(at[0] - x, at[2] - z) < far && Math.abs(at[1] - y) < 1.2;
     if (here === 'stairs' && !this.keepers.gone && reached(run.district.stairs.benchAt)) found.push(BENCH.store);
+    if (here === 'garage' && run.district.garage.besideBench(at)) found.push(GARAGE_BENCH);
     for (const { stack, at: stands } of run.belongings.loose.values()) if (stack.kind === 'workbench' && reached(stands, BENCH_SPOT.far + 0.15) && run.inTheOpen(stands)) found.push(inside(stack.uid));
     return found;
   }
@@ -59,8 +62,11 @@ export class Workshop {
   /** Whether this is the top of a workbench. */
   isBench(storage: string | null | undefined): boolean {
     const bag = storage ? bagOf(storage) : null;
-    return storage === BENCH.store || (bag !== null && this.run.belongings.find(bag)?.stack.kind === 'workbench');
+    return storage === BENCH.store || storage === GARAGE_BENCH || (bag !== null && this.run.belongings.find(bag)?.stack.kind === 'workbench');
   }
+
+  /** One that is bolted to a wall stays where it is. */
+  packs(storage: string | null | undefined): boolean { return storage !== GARAGE_BENCH && this.isBench(storage); }
 
   /** The workbench that the player means, when several are near. */
   meant: string | null = null;

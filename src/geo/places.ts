@@ -1,4 +1,4 @@
-import { BLOCK, DEPOT, FRONT, GROCERY, NORTH, PARK, HOME, HOUSES, KERB, LAUNDRY, PHARMACY, SEVENTEEN, SHED, STAIRS, STREET, TEO, TILIA, YARD } from '../world/district/layout';
+import { BLOCK, DEPOT, FRONT, GARAGE, GROCERY, NORTH, PARK, HOME, HOUSES, KERB, LAUNDRY, PHARMACY, SEVENTEEN, SHED, STAIRS, STREET, TEO, TILIA, YARD } from '../world/district/layout';
 import type { Vec3 } from '../physics/Physics';
 
 /** World coordinates. */
@@ -43,6 +43,7 @@ const DATA = {
   shed: { id: 'city.linden.courtyard.shed', cold: true, sky: true, overlooks: true, city: 0.5, rooms: [room(SHED.x[0] - 0.1, LOW, SHED.z[0] - 0.1, SHED.x[1] + 0.1, 3, SHED.z[1] + 0.1)] },
   tilia: { id: 'city.linden.supermarket', cold: true, sky: true, overlooks: true, rooms: [room(TILIA.x[0] - 0.16, LOW, TILIA.z[0] - 0.3, TILIA.x[1] + 0.075, 5, TILIA.z[1] + 0.16)] },
   depot: { id: 'city.linden.supermarket.store', cold: true, sky: true, overlooks: true, rooms: [room(TILIA.x[1] + 0.075, LOW, DEPOT.z[0] - 0.3, DEPOT.x[1] + 0.3, 5, DEPOT.z[1] + 0.25)] },
+  garage: { id: 'city.linden.workshop', cold: true, sky: true, overlooks: true, rooms: [room(GARAGE.x[0] - 0.3, LOW, GARAGE.z[0] - 0.2, GARAGE.x[1] + 0.22, 3.6, GARAGE.z[1] + 0.28)] },
   street: { id: 'city.linden.street', open: true, sky: true, overlooks: true, city: 1, rooms: [room(STREET.west, KERB - 1, STREET.north - 9, STREET.east + 9, 40, FRONT)] },
   block: { id: 'city.linden.west-street', open: true, sky: true, overlooks: true, city: 1, rooms: [room(BLOCK.west, LOW, STREET.north - 9, STREET.west, 40, FRONT), room(YARD.x[0], LOW, YARD.z[0], YARD.x[1], 40, STREET.north - 9)] },
   avenue: { id: 'city.linden.avenue', open: true, sky: true, overlooks: true, city: 1, rooms: [room(NORTH.west, LOW, NORTH.back, 48, 40, NORTH.seam)] },

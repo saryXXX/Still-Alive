@@ -28,6 +28,8 @@ SURFACES = {
     'grass': ('leafy_grass', None), 'leaves': ('forest_leaves_02', None),
     # The flats in number 17.
     'parquet': ('herringbone_parquet', None), 'oldBoards': ('old_wooden_floor_01', None), 'wallpaper': ('decrepit_wallpaper', 1),
+    # The workshop.
+    'workFloor': ('concrete_floor_worn_001', None),
 }
 
 # These repeat every 30 to 60 cm, so 512 pixels are already finer than the screen.

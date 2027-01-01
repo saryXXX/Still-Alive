@@ -12,7 +12,7 @@ import type { Materials } from '../apartment/materials';
 import { picture } from '../apartment/textures';
 
 /** Boards of the steel shelves, by height, with the free space above each. */
-const BOARDS = [[0.59, 0.44], [1.06, 0.45], [1.54, 0.4]] as const;
+export const BOARDS = [[0.59, 0.44], [1.06, 0.45], [1.54, 0.4]] as const;
 export const SHELF_WIDE = 1.02, SHELF_DEEP = 0.467;
 const SCALE = 0.093;
 export type Side = 'north' | 'south' | 'east' | 'west';

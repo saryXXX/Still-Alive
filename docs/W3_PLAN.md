@@ -1,5 +1,5 @@
 # W3: Linden, the north side
-Written 2027-01-01. Status: approved by the user on 2027-01-01, with all downloads. W3a (0.40.0) and W3b (0.41.0) are built.
+Written 2027-01-01. Status: approved by the user on 2027-01-01, with all downloads. W3a (0.40.0), W3b (0.41.0) and W3c (0.42.0) are built.
 Part of `WORLD_PLAN.md`. The sketch to scale is `w3-linden.svg`.
 
 ## In short
@@ -111,3 +111,20 @@ Measured the same way. The pictures a second swing between 19 and 88 from one ru
 - Food, all portions counted, on average over three games: 21,400 kcal on Story, 14,250 on Survivor, 11,230 on Harsh, 9,300 on Still Alive. The market holds 18,830, 13,520, 10,790 and 8,270 counted the same way.
 - While the view changes from one place to another, single pictures take up to 840 calls and 3.4 million triangles. The table shows the steady values.
 - Left out: the plastic crate, which did not fit.
+
+## What W3c found
+Measured the same way, alone.
+
+| View | Calls | Triangles |
+|---|---|---|
+| Workshop, doors shut | 160 | 0.4 M |
+| Workshop from the bench, doors open | 485 | 1.3 M |
+| Workshop from the street, roller door open | 407 | 1.1 M |
+| Yard, toward the door of the workshop | 653 | 2.2 M |
+| Yard from its back corner | 737 | 2.3 M |
+| Gate from the street | 236 | 0.9 M |
+
+- All views stand inside the budget. While turning around in the yard, single pictures reach 3.03 million triangles, just over it. The slowest view ran at 89 pictures a second.
+- Everything from the list of downloads for the workshop is in use now.
+- The second roller door and the boarded door stay shut, and say why. The car on the lift cannot be let down.
+- Living in the workshop comes with "Base, part 1", as planned.

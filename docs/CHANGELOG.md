@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.42.0 (2027-01-01)
+
+- Durand's workshop in the second side street opens: two bays, a car on the lift, a long bench with a vice and a drill, spanners on the wall, racks, tyres, lockers and a desk. Its yard has a wall, tyres, drums, a crate and one more car to search.
+- Three things to get through. The gate to the yard hangs on a chain: bolt cutters or a crowbar open it. Behind it the steel door of the workshop is not locked. Or the roller door on the street: a crowbar breaks its bolts at either end, and everybody hears that. From inside it simply runs up, and it never comes down on anybody.
+- The bench there makes everything that a bench at home makes, also with parts and tools that lie on it. It is bolted to the wall and cannot be packed up.
+- Mostly tools, boards, nails and working clothes, and hardly any food. Nobody else gets in until you have opened it. Older saves get it complete.
+- Two new notes to read.
+- The bricks of many walls stood upright. They lie flat now, in the whole city.
+
 ## 0.41.0 (2027-01-01)
 
 - The supermarket on the avenue opens: a sales room with three rows of shelves, tills, cold counters, chests, a bread corner, fruit and trolleys, and behind it a store with racks, a cold room, a loading ramp and a cage.

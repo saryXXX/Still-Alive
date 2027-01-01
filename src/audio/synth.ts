@@ -385,6 +385,13 @@ const RECIPES = {
   }) },
   /** Food that sticks to the pot and burns. */
   sizzle: { loops: 0.5, peak: 0.4, make: (r) => make(4, (o) => { hiss(o, r, 0, 4, new Filter('band', 5200, 0.5), () => 0.4); for (let i = 0; i < 300; i++) tick(o, r, r() * 3.9, 0.15 + r() * 0.5, 2800 + r() * 5000, 0.003); }) },
+  /** Slats of steel that run up or down in their rails. */
+  roller: { variants: 2, peak: 0.62, make: (r) => make(2.5, (o) => {
+    strike(o, r, 0.01, 0.7, STEEL);
+    for (let at = 0.12; at < 2.05; at += 0.052 + r() * 0.014) { strike(o, r, at, 0.16 + 0.14 * r(), STEEL); tick(o, r, at + 0.01, 0.25 + 0.2 * r(), 1500 + r() * 900); }
+    creak(o, r, 0.2, 1.6, 0.1, 340);
+    strike(o, r, 2.12, 0.8, STEEL); strike(o, r, 2.13, 0.5, WOOD);
+  }) },
 } satisfies Record<string, Recipe>;
 
 export type SoundName = keyof typeof RECIPES;

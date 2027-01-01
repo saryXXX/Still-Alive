@@ -16,7 +16,7 @@ beforeEach(() => { run = new Run(createProfile(choicesFor('survivor')), plainMat
 export const thing = (id: string) => run.apartment.things.find((t) => t.id === id)!;
 export const here = () => [run.player.position.x - O[0], run.player.position.z - O[2]] as const;
 /** Everything other people cannot reach: what is at home or carried. */
-export const atHome = () => [...run.belongings.byPlace()].filter(([id]) => !/^(grocery|pharmacy|teo|flat1a|flat2b|laundry|shed|tilia|depot|car|luggage)-/.test(id)).flatMap(([, stacks]) => stacks).concat([...run.belongings.loose.values()].map(({ stack }) => stack));
+export const atHome = () => [...run.belongings.byPlace()].filter(([id]) => !/^(grocery|pharmacy|teo|flat1a|flat2b|laundry|shed|tilia|depot|garage|car|luggage)-/.test(id)).flatMap(([, stacks]) => stacks).concat([...run.belongings.loose.values()].map(({ stack }) => stack));
 export const wait = (seconds: number) => { for (let i = 0; i < seconds * 60; i++) run.update(FIXED_STEP, NO_INPUT, 0, 0); };
 
 /** Walks toward a point in apartment coordinates and reports whether it was reached. */

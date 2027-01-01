@@ -1,7 +1,7 @@
 import { OUTSIDE, PLACES, type Outside } from '../geo/places';
 import type { RoomName } from '../world/apartment/materials';
 
-/** `outside` is the city heard through glass, `neighbour` the flat behind the hall wall, and `teo` flat 9B. `stairs17`, `flat1a` and `flat2b` are in number 17, `laundry` in number 15 and `shed` in the courtyard. `tilia` is the supermarket and `depot` its store. */
+/** `outside` is the city heard through glass, `neighbour` the flat behind the hall wall, and `teo` flat 9B. `stairs17`, `flat1a` and `flat2b` are in number 17, `laundry` in number 15 and `shed` in the courtyard. `tilia` is the supermarket and `depot` its store. `garage` is the workshop. */
 export type Place = RoomName | 'outside' | 'neighbour' | Outside;
 export interface Passage { rooms: readonly [Place, Place]; /** 0 closed to 1 open. */ open: number; }
 

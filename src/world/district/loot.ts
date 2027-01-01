@@ -103,11 +103,11 @@ export function stockDistrict(belongings: Belongings, values: Found, seed: numbe
 }
 
 /** Flats whose doors were locked when the game began. As long as they are, everybody leaves them alone. */
-export type LockedFlat = 'teo' | 'flat2b' | 'shed';
+export type LockedFlat = 'teo' | 'flat2b' | 'shed' | 'garage';
 /** How much somebody else is drawn to the things in this flat. */
 type Room = 'teo' | 'flat1a' | 'flat2b' | 'shed';
 const flatDraw = (flat: Room, opened: readonly LockedFlat[]): number => (flat === 'flat1a' || opened.includes(flat) ? OTHERS.draw[flat] : 0);
-const isFlat = (place: string | undefined): place is Room => place === 'teo' || place === 'flat1a' || place === 'flat2b' || place === 'shed';
+const isFlat = (place: string | undefined): place is Room => place === 'teo' || place === 'flat1a' || place === 'flat2b' || place === 'shed' || place === 'garage';
 
 /**
  * One hour in which other people go through the district. The same world loses the same things,
@@ -121,7 +121,8 @@ export function takenByOthers(belongings: Belongings, lootTaken: number, seed: n
   const watched = !!about(player)?.overlooks;
   for (const [place, stacks] of belongings.byPlace()) {
     if (place === GROUND || (only && !only(place))) continue;
-    const kind = place.split('-')[0];
+    // What stands in the yard of the workshop is behind its gate.
+    const kind = place.endsWith('-garage') ? 'garage' : place.split('-')[0];
     const stairs = place.startsWith('luggage-stairs');
     // Nobody else gets behind the locked doors.
     if (place.includes('-store-')) continue;
@@ -292,4 +293,21 @@ export function stockTilia(belongings: Belongings, values: Found & { lootTaken: 
   share(belongings, values, (seed ^ 0x71374491) >>> 0, TILIA, PERHAPS_TILIA, older, true);
   // In a run from before its doors stood open, others have been here. Nobody forced the cage.
   for (let hour = 1; hour <= older; hour++) takenByOthers(belongings, values.lootTaken, seed, hour, 'bedroom', [], (place) => place.startsWith('tilia-') || place.startsWith('depot-'));
+}
+
+/** The workshop and its yard: tools, wood, nails and warm working clothes. Almost nothing to eat, for Durand ate at home. */
+const GARAGE: readonly Supply[] = [
+  { kind: 'wrench', in: 'garage-chest' }, { kind: 'hammer', in: 'garage-cart' }, { kind: 'nails', count: 2, in: 'garage-shelf-1' }, { kind: 'planks', count: 4, in: 'garage-planks' }, { kind: 'tape', in: 'garage-toolbox' },
+];
+const PERHAPS_GARAGE: readonly Supply[] = [
+  { kind: 'saw', in: 'garage-bench' }, { kind: 'nails', in: 'garage-bench' }, { kind: 'hammer', in: 'garage-chest' }, { kind: 'tape', in: 'garage-chest' }, { kind: 'batteries', count: 2, in: 'garage-toolbox' }, { kind: 'torch', in: 'garage-toolbox' },
+  { kind: 'wrench', in: 'garage-cart' }, { kind: 'gloves', in: 'garage-cart' }, { kind: 'cloth', count: 3, in: 'garage-shelf-1' }, { kind: 'cleaner', in: 'garage-shelf-1' }, { kind: 'canister', in: 'garage-shelf-2' }, { kind: 'tape', in: 'garage-shelf-2' },
+  { kind: 'crowbar', in: 'garage-shelf-2' }, { kind: 'gas', count: 2, in: 'garage-shelf-3' }, { kind: 'planks', count: 2, in: 'garage-shelf-3' }, { kind: 'bleach', in: 'garage-shelf-3' }, { kind: 'workTrousers', in: 'garage-locker-1' }, { kind: 'boots', in: 'garage-locker-1' },
+  { kind: 'utilityVest', in: 'garage-locker-1' }, { kind: 'toolBelt', in: 'garage-locker-2' }, { kind: 'gloves', in: 'garage-locker-2' }, { kind: 'goggles', in: 'garage-locker-2' }, { kind: 'jerky', in: 'garage-locker-2' }, { kind: 'soap', in: 'garage-locker-1' },
+  { kind: 'matches', in: 'garage-drawer' }, { kind: 'thread', in: 'garage-drawer' }, { kind: 'chocolate', in: 'garage-drawer' }, { kind: 'painkillers', in: 'garage-drawer' }, { kind: 'planks', count: 3, in: 'garage-planks' }, { kind: 'nails', in: 'garage-crate' },
+  { kind: 'cloth', count: 2, in: 'garage-crate' }, { kind: 'towel', in: 'car-n-garage' }, { kind: 'cap', in: 'car-n-garage' }, { kind: 'canister', in: 'boot-n-garage' }, { kind: 'wrench', in: 'boot-n-garage' }, { kind: 'bandage', in: 'car-n-garage' },
+];
+export function stockGarage(belongings: Belongings, values: Found & { lootTaken: number }, seed: number, older = 0): void {
+  // Behind its chain and its bolts nobody has been there in a run from before either. Only food grows older.
+  share(belongings, values, (seed ^ 0x923f82a4) >>> 0, GARAGE, PERHAPS_GARAGE, older, true);
 }

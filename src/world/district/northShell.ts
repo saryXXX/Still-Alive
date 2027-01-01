@@ -3,7 +3,7 @@ import type { Vec3 } from '../../physics/Physics';
 import type { Builder, Colour } from '../apartment/Builder';
 import { across, blocksOf, wires } from './barrier';
 import { FrontBuilder, groundFloors, row, type Front, type FrontKit, type FrontLook, type Wall } from './fronts';
-import { CORNER, KERB, NORTH, NORTH_HOUSES, PARK, WEST_HOUSE, YARD, type NorthPart } from './layout';
+import { CORNER, GARAGE, KERB, NORTH, NORTH_HOUSES, PARK, WEST_HOUSE, YARD, type NorthPart } from './layout';
 import { SideFront, turnedKit } from './turned';
 
 /** Lamps of the avenue and of the park. Each place has a light of its own, so none stands close to the border between them. */
@@ -53,7 +53,7 @@ type Box2 = readonly [x0: number, z0: number, x1: number, z1: number];
 function asphalt(b: Builder, [x0, z0, x1, z1]: Box2): void {
   b.box('asphalt', '#ffffff', [x0, -0.3, z0], [x1, 0, z1], { ...quiet, grain: 0 }); b.physics.addBox([x0, -1, z0], [x1, 0, z1], 3);
 }
-function raised(b: Builder, [x0, z0, x1, z1]: Box2, material: 'pavement' | 'cobbles' | 'grass' | 'leaves' = 'pavement', colour: Colour = '#d8d2c6'): void {
+function raised(b: Builder, [x0, z0, x1, z1]: Box2, material: 'pavement' | 'cobbles' | 'grass' | 'leaves' | 'asphalt' = 'pavement', colour: Colour = '#d8d2c6'): void {
   b.box(material, colour, [x0, 0, z0], [x1, KERB, z1], { ...quiet, grain: 0 }); b.physics.addBox([x0, -0.5, z0], [x1, KERB, z1], 3);
 }
 const PIECE = 2.4;
@@ -229,14 +229,17 @@ function avenueNorth(kit: FrontKit<Builder>): void {
   groundFloors(b, annexe.z[0], -1, [span(annexe.x[0], annexe.x[0] + 4, 'wall'), span(annexe.x[0] + 4, annexe.x[0] + 7, 'hatch'), span(annexe.x[0] + 7, annexe.x[1] + 0.06, 'wall')], '#9f988b', 'concrete');
   // A garage that was a smithy once: two roller doors to the side street, and a yard behind a wall.
   const { x: [g0, g1], z: [h0, h1] } = garage, south = new FrontBuilder(kit, h1, 1), side = new SideFront(kit, g0, -1);
-  groundFloors(b, h1, 1, [span(g0, g0 + 0.6, 'wall'), span(g0 + 0.6, g0 + 4.6, 'roller'), span(g0 + 4.6, g0 + 8.6, 'roller'), span(g0 + 8.6, g0 + 11, 'nailed'), span(g0 + 11, g1, 'wall')], WALLS.garage, 'oldBrick');
+  groundFloors(b, h1, 1, [span(g0, g0 + 0.6, 'wall'), span(g0 + 0.6, g0 + 4.6, 'roller'), span(g0 + 4.6, g0 + 8.6, 'rolling'), span(g0 + 8.6, g0 + 11, 'nailed'), span(g0 + 11, g1, 'wall')], WALLS.garage, 'oldBrick');
   south.fascia(g0 + 0.5, g0 + 8.7, 3.12, 3.52, look('#26384a', '#425a70', '#3f5a72', en.signs.garage, SLAB));
   side.floors([span(h0, h0 + 0.9, 'wall'), span(h0 + 0.9, h0 + 4.3, 'factory'), span(h0 + 4.3, h0 + 7.7, 'factory'), span(h0 + 7.7, h0 + 11.1, 'hatch'), span(h0 + 11.1, h1, 'wall')], WALLS.garage, 'oldBrick');
-  const gate = garageYard.x[0] + 4.2, [w0, w1] = [h1 - 0.24, h1];
-  asphalt(b, [garageYard.x[0], h0, garageYard.x[1], h1 - 0.24]);
-  wall(b, [g1, w0, gate, w1], '#8d7468'); wall(b, [gate + 3.3, w0, garageYard.x[1] + 0.06, w1], '#8d7468');
-  // Nobody has to look through it yet: two leaves of steel with a chain, and boards behind them.
-  groundFloors(b, h1, 1, [span(gate, gate + 3.3, 'gate')], '#8d7468', 'brick');
+  // The yard: a wall with one gate to the street, whose leaves hang in Avenue.ts, a wall behind, and the back of the house next door.
+  const [gate, beyond] = GARAGE.gate, [w0, w1] = [h1 - 0.24, h1], y1 = garageYard.x[1], [d0, d1] = GARAGE.door, door = (d0 + d1) / 2;
+  raised(b, [g1 - 0.05, h0 - 0.3, y1 + 0.1, h1], 'asphalt', '#ffffff');
+  wall(b, [g1, w0, gate, w1], '#8d7468'); wall(b, [beyond, w0, y1 + 0.06, w1], '#8d7468'); wall(b, [g1 - 0.1, h0 - 0.24, y1 + 0.1, h0], '#8d7468');
+  new SideFront(kit, g1, 1).floors([span(h0, h0 + 1.4, 'wall'), span(h0 + 1.4, h0 + 4.6, 'factory'), span(h0 + 4.6, door - 0.9, 'wall'), span(door - 0.9, door + 0.9, 'doorway'), span(door + 0.9, h1, 'wall')], WALLS.garage, 'oldBrick');
+  new SideFront(kit, y1, -1).floors([span(h0, h0 + 2.2, 'wall'), span(h0 + 2.2, h0 + 4.6, 'barred'), span(h0 + 4.6, h0 + 7, 'wall'), span(h0 + 7, h0 + 9.4, 'planks'), span(h0 + 9.4, h1, 'wall')], '#85796c', 'plaster');
+  litter(b, 120, 6, (r, i) => [g1 + 0.3 + r(1) * (y1 - g1 - 0.6), i % 2 ? h0 + 0.1 + r(3) ** 2 * 2 : h0 + 0.3 + r(3) * 11, KERB], 7);
+  ivy(b, 'x', h0, 36.2, 2.2, 1, 260, 5);
   // The tower on the west side.
   const t = new SideFront(kit, tower.x[1], 1), [t0, t1] = tower.z;
   t.floors([span(t0, t0 + 0.8, 'wall'), span(t0 + 0.8, t0 + 4.2, 'papered'), span(t0 + 4.2, t0 + 6.9, 'nailed'), span(t0 + 6.9, t0 + 10.3, 'papered'), span(t0 + 10.3, t0 + 13.6, 'planks'), span(t0 + 13.6, t1, 'wall')], WALLS.tower, 'concrete');

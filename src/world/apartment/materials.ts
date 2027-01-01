@@ -7,7 +7,7 @@ import { placeLit, type PlaceLight } from '../district/light';
 import { fetchDistrict, laterTexture, loadModels, loadTexture, type ModelName, type Models } from './models';
 import * as paint from './textures';
 
-const NAMES = ['boards', 'slate', 'wood', 'wall', 'tile', 'cloth', 'wool', 'carpet', 'matte', 'gloss', 'metal', 'glass', 'skin', 'asphalt', 'pavement', 'terrazzo', 'brick', 'concrete', 'paint', 'oldBrick', 'plaster', 'cobbles', 'parquet', 'oldBoards', 'wallpaper', 'grass', 'leaves'] as const;
+const NAMES = ['boards', 'slate', 'wood', 'wall', 'tile', 'cloth', 'wool', 'carpet', 'matte', 'gloss', 'metal', 'glass', 'skin', 'asphalt', 'pavement', 'terrazzo', 'brick', 'concrete', 'paint', 'oldBrick', 'plaster', 'cobbles', 'parquet', 'oldBoards', 'wallpaper', 'grass', 'leaves', 'workFloor'] as const;
 export type MaterialName = (typeof NAMES)[number];
 export type Materials = Record<MaterialName, THREE.Material> & { models: Models | null; /** The same surfaces for another place. */ under(light: PlaceLight): Materials; };
 
@@ -164,15 +164,15 @@ const PHOTOS = {
   asphalt: { metres: 3, turned: false }, pavement: { metres: 2.4, turned: false }, terrazzo: { metres: 1.2, turned: false }, brick: { metres: 1.9, turned: false }, concrete: { metres: 2.2, turned: false },
   oldBrick: { metres: 2, turned: false }, plaster: { metres: 2.5, turned: false }, cobbles: { metres: 2.2, turned: false },
   parquet: { metres: 2, turned: false }, oldBoards: { metres: 2, turned: true }, wallpaper: { metres: 1.5, turned: false },
-  grass: { metres: 2.6, turned: false }, leaves: { metres: 2.4, turned: false },
+  grass: { metres: 2.6, turned: false }, leaves: { metres: 2.4, turned: false }, workFloor: { metres: 2.5, turned: false },
 } as const;
 /** Not needed inside the flat, so they arrive later. */
-const LATER: readonly string[] = ['asphalt', 'pavement', 'terrazzo', 'brick', 'concrete', 'oldBrick', 'plaster', 'cobbles', 'parquet', 'oldBoards', 'wallpaper', 'grass', 'leaves'];
+const LATER: readonly string[] = ['asphalt', 'pavement', 'terrazzo', 'brick', 'concrete', 'oldBrick', 'plaster', 'cobbles', 'parquet', 'oldBoards', 'wallpaper', 'grass', 'leaves', 'workFloor'];
 type Photo = keyof typeof PHOTOS;
 
 async function loadSurface(name: Photo): Promise<SurfaceMaps> {
   const [map, normalMap, roughnessMap] = LATER.includes(name)
-    ? [laterTexture(`${name}_c`, name === 'asphalt' ? [90, 90, 85] : name === 'cobbles' ? [99, 90, 78] : name === 'parquet' ? [137, 104, 70] : name === 'oldBoards' ? [170, 110, 56] : name === 'grass' ? [124, 112, 74] : name === 'leaves' ? [142, 112, 58] : [217, 212, 205], true), laterTexture(`${name}_n`, [128, 128, 255]), laterTexture(`${name}_r`, [255, 205, 0])]
+    ? [laterTexture(`${name}_c`, name === 'asphalt' ? [90, 90, 85] : name === 'workFloor' ? [86, 87, 84] : name === 'cobbles' ? [99, 90, 78] : name === 'parquet' ? [137, 104, 70] : name === 'oldBoards' ? [170, 110, 56] : name === 'grass' ? [124, 112, 74] : name === 'leaves' ? [142, 112, 58] : [217, 212, 205], true), laterTexture(`${name}_n`, [128, 128, 255]), laterTexture(`${name}_r`, [255, 205, 0])]
     : await Promise.all([loadTexture(`${name}_c`, true), loadTexture(`${name}_n`), loadTexture(`${name}_r`)]);
   const { metres, turned } = PHOTOS[name];
   for (const texture of [map, normalMap, roughnessMap]) {
@@ -216,7 +216,7 @@ export function createMaterials(light: AnyLight, library: Library): Materials {
     skin: make(0.58),
     asphalt: photo('asphalt', 1.2, 1), pavement: photo('pavement', 1.05, 0.8), terrazzo: photo('terrazzo', 0.9, 0.3), brick: photo('brick', 1, 1), concrete: photo('concrete', 1, 0.5),
     oldBrick: photo('oldBrick', 1, 1), plaster: photo('plaster', 1, 0.8), cobbles: photo('cobbles', 1.1, 1),
-    parquet: photo('parquet', 0.9, 0.8), oldBoards: photo('oldBoards', 1, 0.9), wallpaper: photo('wallpaper', 1.05, 0.8), grass: photo('grass', 1.3, 1), leaves: photo('leaves', 1.1, 1),
+    parquet: photo('parquet', 0.9, 0.8), oldBoards: photo('oldBoards', 1, 0.9), wallpaper: photo('wallpaper', 1.05, 0.8), grass: photo('grass', 1.3, 1), leaves: photo('leaves', 1.1, 1), workFloor: photo('workFloor', 1, 0.8),
     paint: make(0.42),
     glass: new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.14, roughness: 0.05, depthWrite: false }),
     models, under: (place) => createMaterials(place, library),

@@ -121,7 +121,7 @@ export abstract class OpenPlace extends DistrictPlace {
     group.traverse((one) => { if (one instanceof THREE.LOD) { one.autoUpdate = false; this.near.push(one); } });
     if (!opens) return b.block(at, size, turn, undefined, tops);
     const body = group.userData.body as CarBody, lock: CarLock = { held: true, alarm: 0, armed: false }, sin = Math.sin(turn), cos = Math.cos(turn);
-    const put = (x: number, y: number, z: number): Vec3 => [at[0] + x * cos + z * sin, y, at[2] - x * sin + z * cos];
+    const put = (x: number, y: number, z: number): Vec3 => [at[0] + x * cos + z * sin, at[1] + y, at[2] - x * sin + z * cos];
     const lip = lipOf(name), boot = this.add(new Boot(`boot-${id}`, (angle) => body.turn('boot', angle), { at, turn, lip }));
     boot.at = put(0, 0.9, lip[2]);
     this.belongings.addStore(new Store(boot.id, ...BOOT_SIZE[name] ?? [7, 4]));
@@ -138,7 +138,7 @@ export abstract class OpenPlace extends DistrictPlace {
       door.at = put(x, 0.9, z + long / 2);
       // Wider than the car itself, so that hands meet it first.
       const half = long / 2 + 0.04, [cx, , cz] = b.world(put(out * (width / 2), 0, z + long / 2)), q = { x: 0, y: Math.sin(turn / 2), z: 0, w: Math.cos(turn / 2) };
-      b.physics.addBox([cx - 0.03, 0.3, cz - half], [cx + 0.03, height - 0.06, cz + half], LAYER.touch, { thing: door }, undefined, q);
+      b.physics.addBox([cx - 0.03, at[1] + 0.3, cz - half], [cx + 0.03, at[1] + height - 0.06, cz + half], LAYER.touch, { thing: door }, undefined, q);
       return door;
     });
     this.belongings.addStore(new Store(seats, 6, 3));

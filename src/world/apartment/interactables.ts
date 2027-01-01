@@ -56,7 +56,7 @@ const ease = (t: number) => t * t * (3 - 2 * t);
 
 /** Sounds of opening and of falling shut. Sliding things sound the same both ways, and as soon as they move. */
 const NOISES: Partial<Record<ThingName, readonly [open: SoundName, shut: SoundName]>> = {
-  gate: ['metalOpen', 'metalShut'], shedDoor: ['doorOpen', 'doorShut'], dryer: ['metalOpen', 'metalShut'],
+  gate: ['metalOpen', 'metalShut'], shedDoor: ['doorOpen', 'doorShut'], dryer: ['metalOpen', 'metalShut'], rollerDoor: ['roller', 'roller'], locker: ['metalOpen', 'metalShut'],
   storeDoor: ['metalOpen', 'metalShut'], door: ['doorOpen', 'doorShut'], frontDoor: ['doorOpen', 'doorShut'], houseDoor: ['doorOpen', 'doorShut'], shopDoor: ['doorOpen', 'doorShut'], drawer: ['drawerOpen', 'drawerShut'], cupboard: ['cupboardOpen', 'cupboardShut'], wardrobe: ['slideOpen', 'slideOpen'],
   fridge: ['fridgeOpen', 'fridgeShut'], freezer: ['fridgeOpen', 'fridgeShut'], oven: ['metalOpen', 'metalShut'], washer: ['metalOpen', 'metalShut'], curtains: ['curtain', 'curtain'],
 };
@@ -242,6 +242,61 @@ export class Curtains extends Openable {
     for (const panel of this.panels) panel.scale.x = 1 - 0.78 * this.openness;
     this.cover?.setEnabled(this.openness < 0.5);
   }
+}
+
+interface RollerOptions {
+  part: Part; origin: Vec3;
+  /** From and to along X, the wall in Z, and on which side of it the chain hangs. */
+  wide: readonly [number, number]; wall: number; inside: 1 | -1;
+  /** How far it goes up, and what has to be hidden of it then. */
+  rise: number; show: (up: number) => void;
+}
+
+/** A steel door of slats that runs up on a chain. From inside it is free. From the street somebody has to break its bolts first. */
+export class Roller extends Openable {
+  canPry: () => boolean = () => false;
+  alert: (how: Alert) => void = () => {};
+  /** Its bolts are drawn, or broken. */
+  free = false;
+  private within = false;
+  constructor(id: string, private readonly closed: string, readonly refusal: string, private readonly options: RollerOptions) {
+    super(id, 'rollerDoor');
+    this.seconds = 2.2;
+    this.at = [(options.wide[0] + options.wide[1]) / 2, 1.2, options.wall];
+  }
+  get leaf(): THREE.Group { return this.options.part.group; }
+  private beside({ z }: Walker['position']): boolean { return (z - this.options.origin[2] - this.options.wall) * this.options.inside > 0; }
+  /** At whichever side is closer: the bolts are there, and not in the middle. */
+  grip({ x, z }: Walker['position']): Grip | null {
+    const { origin: [ox, oy, oz], wide: [x0, x1], wall, inside } = this.options, left = Math.abs(x - ox - x0) < Math.abs(x - ox - x1), edge = left ? x0 + 0.1 : x1 - 0.1;
+    if (Math.hypot(x - ox - edge, z - oz - wall) > 1.3) return null;
+    return { at: [ox + edge, oy, oz + wall], turn: inside < 0 ? Math.PI : 0, lip: [0, 1.04, -0.05], roll: UPRIGHT };
+  }
+  bend(): void { /* Only the bolts give way. */ }
+  override get verb(): string { return this.free || this.within ? super.verb : this.canPry() ? en.verbs.pry : en.verbs.try; }
+  override use(player: Walker): UseResult {
+    if (this.free || this.beside(player.position)) { this.free = true; return super.use(player); }
+    if (!this.canPry()) { this.noise('locked'); return { say: this.closed }; }
+    this.free = true;
+    this.noise('burst');
+    super.use(player);
+    this.alert('force');
+    return { say: en.pried };
+  }
+  override update(seconds: number, player: Walker): boolean { this.within = this.beside(player.position); return super.update(seconds, player); }
+  protected pose(): void {
+    const { part: { group, body, pivot: [x, y, z] }, origin: [a, b, c], rise, show } = this.options, up = rise * this.openness;
+    group.position.y = y + up;
+    body.setTranslation({ x: x + a, y: y + b + up, z: z + c }, true);
+    show(up);
+  }
+  /** It does not come down on anybody. */
+  protected override makeRoom({ position: { x, z } }: Walker): boolean {
+    const { origin: [ox, , oz], wide: [x0, x1], wall, rise } = this.options;
+    return rise * this.openness > 1.95 || x < ox + x0 - 0.3 || x > ox + x1 + 0.3 || Math.abs(z - oz - wall) > MOVEMENT.radius + 0.12;
+  }
+  override get state(): number { return this.open ? 1 : this.free ? 2 : 0; }
+  override set state(value: number) { this.free = value > 0; super.state = value === 1 ? 1 : 0; }
 }
 
 /** A slatted door that rolls into the side of its cabinet. */

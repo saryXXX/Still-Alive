@@ -91,7 +91,7 @@ export class RunScreen implements Screen {
     const prompt = !locked ? en.clickToLook : focus ? `${focus.verb} ${focus.label}` : '';
     const blow = focus?.strikes && this.run.belongings.inHand && WEAPONS[this.run.belongings.inHand.kind] ? focus.strikes : null;
     const more = !locked ? null : blow ? [en.click, en.strike[blow]] as const : this.run.workshop.isBench(focus?.storage) ? ['B', en.craft.open] as const : this.run.hearth ? this.offerFire() : focus?.storage ? ['Tab', en.search] as const : this.run.canFill ? ['F', en.fill] as const : this.offerCandle();
-    const pack = !locked || blow ? null : this.run.hearth ? this.packsFire() : this.run.workshop.isBench(focus?.storage) ? en.bag.packUp : focus instanceof ItemThing && focus.kind === 'benchKit' && this.run.benchRoom ? en.bag.setUp : null;
+    const pack = !locked || blow ? null : this.run.hearth ? this.packsFire() : this.run.workshop.packs(focus?.storage) ? en.bag.packUp : focus instanceof ItemThing && focus.kind === 'benchKit' && this.run.benchRoom ? en.bag.setUp : null;
     // A message that arrives behind the inventory waits until it can be read.
     if (this.messageLeft > 0 && this.element.isConnected && (this.messageLeft -= seconds) <= 0) this.message.textContent = '';
     if (this.hintLeft > 0 && locked && (this.hintLeft -= seconds) <= 0) this.hint.remove();

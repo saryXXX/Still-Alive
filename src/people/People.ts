@@ -318,8 +318,8 @@ export class People {
   /** Where it comes from right now, near the player, in apartment coordinates. */
   get sources(): Source[] {
     const player = this.down;
-    // A wall stands between the store and everybody else.
-    if (!player || this.run.here === 'depot') return [];
+    // A wall stands between the store or the workshop and everybody else.
+    if (!player || this.run.here === 'depot' || this.run.here === 'garage') return [];
     const floor = floorOf([player[0], player[2]]);
     return this.all.filter((one) => one.traits.ill && one.on === floor).map(({ traits, sinceCough, life: { at } }) => ({
       at: [at[0] - O[0], player[1] - O[1], at[2] - O[2]], strength: traits.ill * P.close * (sinceCough < P.coughing.seconds ? P.coughing.times : 1),
