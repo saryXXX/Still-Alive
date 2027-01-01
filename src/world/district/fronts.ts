@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Vec3 } from '../../physics/Physics';
 import type { Builder, Colour } from '../apartment/Builder';
 import type { MaterialName } from '../apartment/materials';
-import { KERB } from './layout';
+import { DEPOT, KERB } from './layout';
 import { weather } from './Place';
 import { archPlate } from './shapes';
 
@@ -224,7 +224,7 @@ export class FrontBuilder {
 export const CEIL = 3.55;
 const STONE = '#7f786b';
 export type Wall = 'concrete' | 'brick' | 'oldBrick' | 'plaster';
-export type Front = { from: number; to: number; kind: 'wall' | 'door' | 'door-painted' | 'window' | 'window-painted' | 'open' | keyof typeof CLOSED };
+export type Front = { from: number; to: number; kind: 'wall' | 'parted' | 'raised' | 'door' | 'door-painted' | 'window' | 'window-painted' | 'open' | keyof typeof CLOSED };
 /** Other ways to be closed: width, height, and height above the pavement. */
 const CLOSED = { barred: [1.5, 1.7, 0.85], factory: [2.7, 2.15, 0.8], planks: [1.5, 1.7, 0.85], hatch: [2.7, 2.15, 0.8], entrance: [1.7, 2.55, 0], nailed: [1.7, 2.55, 0], gate: [3.1, 2.85, 0], roller: [3.3, 2.85, 0], papered: [2.9, 2.3, 0.4], sliding: [2.5, 2.62, 0] } as const satisfies Record<string, Vec3>;
 /** Fronts of the same width beside each other. */
@@ -236,6 +236,7 @@ export function groundFloors(b: Shaper, face: number, out: 1 | -1, fronts: reado
     b.box(m, c, [x0, y0, Math.min(z(d0), z(d1))], [x1, y1, Math.max(z(d0), z(d1))], { touch, grain: 0 });
   for (const { from, to, kind } of fronts) {
     if (kind === 'open') { box(material, colour, from, KERB + 3.02, -0.1, to, CEIL, 0.06); continue; }
+    if (kind === 'parted' || kind === 'raised') { way(b, kind, from, to, face, out, box, colour, material); continue; }
     b.solid([from, KERB, Math.min(z(-0.1), z(0.07))], [to, CEIL, Math.max(z(-0.1), z(0.07))]);
     if (kind === 'wall') { box(material, colour, from, KERB, -0.1, to, CEIL, 0.06); continue; }
     const shut = kind in CLOSED ? CLOSED[kind as keyof typeof CLOSED] : null, door = shut ? shut[2] === 0 : kind.startsWith('door'), w = shut?.[0] ?? (door ? 1.08 : 2.1), h = shut?.[1] ?? (door ? 2.4 : 1.85), base = shut ? KERB + shut[2] : door ? KERB : KERB + 0.72, x = (from + to) / 2;
@@ -251,6 +252,33 @@ export function groundFloors(b: Shaper, face: number, out: 1 | -1, fronts: reado
   box('concrete', STONE, x0, CEIL + 0.2, -0.05, x1, CEIL + 0.27, 0.27);
   // A stone foot along the walls, except where people walk in.
   for (const { from, to, kind } of fronts) if (kind === 'wall' || kind.startsWith('window') || (kind in CLOSED && CLOSED[kind as keyof typeof CLOSED][2] > 0)) box('concrete', STONE, from, KERB, 0.05, to, KERB + 0.42, 0.1);
+}
+
+/** The two ways into the supermarket: glass doors that were pushed apart, and a roller door that stopped halfway up. */
+function way(b: Shaper, kind: 'parted' | 'raised', from: number, to: number, face: number, out: 1 | -1, wall: (m: MaterialName, c: Colour, x0: number, y0: number, d0: number, x1: number, y1: number, d1: number, touch?: boolean) => void, colour: Colour, material: Wall): void {
+  const x = (from + to) / 2, glass = kind === 'parted', [w, h] = CLOSED[glass ? 'sliding' : 'roller'], r = w / 2;
+  const box = (m: MaterialName, c: Colour, x0: number, y0: number, d0: number, x1: number, y1: number, d1: number, round = 0) => b.box(m, c, [x + x0, KERB + y0, Math.min(face + out * d0, face + out * d1)], [x + x1, KERB + y1, Math.max(face + out * d0, face + out * d1)], { touch: false, ...(round ? { round } : {}), grain: x1 - x0 > y1 - y0 ? 0 : 1 });
+  const solid = (a: number, c: number, low: number, top: number) => b.solid([x + a, KERB + low, Math.min(face - out * 0.1, face + out * 0.07)], [x + c, KERB + top, Math.max(face - out * 0.1, face + out * 0.07)]);
+  wall(material, colour, from, KERB, -0.1, x - r + 0.03, CEIL, 0.06); wall(material, colour, x + r - 0.03, KERB, -0.1, to, CEIL, 0.06); wall(material, colour, x - r, KERB + h - 0.05, -0.1, x + r, CEIL, 0.06);
+  solid(from - x, -r, 0, CEIL - KERB); solid(r, to - x, 0, CEIL - KERB);
+  if (glass) {
+    const frame = '#39403f', [a, c] = [-0.27, 0.95];
+    solid(-r, a, 0, h); solid(c, r, 0, h); solid(a, c, 2.25, CEIL - KERB);
+    box('metal', '#8b8f8d', -r, 0, -0.1, r, 0.012, 0.16); box('gloss', frame, -r, h - 0.34, -0.1, r, h, 0.02); box('gloss', '#161b1b', -r + 0.05, h - 0.29, 0.02, r - 0.05, h - 0.05, 0.022);
+    // The left leaf behind its fixed pane, and the edge of the right one. Newspaper still hangs on both.
+    for (const [p, q, d] of [[-r, a - 0.05, -0.05], [-r + 0.1, a, -0.09], [c, r, -0.05]] as const) {
+      box('gloss', frame, p, 0.012, d - 0.02, p + 0.05, h - 0.34, d + 0.02); box('gloss', frame, q - 0.05, 0.012, d - 0.02, q, h - 0.34, d + 0.02); box('gloss', frame, p + 0.05, 0.012, d - 0.02, q - 0.05, 0.09, d + 0.02); box('gloss', frame, p + 0.05, h - 0.4, d - 0.02, q - 0.05, h - 0.34, d + 0.02);
+    }
+    for (const [cx, cy, lean, tone] of [[-0.95, 0.5, 0.03, 0], [-0.62, 0.55, -0.05, 1], [-0.98, 1.1, -0.04, 2], [-0.6, 1.16, 0.06, 0], [-0.9, 1.72, 0.05, 1], [-0.58, 1.66, -0.02, 2]] as const) b.box('matte', ['#a59d88', '#b2aa95', '#989079'][tone]!, [x + cx - 0.2, KERB + cy - 0.29, face - out * 0.06 - 0.001], [x + cx + 0.2, KERB + cy + 0.29, face - out * 0.06 + 0.001], { touch: false, turn: [0, 0, lean] });
+    box('metal', '#a9adab', a - 0.04, 0.85, -0.065, a - 0.016, 1.35, -0.03, 0.005);
+    return;
+  }
+  const under = DEPOT.under, steel = ['#6f7a80', '#687379', '#747f85'] as const, n = Math.round((h - under) / 0.115);
+  solid(-r, r, under, CEIL - KERB);
+  for (let i = 0; i < n; i++) { const p = under + 0.07 + ((h - under - 0.07) * i) / n; box('metal', steel[i % 3]!, -r + 0.06, p, -0.1, r - 0.06, p + (h - under - 0.07) / n - 0.012, -0.055, 0.01); }
+  box('matte', '#1c1d1c', -r + 0.06, under, -0.1, r - 0.06, under + 0.02, -0.04); box('metal', '#565d60', -r + 0.06, under + 0.015, -0.1, r - 0.06, under + 0.08, -0.035, 0.008);
+  for (const s of [-1, 1]) box('metal', '#4b5154', s > 0 ? r - 0.1 : -r, 0, -0.1, s > 0 ? r : -r + 0.1, h, 0.075, 0.006);
+  box('metal', '#4b5154', -r - 0.06, h - 0.02, -0.05, r + 0.06, h + 0.24, 0.17, 0.02); box('metal', '#b9a238', -r + 0.06, under + 0.02, -0.034, r - 0.06, under + 0.05, -0.033);
 }
 
 /** What fills an opening that nobody can go through. `at` is the middle of its lower edge on the wall. */

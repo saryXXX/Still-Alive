@@ -1,10 +1,11 @@
+import * as THREE from 'three';
 import { CAR_LOCKS } from '../../balance/weapons';
 import { seeded } from '../../core/random';
 import { en } from '../../i18n/en';
 import type { Vec3 } from '../../physics/Physics';
 import { Reply } from '../apartment/interactables';
 import { CAR_TOPS } from './cars';
-import { KERB, NORTH } from './layout';
+import { DEPOT, KERB, NORTH, NORTH_HOUSES, TILIA } from './layout';
 import { beside, type PlaceLight } from './light';
 import { AVENUE_LAMPS, AVENUE_TREES, buildNorth, BUS, farBlocks } from './northShell';
 import { OpenPlace } from './OpenPlace';
@@ -26,7 +27,17 @@ export class Avenue extends OpenPlace {
     this.settle([NORTH.west, NORTH.back, 42, NORTH.seam], 16);
     this.castShadows();
     this.divide(({ z }) => (z < NORTH.edge ? 'n:1' : 'n:0'));
+    this.root.add(this.farTilia, this.farDepot);
+    // What the lamps in the supermarket send through the newspaper onto the street.
+    const through = Object.assign(this.shining('#f2ead0', 0.02), { color: new THREE.Color(0), roughness: 1, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    const { x: [west], z: [, south] } = NORTH_HOUSES.market, [y0, y1] = TILIA.glass, y = KERB + (y0 + y1) / 2;
+    for (const [from, to] of TILIA.papers) this.b.mesh(new THREE.PlaneGeometry(to - from, y1 - y0), through, [west + 0.095, y, (from + to) / 2], [0, -Math.PI / 2, 0]);
+    for (const [from, to] of TILIA.southPapers) this.b.mesh(new THREE.PlaneGeometry(to - from, y1 - y0), through, [(from + to) / 2, y, south - 0.095]);
   }
+
+  /** The dark behind the glass doors and below the steel door, while nobody is close enough to look inside. */
+  readonly farTilia = this.b.detached(() => { this.b.box('matte', '#0b0c0c', [TILIA.x[0] - 0.1, KERB, TILIA.gap[0] - 0.9], [TILIA.x[0] - 0.06, KERB + 2.3, TILIA.gap[1] + 0.9], { touch: false }); });
+  readonly farDepot = this.b.detached(() => { this.b.box('matte', '#0b0c0c', [DEPOT.ramp[0] - 0.05, KERB, DEPOT.z[1] + 0.04], [DEPOT.ramp[1] + 0.05, KERB + DEPOT.under + 0.1, DEPOT.z[1] + 0.08], { touch: false }); });
 
   /** Concrete, wire and orders where the avenue and both side streets end. */
   private lastLines(): void {

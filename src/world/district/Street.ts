@@ -28,6 +28,24 @@ export class Street extends OpenPlace {
     this.cars();
     this.settle([STREET.west - 9, STREET.north - 9, STREET.east + 9, FRONT + 0.05], 20);
     this.castShadows();
+    for (const front of [this.farGrocery, this.farPharmacy]) { front.visible = false; this.root.add(front); }
+  }
+
+  /** What stands in the fronts of both shops while nobody is close enough to look inside. */
+  readonly farGrocery = this.farFront([[-13.1, -7.2], [-4.2, -2.5]], GROCERY.door, GROCERY.z[0] - 0.08, -1, '#1d4735');
+  readonly farPharmacy = this.farFront([[13.3, 15.7], [18.3, 20.8]], PHARMACY.door, PHARMACY.z[1] + 0.08, 1, '#1c3347');
+  private farFront(windows: readonly (readonly [number, number])[], door: readonly [number, number], z: number, out: 1 | -1, paint: string): THREE.Group {
+    const { b } = this, quiet = { touch: false } as const, glass = this.shining('#dfe6d2', 0.14);
+    glass.color.set('#171d1b'); glass.roughness = 0.35;
+    return b.detached(() => {
+      const box = (c: string, x0: number, y0: number, x1: number, y1: number) => b.box('gloss', c, [x0, KERB + y0, Math.min(z, z + out * 0.03)], [x1, KERB + y1, Math.max(z, z + out * 0.03)], quiet);
+      for (const [x0, x1] of [...windows, door]) {
+        const low = x0 === door[0] ? 0 : 0.38;
+        b.mesh(new THREE.PlaneGeometry(x1 - x0, 2.95 - low), glass, [(x0 + x1) / 2, KERB + (2.95 + low) / 2, z], [0, out > 0 ? 0 : Math.PI, 0]);
+        box(paint, x0, low, x1, low + 0.06); box(paint, x0, 2.38, x1, 2.45); box(paint, x0, 2.89, x1, 2.95);
+        const n = Math.max(1, Math.round((x1 - x0) / 1.6)); for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0 - 0.06) * i) / n; box(paint, x, low, x + 0.06, 2.95); }
+      }
+    });
   }
 
   private ground(): void {

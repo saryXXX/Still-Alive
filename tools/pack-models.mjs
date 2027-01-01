@@ -89,6 +89,10 @@ const DISTRICT = {
   'wall-lamp': ['street_lamp_02', 2400, 512],
   'iron-gate-left': ['large_iron_gate', 4200, 512, /left_door/],
   'iron-gate-right': ['large_iron_gate', 4200, 512, /right_door/],
+  // The supermarket and its store.
+  'store-cart': ['industrial_storage_cart', 3200, 512],
+  'wet-floor': ['WetFloorSign_01', 500, 256],
+  'wood-crate': ['wooden_crate_01', 900, 512],
 };
 
 const TYPES = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };

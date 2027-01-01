@@ -86,6 +86,12 @@ export const BACK_GATE = { x: [-31.75, -30.75], z: -51.72, high: 2.06 } as const
 
 /** The launderette in the east end of number 15, and the room behind it. */
 export const LAUNDRY = { x: [-45.1, -37.3], z: [0, 6.4], top: 3.5, door: [-40.5, -39.1], windows: [[-44.6, -41.4], [-38.8, -37.6]], back: { door: [-39.6, -38.7], x: [-41.6, -37.4], deep: 3.1 } } as const;
+/**
+ * Inside the supermarket: the sales room, and the store behind it with its ramp. `gap` is where somebody pushed the glass doors apart, `papers` and `southPapers` the windows behind newspaper,
+ * `inner` the door between both rooms, and `ramp` the steel door that stopped halfway, `under` metres above the pavement.
+ */
+export const TILIA = { x: [14.8, 29.4], z: [-67.4, -53], high: 3.25, gap: [-59.42, -58.2], papers: [[-66.85, -63.95], [-63.65, -60.75], [-57.55, -54.65]], southPapers: [[15.85, 18.75], [19.05, 21.95]], glass: [0.4, 2.7], inner: [-59.7, -58.6] } as const;
+export const DEPOT = { x: [29.55, 39.3], z: [-67.4, -56.35], high: 3.15, ramp: [30.85, 34.15], under: 1.38, cage: { x: 36.2, z: -64.1, door: [36.45, 37.45] } } as const;
 /** The courtyard between two houses on the north side: its walls, the wire in front of it, and the gate in that. */
 export const YARD = { x: [-41.44, -26.64], z: [-51.6, -28.6], gate: [-34.98, -34.06] } as const;
 /** The shed at its far end, from inside. */

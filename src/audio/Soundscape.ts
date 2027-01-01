@@ -91,7 +91,7 @@ export class Soundscape {
   }
 
   /** How much the walls around the player give back. */
-  private get echo(): number { return { bathroom: 0.55, kitchen: 0.32, hall: 0.34, living: 0.2, bedroom: 0.16, stairs: 0.62, street: 0.05, avenue: 0.05, park: 0.02, grocery: 0.3, pharmacy: 0.34, teo: 0.24, stairs17: 0.58, flat1a: 0.26, flat2b: 0.18, laundry: 0.42, shed: 0.14 }[this.here as string] ?? 0.2; }
+  private get echo(): number { return { bathroom: 0.55, kitchen: 0.32, hall: 0.34, living: 0.2, bedroom: 0.16, stairs: 0.62, street: 0.05, avenue: 0.05, park: 0.02, grocery: 0.3, pharmacy: 0.34, teo: 0.24, stairs17: 0.58, flat1a: 0.26, flat2b: 0.18, laundry: 0.42, shed: 0.14, tilia: 0.46, depot: 0.54 }[this.here as string] ?? 0.2; }
 
   /** A careful step is not only quieter but duller: the heel no longer knocks. Left and right are a little apart. */
   private step(floor: SoundName, { foot, force }: Footfall): void {

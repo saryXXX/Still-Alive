@@ -184,7 +184,7 @@ function avenueSouth(kit: FrontKit<Builder>): void {
 /** Glass from one end to the other, hung with newspaper. Whoever closed it meant to come back. */
 function supermarket(kit: FrontKit<Builder>): void {
   const { b } = kit, { market: { x: [x0, x1], z: [z0, z1] }, annexe } = NORTH_HOUSES, side = new SideFront(kit, x0, -1), face = new FrontBuilder(kit, z1, 1), brand = { ...look('#7c1f1d', '#99423a', '#9c3b30', en.signs.tilia[0]!, SLAB), small: en.signs.tilia[1]! };
-  side.floors([span(z0, z0 + 0.7, 'wall'), span(z0 + 0.7, z0 + 3.9, 'papered'), span(z0 + 3.9, z0 + 7.1, 'papered'), span(z0 + 7.1, z0 + 10, 'sliding'), span(z0 + 10, z0 + 13.2, 'papered'), span(z0 + 13.2, z1, 'wall')], WALLS.market, 'concrete');
+  side.floors([span(z0, z0 + 0.7, 'wall'), span(z0 + 0.7, z0 + 3.9, 'papered'), span(z0 + 3.9, z0 + 7.1, 'papered'), span(z0 + 7.1, z0 + 10, 'parted'), span(z0 + 10, z0 + 13.2, 'papered'), span(z0 + 13.2, z1, 'wall')], WALLS.market, 'concrete');
   side.shops.fascia(...side.span(z0 + 0.5, z1 - 0.5), 2.86, 3.42, brand);
   for (const z of [z0 + 3, z0 + 8.5, z0 + 12.4]) side.shops.lamp(side.along(z), 3.5);
   // A concrete roof over the door, on two posts.
@@ -195,7 +195,7 @@ function supermarket(kit: FrontKit<Builder>): void {
   face.fascia(x0 + 0.9, x0 + 7.9, 2.86, 3.42, { ...brand, small: '' });
   // The store behind: one floor, a flat roof, and a ramp where lorries stopped.
   const { x: [e0, e1], z: [n0, n1] } = annexe, high = 3.82;
-  groundFloors(b, n1, 1, [span(e0, e0 + 1, 'wall'), span(e0 + 1, e0 + 5, 'roller'), span(e0 + 5, e0 + 7.2, 'nailed'), span(e0 + 7.2, e1, 'wall')], '#9f988b', 'concrete');
+  groundFloors(b, n1, 1, [span(e0, e0 + 1, 'wall'), span(e0 + 1, e0 + 5, 'raised'), span(e0 + 5, e0 + 7.2, 'nailed'), span(e0 + 7.2, e1, 'wall')], '#9f988b', 'concrete');
   new SideFront(kit, x1, 1).floors([span(n1, z1, 'wall')], WALLS.market, 'concrete');
   b.box('matte', '#3a3936', [e0, 3.5, n0], [e1 + 0.06, 3.6, n1], { ...quiet, grain: 0 });
   for (const [p, q, r, s] of [[e0, n1 - 0.24, e1 + 0.06, n1 + 0.08], [e0, n0 - 0.08, e1 + 0.06, n0 + 0.24], [e1 - 0.2, n0, e1 + 0.08, n1]] as const) b.box('concrete', '#a19a8e', [p, 3.5, q], [r, high + 0.14, s], quiet);

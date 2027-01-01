@@ -40,8 +40,9 @@ describe('ways through the district', () => {
     expect(ways.spots.pharmacy.length).toBeGreaterThan(10);
     expect(ways.rests.length).toBeGreaterThan(10);
     for (const exit of AREAS.street.exits) expect(ways.find([0, -8], exit), String(exit)).not.toBeNull();
-    for (const { inside, shop } of GATES) expect((quarterOf(shop) === 'street' ? ways.find([0, -8], inside) : run.people.waysIn('block').find([-45, -12], inside))?.some((step) => step.gate), shop).toBe(true);
+    for (const { inside, shop } of GATES) expect((quarterOf(shop) === 'street' ? ways.find([0, -8], inside) : quarterOf(shop) === 'north' ? run.people.waysIn('north').find([5, -58], inside) : run.people.waysIn('block').find([-45, -12], inside))?.some((step) => step.gate), shop).toBe(true);
     expect(run.people.waysIn('block').spots.laundry.length).toBeGreaterThan(15);
+    expect(run.people.waysIn('north').spots.tilia.length).toBeGreaterThan(60);
   });
 
   it('never lead through anything', () => {

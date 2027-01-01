@@ -172,3 +172,5 @@
 | 2027-01-01 | The avenue opens together with the west barrier, on the same day | One line of soldiers is given up as a whole, and no save needs a second state | A day of its own |
 | 2027-01-01 | Avenue and park are two places for light and drawing, but one quarter for people | They hang together by two open ways, and nobody should turn back at a line that cannot be seen | A quarter for each |
 | 2027-01-01 | What houses hide is left out by where somebody stands | A few comparisons for each picture, and the longest views stay near the budget | Asking the graphics card |
+| 2027-01-01 | The supermarket may hold a little more food than the market, never more than 1.6 times as much | The plan promised the most food in Linden, and bare shelves | Full shelves, or hardly anything |
+| 2027-01-01 | Eating until full uses whole portions and may go over by at most half of one | Nobody wants to count, and food is not wasted | Stopping below full, or eating everything |

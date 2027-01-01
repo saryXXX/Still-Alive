@@ -186,7 +186,7 @@ export class People {
     return {
       ways: this.waysIn(quarter), player: this.down, armed: !!run.belongings.inHand && !!ITEMS[run.belongings.inHand.kind].weapon, random: this.random, sees: (from, to) => run.physics.isOpen(from, to),
       sight: (P.sees + (P.night - P.sees) * dark) * (1 - fog) + P.fog * fog,
-      door: (id) => run.district.thing(id) as Openable,
+      door: (id) => run.district.thing(id) as Openable | undefined,
       clear: ({ outside, inside }, who) => {
         const x = (outside[0] + inside[0]) / 2, z = (outside[1] + inside[1]) / 2, down = this.down;
         return !this.all.some(({ life: { at } }) => at !== who.life.at && Math.hypot(at[0] - x, at[2] - z) < 2) && !(down && Math.hypot(down[0] - x, down[2] - z) < 2.4);
@@ -210,6 +210,7 @@ export class People {
     for (const [id, stacks] of this.run.belongings.byPlace()) {
       // Nobody in the street knows what is behind the barrier.
       const kind = id.split('-')[0] as keyof typeof left;
+      if (quarter === 'north' && id.startsWith('tilia-')) left.grocery += stacks.length;
       if (kind in left && (!id.includes('-w-') || quarter === 'block') && (!id.includes('-n-') || quarter === 'north')) left[kind] += stacks.length;
     }
     const best = (Object.entries(left) as [keyof typeof left, number][]).sort((a, b) => b[1] - a[1])[0]!;
@@ -266,7 +267,7 @@ export class People {
   private spread(quarter: Quarter): void {
     const { spots } = this.waysIn(quarter), n = Math.floor(this.wantedIn(quarter) + this.random());
     for (let i = 0; i < n; i++) for (let tries = 0; tries < 20; tries++) {
-      const from = quarter === 'north' ? spots.north : quarter === 'block' ? (this.random() < 0.8 ? spots.block : spots.laundry) : this.random() < 0.75 ? spots.street : this.random() < 0.6 ? spots.grocery : spots.pharmacy, spot = from[Math.floor(this.random() * from.length)]!;
+      const from = quarter === 'north' ? (this.random() < 0.6 ? spots.north : spots.tilia) : quarter === 'block' ? (this.random() < 0.8 ? spots.block : spots.laundry) : this.random() < 0.75 ? spots.street : this.random() < 0.6 ? spots.grocery : spots.pharmacy, spot = from[Math.floor(this.random() * from.length)]!;
       const { x, z } = this.run.player.position;
       if (this.watched([spot[0], 0.2, spot[1]]) || (this.down && Math.hypot(x - spot[0], z - spot[1]) < 10)) continue;
       this.newcomer(spot);
@@ -317,7 +318,8 @@ export class People {
   /** Where it comes from right now, near the player, in apartment coordinates. */
   get sources(): Source[] {
     const player = this.down;
-    if (!player) return [];
+    // A wall stands between the store and everybody else.
+    if (!player || this.run.here === 'depot') return [];
     const floor = floorOf([player[0], player[2]]);
     return this.all.filter((one) => one.traits.ill && one.on === floor).map(({ traits, sinceCough, life: { at } }) => ({
       at: [at[0] - O[0], player[1] - O[1], at[2] - O[2]], strength: traits.ill * P.close * (sinceCough < P.coughing.seconds ? P.coughing.times : 1),

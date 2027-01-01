@@ -1,27 +1,22 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../../physics/Physics';
 import type { DayLight } from '../dayLight';
-import type { Shelf } from '../apartment/Frame';
 import { en } from '../../i18n/en';
 import { barred, Reply } from '../apartment/interactables';
 import { gilded } from './fronts';
 import { DOOR_TOP, type Opening } from '../apartment/Site';
 import { KERB } from './layout';
 import { createPlaceLight, setOpening, shineIn, skyLight, throughOpening } from './light';
-import { DistrictPlace, type PlaceParts } from './Place';
+import { DistrictPlace, SHELF_DEEP, type PlaceParts, type Side } from './Place';
+export { SHELF_DEEP, SHELF_WIDE, type Side } from './Place';
 
 export interface ShopPlan { name: 'grocery' | 'pharmacy' | 'laundry'; x: readonly [number, number]; z: readonly [number, number]; /** Height of the room. */ high: number; door: readonly [number, number]; /** A locked room behind the shop: its door, how far it reaches along the back wall, and how deep it is. An open one holds what people forgot, and anybody can take it. */ store: { door: readonly [number, number]; x: readonly [number, number]; deep: number; open?: boolean }; windows: readonly (readonly [number, number])[]; /** The street lies north (-1) or south (1) of the shop. */ out: 1 | -1; paint: string; floor: string; /** Painted timber of the windows and the door, and the small panes above them. */ frame: string; panes: readonly [string, string]; }
 
-/** Boards of the steel shelves, by height, with the free space above each. */
-const BOARDS = [[0.59, 0.44], [1.06, 0.45], [1.54, 0.4]] as const;
-export const SHELF_WIDE = 1.02, SHELF_DEEP = 0.467;
 /** Right behind the glass daylight is strong. Paler things would lose their colours there. */
 const dim = (colour: string): string => `#${new THREE.Color(colour).multiplyScalar(0.42).getHexString()}`;
 /** Height of the boards in the shop windows, and of the step at their back. */
 const STAGE = 0.42, STEP = 0.16;
-const SCALE = 0.093, GLASS_TOP = 2.95, SILL = 0.38;
-export type Side = 'north' | 'south' | 'east' | 'west';
-const TOWARD: Record<Side, readonly [number, number]> = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] };
+const GLASS_TOP = 2.95, SILL = 0.38;
 
 /** A shop on the ground floor: one room with a glass front. Its floor is at height 0. */
 export abstract class Shop extends DistrictPlace {
@@ -200,24 +195,6 @@ export abstract class Shop extends DistrictPlace {
   protected poster(x: number, y: number, w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void): void {
     this.b.box('wood', '#c39a4b', ...this.span(x - w / 2 - 0.025, y - h / 2 - 0.025, -0.605, x + w / 2 + 0.025, y + h / 2 + 0.025, -0.58), { touch: false, round: 0.006 });
     this.board(this.at(x, y, -0.578), this.plan.out > 0 ? 0 : Math.PI, w, h, (c, cw, ch) => { draw(c, cw, ch); c.fillStyle = 'rgb(14 10 8 / 0.5)'; c.fillRect(0, 0, cw, ch); }, { pixels: 384 });
-  }
-
-  /** Steel shelves against (x, z), looking toward `side`. With an id they can be searched. */
-  protected rack(x: number, z: number, side: Side, id?: string): void {
-    const { b } = this, [fx, fz] = TOWARD[side], along = [fz, -fx] as const, wide = SHELF_WIDE - 0.08, deep = SHELF_DEEP - 0.06;
-    const turn = fx ? Math.PI / 2 : 0, box = b.boxOf('shelves', [x, 0, z], turn, SCALE);
-    b.model('shelves', [x, 0, z], turn, { scale: SCALE, touch: false });
-    b.solid(box[0], box[1]);
-    if (!id) { b.touch(box[0], box[1]); return; }
-    const shelf = ([y, clear]: readonly [number, number]): Shelf => ({
-      corner: [x - (along[0] * wide) / 2 - (fx * deep) / 2, y, z - (along[1] * wide) / 2 - (fz * deep) / 2], across: [along[0] * wide, along[1] * wide], forward: [fx * deep, fz * deep], clear, part: null,
-    });
-    this.shelving(id, id.includes('-lost-') ? 'lostShelf' : 'shelf', [x, 1, z], 6, 2, BOARDS.map(shelf));
-    // Prices along the edges, for things that are long gone.
-    for (const [y] of BOARDS) for (const u of [-0.34, -0.1, 0.17, 0.36]) {
-      const px = x + along[0] * u + fx * (SHELF_DEEP / 2 + 0.004), pz = z + along[1] * u + fz * (SHELF_DEEP / 2 + 0.004), hx = Math.abs(along[0]) * 0.03 + 0.002, hz = Math.abs(along[1]) * 0.03 + 0.002;
-      b.box('cloth', u > 0.3 ? '#c9b23c' : '#e2dccb', [px - hx, y - 0.032, pz - hz], [px + hx, y - 0.006, pz + hz], { touch: false });
-    }
   }
 
   /** Lights on the ceiling. The first four also shine. */

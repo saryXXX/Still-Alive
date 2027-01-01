@@ -51,7 +51,7 @@ export interface Surroundings {
   /** How far one can see now. */
   readonly sight: number;
   sees(from: Vec3, to: Vec3): boolean;
-  door(id: string): Openable;
+  door(id: string): Openable | undefined;
   /** Nobody else is about to go through this door. */
   clear(gate: Gate, who: Person): boolean;
   floor(at: Spot, near: number): number;
@@ -280,7 +280,7 @@ export class Person extends Interactable {
       const near = ways.rests.filter(({ at }) => apart(at, this.spot) < 16 && !(world.player && apart(at, flat(world.player)) < 2));
       if (near.length) return this.go(world, pick(near).at, 'walk');
     }
-    const floor: Floor = this.on === 'block' ? (random() < world.indoors * P.beyond.indoors ? 'laundry' : 'block') : this.on === 'laundry' ? 'block' : this.on === 'north' ? 'north' : this.on !== 'street' ? 'street' : random() < world.indoors ? pick(['grocery', 'grocery', 'pharmacy']) : 'street';
+    const floor: Floor = this.on === 'block' ? (random() < world.indoors * P.beyond.indoors ? 'laundry' : 'block') : this.on === 'laundry' ? 'block' : this.on === 'north' ? (random() < world.indoors * P.north.indoors ? 'tilia' : 'north') : this.on === 'tilia' ? (random() < P.north.stays ? 'tilia' : 'north') : this.on !== 'street' ? 'street' : random() < world.indoors ? pick(['grocery', 'grocery', 'pharmacy']) : 'street';
     this.go(world, pick(ways.spots[floor]), 'walk');
   }
 

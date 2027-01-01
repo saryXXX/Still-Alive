@@ -1,5 +1,5 @@
 # W3: Linden, the north side
-Written 2027-01-01. Status: approved by the user on 2027-01-01, with all downloads. W3a (0.40.0) is built.
+Written 2027-01-01. Status: approved by the user on 2027-01-01, with all downloads. W3a (0.40.0) and W3b (0.41.0) are built.
 Part of `WORLD_PLAN.md`. The sketch to scale is `w3-linden.svg`.
 
 ## In short
@@ -91,3 +91,23 @@ Measured alone in Chrome on this computer (RTX 4060, 1600 x 900, day 5, noon). T
 - The new pictures and shapes add 2.7 MB.
 - Left out: the fern and the frame of the iron gate, which did not fit. The gate hangs on the wall instead.
 - The downloads for W3b and W3c are on this computer and not in the game yet.
+
+## What W3b found
+Measured the same way. The pictures a second swing between 19 and 88 from one run to the next on this computer, with the old version as well, so only calls and triangles are compared.
+
+| View | Calls | Triangles |
+|---|---|---|
+| Bus stop in the west (before: 821) | 569 | 2.3 M |
+| Flat, looking down (before: 720 and 3.2 M) | 639 | 2.8 M |
+| Supermarket from the avenue | 414 | 1.1 M |
+| Sales room from the door | 240 | 0.4 M |
+| Sales room from the back | 539 | 1.2 M |
+| Ramp | 396 | 0.9 M |
+| Store, door shut | 66 | 0.2 M |
+| Store, door open | 341 | 0.8 M |
+| Avenue from its far end | 608 | 2.1 M |
+
+- **Both old views are inside the budget again**: the front rooms of the market and the pharmacy are not drawn from where nobody can see into them.
+- Food, all portions counted, on average over three games: 21,400 kcal on Story, 14,250 on Survivor, 11,230 on Harsh, 9,300 on Still Alive. The market holds 18,830, 13,520, 10,790 and 8,270 counted the same way.
+- While the view changes from one place to another, single pictures take up to 840 calls and 3.4 million triangles. The table shows the steady values.
+- Left out: the plastic crate, which did not fit.

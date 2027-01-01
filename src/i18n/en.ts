@@ -115,7 +115,7 @@ export const en = {
   things: {
     bus: 'bus',
     stranger: 'stranger', boot: 'boot of the car', carDoor: 'car door', storeDoor: 'door', door: 'door', drawer: 'drawer', cupboard: 'cupboard', fridge: 'fridge', freezer: 'freezer', wardrobe: 'wardrobe',
-    gate: 'gate', dryer: 'dryer', soapMachine: 'soap machine', coinMachine: 'change machine', cart: 'laundry cart', lostShelf: 'lost property', boards: 'stack of boards', toolChest: 'tool chest', shedDoor: 'shed door',
+    gate: 'gate', dryer: 'dryer', soapMachine: 'soap machine', coinMachine: 'change machine', cart: 'laundry cart', lostShelf: 'lost property', boards: 'stack of boards', toolChest: 'tool chest', shedDoor: 'shed door', till: 'till', chiller: 'cold shelf', chest: 'open freezer', trolley: 'trolley', bread: 'bread shelf', fruit: 'fruit crate', bare: 'empty shelves', coldRoom: 'cold room', shutter: 'steel door', pallet: 'pallet', cage: 'cage door', desk: 'desk', storeCart: 'store cart',
     curtains: 'curtains', light: 'light', lamp: 'lamp', oven: 'oven', stove: 'stove', washer: 'washing machine', frontDoor: 'front door',
     postcard: 'postcard', list: 'shopping list', notice: 'notice', leaflet: 'leaflet', neighbour: 'folded note', backpack: 'backpack', item: 'item', tap: 'tap', bed: 'bed', body: 'body', tv: 'television',
     houseDoor: 'house door', shopDoor: 'shop door', neighbourDoor: 'neighbour\u2019s door', letterbox: 'letterbox', shelf: 'shelves', workbench: 'workbench', counter: 'counter', cooler: 'cooler', medicine: 'medicine drawers', car: 'car', crate: 'crate', suitcase: 'suitcase', box: 'box', firstAid: 'first-aid box', barrier: 'barrier', sign: 'sign', letter: 'letter', lift: 'lift button', display: 'window display', barometer: 'barometer',
@@ -642,6 +642,14 @@ export const en = {
     steps: ['HOW TO WASH', '1   Fill the drum, but not to the top', '2   Soap goes in the left drawer', '3   One coin, then the green button', '4   Wait. Talk to somebody.'],
     prices: [['WASH', '1 COIN'], ['DRY', '1 COIN'], ['SOAP', '2 COINS']], lost: 'LOST PROPERTY',
   },
+  tilia: {
+    bare: 'Empty, as far back as your arm reaches. Somebody took even the price tags.', cold: 'The glass is warm. Whatever lay on this tray was cleared away weeks ago, and the smell stayed.',
+    coldRoom: 'The handle moves, and a smell comes through the rubber that makes you let go of it. What hung in there is no longer food.',
+    shutter: 'The chain jumped off its wheel, and the door stays where it is. Crouch, and you fit under it.',
+    cage: 'Wire as thick as a pencil, and a lock. This is where they kept what people steal. A crowbar would open it, and everybody would hear.', cageDoor: 'cage door',
+    inner: 'door to the store', till: 'The drawer is open. Nobody took the coins.',
+    aisles: [['PASTA', 'RICE  \u00b7  FLOUR'], ['TINS', 'SOUPS'], ['COFFEE', 'SWEETS'], ['WASHING', 'PAPER']], bread: 'BREAD', fruit: 'FRUIT  \u00b7  VEGETABLES', fresh: 'CHEESE  \u00b7  MEAT', desk: 'INFORMATION', tills: (n: number) => `${n}`, two: ['TWO ITEMS', 'PER PERSON'], staff: 'STAFF ONLY',
+  },
   yard: {
     gate: 'courtyard gate', rules: ['COURTYARD 22', 'No ball games', 'Carpets: Sat before noon', 'Shed: ask K. Brandt'],
     shed: 'shed door', locked: 'A padlock as big as a fist. Bolt cutters would go through it quietly. A crowbar would tear it off, and that can be heard.',
@@ -715,6 +723,21 @@ export const en = {
       heading: 'For Samir',
       body: 'I turned the boiler off. I took the good sheets to the school, they have beds there and nothing to put on them.\n\nYou asked about boards for the window. They are in the shed in the courtyard across the street, but Brandt went north on Tuesday with the key in his pocket. You will have to be rude to the lock.\n\nWash your hands when you get there. I know you.',
       signature: 'Mama',
+    },
+    tiliaNotice: {
+      heading: 'Dear customers',
+      body: 'Two items each, whatever they are. One basket per household. Please do not argue with the people at the tills, they have not slept either.\n\nBread comes at seven if the lorry gets through. When the power is off, the cold counters are closed. Do not open them to look.',
+      signature: 'The Tilia team',
+    },
+    tiliaNote: {
+      heading: 'To whoever comes after us',
+      body: 'On the last day we stopped asking for money. Forty people stood in here at once, and half of them were coughing. I should have locked the doors at ten in the morning. I did it at four.\n\nWhat was left we put back on the shelves, a little everywhere, so that the first one through the door would not take it all. Please be that kind of first one.',
+      signature: 'Ines, till 2',
+    },
+    depotNote: {
+      heading: 'Delivery, last one',
+      body: 'Ordered: 14 pallets. Came: 1.\nDriver says the depot in the south is under guard.\n\nRamp door jammed halfway. Leave it, Marek cannot get out for the chain.\nTins and batteries go in the cage. The key goes home with me until somebody tells me who is in charge.',
+      signature: 'P. Sorel, store',
     },
     shedNote: {
       heading: 'Before winter',

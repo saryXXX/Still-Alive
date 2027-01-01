@@ -1294,5 +1294,59 @@
   "to": "large_iron_gate_r.webp",
   "size": 512,
   "kind": "r"
+ },
+ {
+  "from": "assets-source/industrial_storage_cart/textures/industrial_storage_cart_diff_1k.jpg",
+  "to": "industrial_storage_cart_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/industrial_storage_cart/textures/industrial_storage_cart_nor_gl_1k.jpg",
+  "to": "industrial_storage_cart_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/industrial_storage_cart/textures/industrial_storage_cart_arm_1k.jpg",
+  "to": "industrial_storage_cart_r.webp",
+  "size": 512,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/WetFloorSign_01/textures/WetFloorSign_01_diff_1k.jpg",
+  "to": "WetFloorSign_01_c.webp",
+  "size": 256,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/WetFloorSign_01/textures/WetFloorSign_01_nor_gl_1k.jpg",
+  "to": "WetFloorSign_01_n.webp",
+  "size": 256,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/WetFloorSign_01/textures/WetFloorSign_01_arm_1k.jpg",
+  "to": "WetFloorSign_01_r.webp",
+  "size": 256,
+  "kind": "r"
+ },
+ {
+  "from": "assets-source/wooden_crate_01/textures/wooden_crate_01_diff_1k.jpg",
+  "to": "wooden_crate_01_c.webp",
+  "size": 512,
+  "kind": "c"
+ },
+ {
+  "from": "assets-source/wooden_crate_01/textures/wooden_crate_01_nor_gl_1k.jpg",
+  "to": "wooden_crate_01_n.webp",
+  "size": 512,
+  "kind": "n"
+ },
+ {
+  "from": "assets-source/wooden_crate_01/textures/wooden_crate_01_arm_1k.jpg",
+  "to": "wooden_crate_01_r.webp",
+  "size": 512,
+  "kind": "r"
  }
 ]

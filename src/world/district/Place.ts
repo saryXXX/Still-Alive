@@ -11,6 +11,13 @@ import { placeLit, type PlaceLight } from './light';
 import type { Materials } from '../apartment/materials';
 import { picture } from '../apartment/textures';
 
+/** Boards of the steel shelves, by height, with the free space above each. */
+const BOARDS = [[0.59, 0.44], [1.06, 0.45], [1.54, 0.4]] as const;
+export const SHELF_WIDE = 1.02, SHELF_DEEP = 0.467;
+const SCALE = 0.093;
+export type Side = 'north' | 'south' | 'east' | 'west';
+const TOWARD: Record<Side, readonly [number, number]> = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] };
+
 /** Cells of a suitcase or a box. */
 const LUGGAGE_SIZE = [5, 3] as const;
 
@@ -65,6 +72,24 @@ export abstract class DistrictPlace extends Site {
     const thing = this.add(new Shelving(id, name));
     thing.at = at;
     this.storage(thing, columns, rows, shelves, climate);
+  }
+
+  /** Steel shelves against (x, z), looking toward `side`. With an id they can be searched. */
+  protected rack(x: number, z: number, side: Side, id?: string): void {
+    const { b } = this, [fx, fz] = TOWARD[side], along = [fz, -fx] as const, wide = SHELF_WIDE - 0.08, deep = SHELF_DEEP - 0.06;
+    const turn = fx ? Math.PI / 2 : 0, box = b.boxOf('shelves', [x, 0, z], turn, SCALE);
+    b.model('shelves', [x, 0, z], turn, { scale: SCALE, touch: false });
+    b.solid(box[0], box[1]);
+    if (!id) { b.touch(box[0], box[1]); return; }
+    const shelf = ([y, clear]: readonly [number, number]): Shelf => ({
+      corner: [x - (along[0] * wide) / 2 - (fx * deep) / 2, y, z - (along[1] * wide) / 2 - (fz * deep) / 2], across: [along[0] * wide, along[1] * wide], forward: [fx * deep, fz * deep], clear, part: null,
+    });
+    this.shelving(id, id.includes('-lost-') ? 'lostShelf' : 'shelf', [x, 1, z], 6, 2, BOARDS.map(shelf));
+    // Prices along the edges, for things that are long gone.
+    for (const [y] of BOARDS) for (const u of [-0.34, -0.1, 0.17, 0.36]) {
+      const px = x + along[0] * u + fx * (SHELF_DEEP / 2 + 0.004), pz = z + along[1] * u + fz * (SHELF_DEEP / 2 + 0.004), hx = Math.abs(along[0]) * 0.03 + 0.002, hz = Math.abs(along[1]) * 0.03 + 0.002;
+      b.box('cloth', u > 0.3 ? '#c9b23c' : '#e2dccb', [px - hx, y - 0.032, pz - hz], [px + hx, y - 0.006, pz + hz], { touch: false });
+    }
   }
 
   /** Surface that shines while there is electricity. */

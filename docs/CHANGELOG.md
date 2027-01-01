@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.41.0 (2027-01-01)
+
+- The supermarket on the avenue opens: a sales room with three rows of shelves, tills, cold counters, chests, a bread corner, fruit and trolleys, and behind it a store with racks, a cold room, a loading ramp and a cage.
+- Two ways in: the glass doors on the avenue, pushed apart by somebody, and the steel door at the ramp, which stands so low that one has to crouch. A door joins both rooms. The cage is padlocked, and a crowbar forces it, loudly.
+- Most shelves are bare. Still, it holds more food than any other place in Linden so far. What is fresh rots once the power is gone.
+- People of the avenue look for food in there. Several people in one closed room are a real risk of infection, and a mask helps.
+- Three new notes to read. Loot is finite, follows the difficulty, and what is taken stays taken. Older saves get the supermarket as it would be on their day.
+- The bus stop in the west is drawn with a quarter less work than before, and the view down from the flat is back inside the budget.
+
 ## 0.40.1 (2027-01-01)
 
 - Eat or drink until full: a second choice next to "Eat" and "Drink" for everything with several portions, in the inventory and at the pot. It uses only as many portions as the bar takes and says how many. At the tap, one drink now quenches the whole thirst, as long as the water is clear.

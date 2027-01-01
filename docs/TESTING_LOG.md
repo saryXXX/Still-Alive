@@ -1,5 +1,14 @@
 # Testing log
 
+## 0.41.0 (2027-01-01)
+
+- Seen in Chrome: front, sales room, store, ramp and cage by day, at night with electricity, and at night after the power cut with the torch. Somebody walked in from the avenue by themselves. Speeds in `W3_PLAN.md`, "What W3b found".
+- Found by looking: the windows were black from the street while the lamps inside burned. Light comes through the newspaper now.
+- Found by the tests: a box, a trolley and a cart blocked three aisles, a column left only 70 centimetres beside the tills, and the cage held a second camping stove, although the game has one.
+- New tests in `tests/supermarket.test.ts`: every aisle and wall walked, the ramp only when crouching, the cage, what is drawn from where, air, loot on all levels, taken things after saving, older saves.
+- 754 tests, type check and build pass. The built game opens a save from 0.35.0 in the supermarket, in a folder of its own.
+- Not tried: slower computers, Firefox, Safari, Brave. Nobody has played the supermarket by hand yet, no whole day was played by a script, and there was never more than one person inside while I watched.
+
 ## 0.40.1 (2027-01-01)
 
 - Tried from 276 spots and angles along the west fence: the wire was offered along the whole gap, but at both ends, from two metres away, cutting stopped at once. A test now covers every spot where it is offered.

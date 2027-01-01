@@ -126,7 +126,7 @@ export function takenByOthers(belongings: Belongings, lootTaken: number, seed: n
     // Nobody else gets behind the locked doors.
     if (place.includes('-store-')) continue;
     const draw = stairs ? (player === 'stairs' ? 0 : OTHERS.draw.stairs) : isFlat(kind) ? (player === kind ? 0 : flatDraw(kind, opened))
-      : kind === 'grocery' || kind === 'pharmacy' || kind === 'laundry' || kind === 'car' || kind === 'luggage' || kind === 'boot' ? (watched ? 0 : OTHERS.draw[kind]) : 0;
+      : kind === 'grocery' || kind === 'pharmacy' || kind === 'laundry' || kind === 'tilia' || kind === 'depot' || kind === 'car' || kind === 'luggage' || kind === 'boot' ? (watched ? 0 : OTHERS.draw[kind]) : 0;
     // Nobody takes a recipe with them.
     for (const { uid, kind: what } of stacks) if (!ITEMS[what].teaches) pass(uid, draw);
   }
@@ -267,4 +267,29 @@ export function stockNorth(belongings: Belongings, values: Found & { lootTaken: 
   share(belongings, values, (seed ^ 0x428a2f98) >>> 0, NORTH, PERHAPS_NORTH, older, true);
   // In a run from before this street was there, others have been here as well.
   for (let hour = 1; hour <= older; hour++) takenByOthers(belongings, values.lootTaken, seed, hour, 'bedroom', [], (place) => /-[np]-/.test(place));
+}
+
+/** The supermarket and its store: more to eat than anywhere else in Linden, spread thinly over shelves that are mostly bare. Behind the wire in the store lies what people steal. */
+const TILIA: readonly Supply[] = [
+  { kind: 'rice', in: 'tilia-shelf-3' }, { kind: 'beans', count: 2, in: 'tilia-shelf-8' }, { kind: 'water', in: 'tilia-cooler-2' }, { kind: 'water', in: 'tilia-cooler-2' }, { kind: 'toiletRoll', count: 2, in: 'tilia-shelf-11' }, { kind: 'soap', in: 'tilia-shelf-12' }, { kind: 'apple', in: 'tilia-fruit-2' },
+  { kind: 'crackers', in: 'depot-shelf-2' }, { kind: 'batteries', count: 2, in: 'depot-store-1' }, { kind: 'planks', count: 2, in: 'depot-crate-1' },
+];
+const PERHAPS_TILIA: readonly Supply[] = [
+  { kind: 'pasta', in: 'tilia-shelf-1' }, { kind: 'stock', count: 2, in: 'tilia-shelf-2' }, { kind: 'tomatoes', count: 2, in: 'tilia-shelf-4' }, { kind: 'beans', in: 'tilia-shelf-5' }, { kind: 'sardines', count: 2, in: 'tilia-shelf-6' }, { kind: 'jam', in: 'tilia-shelf-7' },
+  { kind: 'chocolate', in: 'tilia-till-1' }, { kind: 'crackers', in: 'tilia-shelf-9' }, { kind: 'toiletRoll', count: 2, in: 'tilia-shelf-11' }, { kind: 'cleaner', in: 'tilia-shelf-12' }, { kind: 'bleach', in: 'tilia-shelf-12' },
+  { kind: 'milk', in: 'tilia-chiller-1' }, { kind: 'cheese', in: 'tilia-chiller-2' }, { kind: 'peas', in: 'tilia-chest-1' }, { kind: 'peas', in: 'tilia-chest-2' }, { kind: 'bread', in: 'tilia-bread-1' },
+  { kind: 'water', in: 'tilia-cooler-1' }, { kind: 'water', in: 'tilia-cooler-3' }, { kind: 'water', in: 'tilia-cooler-3' }, { kind: 'water', in: 'tilia-cooler-5' }, { kind: 'jug', in: 'tilia-cooler-6' }, { kind: 'carrot', in: 'tilia-fruit-1' },
+  { kind: 'carrot', in: 'tilia-fruit-1' }, { kind: 'potato', in: 'tilia-fruit-3' }, { kind: 'potato', in: 'tilia-fruit-3' }, { kind: 'potato', in: 'tilia-fruit-3' }, { kind: 'onion', in: 'tilia-fruit-4' }, { kind: 'onion', in: 'tilia-fruit-4' },
+  { kind: 'apple', in: 'tilia-fruit-2' }, { kind: 'orange', in: 'tilia-fruit-2' }, { kind: 'pear', in: 'tilia-fruit-4' }, { kind: 'matches', in: 'tilia-till-1' }, { kind: 'batteries', in: 'tilia-till-2' }, { kind: 'painkillers', in: 'tilia-till-2' },
+  { kind: 'mask', in: 'tilia-till-3' }, { kind: 'gloves', in: 'tilia-desk' }, { kind: 'tape', in: 'tilia-desk' }, { kind: 'torch', in: 'tilia-desk' }, { kind: 'thread', in: 'tilia-desk' }, { kind: 'cloth', count: 2, in: 'tilia-trolley-1' },
+  { kind: 'apricots', in: 'tilia-trolley-1' }, { kind: 'towel', in: 'tilia-trolley-2' }, { kind: 'candle', count: 2, in: 'tilia-trolley-2' }, { kind: 'cap', in: 'tilia-box-1' }, { kind: 'foodBox', in: 'tilia-box-1' }, { kind: 'foodBox', in: 'tilia-box-1' }, { kind: 'cardTomatoSoup', in: 'tilia-till-3' },
+  { kind: 'stock', in: 'depot-shelf-1' }, { kind: 'lentils', in: 'depot-shelf-1' }, { kind: 'oats', in: 'depot-shelf-2' }, { kind: 'bread', in: 'tilia-bread-2' }, { kind: 'cheese', in: 'tilia-chiller-3' }, { kind: 'tomatoes', in: 'depot-shelf-3' }, { kind: 'cleaner', in: 'depot-shelf-3' }, { kind: 'bleach', in: 'depot-shelf-4' }, { kind: 'foodBox', in: 'depot-shelf-4' }, { kind: 'foodBox', in: 'depot-shelf-4' },
+  { kind: 'toiletRoll', count: 3, in: 'depot-cart' }, { kind: 'water', in: 'depot-cart' }, { kind: 'planks', count: 2, in: 'depot-crate-1' }, { kind: 'nails', in: 'depot-crate-1' }, { kind: 'gloves', in: 'depot-drawer' },
+  { kind: 'tape', in: 'depot-drawer' }, { kind: 'workTrousers', in: 'depot-cart' }, { kind: 'chocolate', count: 2, in: 'depot-store-1' }, { kind: 'jerky', count: 2, in: 'depot-store-1' }, { kind: 'batteries', count: 2, in: 'depot-store-2' }, { kind: 'painkillers', count: 2, in: 'depot-store-2' },
+  { kind: 'gas', count: 2, in: 'depot-store-2' }, { kind: 'sardines', count: 2, in: 'depot-store-1' },
+];
+export function stockTilia(belongings: Belongings, values: Found & { lootTaken: number }, seed: number, older = 0): void {
+  share(belongings, values, (seed ^ 0x71374491) >>> 0, TILIA, PERHAPS_TILIA, older, true);
+  // In a run from before its doors stood open, others have been here. Nobody forced the cage.
+  for (let hour = 1; hour <= older; hour++) takenByOthers(belongings, values.lootTaken, seed, hour, 'bedroom', [], (place) => place.startsWith('tilia-') || place.startsWith('depot-'));
 }

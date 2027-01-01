@@ -1,13 +1,13 @@
 import type { Physics } from '../physics/Physics';
 import { streetAt } from '../geo/places';
-import { BLOCK, FRONT, GAP, GROCERY, HOUSES, LAUNDRY, NORTH, PARK, PHARMACY, STREET } from '../world/district/layout';
+import { BLOCK, FRONT, GAP, GROCERY, HOUSES, LAUNDRY, NORTH, PARK, PHARMACY, STREET, TILIA } from '../world/district/layout';
 
 export type Spot = readonly [x: number, z: number];
-export type Floor = 'street' | 'grocery' | 'pharmacy' | 'block' | 'laundry' | 'north';
+export type Floor = 'street' | 'grocery' | 'pharmacy' | 'block' | 'laundry' | 'north' | 'tilia';
 /** Where people live. Nobody goes from one to the other, so each has its own paths. */
 export type Quarter = 'street' | 'block' | 'north';
 export const QUARTERS: readonly Quarter[] = ['street', 'block', 'north'];
-export const quarterOf = (floor: Floor): Quarter => (floor === 'north' ? 'north' : floor === 'block' || floor === 'laundry' ? 'block' : 'street');
+export const quarterOf = (floor: Floor): Quarter => (floor === 'north' || floor === 'tilia' ? 'north' : floor === 'block' || floor === 'laundry' ? 'block' : 'street');
 
 const CELL = 0.4;
 interface Area { x: readonly [number, number]; z: readonly [number, number]; /** Everything that can be reached from here. */ from: Spot; closed(x: number, z: number): boolean; exits: readonly Spot[]; }
@@ -38,6 +38,8 @@ export const GATES = [
   { id: 'grocery-door', shop: 'grocery', outside: [GROCERY.door[1] - 0.5, GROCERY.z[0] - 1.35], inside: [GROCERY.door[1] - 0.5, GROCERY.z[0] + 1.0] },
   { id: 'pharmacy-door', shop: 'pharmacy', outside: [PHARMACY.door[1] - 0.5, PHARMACY.z[1] + 1.35], inside: [PHARMACY.door[1] - 0.5, PHARMACY.z[1] - 1.0] },
   { id: 'laundry-door', shop: 'laundry', outside: [LAUNDRY.door[1] - 0.5, LAUNDRY.z[0] - 1.35], inside: [LAUNDRY.door[1] - 0.5, LAUNDRY.z[0] + 1.0] },
+  // Glass that was pushed apart, and that nobody can shut.
+  { id: 'tilia-front', shop: 'tilia', outside: [TILIA.x[0] - 1.6, (TILIA.gap[0] + TILIA.gap[1]) / 2], inside: [TILIA.x[0] + 1.1, (TILIA.gap[0] + TILIA.gap[1]) / 2] },
 ] as const satisfies readonly { id: string; shop: Floor; outside: Spot; inside: Spot }[];
 export type Gate = (typeof GATES)[number];
 
@@ -49,6 +51,7 @@ export const doorwayOf = ([x, z]: Spot): Gate | undefined => GATES.find(({ outsi
   return along > 0.25 && along < long - 0.25 && Math.abs((x - a) * (d - b) - (z - b) * (c - a)) / long < 0.5;
 });
 export function floorOf([x, z]: Spot): Floor {
+  if (x > TILIA.x[0] - 0.16 && x < TILIA.x[1] + 0.07 && z > TILIA.z[0] && z < TILIA.z[1]) return 'tilia';
   const street = streetAt(x, z);
   if (street === 'avenue' || street === 'park') return 'north';
   if (x < STREET.west) return z > FRONT + 0.1 && x > LAUNDRY.x[0] && x < LAUNDRY.x[1] ? 'laundry' : 'block';
@@ -61,7 +64,7 @@ export function floorOf([x, z]: Spot): Floor {
 export class Ways {
   /** 0 blocked, 1 beside something, 2 in the open. Only places that can be reached count. */
   private readonly cells: Uint8Array;
-  readonly spots: Record<Floor, Spot[]> = { street: [], grocery: [], pharmacy: [], block: [], laundry: [], north: [] };
+  readonly spots: Record<Floor, Spot[]> = { street: [], grocery: [], pharmacy: [], block: [], laundry: [], north: [], tilia: [] };
   private readonly columns: number;
   private readonly rows: number;
   private readonly corner: Spot;
